@@ -9,7 +9,7 @@
 <body>
 <header class="manual-header">
   <h1>第 26 章 · 对比视图插件机制</h1>
-  <p>ForkPlus 用户手册 · 版本 v5.6.3</p>
+  <p>ForkPlus 用户手册 · 版本 v5.6.4</p>
 </header>
 <nav class="manual-nav">
   <a href="index.html">总览</a>
@@ -111,6 +111,15 @@
     <li><strong>通配兜底</strong>：以上都不命中时，交给声明为通配兜底的 Hex 对比插件。</li>
   </ol>
   <div class="note"><strong>说明：</strong>第三方插件只要声明<strong>更高的优先级</strong>，或通过<strong>用户绑定</strong>，即可覆盖内置插件的行为。</div>
+
+  <h3>自定义后缀与优先级（v5.6.4）</h3>
+  <p>从 <strong>v5.6.4</strong> 起，上述两项都可以在<strong>偏好设置 → 插件</strong>页直接操作，无需改插件清单：</p>
+  <ul>
+    <li><strong>自定义后缀</strong>：在页面上方选择插件并输入后缀（如 <code>.foo</code>，自动补前导点并转为小写），点击「添加后缀」即把该后缀绑定到该插件，覆盖清单声明的匹配范围。每个插件行会列出已绑定后缀，可单独移除。</li>
+    <li><strong>手动优先级</strong>：每个插件行提供「提高 / 降低」按钮，覆盖插件清单声明的 <code>Priority</code>；列表按<strong>有效优先级</strong>实时重排，同后缀的匹配顺序随之改变。手动调整后可用「恢复默认」撤回到清单值。</li>
+    <li><strong>二次确认与重置</strong>：添加 / 移除后缀、提高 / 降低 / 恢复默认优先级，以及顶部的「重置为默认」，都会先弹窗二次确认。「重置为默认」一次性清空全部自定义后缀与优先级覆盖。</li>
+    <li><strong>持久化</strong>：配置写入设置文件，启动与「重新加载插件」时自动套用；仅宿主侧改动，插件仓与 SDK 契约不变。</li>
+  </ul>
 
   <h3>文本差异的插件接管（v5.0.5）</h3>
   <p>上述优先级对<strong>二进制</strong>与<strong>文本</strong>差异都适用，但「无人认领」时的默认行为不同：</p>

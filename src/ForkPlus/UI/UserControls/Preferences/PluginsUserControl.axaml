@@ -6,6 +6,7 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
     <TextBlock Grid.Row="0" Text="对比视图插件会在打开文件差异时按文件扩展名自动匹配。此处可查看插件名称、插件版本、最低支持主软件版本与描述，启用或禁用插件，安装或批量卸载插件（含内置插件，卸载后可从插件仓重装）。每个插件独占 plugins/ 下的一个目录，卸载即删除整目录。更多插件可在 ForkPlus-Plugins 的 Releases 页面下载。" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,6" x:Name="DescriptionTextBlock" />
     <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
@@ -14,8 +15,20 @@
       <Button Content="打开插件目录" Click="OpenDirectoryButton_Click" x:Name="OpenDirectoryButton" />
       <HyperlinkButton x:Name="DownloadPluginsHyperlink" Content="下载最新插件" NavigateUri="https://github.com/hebin123456/ForkPlus-Plugins/releases" VerticalAlignment="Center" ToolTip.Tip="前往 ForkPlus-Plugins 的 Releases 页面下载最新插件" />
     </StackPanel>
+    <!-- v5.6.4：自定义后缀绑定 / 优先级覆盖 / 一键重置。所有修改前均二次确认。 -->
+    <Border Grid.Row="2" BorderBrush="#22000000" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,8">
+      <StackPanel Spacing="6">
+        <TextBlock Text="自定义匹配：给选中插件绑定自定义后缀（覆盖清单声明），或在每个插件行调整优先级。改动前会二次确认。" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <ComboBox x:Name="CustomPluginComboBox" Width="200" VerticalAlignment="Center" ToolTip.Tip="选择要绑定自定义后缀的插件" />
+          <TextBox x:Name="CustomExtensionTextBox" Width="120" VerticalAlignment="Center" PlaceholderText="后缀，如 .foo" ToolTip.Tip="输入文件后缀，自动补前导点并转为小写" />
+          <Button x:Name="AddCustomExtensionButton" Content="添加后缀" Click="AddCustomExtensionButton_Click" VerticalAlignment="Center" />
+          <Button x:Name="ResetCustomizationsButton" Content="重置为默认" Click="ResetCustomizationsButton_Click" VerticalAlignment="Center" ToolTip.Tip="清空全部自定义后缀与优先级覆盖，恢复插件清单默认" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
     <!-- v5.3.1：改为 Grid 以便右侧放「全部启用/禁用」总开关（与「全选」同一行、列表右上角）。 -->
-    <Grid Grid.Row="2" Margin="0,0,0,8">
+    <Grid Grid.Row="3" Margin="0,0,0,8">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="*" />
         <ColumnDefinition Width="Auto" />
@@ -27,8 +40,8 @@
       </StackPanel>
       <ToggleSwitch Grid.Column="1" x:Name="MasterToggleSwitch" OnContent="全部启用" OffContent="全部禁用" VerticalAlignment="Center" IsCheckedChanged="MasterToggleSwitch_Changed" ToolTip.Tip="一键启用或禁用所有可切换的插件（部分启用时点击开关将全部启用）" />
     </Grid>
-    <TextBox Grid.Row="3" x:Name="SearchBox" Watermark="搜索插件：名称 / 描述 / 匹配扩展名" TextChanged="SearchBox_TextChanged" Margin="0,0,0,8" />
-    <ScrollViewer Grid.Row="4" MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
+    <TextBox Grid.Row="4" x:Name="SearchBox" Watermark="搜索插件：名称 / 描述 / 匹配扩展名" TextChanged="SearchBox_TextChanged" Margin="0,0,0,8" />
+    <ScrollViewer Grid.Row="5" MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
       <StackPanel x:Name="PluginsListPanel" />
     </ScrollViewer>
   </Grid>

@@ -30,6 +30,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 	/// - 「全部启用/禁用」总开关（v5.3.1）：位于列表右上角（与「全选」同一行），
 	///   开 = 一键启用全部可切换插件，关 = 一键禁用；部分启用时显示「部分启用」，
 	///   点击一键全部启用。
+	/// - v5.6.4：自定义后缀绑定、手动优先级调整与「重置为默认」；所有改动前弹窗二次确认。
 	///
 	/// 本页文案固定中文，元数据国际化留待后续版本（插件名称/描述已按宿主语言本地化）。
 	/// </summary>
@@ -71,6 +72,126 @@ namespace ForkPlus.UI.UserControls.Preferences
 			LoadPlugins();
 		}
 
+		/// <summary>v5.6.4：填充「自定义后缀」目标插件下拉框，尽量保留当前选择。</summary>
+		private void PopulateCustomPluginComboBox(DiffViewPluginInfo[] infos)
+		{
+			string selectedId = (CustomPluginComboBox.SelectedItem as ComboBoxItem)?.Tag as string;
+			CustomPluginComboBox.Items.Clear();
+			foreach (DiffViewPluginInfo info in infos)
+			{
+				if (!info.CanToggle)
+				{
+					continue;
+				}
+				var item = new ComboBoxItem
+				{
+					Content = info.Name + "（" + info.Id + "）",
+					Tag = info.Id
+				};
+				CustomPluginComboBox.Items.Add(item);
+				if (string.Equals(info.Id, selectedId, StringComparison.OrdinalIgnoreCase))
+				{
+					CustomPluginComboBox.SelectedItem = item;
+				}
+			}
+			if (CustomPluginComboBox.SelectedItem == null && CustomPluginComboBox.Items.Count > 0)
+			{
+				CustomPluginComboBox.SelectedIndex = 0;
+			}
+			CustomPluginComboBox.IsEnabled = CustomPluginComboBox.Items.Count > 0;
+			AddCustomExtensionButton.IsEnabled = CustomPluginComboBox.Items.Count > 0;
+		}
+
+		/// <summary>v5.6.4：所有自定义改动前的二次确认弹窗。</summary>
+		private bool ConfirmChange(string title, string message)
+		{
+			bool? confirmed = new MessageBoxWindow(
+				title,
+				message,
+				"确定",
+				"取消",
+				showCancelButton: true,
+				showWarningIcon: true).ShowDialog();
+			return confirmed == true;
+		}
+
+		private void AddCustomExtensionButton_Click(object sender, RoutedEventArgs e)
+		{
+			if (!(CustomPluginComboBox.SelectedItem is ComboBoxItem item) || !(item.Tag is string pluginId))
+			{
+				return;
+			}
+			string extension = (CustomExtensionTextBox.Text ?? string.Empty).Trim();
+			if (string.IsNullOrEmpty(extension))
+			{
+				SetStatus("请输入自定义后缀，例如 .foo。");
+				return;
+			}
+			string normalized = DiffViewPluginRegistry.NormalizeExtension(extension);
+			if (string.IsNullOrEmpty(normalized) || normalized == "." || normalized == "*")
+			{
+				SetStatus("后缀无效：请输入形如 .foo 的文件后缀。");
+				return;
+			}
+			if (!ConfirmChange("确认添加自定义后缀",
+				"将后缀 " + normalized + " 绑定给插件 " + pluginId + "，覆盖插件清单声明的匹配范围。\n\n是否继续？"))
+			{
+				return;
+			}
+			DiffViewPluginLoader.SetCustomExtension(pluginId, normalized);
+			CustomExtensionTextBox.Text = string.Empty;
+			LoadPlugins();
+			SetStatus("已为插件 " + pluginId + " 添加自定义后缀 " + normalized + "。");
+		}
+
+		private void ResetCustomizationsButton_Click(object sender, RoutedEventArgs e)
+		{
+			if (!ConfirmChange("确认重置插件配置",
+				"将清空所有插件的自定义后缀与优先级覆盖，恢复插件清单默认配置。\n\n是否继续？"))
+			{
+				return;
+			}
+			DiffViewPluginLoader.ResetPluginCustomizations();
+			LoadPlugins();
+			SetStatus("已重置为插件清单默认配置。");
+		}
+
+		private void RemoveCustomExtension(string pluginId, string extension)
+		{
+			if (!ConfirmChange("确认移除自定义后缀",
+				"将移除插件 " + pluginId + " 的自定义后缀 " + extension + "，恢复清单默认匹配范围。\n\n是否继续？"))
+			{
+				return;
+			}
+			DiffViewPluginLoader.RemoveCustomExtension(extension);
+			LoadPlugins();
+			SetStatus("已移除插件 " + pluginId + " 的自定义后缀 " + extension + "。");
+		}
+
+		private void AdjustPriority(string pluginId, int newPriority)
+		{
+			if (!ConfirmChange("确认调整插件优先级",
+				"将插件 " + pluginId + " 的优先级调整为 " + newPriority + "，这会影响同一文件后缀的插件匹配顺序。\n\n是否继续？"))
+			{
+				return;
+			}
+			DiffViewPluginLoader.SetPriorityOverride(pluginId, newPriority);
+			LoadPlugins();
+			SetStatus("已将插件 " + pluginId + " 的优先级调整为 " + newPriority + "。");
+		}
+
+		private void ResetPriority(string pluginId)
+		{
+			if (!ConfirmChange("确认恢复默认优先级",
+				"将移除插件 " + pluginId + " 的优先级覆盖，恢复插件清单声明的优先级。\n\n是否继续？"))
+			{
+				return;
+			}
+			DiffViewPluginLoader.RemovePriorityOverride(pluginId);
+			LoadPlugins();
+			SetStatus("已将插件 " + pluginId + " 的优先级恢复为清单默认值。");
+		}
+
 		private void LoadPlugins()
 		{
 			_syncingSelection = true;
@@ -81,6 +202,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			_checkableCount = 0;
 			PluginsListPanel.Children.Clear();
 			DiffViewPluginInfo[] infos = DiffViewPluginLoader.GetPluginInfos();
+			PopulateCustomPluginComboBox(infos);
 			if (infos.Length == 0)
 			{
 				PluginsListPanel.Children.Add(new TextBlock
@@ -288,11 +410,119 @@ namespace ForkPlus.UI.UserControls.Preferences
 			string extensions = info.FileExtensions.Count == 0 ? "—" : string.Join(", ", info.FileExtensions);
 			details.Children.Add(new TextBlock
 			{
-				Text = "匹配扩展名：" + extensions + "　优先级：" + info.Priority,
+				Text = "匹配扩展名：" + extensions,
 				FontSize = 11,
 				Opacity = 0.55,
 				Margin = new Thickness(0, 3, 0, 0)
 			});
+
+			if (info.CanToggle)
+			{
+				// v5.6.4：自定义后缀列表（可单个移除，移除前二次确认）。
+				var customPanel = new WrapPanel
+				{
+					Orientation = Orientation.Horizontal,
+					Margin = new Thickness(0, 3, 0, 0)
+				};
+				customPanel.Children.Add(new TextBlock
+				{
+					Text = "自定义后缀：",
+					FontSize = 11,
+					Opacity = 0.55,
+					VerticalAlignment = VerticalAlignment.Center
+				});
+				string[] customExtensions = DiffViewPluginLoader.GetCustomExtensions(info.Id);
+				if (customExtensions.Length == 0)
+				{
+					customPanel.Children.Add(new TextBlock
+					{
+						Text = "无",
+						FontSize = 11,
+						Opacity = 0.45,
+						VerticalAlignment = VerticalAlignment.Center
+					});
+				}
+				else
+				{
+					foreach (string extension in customExtensions)
+					{
+						Button remove = new Button
+						{
+							Content = extension + " ×",
+							FontSize = 11,
+							Padding = new Thickness(6, 0, 6, 0),
+							Margin = new Thickness(4, 0, 0, 0),
+							VerticalAlignment = VerticalAlignment.Center
+						};
+						ToolTip.SetTip(remove, "移除该自定义后缀");
+						remove.Click += (sender, args) => RemoveCustomExtension(info.Id, extension);
+						customPanel.Children.Add(remove);
+					}
+				}
+				details.Children.Add(customPanel);
+
+				// v5.6.4：手动优先级（提高 / 降低 / 恢复默认，调整前二次确认）。
+				int? priorityOverride = DiffViewPluginLoader.GetPriorityOverride(info.Id);
+				var priorityPanel = new StackPanel
+				{
+					Orientation = Orientation.Horizontal,
+					Margin = new Thickness(0, 3, 0, 0)
+				};
+				priorityPanel.Children.Add(new TextBlock
+				{
+					Text = "优先级：" + info.Priority + (priorityOverride.HasValue ? "（已手动调整）" : ""),
+					FontSize = 11,
+					Opacity = 0.55,
+					VerticalAlignment = VerticalAlignment.Center
+				});
+				Button raise = new Button
+				{
+					Content = "提高",
+					FontSize = 11,
+					Padding = new Thickness(6, 0, 6, 0),
+					Margin = new Thickness(8, 0, 0, 0),
+					VerticalAlignment = VerticalAlignment.Center
+				};
+				ToolTip.SetTip(raise, "优先级 +1，更早参与同后缀匹配");
+				raise.Click += (sender, args) => AdjustPriority(info.Id, info.Priority + 1);
+				priorityPanel.Children.Add(raise);
+				Button lower = new Button
+				{
+					Content = "降低",
+					FontSize = 11,
+					Padding = new Thickness(6, 0, 6, 0),
+					Margin = new Thickness(4, 0, 0, 0),
+					VerticalAlignment = VerticalAlignment.Center
+				};
+				ToolTip.SetTip(lower, "优先级 -1，更晚参与同后缀匹配");
+				lower.Click += (sender, args) => AdjustPriority(info.Id, info.Priority - 1);
+				priorityPanel.Children.Add(lower);
+				if (priorityOverride.HasValue)
+				{
+					Button defaultPriority = new Button
+					{
+						Content = "恢复默认",
+						FontSize = 11,
+						Padding = new Thickness(6, 0, 6, 0),
+						Margin = new Thickness(4, 0, 0, 0),
+						VerticalAlignment = VerticalAlignment.Center
+					};
+					ToolTip.SetTip(defaultPriority, "移除手动优先级覆盖，恢复插件清单默认值");
+					defaultPriority.Click += (sender, args) => ResetPriority(info.Id);
+					priorityPanel.Children.Add(defaultPriority);
+				}
+				details.Children.Add(priorityPanel);
+			}
+			else
+			{
+				details.Children.Add(new TextBlock
+				{
+					Text = "优先级：" + info.Priority,
+					FontSize = 11,
+					Opacity = 0.55,
+					Margin = new Thickness(0, 3, 0, 0)
+				});
+			}
 
 			if (info.Status == DiffViewPluginStatus.Failed)
 			{

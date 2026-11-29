@@ -1001,6 +1001,9 @@ namespace ForkPlus.Settings
 		private bool _hexViewShowOffset;
 		// v5.0.1：被禁用的对比视图插件 Id 列表（偏好设置 → 插件页的启用/禁用开关持久化）
 		private string[] _disabledDiffViewPlugins;
+		// v5.6.4：插件自定义后缀绑定（".ext=pluginId"）与优先级覆盖（"pluginId=priority"）
+		private string[] _diffViewPluginCustomExtensions;
+		private string[] _diffViewPluginPriorityOverrides;
 
 		private bool _disableSyntaxHighlighting;
 
@@ -1936,6 +1939,36 @@ namespace ForkPlus.Settings
 			set
 			{
 				_disabledDiffViewPlugins = value ?? new string[0];
+			}
+		}
+
+		/// <summary>
+		/// v5.6.4：用户为对比视图插件绑定的自定义后缀，格式 ".ext=pluginId"，优先级高于插件清单声明。
+		/// </summary>
+		public string[] DiffViewPluginCustomExtensions
+		{
+			get
+			{
+				return _diffViewPluginCustomExtensions ?? new string[0];
+			}
+			set
+			{
+				_diffViewPluginCustomExtensions = value ?? new string[0];
+			}
+		}
+
+		/// <summary>
+		/// v5.6.4：用户手动调整的插件优先级，格式 "pluginId=整数"，覆盖插件清单优先级。
+		/// </summary>
+		public string[] DiffViewPluginPriorityOverrides
+		{
+			get
+			{
+				return _diffViewPluginPriorityOverrides ?? new string[0];
+			}
+			set
+			{
+				_diffViewPluginPriorityOverrides = value ?? new string[0];
 			}
 		}
 
@@ -2902,6 +2935,8 @@ namespace ForkPlus.Settings
 			bool hexViewShowAscii = json["HexViewShowAscii"]?.Value<bool>() ?? true;
 			bool hexViewShowOffset = json["HexViewShowOffset"]?.Value<bool>() ?? true;
 			string[] disabledDiffViewPlugins = JsonHelper.DecodeStringArray(json["DisabledDiffViewPlugins"] as JArray) ?? new string[0];
+			string[] diffViewPluginCustomExtensions = JsonHelper.DecodeStringArray(json["DiffViewPluginCustomExtensions"] as JArray) ?? new string[0];
+			string[] diffViewPluginPriorityOverrides = JsonHelper.DecodeStringArray(json["DiffViewPluginPriorityOverrides"] as JArray) ?? new string[0];
 			bool disableSyntaxHighlighting = json["DisableSyntaxHighlighting"]?.Value<bool>() ?? false;
 			int maxCommitCount = json["MaxCommitCount"]?.Value<int>() ?? 50000;
 			int layoutScaling = json["LayoutScaling"]?.Value<int>() ?? 100;
@@ -3051,6 +3086,8 @@ namespace ForkPlus.Settings
 				HexViewShowAscii = hexViewShowAscii,
 				HexViewShowOffset = hexViewShowOffset,
 				DisabledDiffViewPlugins = disabledDiffViewPlugins,
+				DiffViewPluginCustomExtensions = diffViewPluginCustomExtensions,
+				DiffViewPluginPriorityOverrides = diffViewPluginPriorityOverrides,
 				DisableSyntaxHighlighting = disableSyntaxHighlighting,
 				MaxCommitCount = maxCommitCount,
 				LayoutScaling = layoutScaling,
@@ -3474,6 +3511,14 @@ namespace ForkPlus.Settings
 			{
 				"DisabledDiffViewPlugins",
 				JsonHelper.EncodeStringArray(target.DisabledDiffViewPlugins)
+			},
+			{
+				"DiffViewPluginCustomExtensions",
+				JsonHelper.EncodeStringArray(target.DiffViewPluginCustomExtensions)
+			},
+			{
+				"DiffViewPluginPriorityOverrides",
+				JsonHelper.EncodeStringArray(target.DiffViewPluginPriorityOverrides)
 			},
 				{
 				"DisableSyntaxHighlighting",

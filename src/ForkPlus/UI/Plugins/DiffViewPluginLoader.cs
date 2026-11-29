@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
 using ForkPlus.Plugins;
@@ -25,6 +26,7 @@ namespace ForkPlus.UI.Plugins
 	///     避免跨上下文类型身份不一致（E2E 用例按类型查找视图控件依赖于此）。
 	///
 	/// 单个插件加载/实例化失败只记日志不拖垮启动（坏插件不连坐）。
+	/// v5.6.4：新增自定义后缀绑定与手动优先级覆盖的持久化、套用与重置 API。
 	/// </summary>
 	public static class DiffViewPluginLoader
 	{
@@ -65,6 +67,7 @@ namespace ForkPlus.UI.Plugins
 		public static void LoadDefault()
 		{
 			ApplyDisabledPluginsFromSettings();
+			ApplyPluginCustomizationsFromSettings();
 			LoadFromDirectory(DefaultPluginDirectory);
 		}
 
@@ -85,6 +88,7 @@ namespace ForkPlus.UI.Plugins
 				PluginManifests.Clear();
 			}
 			RegisteredCount = 0;
+			ApplyPluginCustomizationsFromSettings();
 			LoadFromDirectory(DefaultPluginDirectory);
 			Log.Info($"Diff view plugins reloaded: {RegisteredCount} registered, {LoadFailures.Count} failure(s)");
 		}
@@ -135,6 +139,169 @@ namespace ForkPlus.UI.Plugins
 			DiffViewPluginRegistry.SetDisabledIds(ForkPlusSettings.Default.DisabledDiffViewPlugins);
 		}
 
+		/// <summary>v5.6.4：解析 ".ext=pluginId" 持久化条目；非法条目忽略。</summary>
+		internal static KeyValuePair<string, string>[] ParseCustomExtensions(string[] entries)
+		{
+			List<KeyValuePair<string, string>> result = new List<KeyValuePair<string, string>>();
+			foreach (string entry in entries ?? new string[0])
+			{
+				int separator = entry == null ? -1 : entry.IndexOf('=');
+				if (separator <= 0 || separator >= entry.Length - 1)
+				{
+					continue;
+				}
+				result.Add(new KeyValuePair<string, string>(
+					entry.Substring(0, separator), entry.Substring(separator + 1)));
+			}
+			return result.ToArray();
+		}
+
+		/// <summary>v5.6.4：解析 "pluginId=整数" 持久化条目；非法条目忽略。</summary>
+		internal static KeyValuePair<string, int>[] ParsePriorityOverrides(string[] entries)
+		{
+			List<KeyValuePair<string, int>> result = new List<KeyValuePair<string, int>>();
+			foreach (string entry in entries ?? new string[0])
+			{
+				int separator = entry == null ? -1 : entry.IndexOf('=');
+				if (separator <= 0 || separator >= entry.Length - 1)
+				{
+					continue;
+				}
+				if (int.TryParse(entry.Substring(separator + 1), out int priority))
+				{
+					result.Add(new KeyValuePair<string, int>(entry.Substring(0, separator), priority));
+				}
+			}
+			return result.ToArray();
+		}
+
+		/// <summary>
+		/// v5.6.4：把持久化的自定义后缀（".ext=pluginId"）与优先级覆盖（"pluginId=整数"）套用到注册表。
+		/// 启动与「重新加载插件」时各调用一次，保证 UI 改动跨进程 / 跨重载保持。
+		/// </summary>
+		public static void ApplyPluginCustomizationsFromSettings()
+		{
+			DiffViewPluginRegistry.SetUserBindings(
+				ParseCustomExtensions(ForkPlusSettings.Default.DiffViewPluginCustomExtensions));
+			DiffViewPluginRegistry.SetPriorityOverrides(
+				ParsePriorityOverrides(ForkPlusSettings.Default.DiffViewPluginPriorityOverrides));
+		}
+
+		/// <summary>v5.6.4：给插件绑定一个自定义后缀（覆盖清单扩展名），并持久化。</summary>
+		public static void SetCustomExtension(string pluginId, string extension)
+		{
+			if (string.IsNullOrEmpty(pluginId) || string.IsNullOrEmpty(extension))
+			{
+				return;
+			}
+			string normalized = DiffViewPluginRegistry.NormalizeExtension(extension);
+			if (string.IsNullOrEmpty(normalized) || normalized == "." || normalized == "*")
+			{
+				return;
+			}
+			DiffViewPluginRegistry.BindExtension(normalized, pluginId);
+			List<string> entries = new List<string>(ForkPlusSettings.Default.DiffViewPluginCustomExtensions);
+			entries.RemoveAll((string entry) => string.Equals(EntryKey(entry), normalized, StringComparison.OrdinalIgnoreCase));
+			entries.Add(normalized + "=" + pluginId);
+			SaveCustomizations(entries.ToArray(), ForkPlusSettings.Default.DiffViewPluginPriorityOverrides);
+		}
+
+		/// <summary>v5.6.4：解除一个自定义后缀绑定，并持久化。</summary>
+		public static void RemoveCustomExtension(string extension)
+		{
+			string normalized = DiffViewPluginRegistry.NormalizeExtension(extension);
+			if (string.IsNullOrEmpty(normalized))
+			{
+				return;
+			}
+			DiffViewPluginRegistry.UnbindExtension(normalized);
+			List<string> entries = new List<string>(ForkPlusSettings.Default.DiffViewPluginCustomExtensions);
+			entries.RemoveAll((string entry) => string.Equals(EntryKey(entry), normalized, StringComparison.OrdinalIgnoreCase));
+			SaveCustomizations(entries.ToArray(), ForkPlusSettings.Default.DiffViewPluginPriorityOverrides);
+		}
+
+		/// <summary>v5.6.4：取绑定到指定插件的自定义后缀列表。</summary>
+		public static string[] GetCustomExtensions(string pluginId)
+		{
+			List<string> result = new List<string>();
+			if (string.IsNullOrEmpty(pluginId))
+			{
+				return result.ToArray();
+			}
+			foreach (KeyValuePair<string, string> binding in DiffViewPluginRegistry.GetUserBindings())
+			{
+				if (string.Equals(binding.Value, pluginId, StringComparison.OrdinalIgnoreCase))
+				{
+					result.Add(binding.Key);
+				}
+			}
+			result.Sort(StringComparer.OrdinalIgnoreCase);
+			return result.ToArray();
+		}
+
+		/// <summary>v5.6.4：设置插件优先级覆盖并持久化（立即影响路由排序）。</summary>
+		public static void SetPriorityOverride(string pluginId, int priority)
+		{
+			if (string.IsNullOrEmpty(pluginId))
+			{
+				return;
+			}
+			DiffViewPluginRegistry.SetPriorityOverride(pluginId, priority);
+			List<string> entries = new List<string>(ForkPlusSettings.Default.DiffViewPluginPriorityOverrides);
+			entries.RemoveAll((string entry) => string.Equals(EntryKey(entry), pluginId, StringComparison.OrdinalIgnoreCase));
+			entries.Add(pluginId + "=" + priority);
+			SaveCustomizations(ForkPlusSettings.Default.DiffViewPluginCustomExtensions, entries.ToArray());
+		}
+
+		/// <summary>v5.6.4：移除插件优先级覆盖，回到清单默认值并持久化。</summary>
+		public static void RemovePriorityOverride(string pluginId)
+		{
+			if (string.IsNullOrEmpty(pluginId))
+			{
+				return;
+			}
+			DiffViewPluginRegistry.ClearPriorityOverride(pluginId);
+			List<string> entries = new List<string>(ForkPlusSettings.Default.DiffViewPluginPriorityOverrides);
+			entries.RemoveAll((string entry) => string.Equals(EntryKey(entry), pluginId, StringComparison.OrdinalIgnoreCase));
+			SaveCustomizations(ForkPlusSettings.Default.DiffViewPluginCustomExtensions, entries.ToArray());
+		}
+
+		/// <summary>v5.6.4：取插件的优先级覆盖值；未覆盖时返回 null。</summary>
+		public static int? GetPriorityOverride(string pluginId)
+		{
+			foreach (string entry in ForkPlusSettings.Default.DiffViewPluginPriorityOverrides)
+			{
+				int separator = entry == null ? -1 : entry.IndexOf('=');
+				if (separator > 0 && string.Equals(entry.Substring(0, separator), pluginId, StringComparison.OrdinalIgnoreCase)
+					&& int.TryParse(entry.Substring(separator + 1), out int priority))
+				{
+					return priority;
+				}
+			}
+			return null;
+		}
+
+		/// <summary>v5.6.4：重置全部自定义后缀与优先级覆盖，恢复插件清单默认。</summary>
+		public static void ResetPluginCustomizations()
+		{
+			DiffViewPluginRegistry.ClearUserBindings();
+			DiffViewPluginRegistry.ClearPriorityOverrides();
+			SaveCustomizations(new string[0], new string[0]);
+		}
+
+		private static string EntryKey(string entry)
+		{
+			int separator = entry == null ? -1 : entry.IndexOf('=');
+			return separator <= 0 ? string.Empty : entry.Substring(0, separator);
+		}
+
+		private static void SaveCustomizations(string[] extensions, string[] priorityOverrides)
+		{
+			ForkPlusSettings.Default.DiffViewPluginCustomExtensions = extensions ?? new string[0];
+			ForkPlusSettings.Default.DiffViewPluginPriorityOverrides = priorityOverrides ?? new string[0];
+			ForkPlusSettings.Default.Save();
+		}
+
 		/// <summary>v5.0.1：启用/禁用插件并持久化（只影响路由，注册条目保留）。</summary>
 		public static void SetPluginEnabled(string pluginId, bool enabled)
 		{
@@ -169,7 +336,7 @@ namespace ForkPlus.UI.Plugins
 					ResolveDisplayName(plugin),
 					ResolveVersion(plugin, manifest),
 					ResolveDescription(plugin),
-					plugin.Priority,
+					DiffViewPluginRegistry.GetEffectivePriority(plugin),
 					plugin.FileExtensions,
 					enabled ? DiffViewPluginStatus.Enabled : DiffViewPluginStatus.Disabled,
 					string.Empty,
