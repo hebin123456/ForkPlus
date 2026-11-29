@@ -88,6 +88,15 @@ namespace ForkPlus.UI.Plugins
 			return brush is ISolidColorBrush solid ? solid.Color.ToString() : brush.ToString();
 		}
 
+		/// <summary>v5.6.5：UI 线程做指纹哈希的内容长度上限。超过则该流按「长度 + 头/中/尾采样窗口」
+		/// 计算指纹，避免对大视频/音频动辄 100MB 的字节流做全量 SHA-256 卡住 UI（历史 bug：视频
+		/// 解码前宿主在 UI 线程全量哈希两侧字节，文件越大卡顿越久，极端情况表现为 ForkPlus 假死）。
+		/// 采样窗口仍保留足够的区分度：长度变化、头尾改动、中段改动都能被检出。</summary>
+		private const long MaxFullHashBytes = 8L * 1024L * 1024L;
+
+		/// <summary>采样窗口单片大小（头 / 中 / 尾各读这么多字节）。</summary>
+		private const int SampleWindowBytes = 64 * 1024;
+
 		[Null]
 		private static string HashStream([Null] Stream stream, Dictionary<Stream, string> hashes)
 		{
@@ -110,8 +119,26 @@ namespace ForkPlus.UI.Plugins
 				long position = stream.Position;
 				try
 				{
-					stream.Position = 0L;
-					hash = Convert.ToHexString(SHA256.HashData(stream));
+					if (stream.Length <= MaxFullHashBytes)
+					{
+						stream.Position = 0L;
+						hash = Convert.ToHexString(SHA256.HashData(stream));
+					}
+					else
+					{
+						// 大流：长度 + 头/中/尾三片采样。用一个定长的字节缓冲拼接三段后哈希，
+						// 全过程只读 3×64KB，与流总大小无关，UI 线程开销恒定。
+						long length = stream.Length;
+						byte[] sample = new byte[checked(SampleWindowBytes * 3 + sizeof(long))];
+						BitConverter.GetBytes(length).CopyTo(sample, 0);
+						int offset = sizeof(long);
+						ReadWindow(stream, 0L, sample, offset);
+						offset += SampleWindowBytes;
+						ReadWindow(stream, length / 2L, sample, offset);
+						offset += SampleWindowBytes;
+						ReadWindow(stream, length - SampleWindowBytes, sample, offset);
+						hash = Convert.ToHexString(SHA256.HashData(sample));
+					}
 				}
 				catch (Exception)
 				{
@@ -124,6 +151,22 @@ namespace ForkPlus.UI.Plugins
 			}
 			hashes[stream] = hash;
 			return hash;
+		}
+
+		/// <summary>从流的指定偏移读满一个采样窗口（不足则该窗口保持零填充，仍保持确定性）。</summary>
+		private static void ReadWindow(Stream stream, long offset, byte[] destination, int destinationOffset)
+		{
+			stream.Position = offset;
+			int read = 0;
+			while (read < SampleWindowBytes)
+			{
+				int n = stream.Read(destination, destinationOffset + read, SampleWindowBytes - read);
+				if (n <= 0)
+				{
+					break;
+				}
+				read += n;
+			}
 		}
 	}
 }

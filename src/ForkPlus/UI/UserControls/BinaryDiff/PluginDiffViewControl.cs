@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using Avalonia.Controls;
@@ -61,30 +62,91 @@ namespace ForkPlus.UI.UserControls.BinaryDiff
 				ShowNoPluginFallback();
 				return;
 			}
-			if (_view == null || _currentPluginId != plugin.Id)
+			// v5.6.5：超大媒体门禁——音视频插件在解码前若声明大小超过阈值，插件自身虽会在后台
+			// 渲染前拦截，但其 SetContent 里的签名计算仍会在 UI 线程触碰字节流；宿主侧提前拦下，
+			// 直接降级为占位提示，避免个别畸形/超大媒体把 UI 线程拖住。
+			if (IsOversizedMedia(plugin.Id, context))
 			{
+				Log.Warn("PluginDiffViewControl: 跳过超大媒体解码 plugin=" + plugin.Id + " path=" + routingPath);
 				ReleaseView();
-				_host = new DiffViewHostAdapter(repositoryUserControl);
-				_view = plugin.CreateView();
-				_currentPluginId = plugin.Id;
-				_view.HighlightPixelsAvailableChanged += View_HighlightPixelsAvailableChanged;
-				global::Avalonia.Controls.Control viewControl = ((IDiffView)_view).View;
-				base.Children.Add(viewControl);
-			}
-			else if (_host != null && repositoryUserControl != null)
-			{
-				// 同一插件实例被复用（侧栏切换文件）：刷新宿主桥的仓库上下文。
-				_host.UpdateRepository(repositoryUserControl);
-			}
-			// v5.1.2：同插件 + 同内容（典型：窗口重新激活触发的刷新）直接跳过，避免重内容视图
-			// （Hex/图片/视频）被全量重建；指纹能证明等价才跳过，否则照常重新下发。
-			DiffViewContentFingerprint fingerprint = DiffViewContentFingerprint.Create(plugin.Id, context);
-			if (fingerprint.Equals(_lastFingerprint))
-			{
+				ShowFallback("媒体文件过大，已跳过解码");
 				return;
 			}
-			_lastFingerprint = fingerprint;
-			_view.SetContent(context, _host);
+			try
+			{
+				if (_view == null || _currentPluginId != plugin.Id)
+				{
+					ReleaseView();
+					_host = new DiffViewHostAdapter(repositoryUserControl);
+					_view = plugin.CreateView();
+					_currentPluginId = plugin.Id;
+					_view.HighlightPixelsAvailableChanged += View_HighlightPixelsAvailableChanged;
+					global::Avalonia.Controls.Control viewControl = ((IDiffView)_view).View;
+					base.Children.Add(viewControl);
+				}
+				else if (_host != null && repositoryUserControl != null)
+				{
+					// 同一插件实例被复用（侧栏切换文件）：刷新宿主桥的仓库上下文。
+					_host.UpdateRepository(repositoryUserControl);
+				}
+				// v5.1.2：同插件 + 同内容（典型：窗口重新激活触发的刷新）直接跳过，避免重内容视图
+				// （Hex/图片/视频）被全量重建；指纹能证明等价才跳过，否则照常重新下发。
+				DiffViewContentFingerprint fingerprint = DiffViewContentFingerprint.Create(plugin.Id, context);
+				if (fingerprint.Equals(_lastFingerprint))
+				{
+					return;
+				}
+				_lastFingerprint = fingerprint;
+				// v5.6.5：耗时监控——插件 SetContent 若长时间占用 UI 线程，记 Warn 便于定位卡死插件。
+				Stopwatch sw = Stopwatch.StartNew();
+				_view.SetContent(context, _host);
+				sw.Stop();
+				if (sw.ElapsedMilliseconds >= SlowContentThresholdMs)
+				{
+					Log.Warn("PluginDiffViewControl: 插件 SetContent 耗时 " + sw.ElapsedMilliseconds + "ms（UI 线程）plugin=" + plugin.Id + " path=" + routingPath);
+				}
+			}
+			catch (Exception ex)
+			{
+				// v5.6.5：插件解码/签名抛出的任何异常都在此截断，绝不让第三方插件异常冒泡到
+				// UI 线程导致整个 ForkPlus 挂掉。释放坏视图并降级为占位提示。
+				Log.Error("PluginDiffViewControl: 插件视图下发失败 plugin=" + plugin.Id + " path=" + routingPath, ex);
+				ReleaseView();
+				ShowFallback("无法加载此文件的对比视图（插件解码失败）");
+			}
+		}
+
+		/// <summary>v5.6.5：单次 SetContent 超过该毫秒数即记 Warn（UI 线程耗时嫌疑阈值）。</summary>
+		private const long SlowContentThresholdMs = 2000;
+
+		/// <summary>v5.6.5：媒体插件单侧大小门禁（与插件侧 MediaLimits.MaxSideBytes 一致：300MB）。
+		/// 仅对音视频插件生效——Hex 等文本/二进制视图不受影响。</summary>
+		private const long MaxMediaSideBytes = 300L * 1024L * 1024L;
+
+		/// <summary>v5.6.5：判断是否为超大媒体（音视频插件 + 任一侧声明大小超阈值）。internal static 供单测。</summary>
+		internal static bool IsOversizedMedia(string pluginId, DiffViewContext context)
+		{
+			if (context == null || string.IsNullOrEmpty(pluginId))
+			{
+				return false;
+			}
+			string id = pluginId.ToLowerInvariant();
+			if (id != "forkplus.video" && id != "forkplus.audio")
+			{
+				return false;
+			}
+			long? src = context.Src?.Size;
+			long? dst = context.Dst?.Size;
+			return (src.HasValue && src.Value > MaxMediaSideBytes) || (dst.HasValue && dst.Value > MaxMediaSideBytes);
+		}
+
+		private void ShowFallback(string message)
+		{
+			FallbackUserControl fallback = new FallbackUserControl
+			{
+				FallbackMessage = message
+			};
+			base.Children.Add(fallback);
 		}
 
 		private void View_HighlightPixelsAvailableChanged(object sender, bool available)
@@ -182,11 +244,7 @@ namespace ForkPlus.UI.UserControls.BinaryDiff
 
 		private void ShowNoPluginFallback()
 		{
-			FallbackUserControl fallback = new FallbackUserControl
-			{
-				FallbackMessage = PreferencesLocalization.Current("File has no changes")
-			};
-			base.Children.Add(fallback);
+			ShowFallback(PreferencesLocalization.Current("File has no changes"));
 		}
 
 		public void ApplyLocalization()

@@ -9,7 +9,7 @@
 <body>
 <header class="manual-header">
   <h1>ForkPlus 用户手册</h1>
-  <p>跨平台 Git 客户端 · Windows / Linux / macOS · 版本 v5.6.4</p>
+  <p>跨平台 Git 客户端 · Windows / Linux / macOS · 版本 v5.6.5</p>
 </header>
 <nav class="manual-nav">
   <a href="index.html" class="active">总览</a>
@@ -17,6 +17,11 @@
 <main class="manual-main">
   <h2>欢迎</h2>
   <p>本手册介绍 ForkPlus 的安装、界面与全部功能模块。各章节由自动化场景实测截图编写。</p>
+
+  <h2>v5.6.5 更新</h2>
+  <ul>
+    <li><strong>音视频解码防护</strong>：修复个别视频 / 音频文件解码时卡住、甚至拖垮整个 ForkPlus 的问题。大文件对比前的内容指纹不再在 UI 线程做全量哈希（改为长度 + 头/中/尾采样），插件解码异常被隔离并降级为占位提示，慢下发记录耗时日志，音视频插件单侧超过 300MB 时直接跳过解码。均为宿主侧改动，无需更换插件。</li>
+  </ul>
 
   <h2>v5.6.4 更新</h2>
   <ul>

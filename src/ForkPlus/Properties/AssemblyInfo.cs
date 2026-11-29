@@ -9,6 +9,9 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Styling;
 
+// 版本号说明（2026-11-29，v5.6.5）：音视频解码防护——大流指纹改「长度+头/中/尾采样」哈希，
+//   避免 UI 线程对大视频全量 SHA-256 卡死；插件 SetContent 异常隔离降级为占位；
+//   音视频插件单侧 >300MB 门禁跳过解码。均仅宿主侧，插件契约不变。
 // 版本号说明（2026-11-29，v5.6.4）：插件支持输入自定义后缀、手动调整优先级，
 //   调整前后弹窗二次确认，并支持一键重置为清单默认；配置持久化，启动与重载时套用。
 // 版本号说明（2026-11-28，v5.6.3）：插件认领文件的「文本 / 结构化」切换按钮从右上角移到左上角，
@@ -268,8 +271,8 @@ using Avalonia.Styling;
 //   AssemblyVersion / AssemblyFileVersion 只接受纯数字（major.minor.build[.revision]）。
 //   App.Version 运行时优先读 InformationalVersion → 关于/更新检查/UserAgent 显示 "5.0.5"；
 //   程序集标识与文件版本同为 5.0.5（.0）。
-[assembly: AssemblyFileVersion("5.6.4")]
-[assembly: AssemblyInformationalVersion("5.6.4")]
+[assembly: AssemblyFileVersion("5.6.5")]
+[assembly: AssemblyInformationalVersion("5.6.5")]
 [assembly: AssemblyProduct("ForkPlus")]
 [assembly: AssemblyTitle("ForkPlus")]
-[assembly: AssemblyVersion("5.6.4.0")]
+[assembly: AssemblyVersion("5.6.5.0")]
