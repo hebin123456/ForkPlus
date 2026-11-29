@@ -1,7 +1,10 @@
 // v5.6.4：插件自定义后缀绑定、手动优先级覆盖与重置的行为回归。
 // 覆盖：用户后缀绑定优先于清单声明；优先级覆盖改变路由顺序；重置恢复清单默认；
 // 以及持久化条目（".ext=pluginId" / "pluginId=整数"）的解析容错。
+// 注意：只增删本测试专属的假插件与后缀，不调用 Registry.Clear()，避免污染同集合其它用例。
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using ForkPlus.Plugins.Abstractions;
 using ForkPlus.UI.Plugins;
 using Xunit;
@@ -28,83 +31,98 @@ namespace ForkPlus.Tests
 			}
 		}
 
+		private const string HighId = "test.zcustom.high";
+		private const string LowId = "test.zcustom.low";
+
+		private static void Cleanup()
+		{
+			DiffViewPluginRegistry.Unregister(HighId);
+			DiffViewPluginRegistry.Unregister(LowId);
+			DiffViewPluginRegistry.UnbindExtension(".zfoo");
+			DiffViewPluginRegistry.UnbindExtension(".zbar");
+			DiffViewPluginRegistry.ClearPriorityOverride(HighId);
+			DiffViewPluginRegistry.ClearPriorityOverride(LowId);
+		}
+
 		[Fact]
 		public void CustomExtension_OverridesDeclaredExtension()
 		{
-			DiffViewPluginRegistry.Clear();
 			try
 			{
-				var high = new FakePlugin("high", 100, ".foo");
-				var low = new FakePlugin("low", 1, ".bar");
+				var high = new FakePlugin(HighId, 10000, ".zfoo");
+				var low = new FakePlugin(LowId, 5000, ".zbar");
 				DiffViewPluginRegistry.Register(high);
 				DiffViewPluginRegistry.Register(low);
 
-				Assert.Same(high, DiffViewPluginRegistry.ResolveClaimed("x.foo"));
+				Assert.Same(high, DiffViewPluginRegistry.ResolveClaimed("x.zfoo"));
 
-				DiffViewPluginRegistry.BindExtension("foo", "low");
-				Assert.Same(low, DiffViewPluginRegistry.ResolveClaimed("x.foo"));
-				Assert.Same(low, DiffViewPluginRegistry.ResolveClaimed("x.bar"));
-				Assert.Null(DiffViewPluginRegistry.ResolveClaimed("x.baz"));
+				DiffViewPluginRegistry.BindExtension("zfoo", LowId);
+				Assert.Same(low, DiffViewPluginRegistry.ResolveClaimed("x.zfoo"));
+				Assert.Same(low, DiffViewPluginRegistry.ResolveClaimed("x.zbar"));
+				Assert.Null(DiffViewPluginRegistry.ResolveClaimed("x.zbaz"));
 			}
 			finally
 			{
-				DiffViewPluginRegistry.Clear();
+				Cleanup();
 			}
 		}
 
 		[Fact]
 		public void PriorityOverride_ReordersAndResetRestores()
 		{
-			DiffViewPluginRegistry.Clear();
 			try
 			{
-				var high = new FakePlugin("high", 100, ".foo");
-				var low = new FakePlugin("low", 50, ".foo");
+				var high = new FakePlugin(HighId, 10000, ".zfoo");
+				var low = new FakePlugin(LowId, 5000, ".zfoo");
 				DiffViewPluginRegistry.Register(high);
 				DiffViewPluginRegistry.Register(low);
 
-				Assert.Same(high, DiffViewPluginRegistry.ResolveClaimed("x.foo"));
-				Assert.Equal(100, DiffViewPluginRegistry.GetEffectivePriority(high));
+				Assert.Same(high, DiffViewPluginRegistry.ResolveClaimed("x.zfoo"));
+				Assert.Equal(10000, DiffViewPluginRegistry.GetEffectivePriority(high));
 
-				DiffViewPluginRegistry.SetPriorityOverride("low", 200);
-				Assert.Same(low, DiffViewPluginRegistry.ResolveClaimed("x.foo"));
-				Assert.Equal(200, DiffViewPluginRegistry.GetEffectivePriority(low));
-				Assert.Same(low, DiffViewPluginRegistry.GetRegisteredPlugins()[0]);
+				DiffViewPluginRegistry.SetPriorityOverride(LowId, 20000);
+				Assert.Same(low, DiffViewPluginRegistry.ResolveClaimed("x.zfoo"));
+				Assert.Equal(20000, DiffViewPluginRegistry.GetEffectivePriority(low));
+				IDiffViewPlugin[] snapshot = DiffViewPluginRegistry.GetRegisteredPlugins();
+				int highIndex = Array.FindIndex(snapshot, p => p.Id == HighId);
+				int lowIndex = Array.FindIndex(snapshot, p => p.Id == LowId);
+				Assert.True(highIndex >= 0 && lowIndex >= 0 && lowIndex < highIndex,
+					"手动提高优先级后应排在前面");
 
-				DiffViewPluginRegistry.ClearPriorityOverrides();
-				Assert.Same(high, DiffViewPluginRegistry.ResolveClaimed("x.foo"));
-				Assert.Equal(50, DiffViewPluginRegistry.GetEffectivePriority(low));
+				DiffViewPluginRegistry.ClearPriorityOverride(LowId);
+				Assert.Same(high, DiffViewPluginRegistry.ResolveClaimed("x.zfoo"));
+				Assert.Equal(5000, DiffViewPluginRegistry.GetEffectivePriority(low));
 			}
 			finally
 			{
-				DiffViewPluginRegistry.Clear();
+				Cleanup();
 			}
 		}
 
 		[Fact]
 		public void Reset_ClearsBindingsAndOverrides()
 		{
-			DiffViewPluginRegistry.Clear();
 			try
 			{
-				var high = new FakePlugin("high", 100, ".foo");
-				var low = new FakePlugin("low", 50, ".bar");
+				var high = new FakePlugin(HighId, 10000, ".zfoo");
+				var low = new FakePlugin(LowId, 5000, ".zbar");
 				DiffViewPluginRegistry.Register(high);
 				DiffViewPluginRegistry.Register(low);
 
-				DiffViewPluginRegistry.BindExtension(".foo", "low");
-				DiffViewPluginRegistry.SetPriorityOverride("low", 200);
-				Assert.Same(low, DiffViewPluginRegistry.ResolveClaimed("x.foo"));
+				DiffViewPluginRegistry.BindExtension(".zfoo", LowId);
+				DiffViewPluginRegistry.SetPriorityOverride(LowId, 20000);
+				Assert.Same(low, DiffViewPluginRegistry.ResolveClaimed("x.zfoo"));
 
-				DiffViewPluginRegistry.ClearUserBindings();
-				DiffViewPluginRegistry.ClearPriorityOverrides();
-				Assert.Same(high, DiffViewPluginRegistry.ResolveClaimed("x.foo"));
-				Assert.Empty(DiffViewPluginRegistry.GetUserBindings());
-				Assert.Equal(50, DiffViewPluginRegistry.GetEffectivePriority(low));
+				DiffViewPluginRegistry.UnbindExtension(".zfoo");
+				DiffViewPluginRegistry.ClearPriorityOverride(LowId);
+				Assert.Same(high, DiffViewPluginRegistry.ResolveClaimed("x.zfoo"));
+				Assert.Empty(DiffViewPluginRegistry.GetUserBindings().Where(
+					b => b.Key == ".zfoo" || b.Value == LowId));
+				Assert.Equal(5000, DiffViewPluginRegistry.GetEffectivePriority(low));
 			}
 			finally
 			{
-				DiffViewPluginRegistry.Clear();
+				Cleanup();
 			}
 		}
 

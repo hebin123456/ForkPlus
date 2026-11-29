@@ -55,6 +55,21 @@ namespace ForkPlus.UI.Plugins
 			}
 		}
 
+		/// <summary>v5.6.4：注销单个插件（诊断/测试用；同时移除其优先级覆盖）。</summary>
+		public static void Unregister(string pluginId)
+		{
+			if (string.IsNullOrEmpty(pluginId))
+			{
+				return;
+			}
+			lock (SyncRoot)
+			{
+				Plugins.RemoveAll((IDiffViewPlugin plugin) => plugin.Id == pluginId);
+				PriorityOverrides.Remove(pluginId);
+				SortPlugins();
+			}
+		}
+
 		/// <summary>清空全部插件、用户绑定与禁用标记（诊断/测试用；正常流程插件由加载器注册）。</summary>
 		public static void Clear()
 		{
