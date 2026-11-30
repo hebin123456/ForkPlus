@@ -202,6 +202,8 @@ namespace ForkPlus.UI.Controls
 						contextMenu2.Items.Add(new Separator());
 						FileDiffControl.Commands.Copy.AddMenuItems(diffCodeEditor2, contextMenu2);
 						FileDiffControl.Commands.CopyAsPatch.AddMenuItems(diffCodeEditor2, contextMenu2);
+						contextMenu2.Items.Add(new Separator());
+						FileDiffControl.Commands.HunkAttribution.AddMenuItems(diffCodeEditor2, contextMenu2, changedFile.Path);
 					};
 						c.SetLineBlameContext(CreateLineBlameContext(changedFile, parsedDiffContent.GitModule));
 						c.SetDiff(diff2, parsedDiffContent.TabWidth, parsedDiffContent.EntireFile, location2);
@@ -287,9 +289,11 @@ namespace ForkPlus.UI.Controls
 					ContextMenu contextMenu = diffCodeEditor.ContextMenu;
 				contextMenu.Items.Clear();
 				FileDiffControl.Commands.OpenFileInExternalEditor.AddMenuItems(repositoryUserControl, diffCodeEditor, contextMenu, changedFile.Path);
-					FileDiffControl.Commands.Copy.AddMenuItems(diffCodeEditor, contextMenu);
-					FileDiffControl.Commands.CopyAsPatch.AddMenuItems(diffCodeEditor, contextMenu);
-				};
+				FileDiffControl.Commands.Copy.AddMenuItems(diffCodeEditor, contextMenu);
+				FileDiffControl.Commands.CopyAsPatch.AddMenuItems(diffCodeEditor, contextMenu);
+				contextMenu.Items.Add(new Separator());
+				FileDiffControl.Commands.HunkAttribution.AddMenuItems(diffCodeEditor, contextMenu, changedFile.Path);
+			};
 					if (repositoryUserControl?.GitModule != null)
 					{
 						c.SetLineBlameContext(CreateLineBlameContext(changedFile, repositoryUserControl.GitModule));

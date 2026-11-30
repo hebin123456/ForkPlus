@@ -21,52 +21,55 @@ namespace ForkPlus.UI.Controls.Commands
 
 		public static void Execute(DiffCodeEditor editor)
 		{
+			string patchText = GetSelectedPatchString(editor);
+			if (patchText != null)
+			{
+				ServiceLocator.Clipboard.SetText(patchText);
+			}
+		}
+
+		/// <summary>
+		/// v5.7.0-feature：把编辑器当前选中行导出为 patch 字符串（与"Copy as Patch"完全同源），
+		/// 供 hunk 归属等命令复用。无选区返回 null。
+		/// </summary>
+		[Null]
+		public static string GetSelectedPatchString(DiffCodeEditor editor)
+		{
+			if (editor == null)
+			{
+				return null;
+			}
 			if (editor is CommitCodeEditor { VisualPatch: var visualPatch } commitCodeEditor)
 			{
 				if (visualPatch == null)
 				{
-					return;
+					return null;
 				}
 				int[] selectedPatchLines = commitCodeEditor.GetSelectedPatchLines();
 				if (selectedPatchLines == null)
 				{
-					return;
+					return null;
 				}
 				Diff diff = ExtractPatch(visualPatch.VisualDiff.Node, selectedPatchLines);
-				if (diff != null)
-				{
-					string text = new Patch(new Diff[1] { diff }).CreatePatchString();
-					if (text != null)
-					{
-						ServiceLocator.Clipboard.SetText(text);
-					}
-				}
-				return;
+				return diff == null ? null : new Patch(new Diff[1] { diff }).CreatePatchString();
 			}
 			VisualPatch visualPatch2 = editor.VisualPatch;
 			if (visualPatch2 == null)
 			{
-				return;
+				return null;
 			}
 			Range viewCharRange = new Range(editor.SelectionStart, editor.SelectionStart + editor.SelectionLength);
 			if (viewCharRange.Length <= 0)
 			{
-				return;
+				return null;
 			}
 			int[] patchLines = visualPatch2.VisualDiff.GetPatchLines(viewCharRange);
 			Diff diff2 = ExtractPatch(visualPatch2.VisualDiff.Node, patchLines);
-			if (diff2 != null)
-			{
-				string text2 = new Patch(new Diff[1] { diff2 }).CreatePatchString();
-				if (text2 != null)
-				{
-					ServiceLocator.Clipboard.SetText(text2);
-				}
-			}
+			return diff2 == null ? null : new Patch(new Diff[1] { diff2 }).CreatePatchString();
 		}
 
 		[Null]
-		private static Diff ExtractPatch(Diff diff, int[] linesToExtract)
+		public static Diff ExtractPatch(Diff diff, int[] linesToExtract)
 		{
 			List<string> list = new List<string>();
 			List<Chunk> list2 = new List<Chunk>();

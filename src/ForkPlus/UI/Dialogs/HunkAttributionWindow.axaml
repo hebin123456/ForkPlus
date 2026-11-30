@@ -1,0 +1,33 @@
+<dialogs:ForkPlusDialogWindow Width="720" Height="560" SizeToContent="Manual" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.HunkAttributionWindow" xmlns="https://github.com/avaloniaui">
+  <Grid Margin="0,6,0,0">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <TextBlock Grid.Row="0" Text="按逻辑意图给选中的改动块（hunk）打标签，然后按标签分别导出为多个 .patch 文件。" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8" x:Name="IntroTextBlock" />
+
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,0,8">
+      <TextBlock Grid.Column="0" Text="标签：" VerticalAlignment="Center" Margin="0,0,8,0" x:Name="LabelPromptTextBlock" />
+      <TextBox Grid.Column="1" x:Name="LabelTextBox" VerticalAlignment="Center" />
+      <Button Grid.Column="2" Content="加入当前选区" Margin="8,0,0,0" x:Name="AddSelectionButton" Click="AddSelectionButton_Click" />
+      <Button Grid.Column="3" Content="移除所选" Margin="6,0,0,0" x:Name="RemoveButton" Click="RemoveButton_Click" />
+    </Grid>
+
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="220" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <ListBox Grid.Column="0" x:Name="GroupListBox" SelectionChanged="GroupListBox_SelectionChanged" Margin="0,0,8,0" />
+      <ListBox Grid.Column="1" x:Name="ItemsListBox" />
+    </Grid>
+
+    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+      <TextBlock Text="归属记录：0" VerticalAlignment="Center" Margin="0,0,12,0" x:Name="CountTextBlock" />
+      <Button Content="按标签全部导出…" x:Name="ExportAllButton" Click="ExportAllButton_Click" />
+    </StackPanel>
+  </Grid>
+</dialogs:ForkPlusDialogWindow>

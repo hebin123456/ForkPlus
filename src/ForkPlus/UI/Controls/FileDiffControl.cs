@@ -356,9 +356,11 @@ namespace ForkPlus.UI.Controls
 							contextMenu.AddSeparatorIfNeeded();
 							Commands.HunkHistory.AddMenuItems(repositoryUserControl, diffCodeEditor, changedFile.Path, contextMenu);
 							contextMenu.Items.Add(new Separator());
-							Commands.Copy.AddMenuItems(diffCodeEditor, contextMenu);
-							Commands.CopyAsPatch.AddMenuItems(diffCodeEditor, contextMenu);
-						};
+						Commands.Copy.AddMenuItems(diffCodeEditor, contextMenu);
+						Commands.CopyAsPatch.AddMenuItems(diffCodeEditor, contextMenu);
+						contextMenu.Items.Add(new Separator());
+						Commands.HunkAttribution.AddMenuItems(diffCodeEditor, contextMenu, changedFile.Path);
+					};
 						c.SetLineBlameContext(CreateLineBlameContext(changedFile, parsedDiffContent.GitModule));
 						c.SetDiff(diff2, parsedDiffContent.TabWidth, parsedDiffContent.EntireFile, DiffLocation.Revision);
 						ShowHeaderIfAllowed(h, changedFile, FileControlHeaderMode.Text);

@@ -13,6 +13,8 @@ namespace ForkPlus.UI.Controls
 
 		private HunkHistoryCommand _hunkHistory;
 
+		private HunkAttributionCommand _hunkAttribution;
+
 		public OpenFileInExternalEditorCommand OpenFileInExternalEditor => CommandContainer.Lazy(ref _openFileInExternalEditor);
 
 		public CopyCommand Copy => CommandContainer.Lazy(ref _copy);
@@ -20,5 +22,8 @@ namespace ForkPlus.UI.Controls
 		public CopyAsPatchCommand CopyAsPatch => CommandContainer.Lazy(ref _copyAsPatch);
 
 		public HunkHistoryCommand HunkHistory => CommandContainer.Lazy(ref _hunkHistory);
+
+		// v5.7.0-feature：hunk 级归属轻量版入口。
+		public HunkAttributionCommand HunkAttribution => CommandContainer.Lazy(ref _hunkAttribution);
 	}
 }
