@@ -1,42 +1,54 @@
-<dialogs:ForkPlusDialogWindow Width="720" Height="560" SizeToContent="Manual" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:diff="clr-namespace:ForkPlus.Git.Diff;assembly=ForkPlus" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.HunkAttributionWindow" xmlns="https://github.com/avaloniaui">
-  <Grid Margin="0,14,0,0">
+<dialogs:ForkPlusDialogWindow Width="720" Height="560" SizeToContent="Manual" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.HunkAttributionWindow" xmlns="https://github.com/avaloniaui">
+  <!-- 标准 ForkPlusDialogWindow 结构：Column0=80px logo 列，Column1=内容列；
+       Row0=基类标题区，Row1=内容，Row2=基类 footer。内容必须放在 Row1/Column1，
+       否则会和基类画的 logo/标题一起挤在 (0,0) 造成左上角重叠。 -->
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="80" />
+      <ColumnDefinition />
+    </Grid.ColumnDefinitions>
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
-    <TextBlock Grid.Row="0" Text="" FontSize="1" x:Name="IntroTextBlock" />
+    <Grid Grid.Row="1" Grid.Column="1" Margin="0,8,0,0">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
 
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="76,0,0,8">
-      <TextBox Grid.Column="0" x:Name="LabelTextBox" VerticalAlignment="Center" Watermark="标签，如 fix/bug、feat/coupon" />
-      <Button Grid.Column="1" Content="加入当前选区" Margin="8,0,0,0" x:Name="AddSelectionButton" Click="AddSelectionButton_Click" />
-      <Button Grid.Column="2" Content="移除所选" Margin="6,0,0,0" x:Name="RemoveButton" Click="RemoveButton_Click" />
+      <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,8">
+        <TextBox Grid.Column="0" x:Name="LabelTextBox" VerticalAlignment="Center" Watermark="Label (e.g. fix/bug, feat/coupon)" />
+        <Button Grid.Column="1" Content="Add Current Selection" Margin="8,0,0,0" x:Name="AddSelectionButton" Click="AddSelectionButton_Click" />
+        <Button Grid.Column="2" Content="Remove Selected" Margin="6,0,0,0" x:Name="RemoveButton" Click="RemoveButton_Click" />
+      </Grid>
+
+      <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="220" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <ListBox Grid.Column="0" x:Name="GroupListBox" SelectionChanged="GroupListBox_SelectionChanged" Margin="0,0,8,0" />
+        <ListBox Grid.Column="1" x:Name="ItemsListBox">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="10" Margin="4,2">
+                <TextBlock Text="{Binding FilePath}" Width="210" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding LineCountText}" Width="50" />
+                <TextBlock Text="{Binding Label}" Foreground="#666666" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+
+      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+        <TextBlock Text="Attributions: 0" VerticalAlignment="Center" Margin="0,0,12,0" x:Name="CountTextBlock" />
+        <Button Content="Export All by Label..." x:Name="ExportAllButton" Click="ExportAllButton_Click" />
+      </StackPanel>
     </Grid>
-
-    <Grid Grid.Row="2">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="220" />
-        <ColumnDefinition Width="*" />
-      </Grid.ColumnDefinitions>
-      <ListBox Grid.Column="0" x:Name="GroupListBox" SelectionChanged="GroupListBox_SelectionChanged" Margin="0,0,8,0" />
-      <ListBox Grid.Column="1" x:Name="ItemsListBox">
-        <ListBox.ItemTemplate>
-          <DataTemplate DataType="{x:Type diff:HunkAttribution}">
-            <StackPanel Orientation="Horizontal" Spacing="10" Margin="4,2">
-              <TextBlock Text="{Binding FilePath}" Width="280" TextTrimming="CharacterEllipsis" />
-              <TextBlock Text="{Binding SelectedLineCount, StringFormat={}{0} 行}" Width="60" />
-              <TextBlock Text="{Binding Label}" Foreground="#666666" />
-            </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-    </Grid>
-
-    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-      <TextBlock Text="归属记录：0" VerticalAlignment="Center" Margin="0,0,12,0" x:Name="CountTextBlock" />
-      <Button Content="按标签全部导出…" x:Name="ExportAllButton" Click="ExportAllButton_Click" />
-    </StackPanel>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

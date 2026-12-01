@@ -7,6 +7,7 @@ using ForkPlus.Git.Diff.Presentation;
 using ForkPlus.UI.Controls.Commands;
 using ForkPlus.UI.Controls.Editor.Diff;
 using ForkPlus.UI.Dialogs;
+using ForkPlus.Settings;
 using Xunit;
 
 namespace ForkPlus.Tests
@@ -52,9 +53,14 @@ namespace ForkPlus.Tests
 		[Fact]
 		public void HunkAttribution_RealInteraction_ScreenshotEvidence()
 		{
-			HeadlessAppBootstrap.EnsureStarted();
+				HeadlessAppBootstrap.EnsureStarted();
 			HeadlessAppBootstrap.Run(() =>
 			{
+				// 截图切到简体中文，验证 i18n 生效（原来写死中文原文，切换语言无效）。
+				string originalLanguage = ForkPlusSettings.Default.UiLanguage;
+				ForkPlusSettings.Default.UiLanguage = "zh-Hans";
+				try
+				{
 				Diff diff = MakeMultiHunkDiff();
 				var editor = new CommitCodeEditor(DiffViewMode.Split);
 				editor.VisualPatch = VisualPatch.CreateVisualPatch(diff, false, DiffLocation.Unstaged);
@@ -103,6 +109,11 @@ namespace ForkPlus.Tests
 				ScreenshotHelper.Snap(window, "02-hunk-attribution-group-detail", ModuleDir);
 
 				window.Close();
+				}
+				finally
+				{
+					ForkPlusSettings.Default.UiLanguage = originalLanguage;
+				}
 			});
 		}
 	}

@@ -2504,6 +2504,21 @@
     "This line will be included in the next commit": "該行將包含在下一次提交中",
     "Untracked new file": "未追蹤的新檔案",
     "This file has not been added to the repository yet": "該檔案尚未加入儲存庫",
-    "Navigate to": "跳轉至"
+    "Navigate to": "跳轉至",
+    "Hunk Attribution": "Hunk 歸屬",
+    "Hunk Attribution...": "Hunk 歸屬…",
+    "Attributions: {0}": "歸屬記錄：{0}",
+    "Label (e.g. fix/bug, feat/coupon)": "標籤（如 fix/bug、feat/coupon）",
+    "Add Current Selection": "加入目前選區",
+    "Remove Selected": "移除所選",
+    " lines": " 行",
+    "Export All by Label...": "依標籤全部匯出…",
+    "Please enter a label first.": "請先輸入標籤。",
+    "No selected changes in the diff view.": "diff 檢視中沒有選取的變更。",
+    "Could not add attribution.": "無法新增歸屬記錄。",
+    "No attributions to export.": "沒有可匯出的歸屬記錄。",
+    "Select folder to export patches": "選擇匯出修補程式的資料夾",
+    "Exported {0} patch files": "已匯出 {0} 個修補程式檔案",
+    "{0} lines": "{0} 行"
   }
 }

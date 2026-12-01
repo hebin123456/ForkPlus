@@ -18,6 +18,15 @@ namespace ForkPlus.UI.Dialogs
 	/// </summary>
 	public partial class HunkAttributionWindow : ForkPlusDialogWindow
 	{
+		/// <summary>明细列表显示项：行数文本在代码侧本地化，避免依赖 DataTemplate 视觉树遍历。</summary>
+		private sealed class AttributionItemViewModel
+		{
+			public Guid Id { get; set; }
+			public string FilePath { get; set; }
+			public string LineCountText { get; set; }
+			public string Label { get; set; }
+		}
+
 		private readonly HunkAttributionService _service;
 		private readonly DiffCodeEditor _editor;
 		private readonly string _defaultFilePath;
@@ -38,6 +47,11 @@ namespace ForkPlus.UI.Dialogs
 		private static string Translate(string text)
 		{
 			return PreferencesLocalization.Translate(text, ForkPlusSettings.Default.UiLanguage);
+		}
+
+		private static string Format(string text, params object[] args)
+		{
+			return PreferencesLocalization.FormatCurrent(text, args);
 		}
 
 		private static void Info(string message)
@@ -61,14 +75,28 @@ namespace ForkPlus.UI.Dialogs
 			{
 				ItemsListBox.ItemsSource = null;
 			}
-			CountTextBlock.Text = Translate("Attributions") + ": " + _service.Count;
+			CountTextBlock.Text = Format("Attributions: {0}", _service.Count);
 		}
 
 		private void RefreshItems()
 		{
-			ItemsListBox.ItemsSource = _selectedLabel == null
-				? null
-				: _service.GetByLabel(_selectedLabel).ToList();
+			if (_selectedLabel == null)
+			{
+				ItemsListBox.ItemsSource = null;
+				return;
+			}
+			// 行数文本在代码侧用 FormatCurrent 生成（DataTemplate 静态文本遍历不可靠），
+			// 绑定到一个轻量 viewmodel，确保任何语言下都显示本地化的 "N 行"。
+			var items = _service.GetByLabel(_selectedLabel)
+				.Select(x => new AttributionItemViewModel
+				{
+					Id = x.Id,
+					FilePath = x.FilePath,
+					LineCountText = Format("{0} lines", x.SelectedLineCount),
+					Label = x.Label
+				})
+				.ToList();
+			ItemsListBox.ItemsSource = items;
 		}
 
 		private void GroupListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -115,7 +143,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void RemoveButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (ItemsListBox.SelectedItem is HunkAttribution item && _service.Remove(item.Id))
+			if (ItemsListBox.SelectedItem is AttributionItemViewModel item && _service.Remove(item.Id))
 			{
 				RefreshLists();
 				RefreshItems();

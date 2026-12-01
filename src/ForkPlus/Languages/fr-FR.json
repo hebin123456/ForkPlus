@@ -2496,6 +2496,21 @@
     "This line will be included in the next commit": "Cette ligne sera incluse dans le prochain commit",
     "Untracked new file": "Nouveau fichier non suivi",
     "This file has not been added to the repository yet": "Ce fichier n'a pas encore été ajouté au dépôt",
-    "Navigate to": "Accéder à"
+    "Navigate to": "Accéder à",
+    "Hunk Attribution": "Attribution de hunk",
+    "Hunk Attribution...": "Attribution de hunk...",
+    "Attributions: {0}": "Attributions : {0}",
+    "Label (e.g. fix/bug, feat/coupon)": "Étiquette (p. ex. fix/bug, feat/coupon)",
+    "Add Current Selection": "Ajouter la sélection actuelle",
+    "Remove Selected": "Supprimer la sélection",
+    " lines": " lignes",
+    "Export All by Label...": "Tout exporter par étiquette...",
+    "Please enter a label first.": "Veuillez d'abord saisir une étiquette.",
+    "No selected changes in the diff view.": "Aucune modification sélectionnée dans la vue diff.",
+    "Could not add attribution.": "Impossible d'ajouter l'attribution.",
+    "No attributions to export.": "Aucune attribution à exporter.",
+    "Select folder to export patches": "Choisir le dossier d'export des patches",
+    "Exported {0} patch files": "{0} fichiers patch exportés",
+    "{0} lines": "{0} lignes"
   }
 }

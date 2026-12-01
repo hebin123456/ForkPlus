@@ -198,6 +198,21 @@
     "This line will be included in the next commit": "This line will be included in the next commit",
     "Untracked new file": "Untracked new file",
     "This file has not been added to the repository yet": "This file has not been added to the repository yet",
-    "Navigate to": "Navigate to"
+    "Navigate to": "Navigate to",
+    "Hunk Attribution": "Hunk Attribution",
+    "Hunk Attribution...": "Hunk Attribution...",
+    "Attributions: {0}": "Attributions: {0}",
+    "Label (e.g. fix/bug, feat/coupon)": "Label (e.g. fix/bug, feat/coupon)",
+    "Add Current Selection": "Add Current Selection",
+    "Remove Selected": "Remove Selected",
+    " lines": " lines",
+    "Export All by Label...": "Export All by Label...",
+    "Please enter a label first.": "Please enter a label first.",
+    "No selected changes in the diff view.": "No selected changes in the diff view.",
+    "Could not add attribution.": "Could not add attribution.",
+    "No attributions to export.": "No attributions to export.",
+    "Select folder to export patches": "Select folder to export patches",
+    "Exported {0} patch files": "Exported {0} patch files",
+    "{0} lines": "{0} lines"
   }
 }

@@ -2496,6 +2496,21 @@
     "This line will be included in the next commit": "이 줄은 다음 커밋에 포함됩니다",
     "Untracked new file": "추적되지 않은 새 파일",
     "This file has not been added to the repository yet": "이 파일은 아직 저장소에 추가되지 않았습니다",
-    "Navigate to": "이동"
+    "Navigate to": "이동",
+    "Hunk Attribution": "헝크 귀속",
+    "Hunk Attribution...": "헝크 귀속...",
+    "Attributions: {0}": "귀속: {0}",
+    "Label (e.g. fix/bug, feat/coupon)": "라벨 (예: fix/bug, feat/coupon)",
+    "Add Current Selection": "현재 선택 추가",
+    "Remove Selected": "선택 제거",
+    " lines": " 줄",
+    "Export All by Label...": "라벨별 모두 내보내기...",
+    "Please enter a label first.": "먼저 라벨을 입력하세요.",
+    "No selected changes in the diff view.": "diff 보기에서 선택한 변경 내용이 없습니다.",
+    "Could not add attribution.": "귀속을 추가할 수 없습니다.",
+    "No attributions to export.": "내보낼 귀속이 없습니다.",
+    "Select folder to export patches": "패치 내보내기 폴더 선택",
+    "Exported {0} patch files": "패치 파일 {0}개를 내보냈습니다",
+    "{0} lines": "{0} 줄"
   }
 }

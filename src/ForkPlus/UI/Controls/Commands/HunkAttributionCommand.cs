@@ -17,7 +17,7 @@ namespace ForkPlus.UI.Controls.Commands
 
 		public void AddMenuItems(DiffCodeEditor editor, ContextMenu menu, string filePath)
 		{
-			menu.AddMenuItem("Hunk Attribution…", delegate
+			menu.AddMenuItem("Hunk Attribution...", delegate
 			{
 				Execute(editor, filePath);
 			}, null, new KeyGesture(Key.A, KeyModifiers.Control | KeyModifiers.Shift));

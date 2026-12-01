@@ -2496,6 +2496,21 @@
     "This line will be included in the next commit": "Esta línea se incluirá en el próximo commit",
     "Untracked new file": "Archivo nuevo no rastreado",
     "This file has not been added to the repository yet": "Este archivo aún no se ha añadido al repositorio",
-    "Navigate to": "Ir a"
+    "Navigate to": "Ir a",
+    "Hunk Attribution": "Atribución de hunk",
+    "Hunk Attribution...": "Atribución de hunk...",
+    "Attributions: {0}": "Atribuciones: {0}",
+    "Label (e.g. fix/bug, feat/coupon)": "Etiqueta (p. ej. fix/bug, feat/coupon)",
+    "Add Current Selection": "Añadir selección actual",
+    "Remove Selected": "Quitar selección",
+    " lines": " líneas",
+    "Export All by Label...": "Exportar todo por etiqueta...",
+    "Please enter a label first.": "Introduzca primero una etiqueta.",
+    "No selected changes in the diff view.": "No hay cambios seleccionados en la vista de diff.",
+    "Could not add attribution.": "No se pudo añadir la atribución.",
+    "No attributions to export.": "No hay atribuciones para exportar.",
+    "Select folder to export patches": "Seleccionar carpeta para exportar parches",
+    "Exported {0} patch files": "Se exportaron {0} archivos de parche",
+    "{0} lines": "{0} líneas"
   }
 }

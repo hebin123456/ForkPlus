@@ -2496,6 +2496,21 @@
     "This line will be included in the next commit": "この行は次のコミットに含まれます",
     "Untracked new file": "未追跡の新規ファイル",
     "This file has not been added to the repository yet": "このファイルはまだリポジトリに追加されていません",
-    "Navigate to": "移動先"
+    "Navigate to": "移動先",
+    "Hunk Attribution": "ハンクの帰属",
+    "Hunk Attribution...": "ハンクの帰属...",
+    "Attributions: {0}": "帰属: {0}",
+    "Label (e.g. fix/bug, feat/coupon)": "ラベル（例: fix/bug、feat/coupon）",
+    "Add Current Selection": "現在の選択を追加",
+    "Remove Selected": "選択を削除",
+    " lines": " 行",
+    "Export All by Label...": "ラベルごとにすべてエクスポート...",
+    "Please enter a label first.": "まずラベルを入力してください。",
+    "No selected changes in the diff view.": "diff ビューに選択された変更がありません。",
+    "Could not add attribution.": "帰属を追加できませんでした。",
+    "No attributions to export.": "エクスポートする帰属がありません。",
+    "Select folder to export patches": "パッチのエクスポート先フォルダーを選択",
+    "Exported {0} patch files": "{0} 個のパッチファイルをエクスポートしました",
+    "{0} lines": "{0} 行"
   }
 }
