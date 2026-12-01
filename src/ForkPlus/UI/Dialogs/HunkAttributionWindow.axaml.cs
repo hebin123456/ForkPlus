@@ -30,7 +30,6 @@ namespace ForkPlus.UI.Dialogs
 			_defaultFilePath = defaultFilePath;
 			InitializeComponent();
 			DialogTitle = Translate("Hunk Attribution");
-			DialogDescription = Translate("Group selected changes by intent, export one patch per group");
 			SubmitButtonTitle = Translate("Close");
 			ShowCancelButton = false;
 			RefreshLists();

@@ -68,6 +68,18 @@ namespace ForkPlus.UI.Controls.Commands
 			return diff2 == null ? null : new Patch(new Diff[1] { diff2 }).CreatePatchString();
 		}
 
+		/// <summary>v5.7.0-feature/验证：供截图测试从某 hunk 的 NodeIndex 行区间提取 patch（与选区路径同源的 ExtractPatch）。</summary>
+		[Null]
+		public static string GetPatchStringForLineIndexes(Diff diff, int[] nodeIndexes)
+		{
+			if (diff == null || nodeIndexes == null || nodeIndexes.Length == 0)
+			{
+				return null;
+			}
+			Diff extracted = ExtractPatch(diff, nodeIndexes);
+			return extracted == null ? null : new Patch(new Diff[1] { extracted }).CreatePatchString();
+		}
+
 		[Null]
 		public static Diff ExtractPatch(Diff diff, int[] linesToExtract)
 		{
