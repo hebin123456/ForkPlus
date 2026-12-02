@@ -1,7 +1,6 @@
-# v5.7.0-feature：hunk 级归属轻量版（验证指南）
+# v5.7.0：改动归属（hunk 级归属轻量版）
 
-> 分支：`feature/hunk-attribution`　tag：`v5.7.0-feature`
-> 注意：**本次不改内部版本号**（`AssemblyInfo.cs` 仍是 5.6.5），等你验证通过合回主干时再统一升版本。
+> 分支：`master`　tag：`v5.7.0`（功能先在 `feature/hunk-attribution` + `v5.7.0-feature` 验证，验证通过后已合回主干并升版本号到 5.7.0）
 
 ## 这是什么
 
