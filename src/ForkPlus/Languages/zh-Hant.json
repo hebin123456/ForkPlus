@@ -2533,6 +2533,9 @@
     "AI returned an invalid grouping. Please retry.": "AI 回傳的分組無效，請重試。",
     "AI grouped {0} attribution(s).": "AI 已重新分組 {0} 筆歸屬。",
     "suggested": "已建議",
-    "grouped": "已分組"
+    "grouped": "已分組",
+    "Latest version URL:": "最新版本取得位址：",
+    "Disable update check": "停用更新",
+    "Please enter a valid http/https URL.": "請輸入合法的 http/https 位址。"
   }
 }

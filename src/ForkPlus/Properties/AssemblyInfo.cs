@@ -271,8 +271,8 @@ using Avalonia.Styling;
 //   AssemblyVersion / AssemblyFileVersion 只接受纯数字（major.minor.build[.revision]）。
 //   App.Version 运行时优先读 InformationalVersion → 关于/更新检查/UserAgent 显示 "5.0.5"；
 //   程序集标识与文件版本同为 5.0.5（.0）。
-[assembly: AssemblyFileVersion("5.7.0")]
-[assembly: AssemblyInformationalVersion("5.7.0")]
+[assembly: AssemblyFileVersion("5.7.1")]
+[assembly: AssemblyInformationalVersion("5.7.1")]
 [assembly: AssemblyProduct("ForkPlus")]
 [assembly: AssemblyTitle("ForkPlus")]
-[assembly: AssemblyVersion("5.7.0.0")]
+[assembly: AssemblyVersion("5.7.1.0")]

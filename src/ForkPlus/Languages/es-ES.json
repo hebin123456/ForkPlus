@@ -2525,6 +2525,9 @@
     "AI returned an invalid grouping. Please retry.": "La IA devolvió una agrupación no válida. Inténtalo de nuevo.",
     "AI grouped {0} attribution(s).": "La IA agrupó {0} atribución(es).",
     "suggested": "sugerido",
-    "grouped": "agrupado"
+    "grouped": "agrupado",
+    "Latest version URL:": "URL de la última versión:",
+    "Disable update check": "Desactivar comprobación de actualizaciones",
+    "Please enter a valid http/https URL.": "Introduzca una URL http/https válida."
   }
 }

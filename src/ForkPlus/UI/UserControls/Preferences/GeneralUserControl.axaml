@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:editor="clr-namespace:ForkPlus.UI.Controls.Editor.Diff" xmlns:fuup="clr-namespace:ForkPlus.UI.UserControls.Preferences" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.GeneralUserControl" xmlns:fuced="clr-namespace:ForkPlus.UI.Controls.Editor.Diff">
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:editor="clr-namespace:ForkPlus.UI.Controls.Editor.Diff" xmlns:fuup="clr-namespace:ForkPlus.UI.UserControls.Preferences" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.GeneralUserControl" xmlns:fuced="clr-namespace:ForkPlus.UI.Controls.Editor.Diff">
   <Grid Width="500">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="Auto" />
@@ -25,6 +25,10 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <!-- v5.7.1：更新设置区（分隔线 / 地址行 / 校验提示） -->
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
@@ -175,6 +179,17 @@
       <Separator Grid.Row="20" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,12,0,10" />
       <TextBlock Grid.Row="21" Grid.Column="0" Text="Language:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
       <ComboBox Grid.Row="21" Grid.Column="1" Grid.ColumnSpan="2" Width="150" Margin="10,0,0,0" HorizontalAlignment="Left" SelectionChanged="LanguageComboBox_SelectionChanged" x:Name="LanguageComboBox" />
+
+      <!-- v5.7.1：更新设置区 -->
+      <Separator Grid.Row="22" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,12,0,10" />
+      <TextBlock Grid.Row="23" Grid.Column="0" Text="Latest version URL:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
+      <controls:PlaceholderTextBox Grid.Row="23" Grid.Column="1" Margin="10,0,8,0" Padding="4,2,4,2" Height="24" VerticalAlignment="Center" Placeholder="https://api.github.com/repos/hebin123456/ForkPlus/releases/latest" TextChanged="UpdateUrlTextBox_TextChanged" x:Name="UpdateUrlTextBox" />
+      <CheckBox Grid.Row="23" Grid.Column="2" Margin="4,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" IsCheckedChanged="DisableUpdateCheckBox_Changed" x:Name="DisableUpdateCheckBox" Content="Disable update check" />
+      <TextBlock Grid.Row="24" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,3,0,0" FontSize="12" IsVisible="False" x:Name="UpdateUrlValidationTextBlock" Text="Please enter a valid http/https URL.">
+        <TextBlock.Foreground>
+          <SolidColorBrush Color="#E53935" />
+        </TextBlock.Foreground>
+      </TextBlock>
     </Grid.Children>
   </Grid>
 </UserControl>

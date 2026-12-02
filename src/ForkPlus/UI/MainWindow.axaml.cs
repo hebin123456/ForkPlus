@@ -400,6 +400,11 @@ namespace ForkPlus.UI
 		/// <summary>手动触发更新检测（由帮助菜单"Check for Updates..."调用）。</summary>
 		public void CheckForUpdates()
 		{
+			// v5.7.1：禁用更新时，任何入口都不再发起检查。
+			if (ForkPlus.Settings.ForkPlusSettings.Default.DisableUpdateCheck)
+			{
+				return;
+			}
 			_updateCheckManager.CheckNow();
 		}
 

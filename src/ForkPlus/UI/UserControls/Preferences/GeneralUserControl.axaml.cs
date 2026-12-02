@@ -65,6 +65,11 @@ namespace ForkPlus.UI.UserControls.Preferences
 			UndoRedoEnabledCheckBox.IsChecked = ForkPlusSettings.Default.UndoRedoEnabled;
 			// v3.12.0：拉取默认使用 Rebase，绑定既有 Pull_Rebase 设置（PullWindow/QuickPull 同源）
 			PullWithRebaseCheckBox.IsChecked = ForkPlusSettings.Default.Pull_Rebase;
+			// v5.7.1：更新设置（地址 + 禁用开关）
+			UpdateUrlTextBox.Text = ForkPlusSettings.Default.UpdateCheckUrl;
+			DisableUpdateCheckBox.IsChecked = ForkPlusSettings.Default.DisableUpdateCheck;
+			ApplyUpdateControlsState();
+			ValidateUpdateUrl();
 			RefreshLanguageComboBoxItems();
 			SelectUiLanguage(ForkPlusSettings.Default.UiLanguage);
 			_initialized = true;
@@ -311,6 +316,52 @@ namespace ForkPlus.UI.UserControls.Preferences
 				ForkPlusSettings.Default.DisableSyntaxHighlighting = valueOrDefault;
 				NotificationCenter.Current.RaiseDisableSyntaxHighlightingChanged(this, valueOrDefault);
 			}
+		}
+
+		// ── v5.7.1：更新设置 ──────────────────────────────────────────────
+
+		/// <summary>禁用更新开关变化时，置灰地址输入框并实时生效。</summary>
+		private void DisableUpdateCheckBox_Changed(object sender, RoutedEventArgs e)
+		{
+			if (!_initialized)
+			{
+				return;
+			}
+			bool disabled = DisableUpdateCheckBox.IsChecked.GetValueOrDefault();
+			ForkPlusSettings.Default.DisableUpdateCheck = disabled;
+			ApplyUpdateControlsState();
+			// 帮助菜单在每次打开时重建（CreateAboutMenuItems），此处无需手动刷新。
+		}
+
+		/// <summary>地址输入时校验合法性，并写入设置（非法值不写入，保留上一次可用地址）。</summary>
+		private void UpdateUrlTextBox_TextChanged(object sender, TextChangedEventArgs e)
+		{
+			bool valid = ValidateUpdateUrl();
+			if (!_initialized)
+			{
+				return;
+			}
+			if (valid)
+			{
+				ForkPlusSettings.Default.UpdateCheckUrl = UpdateUrlTextBox.Text.Trim();
+			}
+		}
+
+		/// <summary>应用地址框的启用/置灰状态。</summary>
+		private void ApplyUpdateControlsState()
+		{
+			bool disabled = DisableUpdateCheckBox.IsChecked.GetValueOrDefault();
+			UpdateUrlTextBox.IsEnabled = !disabled;
+			UpdateUrlValidationTextBlock.IsVisible = !disabled && !string.IsNullOrWhiteSpace(UpdateUrlTextBox.Text) && !UpdateChecker.IsValidUpdateUrl(UpdateUrlTextBox.Text);
+		}
+
+		/// <summary>校验地址合法性，显示/隐藏错误提示，返回是否合法。</summary>
+		private bool ValidateUpdateUrl()
+		{
+			bool disabled = DisableUpdateCheckBox.IsChecked.GetValueOrDefault();
+			bool valid = UpdateChecker.IsValidUpdateUrl(UpdateUrlTextBox.Text);
+			UpdateUrlValidationTextBlock.IsVisible = !disabled && !string.IsNullOrWhiteSpace(UpdateUrlTextBox.Text) && !valid;
+			return valid;
 		}
 
 		private void AddSrcDir()

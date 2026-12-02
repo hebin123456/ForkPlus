@@ -2525,6 +2525,9 @@
     "AI returned an invalid grouping. Please retry.": "KI hat eine ungültige Gruppierung zurückgegeben. Bitte erneut versuchen.",
     "AI grouped {0} attribution(s).": "KI hat {0} Zuordnung(en) gruppiert.",
     "suggested": "vorgeschlagen",
-    "grouped": "gruppiert"
+    "grouped": "gruppiert",
+    "Latest version URL:": "URL der neuesten Version:",
+    "Disable update check": "Update-Prüfung deaktivieren",
+    "Please enter a valid http/https URL.": "Bitte eine gültige http/https-URL eingeben."
   }
 }

@@ -227,6 +227,9 @@
     "AI returned an invalid grouping. Please retry.": "AI returned an invalid grouping. Please retry.",
     "AI grouped {0} attribution(s).": "AI grouped {0} attribution(s).",
     "suggested": "suggested",
-    "grouped": "grouped"
+    "grouped": "grouped",
+    "Latest version URL:": "Latest version URL:",
+    "Disable update check": "Disable update check",
+    "Please enter a valid http/https URL.": "Please enter a valid http/https URL."
   }
 }

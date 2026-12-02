@@ -371,7 +371,8 @@ namespace ForkPlus.UI
 		private static IEnumerable<Control> CreateAboutMenuItems()
 		{
 			MainWindowCommands commands = MainWindow.Commands;
-			yield return commands.UpdateApplication.CreateMenuItem(delegate { commands.UpdateApplication.Execute(); });
+			// v5.7.1：禁用更新时，"检查更新"菜单项置灰不可用。
+			yield return commands.UpdateApplication.CreateMenuItem(delegate { commands.UpdateApplication.Execute(); }, isEnabled: !ForkPlusSettings.Default.DisableUpdateCheck);
 			yield return new Separator();
 			// 新手引导：首启自动弹过一次后，用户可从这里随时重看
 			yield return commands.ShowOnboardingTour.CreateMenuItem(delegate { commands.ShowOnboardingTour.Execute(); });

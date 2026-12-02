@@ -2525,6 +2525,9 @@
     "AI returned an invalid grouping. Please retry.": "AI が無効なグループ化を返しました。再試行してください。",
     "AI grouped {0} attribution(s).": "AI が {0} 件の帰属をグループ化しました。",
     "suggested": "提案しました",
-    "grouped": "グループ化しました"
+    "grouped": "グループ化しました",
+    "Latest version URL:": "最新版の取得URL：",
+    "Disable update check": "更新チェックを無効化",
+    "Please enter a valid http/https URL.": "有効な http/https URL を入力してください。"
   }
 }

@@ -2525,6 +2525,9 @@
     "AI returned an invalid grouping. Please retry.": "AI가 잘못된 그룹화를 반환했습니다. 다시 시도하세요.",
     "AI grouped {0} attribution(s).": "AI가 {0}개의 귀속을 그룹화했습니다.",
     "suggested": "제안함",
-    "grouped": "그룹화함"
+    "grouped": "그룹화함",
+    "Latest version URL:": "최신 버전 가져오기 URL:",
+    "Disable update check": "업데이트 확인 비활성화",
+    "Please enter a valid http/https URL.": "올바른 http/https URL을 입력하세요."
   }
 }

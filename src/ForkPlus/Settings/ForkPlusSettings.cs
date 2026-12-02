@@ -875,6 +875,9 @@ namespace ForkPlus.Settings
 
 		private static readonly object _padlock = new object();
 
+		/// <summary>v5.7.1：默认更新检查地址——GitHub Releases latest API。</summary>
+		public const string DefaultUpdateCheckUrl = "https://api.github.com/repos/hebin123456/ForkPlus/releases/latest";
+
 		private static ForkPlusSettings _default = null;
 
 		private string _guid;
@@ -1110,6 +1113,12 @@ namespace ForkPlus.Settings
 		private DateTime _lastUpdateCheck;
 
 		private bool _checkForUpdatesAutomatically;
+
+		// v5.7.1：自定义"最新版本获取地址"与禁用更新开关。
+		// 默认走 GitHub Releases API；用户可填自建更新服务地址；禁用后所有更新检查停用。
+		private string _updateCheckUrl;
+
+		private bool _disableUpdateCheck;
 
 		private int _updateCheckIntervalHours;
 
@@ -2585,6 +2594,32 @@ namespace ForkPlus.Settings
 			}
 		}
 
+		/// <summary>v5.7.1：最新版本获取地址（自定义更新服务）；空值时回退到默认值。</summary>
+		public string UpdateCheckUrl
+		{
+			get
+			{
+				return _updateCheckUrl;
+			}
+			set
+			{
+				_updateCheckUrl = value;
+			}
+		}
+
+		/// <summary>v5.7.1：禁用一切更新检查（自动 + 帮助菜单手动入口）。</summary>
+		public bool DisableUpdateCheck
+		{
+			get
+			{
+				return _disableUpdateCheck;
+			}
+			set
+			{
+				_disableUpdateCheck = value;
+			}
+		}
+
 		public int UpdateCheckIntervalHours
 		{
 			get
@@ -3003,6 +3038,12 @@ namespace ForkPlus.Settings
 			MergerLayoutOrientation mergerLayoutOrientation = (MergerLayoutOrientation)(json["MergerLayoutOrientation"]?.Value<int>() ?? 0);
 			DateTime lastUpdateCheck = json["LastUpdateCheck"]?.Value<DateTime>() ?? DateTime.Today.AddMonths(-1);
 			bool checkForUpdatesAutomatically = json["CheckForUpdatesAutomatically"]?.Value<bool>() ?? true;
+			string updateCheckUrl = json["UpdateCheckUrl"]?.Value<string>();
+			if (string.IsNullOrWhiteSpace(updateCheckUrl))
+			{
+				updateCheckUrl = DefaultUpdateCheckUrl;
+			}
+			bool disableUpdateCheck = json["DisableUpdateCheck"]?.Value<bool>() ?? false;
 			int updateCheckIntervalHours = json["UpdateCheckIntervalHours"]?.Value<int>() ?? 24;
 			string skippedUpdateVersion = json["SkippedUpdateVersion"]?.Value<string>() ?? "";
 			string lastShownReleaseNotesVersion = json["LastShownReleaseNotesVersion"]?.Value<string>() ?? "";
@@ -3138,6 +3179,8 @@ namespace ForkPlus.Settings
 				MergerLayoutOrientation = mergerLayoutOrientation,
 				LastUpdateCheck = lastUpdateCheck,
 				CheckForUpdatesAutomatically = checkForUpdatesAutomatically,
+				UpdateCheckUrl = updateCheckUrl,
+				DisableUpdateCheck = disableUpdateCheck,
 				UpdateCheckIntervalHours = updateCheckIntervalHours,
 				SkippedUpdateVersion = skippedUpdateVersion,
 				LastShownReleaseNotesVersion = lastShownReleaseNotesVersion,
@@ -3715,6 +3758,14 @@ namespace ForkPlus.Settings
 				{
 					"CheckForUpdatesAutomatically",
 					new JValue(target.CheckForUpdatesAutomatically)
+				},
+				{
+					"UpdateCheckUrl",
+					new JValue(target.UpdateCheckUrl ?? "")
+				},
+				{
+					"DisableUpdateCheck",
+					new JValue(target.DisableUpdateCheck)
 				},
 				{
 					"UpdateCheckIntervalHours",

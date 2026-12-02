@@ -40,12 +40,45 @@ namespace ForkPlus
 
 		private readonly int _timeoutSeconds;
 
+		/// <summary>
+		/// 默认构造：从设置读取"最新版本获取地址"（v5.7.1）。
+		/// 未配置或非法地址时回退到 GitHub Releases API。
+		/// </summary>
 		public UpdateChecker(int timeoutSeconds = 30)
-			: this(LatestReleaseUrl, timeoutSeconds)
+			: this(ResolveConfiguredUrl(), timeoutSeconds)
 		{
 		}
 
-		/// <summary>测试用：指定 release 查询地址（默认构造直连 GitHub 官方 API）。</summary>
+		/// <summary>
+		/// 解析设置中的更新地址：空值 / 非法地址回退到默认 GitHub API。
+		/// </summary>
+		private static string ResolveConfiguredUrl()
+		{
+			string configured = ForkPlusSettings.Default.UpdateCheckUrl;
+			return IsValidUpdateUrl(configured) ? configured : LatestReleaseUrl;
+		}
+
+		/// <summary>
+		/// v5.7.1：校验更新地址是否合法——必须是 http/https 绝对 URL 且带有效主机名。
+		/// </summary>
+		public static bool IsValidUpdateUrl(string url)
+		{
+			if (string.IsNullOrWhiteSpace(url))
+			{
+				return false;
+			}
+			if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri uri))
+			{
+				return false;
+			}
+			if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+			{
+				return false;
+			}
+			return !string.IsNullOrWhiteSpace(uri.Host);
+		}
+
+		/// <summary>测试用：指定 release 查询地址（默认构造从设置读取，回退 GitHub 官方 API）。</summary>
 		internal UpdateChecker(string releaseUrl, int timeoutSeconds)
 		{
 			_releaseUrl = releaseUrl;
@@ -63,6 +96,12 @@ namespace ForkPlus
 			{
 				CurrentVersion = App.Version
 			};
+			// v5.7.1：禁用更新时直接返回，不发起任何网络请求。
+			if (ForkPlusSettings.Default.DisableUpdateCheck)
+			{
+				info.ErrorMessage = "Update disabled";
+				return info;
+			}
 			if (cancellationToken.IsCancellationRequested)
 			{
 				info.ErrorMessage = "Cancelled";
@@ -230,6 +269,11 @@ namespace ForkPlus
 		/// </summary>
 		public static bool ShouldAutoCheck()
 		{
+			// v5.7.1：禁用更新时，自动检测彻底关闭。
+			if (ForkPlusSettings.Default.DisableUpdateCheck)
+			{
+				return false;
+			}
 			if (!ForkPlusSettings.Default.CheckForUpdatesAutomatically)
 			{
 				return false;
