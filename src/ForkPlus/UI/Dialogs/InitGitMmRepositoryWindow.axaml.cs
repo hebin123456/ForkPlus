@@ -1,11 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
+using Avalonia.Input;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.Git.Interaction;
@@ -26,6 +31,11 @@ namespace ForkPlus.UI.Dialogs
 		private string _manifestClonePath;
 		// 避免分支/清单文件变化时重复加载同一份 group 列表。
 		private string _lastGroupLoadKey;
+		// 清单分组多选（5.7.2）：可编辑 ComboBox 的下拉项用带 CheckBox 的数据模板，
+		// 勾选多个组后 Text 以英文逗号无空格拼接（default,a,b），直接作为 -g 参数。
+		private ObservableCollection<SelectableGroup> _groupItems = new ObservableCollection<SelectableGroup>();
+		private bool _syncingGroupTextFromItems; // 勾选→文本同步中：文本回调跳过反向写
+		private bool _syncingGroupItemsFromText; // 文本→勾选同步中：勾选回调跳过反向写
 
 		protected override bool IsSubmitAllowed
 		{
@@ -62,6 +72,7 @@ namespace ForkPlus.UI.Dialogs
 			ManifestBranchComboBox.PropertyChanged += ManifestComboBox_PropertyChanged;
 			ManifestFileComboBox.PropertyChanged += ManifestComboBox_PropertyChanged;
 			ManifestGroupComboBox.PropertyChanged += ManifestComboBox_PropertyChanged;
+			SetupGroupMultiSelect();
 			RestoreDefaults();
 			UpdateSubmitButton();
 			RefreshCommandPreview();
@@ -353,16 +364,33 @@ namespace ForkPlus.UI.Dialogs
 			{
 				return ReadGroups(_manifestClonePath, ResolveRef(branch), manifest);
 			});
-			ManifestGroupComboBox.ItemsSource = groups;
-			string current = GetComboBoxText(ManifestGroupComboBox);
-			if (string.IsNullOrWhiteSpace(current) || !groups.Any(x => x.Equals(current, StringComparison.OrdinalIgnoreCase)))
+			// 5.7.2 多选：保留切换清单后仍然存在的旧勾选组，按新分组列表顺序重建可观察数据项。
+			HashSet<string> previous = new HashSet<string>(SplitGroupText(GetComboBoxText(ManifestGroupComboBox)), StringComparer.OrdinalIgnoreCase);
+			_groupItems = new ObservableCollection<SelectableGroup>();
+			foreach (string group in groups)
+			{
+				_groupItems.Add(new SelectableGroup
+				{
+					Name = group,
+					IsChecked = previous.Contains(group),
+					OnSelectionChanged = delegate { SyncGroupTextFromItems(); },
+				});
+			}
+			ManifestGroupComboBox.ItemsSource = _groupItems;
+
+			// 现有文本若仍有有效组则沿用（保留已勾选的多个组），否则回退 default/首项。
+			List<string> stillValid = SplitGroupText(GetComboBoxText(ManifestGroupComboBox))
+				.Where(x => groups.Any(g => g.Equals(x, StringComparison.OrdinalIgnoreCase)))
+				.ToList();
+			if (stillValid.Count > 0)
+			{
+				SetGroupText(string.Join(",", stillValid));
+			}
+			else
 			{
 				string preferred = groups.FirstOrDefault(x => x.Equals("default", StringComparison.OrdinalIgnoreCase))
 					?? groups.FirstOrDefault();
-				if (preferred != null)
-				{
-					ManifestGroupComboBox.Text = preferred;
-				}
+				SetGroupText(preferred ?? string.Empty);
 			}
 		}
 
@@ -420,6 +448,12 @@ namespace ForkPlus.UI.Dialogs
 		{
 			if (e.Property == ComboBox.TextProperty)
 			{
+				// 5.7.2：分组框文本变化时同步勾选状态（勾选触发的文本变化由内部标志跳过，
+				// 避免 CheckBox.IsChecked 与 Text 互相来回写造成震荡）。
+				if (sender == ManifestGroupComboBox && !_syncingGroupTextFromItems)
+				{
+					ApplyGroupItemsFromText();
+				}
 				UpdateSubmitButton();
 				RefreshCommandPreview();
 				if (sender == ManifestFileComboBox)
@@ -529,7 +563,7 @@ namespace ForkPlus.UI.Dialogs
 			ManifestUrlTextBox.Text = settings.InitUrl ?? "";
 			ManifestFileComboBox.Text = settings.InitManifest;
 			ManifestBranchComboBox.Text = settings.InitBranch;
-			ManifestGroupComboBox.Text = settings.InitGroup;
+			SetGroupText(settings.InitGroup);
 			RefreshCommandPreview();
 		}
 
@@ -589,6 +623,141 @@ namespace ForkPlus.UI.Dialogs
 				group,
 				settings.DialogOptions);
 			ForkPlusSettings.Default.Save();
+		}
+
+		// 清单分组多选：可编辑 ComboBox + 带 CheckBox 的项模板。
+		// 关键：CheckBox 的 PointerPressed 标记 Handled，阻止 ComboBoxItem 选中并关闭下拉，
+		// 以便连续勾选；toggle 本身在 PointerReleased 触发，不受影响。
+		private void SetupGroupMultiSelect()
+		{
+			ManifestGroupComboBox.ItemTemplate = new FuncDataTemplate<SelectableGroup>(delegate(SelectableGroup item, INameScope _)
+			{
+				// Editable ComboBox may build SelectionBoxItem template with null data.
+				if (item == null)
+				{
+					return new TextBlock();
+				}
+				CheckBox checkBox = new CheckBox
+				{
+					Content = item.Name,
+					VerticalAlignment = VerticalAlignment.Center,
+					HorizontalAlignment = HorizontalAlignment.Stretch,
+					Margin = new Thickness(6, 0, 4, 0),
+					Padding = new Thickness(0),
+					MinHeight = 20,
+					Focusable = false,
+				};
+				checkBox.Bind(CheckBox.IsCheckedProperty, new Binding(nameof(SelectableGroup.IsChecked))
+				{
+					Source = item,
+					Mode = BindingMode.TwoWay,
+				});
+				checkBox.PointerPressed += delegate(object s, PointerPressedEventArgs e) { e.Handled = true; };
+				return checkBox;
+			});
+		}
+
+		// 勾选状态 → ComboBox.Text（按分组列表顺序，default 优先；英文逗号无空格）
+		private void SyncGroupTextFromItems()
+		{
+			if (_syncingGroupItemsFromText)
+			{
+				return;
+			}
+			string text = string.Join(",", _groupItems.Where(x => x.IsChecked).Select(x => x.Name));
+			if (string.Equals(ManifestGroupComboBox.Text, text, StringComparison.Ordinal))
+			{
+				return;
+			}
+			_syncingGroupTextFromItems = true;
+			try
+			{
+				ManifestGroupComboBox.Text = text;
+			}
+			finally
+			{
+				_syncingGroupTextFromItems = false;
+			}
+		}
+
+		// ComboBox.Text → 勾选状态（支持直接输入/粘贴逗号分隔的组名）
+		private void ApplyGroupItemsFromText()
+		{
+			if (_syncingGroupItemsFromText)
+			{
+				return;
+			}
+			HashSet<string> selected = new HashSet<string>(SplitGroupText(ManifestGroupComboBox.Text), StringComparer.OrdinalIgnoreCase);
+			_syncingGroupItemsFromText = true;
+			try
+			{
+				foreach (SelectableGroup item in _groupItems)
+				{
+					item.IsChecked = selected.Contains(item.Name);
+				}
+			}
+			finally
+			{
+				_syncingGroupItemsFromText = false;
+			}
+		}
+
+		private static List<string> SplitGroupText(string text)
+		{
+			List<string> result = new List<string>();
+			if (string.IsNullOrWhiteSpace(text))
+			{
+				return result;
+			}
+			foreach (string part in text.Split(','))
+			{
+				string group = part.Trim();
+				if (group.Length > 0 && !result.Any(x => x.Equals(group, StringComparison.OrdinalIgnoreCase)))
+				{
+					result.Add(group);
+				}
+			}
+			return result;
+		}
+
+		// 一次性设置 Text 并把勾选状态同步到数据项（加载分组/恢复偏好时用）
+		private void SetGroupText(string text)
+		{
+			_syncingGroupTextFromItems = true;
+			try
+			{
+				ManifestGroupComboBox.Text = text ?? string.Empty;
+			}
+			finally
+			{
+				_syncingGroupTextFromItems = false;
+			}
+			ApplyGroupItemsFromText();
+		}
+
+		// 清单分组下拉的可勾选数据项：IsChecked 双向绑定到下拉项 CheckBox。
+		private sealed class SelectableGroup : INotifyPropertyChanged
+		{
+			private bool _isChecked;
+			public string Name { get; set; }
+			// 数据源自身变化时驱动文本同步：不依赖 CheckBox.IsCheckedChanged 与
+			// TwoWay Binding 写回的先后顺序（后者竞态会导致读到旧勾选状态）。
+			public Action OnSelectionChanged;
+			public bool IsChecked
+			{
+				get { return _isChecked; }
+				set
+				{
+					if (_isChecked == value)
+					{
+						return;
+					}
+					_isChecked = value;
+					PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsChecked)));
+					OnSelectionChanged?.Invoke();
+				}
+			}
+			public event PropertyChangedEventHandler PropertyChanged;
 		}
 
 		private static string Translate(string text)

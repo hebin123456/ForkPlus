@@ -1399,6 +1399,7 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/HunkAttributionWindow.axaml.cs", "class", "HunkAttributionWindow", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/HunkAttributionWindow.axaml.cs", "class", "AttributionItemViewModel", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/InitGitMmRepositoryWindow.axaml.cs", "class", "InitGitMmRepositoryWindow", "UNIT-SOURCE-COVERAGE-001"),
+				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/InitGitMmRepositoryWindow.axaml.cs", "class", "SelectableGroup", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/InteractiveRebaseActionToColorConverter.cs", "class", "InteractiveRebaseActionToColorConverter", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/InteractiveRebaseActionToForegroundConverter.cs", "class", "InteractiveRebaseActionToForegroundConverter", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/InteractiveRebaseActionToInteractiveRebaseComboBoxItemConverter.cs", "class", "InteractiveRebaseActionToInteractiveRebaseComboBoxItemConverter", "UNIT-SOURCE-COVERAGE-001"),
