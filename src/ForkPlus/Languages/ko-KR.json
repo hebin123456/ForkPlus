@@ -2511,6 +2511,20 @@
     "No attributions to export.": "내보낼 귀속이 없습니다.",
     "Select folder to export patches": "패치 내보내기 폴더 선택",
     "Exported {0} patch files": "패치 파일 {0}개를 내보냈습니다",
-    "{0} lines": "{0} 줄"
+    "{0} lines": "{0} 줄",
+    "AI Suggest Label": "AI 라벨 제안",
+    "AI Smart Grouping": "AI 스마트 그룹화",
+    "Suggesting label with {0}...": "{0} 로 라벨 제안 중...",
+    "Grouping with {0}...": "{0} 로 그룹화 중...",
+    "Select changes in the diff view first.": "먼저 diff 보기에서 변경 사항을 선택하세요.",
+    "AI request failed.": "AI 요청이 실패했습니다.",
+    "AI returned an invalid suggestion. Please retry.": "AI가 잘못된 제안을 반환했습니다. 다시 시도하세요.",
+    "Suggested label: {0}": "제안된 라벨: {0}",
+    "Suggested: {0} - {1}": "제안: {0} - {1}",
+    "Add some attributions first.": "먼저 귀속 기록을 추가하세요.",
+    "AI returned an invalid grouping. Please retry.": "AI가 잘못된 그룹화를 반환했습니다. 다시 시도하세요.",
+    "AI grouped {0} attribution(s).": "AI가 {0}개의 귀속을 그룹화했습니다.",
+    "suggested": "제안함",
+    "grouped": "그룹화함"
   }
 }

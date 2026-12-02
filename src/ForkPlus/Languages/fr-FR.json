@@ -2511,6 +2511,20 @@
     "No attributions to export.": "Aucune attribution à exporter.",
     "Select folder to export patches": "Choisir le dossier d'export des patches",
     "Exported {0} patch files": "{0} fichiers patch exportés",
-    "{0} lines": "{0} lignes"
+    "{0} lines": "{0} lignes",
+    "AI Suggest Label": "Suggestion de libellé IA",
+    "AI Smart Grouping": "Regroupement intelligent IA",
+    "Suggesting label with {0}...": "Suggestion de libellé avec {0}...",
+    "Grouping with {0}...": "Regroupement avec {0}...",
+    "Select changes in the diff view first.": "Sélectionnez d'abord des modifications dans la vue diff.",
+    "AI request failed.": "Échec de la requête IA.",
+    "AI returned an invalid suggestion. Please retry.": "L'IA a renvoyé une suggestion invalide. Réessayez.",
+    "Suggested label: {0}": "Libellé suggéré : {0}",
+    "Suggested: {0} - {1}": "Suggéré : {0} - {1}",
+    "Add some attributions first.": "Ajoutez d'abord des attributions.",
+    "AI returned an invalid grouping. Please retry.": "L'IA a renvoyé un regroupement invalide. Réessayez.",
+    "AI grouped {0} attribution(s).": "L'IA a regroupé {0} attribution(s).",
+    "suggested": "suggéré",
+    "grouped": "regroupé"
   }
 }

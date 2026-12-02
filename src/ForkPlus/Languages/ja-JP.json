@@ -2511,6 +2511,20 @@
     "No attributions to export.": "エクスポートする帰属がありません。",
     "Select folder to export patches": "パッチのエクスポート先フォルダーを選択",
     "Exported {0} patch files": "{0} 個のパッチファイルをエクスポートしました",
-    "{0} lines": "{0} 行"
+    "{0} lines": "{0} 行",
+    "AI Suggest Label": "AI ラベル提案",
+    "AI Smart Grouping": "AI スマートグループ化",
+    "Suggesting label with {0}...": "{0} でラベルを提案中...",
+    "Grouping with {0}...": "{0} でグループ化中...",
+    "Select changes in the diff view first.": "まず差分ビューで変更を選択してください。",
+    "AI request failed.": "AI リクエストに失敗しました。",
+    "AI returned an invalid suggestion. Please retry.": "AI が無効な提案を返しました。再試行してください。",
+    "Suggested label: {0}": "提案ラベル: {0}",
+    "Suggested: {0} - {1}": "提案: {0} - {1}",
+    "Add some attributions first.": "まず帰属レコードを追加してください。",
+    "AI returned an invalid grouping. Please retry.": "AI が無効なグループ化を返しました。再試行してください。",
+    "AI grouped {0} attribution(s).": "AI が {0} 件の帰属をグループ化しました。",
+    "suggested": "提案しました",
+    "grouped": "グループ化しました"
   }
 }

@@ -2519,6 +2519,20 @@
     "No attributions to export.": "沒有可匯出的歸屬記錄。",
     "Select folder to export patches": "選擇匯出修補程式的資料夾",
     "Exported {0} patch files": "已匯出 {0} 個修補程式檔案",
-    "{0} lines": "{0} 行"
+    "{0} lines": "{0} 行",
+    "AI Suggest Label": "AI 建議標籤",
+    "AI Smart Grouping": "AI 智慧分組",
+    "Suggesting label with {0}...": "正在用 {0} 建議標籤...",
+    "Grouping with {0}...": "正在用 {0} 智慧分組...",
+    "Select changes in the diff view first.": "請先在 diff 檢視裡選取變更。",
+    "AI request failed.": "AI 要求失敗。",
+    "AI returned an invalid suggestion. Please retry.": "AI 回傳的建議無效，請重試。",
+    "Suggested label: {0}": "建議標籤：{0}",
+    "Suggested: {0} - {1}": "建議：{0} - {1}",
+    "Add some attributions first.": "請先新增一些歸屬記錄。",
+    "AI returned an invalid grouping. Please retry.": "AI 回傳的分組無效，請重試。",
+    "AI grouped {0} attribution(s).": "AI 已重新分組 {0} 筆歸屬。",
+    "suggested": "已建議",
+    "grouped": "已分組"
   }
 }

@@ -1,4 +1,4 @@
-<dialogs:ForkPlusDialogWindow Width="720" Height="560" SizeToContent="Manual" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.HunkAttributionWindow" xmlns="https://github.com/avaloniaui">
+<dialogs:ForkPlusDialogWindow Width="720" Height="610" SizeToContent="Manual" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.HunkAttributionWindow" xmlns="https://github.com/avaloniaui">
   <!-- 标准 ForkPlusDialogWindow 结构：Column0=80px logo 列，Column1=内容列；
        Row0=基类标题区，Row1=内容，Row2=基类 footer。内容必须放在 Row1/Column1，
        否则会和基类画的 logo/标题一起挤在 (0,0) 造成左上角重叠。 -->
@@ -16,6 +16,7 @@
     <Grid Grid.Row="1" Grid.Column="1" Margin="0,8,0,0">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
         <RowDefinition Height="*" />
         <RowDefinition Height="Auto" />
       </Grid.RowDefinitions>
@@ -26,7 +27,14 @@
         <Button Grid.Column="2" Content="Remove Selected" Margin="6,0,0,0" x:Name="RemoveButton" Click="RemoveButton_Click" />
       </Grid>
 
-      <Grid Grid.Row="1">
+      <!-- v5.7.0-feature：AI 建议行。两个入口：选中改动建议标签 / 全部归属智能分组。 -->
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,8">
+        <Button Grid.Column="0" Content="AI Suggest Label" x:Name="AiSuggestLabelButton" Click="AiSuggestLabelButton_Click" />
+        <Button Grid.Column="1" Content="AI Smart Grouping" Margin="6,0,0,0" x:Name="AiGroupButton" Click="AiGroupButton_Click" />
+        <TextBlock Grid.Column="2" x:Name="AiStatusTextBlock" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="#666666" TextWrapping="Wrap" />
+      </Grid>
+
+      <Grid Grid.Row="2">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="220" />
           <ColumnDefinition Width="*" />
@@ -45,7 +53,7 @@
         </ListBox>
       </Grid>
 
-      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+      <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
         <TextBlock Text="Attributions: 0" VerticalAlignment="Center" Margin="0,0,12,0" x:Name="CountTextBlock" />
         <Button Content="Export All by Label..." x:Name="ExportAllButton" Click="ExportAllButton_Click" />
       </StackPanel>

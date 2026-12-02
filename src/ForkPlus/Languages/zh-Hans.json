@@ -2532,6 +2532,20 @@
     "No attributions to export.": "没有可导出的归属记录。",
     "Select folder to export patches": "选择导出补丁的文件夹",
     "Exported {0} patch files": "已导出 {0} 个补丁文件",
-    "{0} lines": "{0} 行"
+    "{0} lines": "{0} 行",
+    "AI Suggest Label": "AI 建议标签",
+    "AI Smart Grouping": "AI 智能分组",
+    "Suggesting label with {0}...": "正在用 {0} 建议标签...",
+    "Grouping with {0}...": "正在用 {0} 智能分组...",
+    "Select changes in the diff view first.": "请先在 diff 视图里选中改动。",
+    "AI request failed.": "AI 请求失败。",
+    "AI returned an invalid suggestion. Please retry.": "AI 返回的建议无效，请重试。",
+    "Suggested label: {0}": "建议标签：{0}",
+    "Suggested: {0} - {1}": "建议：{0} - {1}",
+    "Add some attributions first.": "请先添加一些归属记录。",
+    "AI returned an invalid grouping. Please retry.": "AI 返回的分组无效，请重试。",
+    "AI grouped {0} attribution(s).": "AI 已重新分组 {0} 条归属。",
+    "suggested": "已建议",
+    "grouped": "已分组"
   }
 }

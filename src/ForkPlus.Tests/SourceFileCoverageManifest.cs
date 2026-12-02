@@ -12,6 +12,7 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/Accounts/AccountManager.cs",
 				"src/ForkPlus/Accounts/AiServices/OpenAiResponse.cs",
 				"src/ForkPlus/Accounts/AiServices/OpenAiService.cs",
+				"src/ForkPlus/Accounts/AiServices/HunkAttributionSuggestion.cs",
 				"src/ForkPlus/Accounts/AiServices/WipCommitGroup.cs",
 				"src/ForkPlus/Accounts/AiServices/WipCommitPlan.cs",
 				"src/ForkPlus/Accounts/BasicAuthentication.cs",

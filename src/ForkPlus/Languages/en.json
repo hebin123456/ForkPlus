@@ -213,6 +213,20 @@
     "No attributions to export.": "No attributions to export.",
     "Select folder to export patches": "Select folder to export patches",
     "Exported {0} patch files": "Exported {0} patch files",
-    "{0} lines": "{0} lines"
+    "{0} lines": "{0} lines",
+    "AI Suggest Label": "AI Suggest Label",
+    "AI Smart Grouping": "AI Smart Grouping",
+    "Suggesting label with {0}...": "Suggesting label with {0}...",
+    "Grouping with {0}...": "Grouping with {0}...",
+    "Select changes in the diff view first.": "Select changes in the diff view first.",
+    "AI request failed.": "AI request failed.",
+    "AI returned an invalid suggestion. Please retry.": "AI returned an invalid suggestion. Please retry.",
+    "Suggested label: {0}": "Suggested label: {0}",
+    "Suggested: {0} - {1}": "Suggested: {0} - {1}",
+    "Add some attributions first.": "Add some attributions first.",
+    "AI returned an invalid grouping. Please retry.": "AI returned an invalid grouping. Please retry.",
+    "AI grouped {0} attribution(s).": "AI grouped {0} attribution(s).",
+    "suggested": "suggested",
+    "grouped": "grouped"
   }
 }

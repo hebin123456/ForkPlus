@@ -99,6 +99,13 @@ namespace ForkPlus.Tests
 				var window = new HunkAttributionWindow(service, editor, "OrderService.cs");
 				window.Show();
 				Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
+				// v5.7.0-feature：验证新增的 AI 按钮已国际化（zh-Hans 下应为中文，不再是英文原文）。
+				var aiSuggestButton = window.FindControl<Button>("AiSuggestLabelButton");
+				var aiGroupButton = window.FindControl<Button>("AiGroupButton");
+				Assert.NotNull(aiSuggestButton);
+				Assert.NotNull(aiGroupButton);
+				Assert.Equal("AI 建议标签", aiSuggestButton.Content as string);
+				Assert.Equal("AI 智能分组", aiGroupButton.Content as string);
 				ScreenshotHelper.Snap(window, "01-hunk-attribution-manager", ModuleDir);
 
 				// 再截一张：只留一个标签组的明细选中态（点选分组列表首项）

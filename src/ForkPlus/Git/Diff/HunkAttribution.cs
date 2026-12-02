@@ -84,6 +84,40 @@ namespace ForkPlus.Git.Diff
 			return true;
 		}
 
+		/// <summary>按 id 修改一条记录的标签（AI 智能分组用）。空标签拒绝，返回是否真的改动。</summary>
+		public bool UpdateLabel(Guid id, string newLabel)
+		{
+			if (string.IsNullOrWhiteSpace(newLabel))
+			{
+				return false;
+			}
+			HunkAttribution item = _items.Find(x => x.Id == id);
+			if (item == null || string.Equals(item.Label, newLabel.Trim(), StringComparison.Ordinal))
+			{
+				return false;
+			}
+			item.Label = newLabel.Trim();
+			return true;
+		}
+
+		/// <summary>批量应用标签建议（AI 智能分组用），返回实际改动的记录数。无效 id / 空标签被忽略。</summary>
+		public int ApplyLabelSuggestions(IEnumerable<KeyValuePair<Guid, string>> suggestions)
+		{
+			if (suggestions == null)
+			{
+				return 0;
+			}
+			int changed = 0;
+			foreach (KeyValuePair<Guid, string> pair in suggestions)
+			{
+				if (UpdateLabel(pair.Key, pair.Value))
+				{
+					changed++;
+				}
+			}
+			return changed;
+		}
+
 		public void Clear()
 		{
 			_items.Clear();

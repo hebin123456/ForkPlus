@@ -2511,6 +2511,20 @@
     "No attributions to export.": "Keine Zuordnungen zum Exportieren.",
     "Select folder to export patches": "Ordner zum Exportieren der Patches wählen",
     "Exported {0} patch files": "{0} Patch-Dateien exportiert",
-    "{0} lines": "{0} Zeilen"
+    "{0} lines": "{0} Zeilen",
+    "AI Suggest Label": "KI-Label vorschlagen",
+    "AI Smart Grouping": "KI-Gruppierung",
+    "Suggesting label with {0}...": "Label wird mit {0} vorgeschlagen...",
+    "Grouping with {0}...": "Gruppierung mit {0}...",
+    "Select changes in the diff view first.": "Wählen Sie zuerst Änderungen in der Diff-Ansicht aus.",
+    "AI request failed.": "KI-Anfrage fehlgeschlagen.",
+    "AI returned an invalid suggestion. Please retry.": "KI hat eine ungültige Empfehlung zurückgegeben. Bitte erneut versuchen.",
+    "Suggested label: {0}": "Vorgeschlagenes Label: {0}",
+    "Suggested: {0} - {1}": "Vorgeschlagen: {0} - {1}",
+    "Add some attributions first.": "Fügen Sie zuerst einige Zuordnungen hinzu.",
+    "AI returned an invalid grouping. Please retry.": "KI hat eine ungültige Gruppierung zurückgegeben. Bitte erneut versuchen.",
+    "AI grouped {0} attribution(s).": "KI hat {0} Zuordnung(en) gruppiert.",
+    "suggested": "vorgeschlagen",
+    "grouped": "gruppiert"
   }
 }

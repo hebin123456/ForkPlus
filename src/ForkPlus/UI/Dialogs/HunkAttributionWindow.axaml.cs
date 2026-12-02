@@ -2,10 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using ForkPlus.Accounts.AiServices;
 using ForkPlus.Git.Diff;
+using ForkPlus.Jobs;
 using ForkPlus.Settings;
+using ForkPlus.Utils.Http;
 using ForkPlus.UI.Controls.Commands;
 using ForkPlus.UI.Controls.Editor.Diff;
 using ForkPlus.UI.UserControls.Preferences;
@@ -31,6 +36,8 @@ namespace ForkPlus.UI.Dialogs
 		private readonly DiffCodeEditor _editor;
 		private readonly string _defaultFilePath;
 		private string _selectedLabel;
+		private bool _aiRunning;
+		private JobMonitor _aiMonitor;
 
 		public HunkAttributionWindow(HunkAttributionService service, DiffCodeEditor editor, string defaultFilePath)
 		{
@@ -174,6 +181,174 @@ namespace ForkPlus.UI.Dialogs
 			}
 			ForkPlusSettings.Default.RecentPatchDirectory = directory;
 			Info(string.Format(Translate("Exported {0} patch files"), exported));
+		}
+
+		/// <summary>v5.7.0-feature：AI 建议标签——读取当前 diff 选中改动，让 AI 建议一个逻辑意图标签填入输入框。</summary>
+		private void AiSuggestLabelButton_Click(object sender, RoutedEventArgs e)
+		{
+			if (!BeginAiOperation())
+			{
+				return;
+			}
+			string patchText = CopyAsPatchCommand.GetSelectedPatchString(_editor);
+			if (string.IsNullOrWhiteSpace(patchText))
+			{
+				SetAiStatus(Translate("Select changes in the diff view first."));
+				EndAiOperation();
+				return;
+			}
+			string[] existingLabels = _service.GetLabels().ToArray();
+			SetAiStatus(Format("Suggesting label with {0}...", ForkPlusSettings.Default.AiReviewSelectedModel ?? "AI"));
+			ThreadPool.QueueUserWorkItem(delegate
+			{
+				JobMonitor monitor = _aiMonitor;
+				HunkLabelSuggestion suggestion = null;
+				string error = null;
+				try
+				{
+					OpenAiService ai = OpenAiService.CreateFromAiReviewSettings();
+					ServiceResult<OpenAiResponse> response = ai.SuggestHunkLabel(patchText, existingLabels, monitor);
+					if (!response.Succeeded)
+					{
+						error = response.Error?.FriendlyMessage ?? Translate("AI request failed.");
+					}
+					else
+					{
+						suggestion = OpenAiService.ParseHunkLabelSuggestion(response.Result?.Message);
+						if (suggestion == null)
+						{
+							error = Translate("AI returned an invalid suggestion. Please retry.");
+						}
+					}
+				}
+				catch (Exception ex)
+				{
+					error = ex.Message;
+				}
+				Dispatcher.UIThread.Post(delegate
+				{
+					if (monitor != null && monitor.IsCanceled)
+					{
+						EndAiOperation();
+						return;
+					}
+					if (suggestion != null)
+					{
+						LabelTextBox.Text = suggestion.Label;
+						SetAiStatus(string.IsNullOrWhiteSpace(suggestion.Reason)
+							? Format("Suggested label: {0}", suggestion.Label)
+							: Format("Suggested: {0} - {1}", suggestion.Label, suggestion.Reason));
+					}
+					else
+					{
+						SetAiStatus(error ?? Translate("AI request failed."));
+					}
+					EndAiOperation();
+				});
+			});
+		}
+
+		/// <summary>v5.7.0-feature：AI 智能分组——把所有归属记录按逻辑意图重新分配标签，批量应用。</summary>
+		private void AiGroupButton_Click(object sender, RoutedEventArgs e)
+		{
+			if (!BeginAiOperation())
+			{
+				return;
+			}
+			if (_service.Count == 0)
+			{
+				SetAiStatus(Translate("Add some attributions first."));
+				EndAiOperation();
+				return;
+			}
+			List<HunkAttributionInput> inputs = _service.Items.Select(x => new HunkAttributionInput
+			{
+				Id = x.Id,
+				FilePath = x.FilePath,
+				CurrentLabel = x.Label,
+				PatchText = x.PatchText
+			}).ToList();
+			SetAiStatus(Format("Grouping with {0}...", ForkPlusSettings.Default.AiReviewSelectedModel ?? "AI"));
+			ThreadPool.QueueUserWorkItem(delegate
+			{
+				JobMonitor monitor = _aiMonitor;
+				IReadOnlyList<HunkSuggestedLabel> suggestions = null;
+				string error = null;
+				try
+				{
+					OpenAiService ai = OpenAiService.CreateFromAiReviewSettings();
+					ServiceResult<OpenAiResponse> response = ai.SuggestHunkGrouping(inputs, monitor);
+					if (!response.Succeeded)
+					{
+						error = response.Error?.FriendlyMessage ?? Translate("AI request failed.");
+					}
+					else
+					{
+						suggestions = OpenAiService.ParseHunkGroupingSuggestions(response.Result?.Message);
+						if (suggestions.Count == 0)
+						{
+							error = Translate("AI returned an invalid grouping. Please retry.");
+						}
+					}
+				}
+				catch (Exception ex)
+				{
+					error = ex.Message;
+				}
+				Dispatcher.UIThread.Post(delegate
+				{
+					if (monitor != null && monitor.IsCanceled)
+					{
+						EndAiOperation();
+						return;
+					}
+					if (suggestions != null && suggestions.Count > 0)
+					{
+						int changed = _service.ApplyLabelSuggestions(
+							suggestions.Select(x => new KeyValuePair<Guid, string>(x.Id, x.Label)));
+						_selectedLabel = null;
+						RefreshLists();
+						RefreshItems();
+						SetAiStatus(Format("AI grouped {0} attribution(s).", changed));
+					}
+					else
+					{
+						SetAiStatus(error ?? Translate("AI request failed."));
+					}
+					EndAiOperation();
+				});
+			});
+		}
+
+		/// <summary>启动 AI 操作前的统一检查：未配置拦截 + 防重入 + 按钮禁用。</summary>
+		private bool BeginAiOperation()
+		{
+			if (_aiRunning)
+			{
+				return false;
+			}
+			if (!AiWindowService.EnsureAiConfigured())
+			{
+				return false;
+			}
+			_aiRunning = true;
+			_aiMonitor = new JobMonitor();
+			AiSuggestLabelButton.IsEnabled = false;
+			AiGroupButton.IsEnabled = false;
+			return true;
+		}
+
+		private void EndAiOperation()
+		{
+			_aiRunning = false;
+			_aiMonitor = null;
+			AiSuggestLabelButton.IsEnabled = true;
+			AiGroupButton.IsEnabled = true;
+		}
+
+		private void SetAiStatus(string text)
+		{
+			AiStatusTextBlock.Text = text;
 		}
 
 		private static string SanitizeFileName(string label)

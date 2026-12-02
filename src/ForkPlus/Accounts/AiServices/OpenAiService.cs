@@ -474,6 +474,212 @@ namespace ForkPlus.Accounts.AiServices
 			return plan;
 		}
 
+		/// <summary>
+		/// v5.7.0-feature：AI 给单个 hunk 的选中改动建议一个逻辑意图标签。
+		/// 输出单元素 JSON 数组（含 label/reason），由 <see cref="ParseHunkLabelSuggestion"/> 解析。
+		/// existingLabels 为当前已有标签，提示 AI 优先复用，避免同义标签泛滥。
+		/// </summary>
+		public ServiceResult<OpenAiResponse> SuggestHunkLabel(string patchText, string[] existingLabels, JobMonitor monitor, Action<string> onChunk = null)
+		{
+			monitor?.Update(0.0, PreferencesLocalization.FormatCurrent("Suggesting label with {0}...", _model));
+			string responseLanguage = CommitMessageResponseLanguage();
+			string diff = patchText ?? "";
+			const int maxDiffChars = 12000;
+			if (diff.Length > maxDiffChars)
+			{
+				diff = diff.Substring(0, maxDiffChars) + "\n... (diff truncated)\n";
+			}
+			string existing = existingLabels == null || existingLabels.Length == 0
+				? "(none yet)"
+				: string.Join(", ", existingLabels);
+
+			StringBuilder prompt = new StringBuilder();
+			prompt.Append("\nYou are helping a developer classify a git diff hunk by logical intent.\n");
+			prompt.Append("Suggest ONE short label slug for this change (e.g. fix/bug, feat/coupon, refactor, test, docs).\n");
+			prompt.Append("Prefer reusing one of the existing labels if it fits. Keep the slug lowercase with an optional single '/' separator.\n");
+			prompt.Append("Write the one-sentence reason in " + responseLanguage + ".\n");
+			prompt.Append("Respond with ONLY a fenced JSON block named `forkplus-hunk-label`, no surrounding prose:\n");
+			prompt.Append("```forkplus-hunk-label\n[{\"label\":\"fix/bug\",\"reason\":\"one short sentence why\"}]\n```\n\n");
+			prompt.Append("Existing labels: " + existing + "\n\n");
+			prompt.Append("Diff hunk:\n```\n" + diff + "\n```\n");
+
+			string text = prompt.ToString();
+			monitor?.AppendOutputLine(PreferencesLocalization.Current("Message:\n"));
+			monitor?.AppendOutputLine(text);
+			monitor?.AppendOutputLine(PreferencesLocalization.Current("\nResponse:\n"));
+			ServiceResult<OpenAiResponse> result = OpenAiRequestStreamingWithRetry(text, monitor, onChunk);
+			if (!result.Succeeded)
+			{
+				monitor?.Fail(result.Error.FriendlyMessage);
+				monitor?.AppendOutputLine(result.Error.FriendlyMessage);
+				return ServiceResult<OpenAiResponse>.Failure(result.Error);
+			}
+			monitor?.Success(PreferencesLocalization.Current("suggested"));
+			return ServiceResult<OpenAiResponse>.Success(result.Result);
+		}
+
+		/// <summary>
+		/// v5.7.0-feature：AI 智能分组——把多条已归属的 hunk 重新按逻辑意图分配标签。
+		/// 输出 JSON 数组（每条含 id/label），由 <see cref="ParseHunkGroupingSuggestions"/> 解析。
+		/// </summary>
+		public ServiceResult<OpenAiResponse> SuggestHunkGrouping(IList<HunkAttributionInput> inputs, JobMonitor monitor, Action<string> onChunk = null)
+		{
+			monitor?.Update(0.0, PreferencesLocalization.FormatCurrent("Grouping with {0}...", _model));
+			if (inputs == null || inputs.Count == 0)
+			{
+				return ServiceResult<OpenAiResponse>.Success(new OpenAiResponse("[]"));
+			}
+
+			StringBuilder hunks = new StringBuilder();
+			const int maxPatchCharsPerItem = 4000;
+			foreach (HunkAttributionInput input in inputs)
+			{
+				if (input == null)
+				{
+					continue;
+				}
+				string patch = input.PatchText ?? "";
+				if (patch.Length > maxPatchCharsPerItem)
+				{
+					patch = patch.Substring(0, maxPatchCharsPerItem) + "\n... (truncated)\n";
+				}
+				hunks.Append("- id: ").Append(input.Id.ToString("N")).Append("\n");
+				hunks.Append("  file: ").Append(input.FilePath ?? "").Append("\n");
+				hunks.Append("  current label: ").Append(input.CurrentLabel ?? "").Append("\n");
+				hunks.Append("  patch:\n```\n").Append(patch).Append("\n```\n");
+			}
+
+			StringBuilder prompt = new StringBuilder();
+			prompt.Append("\nYou are helping a developer regroup git diff hunks by logical intent.\n");
+			prompt.Append("Each hunk has an id, file path, current label and its patch.\n");
+			prompt.Append("Assign a label slug to EVERY hunk id (e.g. fix/bug, feat/coupon, refactor, test, docs).\n");
+			prompt.Append("Hunks that belong to the same logical change must share the same label.\n");
+			prompt.Append("Prefer a small number of coherent labels and reuse existing labels where they fit. Keep slugs lowercase with an optional single '/' separator.\n");
+			prompt.Append("Every input id must appear exactly once in the output. Do not invent ids.\n");
+			prompt.Append("Respond with ONLY a fenced JSON block named `forkplus-hunk-grouping`, no surrounding prose:\n");
+			prompt.Append("```forkplus-hunk-grouping\n[{\"id\":\"<32-hex id>\",\"label\":\"fix/bug\"}]\n```\n\n");
+			prompt.Append("Hunks:\n").Append(hunks);
+
+			string text = prompt.ToString();
+			monitor?.AppendOutputLine(PreferencesLocalization.Current("Message:\n"));
+			monitor?.AppendOutputLine(text);
+			monitor?.AppendOutputLine(PreferencesLocalization.Current("\nResponse:\n"));
+			ServiceResult<OpenAiResponse> result = OpenAiRequestStreamingWithRetry(text, monitor, onChunk);
+			if (!result.Succeeded)
+			{
+				monitor?.Fail(result.Error.FriendlyMessage);
+				monitor?.AppendOutputLine(result.Error.FriendlyMessage);
+				return ServiceResult<OpenAiResponse>.Failure(result.Error);
+			}
+			monitor?.Success(PreferencesLocalization.Current("grouped"));
+			return ServiceResult<OpenAiResponse>.Success(result.Result);
+		}
+
+		/// <summary>解析单个 hunk 的 AI 标签建议：取 JSON 数组首元素，规范化 label，失败返回 null。</summary>
+		public static HunkLabelSuggestion ParseHunkLabelSuggestion(string aiOutput)
+		{
+			try
+			{
+				string json = ExtractJsonArray(aiOutput);
+				if (string.IsNullOrWhiteSpace(json))
+				{
+					return null;
+				}
+				JArray array = JToken.Parse(json) as JArray;
+				if (array == null || array.Count == 0 || !(array[0] is JObject obj))
+				{
+					return null;
+				}
+				string label = NormalizeSuggestedLabel(obj["label"]?.Value<string>());
+				if (label == null)
+				{
+					return null;
+				}
+				return new HunkLabelSuggestion { Label = label, Reason = obj["reason"]?.Value<string>() ?? "" };
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("HunkAttribution: cannot parse AI label suggestion: " + ex.Message);
+				return null;
+			}
+		}
+
+		/// <summary>解析 AI 智能分组结果：只保留合法 id 与非空 label，重复的 id 以最后一条为准。</summary>
+		public static IReadOnlyList<HunkSuggestedLabel> ParseHunkGroupingSuggestions(string aiOutput)
+		{
+			List<HunkSuggestedLabel> result = new List<HunkSuggestedLabel>();
+			try
+			{
+				string json = ExtractJsonArray(aiOutput);
+				if (string.IsNullOrWhiteSpace(json))
+				{
+					return result;
+				}
+				JArray array = JToken.Parse(json) as JArray;
+				if (array == null)
+				{
+					return result;
+				}
+				foreach (JToken token in array)
+				{
+					if (!(token is JObject obj))
+					{
+						continue;
+					}
+					string idText = obj["id"]?.Value<string>();
+					if (!Guid.TryParse(idText, out Guid id))
+					{
+						// AI 可能输出 32 位无连字符 id（prompt 里要求的形式），TryParse 已兼容。
+						continue;
+					}
+					string label = NormalizeSuggestedLabel(obj["label"]?.Value<string>());
+					if (label == null)
+					{
+						continue;
+					}
+					int existing = result.FindIndex(x => x.Id == id);
+					if (existing >= 0)
+					{
+						result[existing].Label = label;
+					}
+					else
+					{
+						result.Add(new HunkSuggestedLabel { Id = id, Label = label });
+					}
+				}
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("HunkAttribution: cannot parse AI grouping suggestions: " + ex.Message);
+			}
+			return result;
+		}
+
+		/// <summary>规范化 AI 给出的标签：去引号/围栏/空白，压平换行，限制长度。空则返回 null。</summary>
+		private static string NormalizeSuggestedLabel(string raw)
+		{
+			if (string.IsNullOrWhiteSpace(raw))
+			{
+				return null;
+			}
+			string label = raw.Trim().Trim('`', '"', '\'').Trim();
+			label = label.Replace("\r", " ").Replace("\n", " ");
+			int slash = label.IndexOf('/');
+			if (slash > 0)
+			{
+				label = label.Substring(0, slash).Trim().ToLowerInvariant() + "/" + label.Substring(slash + 1).Trim().ToLowerInvariant();
+			}
+			else
+			{
+				label = label.ToLowerInvariant();
+			}
+			if (label.Length > 60)
+			{
+				label = label.Substring(0, 60);
+			}
+			return string.IsNullOrWhiteSpace(label) ? null : label;
+		}
+
 		/// <summary>从可能含 markdown 围栏 / 前后说明文本的 AI 输出中提取 JSON 数组字符串。
 		/// 仅截取从第一个 `[` 到与之平衡的 `]`，忽略字符串字面量内的方括号。</summary>
 		private static string ExtractJsonArray(string text)
