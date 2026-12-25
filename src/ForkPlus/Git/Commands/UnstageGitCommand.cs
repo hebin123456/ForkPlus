@@ -24,7 +24,7 @@ namespace ForkPlus.Git.Commands
 					continue;
 				}
 				list2.Add(changedFile.Path);
-				if (changedFile.OldPath != null && (changedFile.ChangeType == ChangeType.Renamed || changedFile.ChangeType == ChangeType.Copied))
+				if (changedFile.OldPath != null && changedFile.ChangeType == ChangeType.Renamed)
 				{
 					list2.Add(changedFile.OldPath);
 				}

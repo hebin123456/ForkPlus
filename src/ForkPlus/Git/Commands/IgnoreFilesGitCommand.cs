@@ -9,9 +9,13 @@ namespace ForkPlus.Git.Commands
 			monitor = monitor ?? new JobMonitor();
 			string[] patterns = pattern.Trim().Split(Consts.Chars.NewLine);
 			GitCommandResult<string[]> gitCommandResult = new GetFilesToIgnoreGitCommand().Execute(gitModule, patterns, untracked: false);
-			if (gitCommandResult.Succeeded && gitCommandResult.Result.Length != 0 && !new UntrackFilesGitCommand().Execute(gitModule, gitCommandResult.Result, monitor).Succeeded)
+			if (!gitCommandResult.Succeeded)
+				return GitCommandResult.Failure(gitCommandResult.Error);
+			if (gitCommandResult.Result.Length != 0)
 			{
-				Log.Error("Cannot untrack files");
+				var untrack = new UntrackFilesGitCommand().Execute(gitModule, gitCommandResult.Result, monitor);
+				if (!untrack.Succeeded)
+					return untrack;
 			}
 			return new AddGitignorePatternGitCommand().Execute(gitModule, pattern);
 		}

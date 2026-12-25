@@ -39,72 +39,37 @@ namespace ForkPlus.Git.Commands
 
 		public GitCommandResult Execute(GitModule gitModule, string stashMessage, ChangedFile[] filesToStash, JobMonitor monitor)
 		{
-			List<ChangedFile> list = filesToStash.Filter((ChangedFile x) => !x.Tracked);
-			if (list.Count > 0)
+			if (filesToStash.Length == 0)
+				return GitCommandResult.Success();
+
+			var selected = new HashSet<string>();
+			var untracked = new HashSet<string>();
+			var deleted = new HashSet<string>();
+			foreach (var file in filesToStash)
 			{
-				GitCommand gitCommand = new GitCommand(ReliableGitFlags.Prefix, "add", "-f", "--");
-				foreach (ChangedFile item in list)
+				selected.Add(file.Path);
+				if (!file.Tracked)
+					untracked.Add(file.Path);
+				if (file.ChangeType == ChangeType.Deleted)
+					deleted.Add(file.Path);
+				// Only a rename removes the source. A copy may have independent edits there.
+				if (file.ChangeType == ChangeType.Renamed && file.OldPath != null)
 				{
-					gitCommand.Add(item.Path.Quotify());
-				}
-				GitRequestResult gitRequestResult = new GitRequest(gitModule).Command(gitCommand).Execute(monitor);
-				if (!gitRequestResult.Success)
-				{
-					if (GitCommandError.RepositoryIsLocked.Test(gitRequestResult.Stderr))
-					{
-						return GitCommandResult.Failure(new GitCommandError.RepositoryIsLocked(gitRequestResult));
-					}
-					return GitCommandResult.Failure(gitRequestResult.ToGitCommandError());
-				}
-			}
-			List<ChangedFile> list2 = filesToStash.Filter((ChangedFile x) => x.ChangeType == ChangeType.Deleted || x.ChangeType == ChangeType.Renamed);
-			if (list2.Count > 0)
-			{
-				GitCommand gitCommand2 = new GitCommand(ReliableGitFlags.Prefix, "reset", "HEAD", "--");
-				foreach (ChangedFile item2 in list2)
-				{
-					if (item2.ChangeType == ChangeType.Deleted)
-					{
-						gitCommand2.Add(item2.Path.Quotify());
-					}
-					string oldPath = item2.OldPath;
-					if (oldPath != null)
-					{
-						gitCommand2.Add(oldPath);
-					}
-				}
-				GitRequestResult gitRequestResult2 = new GitRequest(gitModule).Command(gitCommand2).Execute(monitor);
-				if (!gitRequestResult2.Success)
-				{
-					if (GitCommandError.RepositoryIsLocked.Test(gitRequestResult2.Stderr))
-					{
-						return GitCommandResult.Failure(new GitCommandError.RepositoryIsLocked(gitRequestResult2));
-					}
-					return GitCommandResult.Failure(gitRequestResult2.ToGitCommandError());
+					selected.Add(file.OldPath);
+					deleted.Add(file.OldPath);
 				}
 			}
-			GitCommand gitCommand3 = new GitCommand(ReliableGitFlags.Prefix, "stash", "push");
-			if (!string.IsNullOrEmpty(stashMessage))
-			{
-				gitCommand3.Add("--message");
-				gitCommand3.Add(stashMessage.EscapeQuotes().Quotify());
-			}
-			gitCommand3.Add("--");
-			foreach (ChangedFile changedFile in filesToStash)
-			{
-				gitCommand3.Add(changedFile.Path.Quotify());
-				string oldPath2 = changedFile.OldPath;
-				if (oldPath2 != null)
-				{
-					gitCommand3.Add(oldPath2.Quotify());
-				}
-			}
-			GitRequestResult gitRequestResult3 = new GitRequest(gitModule).Command(gitCommand3).Execute(monitor);
-			if (!gitRequestResult3.Success)
-			{
-				return GitCommandResult.Failure(gitRequestResult3.ToGitCommandError());
-			}
-			return GitCommandResult.Success();
+
+			var request = new GitRequest(gitModule);
+			var added = request.ExecuteForPaths(untracked, monitor, "add", "-f");
+			if (!added.Succeeded)
+				return added;
+			var reset = request.ExecuteForPaths(deleted, monitor, "reset", "HEAD");
+			if (!reset.Succeeded)
+				return reset;
+			return string.IsNullOrEmpty(stashMessage)
+				? request.ExecuteForPaths(selected, monitor, "stash", "push")
+				: request.ExecuteForPaths(selected, monitor, "stash", "push", "--message", stashMessage.EscapeQuotes().Quotify());
 		}
 	}
 }

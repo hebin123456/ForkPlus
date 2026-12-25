@@ -12,7 +12,7 @@ namespace ForkPlus.Git.Commands
 			if ((version == UnmergedFileVersionType.Local && file.Status == StatusType.Deleted) || (version == UnmergedFileVersionType.Remote && file.WorkingDirectoryStatus == StatusType.Deleted))
 			{
 				// 问题6：写入侧四件套对齐（见 ReliableGitFlags）——冲突解决的 rm/add 同 stage 家族。
-				GitCommand rmCommand = new GitCommand(ReliableGitFlags.Prefix, "rm", "--", text);
+				GitCommand rmCommand = new GitCommand(ReliableGitFlags.Prefix, "--literal-pathspecs", "rm", "--", text);
 				GitRequestResult gitRequestResult = new GitRequest(gitModule).Command(rmCommand).Execute();
 				if (!gitRequestResult.Success)
 				{
@@ -26,7 +26,7 @@ namespace ForkPlus.Git.Commands
 			{
 				return GitCommandResult.Failure(gitRequestResult2.ToGitCommandError());
 			}
-			GitCommand addCommand = new GitCommand(ReliableGitFlags.Prefix, "add", "--", text);
+			GitCommand addCommand = new GitCommand(ReliableGitFlags.Prefix, "--literal-pathspecs", "add", "--", text);
 			GitRequestResult gitRequestResult3 = new GitRequest(gitModule).Command(addCommand).Execute();
 			if (!gitRequestResult3.Success)
 			{
@@ -49,7 +49,7 @@ namespace ForkPlus.Git.Commands
 			{
 				return GitCommandResult.Failure(gitCommandResult2.Error);
 			}
-			GitCommand submoduleAddCommand = new GitCommand(ReliableGitFlags.Prefix, "add", "--", changedFile.Path.Quotify());
+			GitCommand submoduleAddCommand = new GitCommand(ReliableGitFlags.Prefix, "--literal-pathspecs", "add", "--", changedFile.Path.Quotify());
 			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command(submoduleAddCommand).Execute();
 			if (!gitRequestResult.Success)
 			{

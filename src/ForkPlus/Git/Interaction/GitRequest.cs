@@ -189,118 +189,80 @@ namespace ForkPlus.Git.Interaction
 
 		public GitRequestResult Execute(bool silent = false)
 		{
-			if (!File.Exists(App.GitPath))
-			{
-				return new GitRequestResult(-1, string.Empty, "Cannot find git instance at: '" + App.GitPath + "'");
-			}
-			using (new Benchmarker(_command?.ArgumentsString ?? ""))
-			{
-				Process process = new Process();
-				try
-				{
-					process.StartInfo = CreateGitProcessStartInfo(_currentDir, _env);
-					try
-					{
-						process.Start();
-						string error = string.Empty;
-						Task task = Task.Run(delegate
-						{
-							error = process.StandardError.ReadToEnd();
-						});
-						if (_stdin != null && _stdin.Length != 0)
-						{
-							process.StandardInput.BaseStream.Write(_stdin, 0, _stdin.Length);
-							process.StandardInput.Close();
-						}
-						string text = process.StandardOutput.ReadToEnd();
-					task.Wait();
-					// Migration note：Unix 上 ReadToEnd 返回（EOF）≠ 进程已退出，此刻读 ExitCode 抛
-					// InvalidOperationException: Process must exit before requested information
-					// can be determined（首启 SetGlobalUserIdentity 全失败实证）。管道已读完，
-					// WaitForExit 不会死锁。Windows 上同样安全（幂等）。
-					process.WaitForExit();
-					if (process.ExitCode != 0 && !silent)
-					{
-						Log.Warn("Git request failed '" + _command?.ArgumentsString + "':\n" + error);
-					}
-					return new GitRequestResult(process.ExitCode, text.ToString(), error.ToString());
-					}
-					catch (Exception ex)
-					{
-						Log.Error(App.GitPath, ex);
-						return new GitRequestResult(-1, string.Empty, ex.ToString());
-					}
-				}
-				finally
-				{
-					if (process != null)
-					{
-						((IDisposable)process).Dispose();
-					}
-				}
-			}
+			return Execute(null, silent, appendOutput: false);
+		}
+
+		// Commands supporting --pathspec-from-file can take the complete selection
+		// in one invocation, including spaces, quotes and embedded newlines.
+		internal GitCommandResult ExecuteForPaths(IReadOnlyCollection<string> paths, JobMonitor monitor, params string[] arguments)
+		{
+			// An empty pathspec can mean the entire repository (notably stash push).
+			if (paths.Count == 0)
+				return GitCommandResult.Success();
+			foreach (var path in paths)
+				if (string.IsNullOrEmpty(path) || path.Contains('\0'))
+					return GitCommandResult.Failure(new ArgumentException("Invalid Git file path", nameof(paths)));
+
+			var command = new GitCommand(ReliableGitFlags.Prefix, "--literal-pathspecs");
+			command.AddRange(arguments);
+			command.Add("--pathspec-from-file=-", "--pathspec-file-nul");
+			var result = Command(command).Stdin(Encoding.UTF8.GetBytes(string.Join("\0", paths))).Execute(monitor);
+			if (monitor?.IsCanceled == true)
+				return GitCommandResult.Failure(new GitCommandError.Cancelled());
+			if (result.Success)
+				return GitCommandResult.Success();
+			if (GitCommandError.RepositoryIsLocked.Test(result.Stderr))
+				return GitCommandResult.Failure(new GitCommandError.RepositoryIsLocked(result));
+			return GitCommandResult.Failure(result.ToGitCommandError());
+		}
+
+		private void WriteInputAndClose(Process process)
+		{
+			using var input = process.StandardInput;
+			if (_stdin is { Length: > 0 })
+				input.BaseStream.Write(_stdin);
 		}
 
 		public GitRequestResult Execute(JobMonitor monitor, bool silent = false, bool appendOutput = true)
 		{
 			if (!File.Exists(App.GitPath))
-			{
-				return new GitRequestResult(-1, string.Empty, "Cannot find git instance at: '" + App.GitPath + "'");
-			}
+				return new GitRequestResult(-1, "", "Cannot find git instance at: '" + App.GitPath + "'");
 			if (appendOutput)
+				monitor?.Append(_path, _command);
+
+			using var benchmark = new Benchmarker(_command?.ArgumentsString ?? "");
+			using var process = new Process { StartInfo = CreateGitProcessStartInfo(_currentDir, _env) };
+			try
 			{
-				monitor.Append(_path, _command);
+				if (monitor?.IsCanceled == true)
+					return new GitRequestResult(-1, "", "Cancelled");
+				process.Start();
+				monitor?.SetCancellationAction(() => process.SendSigintSignal());
+				// Drain both pipes before writing. Git can produce output while still
+				// reading a large input, and even an empty input needs an explicit EOF.
+				var stdout = process.StandardOutput.ReadToEndAsync();
+				var stderr = process.StandardError.ReadToEndAsync();
+				WriteInputAndClose(process);
+				string text = stdout.GetAwaiter().GetResult();
+				string error = stderr.GetAwaiter().GetResult();
+				process.WaitForExit();
+				if (appendOutput)
+				{
+					monitor?.AppendOutputLine(text);
+					monitor?.AppendOutputLine(error);
+				}
+				if (process.ExitCode != 0 && !silent)
+					Log.Warn("Git request failed '" + _command?.ArgumentsString + "':\n" + error);
+				return new GitRequestResult(process.ExitCode, text, error);
 			}
-			using (new Benchmarker(_command?.ArgumentsString ?? ""))
+			catch (Exception ex)
 			{
-				Process process = new Process();
-				try
-				{
-					process.StartInfo = CreateGitProcessStartInfo(_currentDir, _env);
-					monitor?.SetCancellationAction(delegate
-					{
-						process.SendSigintSignal();
-					});
-					try
-					{
-						process.Start();
-						string error = string.Empty;
-						Task task = Task.Run(delegate
-						{
-							error = process.StandardError.ReadToEnd();
-						});
-						string text = process.StandardOutput.ReadToEnd();
-					task.Wait();
-					if (appendOutput)
-					{
-						monitor.AppendOutputLine(text);
-						monitor.AppendOutputLine(error);
-					}
-					// Migration note：同上，Unix EOF≠退出，WaitForExit 后再读 ExitCode。
-					process.WaitForExit();
-					if (process.ExitCode != 0 && !silent)
-						{
-							Log.Warn("Git request failed '" + _command?.ArgumentsString + "':\n" + error);
-						}
-						return new GitRequestResult(process.ExitCode, text.ToString(), error.ToString());
-					}
-					catch (Exception ex)
-					{
-						Log.Error(App.GitPath, ex);
-						return new GitRequestResult(-1, string.Empty, ex.ToString());
-					}
-					finally
-					{
-						monitor?.SetCancellationAction(null);
-					}
-				}
-				finally
-				{
-					if (process != null)
-					{
-						((IDisposable)process).Dispose();
-					}
-				}
+				Log.Error(App.GitPath, ex);
+				return new GitRequestResult(-1, "", ex.ToString());
+			}
+			finally
+			{
+				monitor?.SetCancellationAction(null);
 			}
 		}
 
@@ -532,25 +494,17 @@ namespace ForkPlus.Git.Interaction
 					{
 						process.Start();
 						MemoryStream memoryStream = new MemoryStream();
-						string error = string.Empty;
-						Task task = Task.Run(delegate
+						var stderr = process.StandardError.ReadToEndAsync();
+						var stdout = process.StandardOutput.BaseStream.CopyToAsync(memoryStream);
+						WriteInputAndClose(process);
+						stdout.GetAwaiter().GetResult();
+						string error = stderr.GetAwaiter().GetResult();
+						process.WaitForExit();
+						if (process.ExitCode != 0 && !silent)
 						{
-							error = process.StandardError.ReadToEnd();
-						});
-						if (_stdin != null && _stdin.Length != 0)
-						{
-							process.StandardInput.BaseStream.Write(_stdin, 0, _stdin.Length);
-							process.StandardInput.Close();
+							Log.Warn("Git request failed '" + _command?.ArgumentsString + "':\n" + error);
 						}
-						process.StandardOutput.BaseStream.CopyTo(memoryStream);
-					task.Wait();
-					// Migration note：同上，Unix EOF≠退出，WaitForExit 后再读 ExitCode。
-					process.WaitForExit();
-					if (process.ExitCode != 0 && !silent)
-					{
-						Log.Warn("Git request failed '" + _command?.ArgumentsString + "':\n" + error);
-					}
-					return new ShellRequestBinaryResult(process.ExitCode, memoryStream, error.ToString());
+						return new ShellRequestBinaryResult(process.ExitCode, memoryStream, error);
 					}
 					catch (Exception ex)
 					{

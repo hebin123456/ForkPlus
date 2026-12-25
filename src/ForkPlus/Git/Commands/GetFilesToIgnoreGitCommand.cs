@@ -10,7 +10,7 @@ namespace ForkPlus.Git.Commands
 		public GitCommandResult<string[]> Execute(GitModule gitModule, string[] patterns, bool untracked = true)
 		{
 			// v3.10.2：ls-files --modified 同样会问 fsmonitor daemon，与 status/diff 命令完全对齐四件套。
-		GitCommand gitCommand = new GitCommand("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "core.checkStat=default", "--no-optional-locks", "ls-files", "--modified", "--cached", "--ignored");
+			var gitCommand = new GitCommand(ReliableGitFlags.Prefix, "ls-files", "-z", "--modified", "--cached", "--ignored");
 			if (untracked)
 			{
 				gitCommand.Add("--others");
@@ -24,7 +24,7 @@ namespace ForkPlus.Git.Commands
 			{
 				return GitCommandResult<string[]>.Failure(gitRequestResult.ToGitCommandError());
 			}
-			return GitCommandResult<string[]>.Success(new HashSet<string>(gitRequestResult.Stdout.Split(Consts.Chars.NewLine, StringSplitOptions.RemoveEmptyEntries)).ToArray());
+			return GitCommandResult<string[]>.Success(new HashSet<string>(gitRequestResult.Stdout.Split(Consts.Chars.Nul, StringSplitOptions.RemoveEmptyEntries)).ToArray());
 		}
 	}
 }
