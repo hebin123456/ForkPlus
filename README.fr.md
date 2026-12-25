@@ -17,6 +17,7 @@ Un client Git multiplateforme : la couche UI est construite en .NET 10 + Avaloni
 - **Prise en charge multilingue** : 8 langues intégrées (anglais, chinois simplifié, chinois traditionnel, japonais, coréen, français, allemand, espagnol), extensibles via des fichiers JSON
 - **Thèmes multiples** : 22 habillages intégrés (Light/Dark, Solarized, GitHub, Dracula, Monokai, ainsi que rouge/orange/jaune/vert/cyan/bleu/violet — chacun en version claire et sombre) plus surcharges de couleurs personnalisées appliquées instantanément
 - La **Vue de l’espace de travail** affiche les modifications locales, les conflits et les écarts avec la branche amont pour les dépôts ouverts, les arbres de travail associés et les sous-dépôts Git MM. Double-cliquez sur une ligne pour ouvrir le dépôt.
+- La **récupération groupée** actualise les distants des dépôts cochés sans fusion. Vous pouvez l’arrêter ou relancer uniquement les échecs.
 - **Flux de travail git mm** : sous-commande `git mm` intégrée fournissant des flux de travail Lean Branching pour gérer et synchroniser les changements de plusieurs sous-dépôts
 - **Développement assisté par IA** : revue de code par IA, génération automatique de messages de commit et modification de code assistée par IA
 - **Carte de chaleur des contributions** : carte de chaleur des commits façon GitHub sur 53 semaines × 7 jours, avec légende de l'échelle de couleurs et résumé statistique (total des commits / plus longue série / jour le plus actif) ; le survol affiche le nombre de commits du jour et le top 3 des auteurs

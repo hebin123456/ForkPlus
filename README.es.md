@@ -17,6 +17,7 @@ Un cliente Git multiplataforma: la capa de UI está construida en .NET 10 + Aval
 - **Soporte multilingüe**: 8 idiomas integrados (inglés, chino simplificado, chino tradicional, japonés, coreano, francés, alemán, español), ampliables con más idiomas mediante archivos JSON
 - **Múltiples temas**: 22 pieles predefinidas integradas (Light/Dark, Solarized, GitHub, Dracula, Monokai, así como rojo/naranja/amarillo/verde/cian/azul/púrpura, cada uno en variante clara y oscura) más anulaciones de color personalizadas aplicadas al instante
 - El **Resumen del espacio de trabajo** muestra cambios locales, conflictos y diferencias con el upstream en repositorios abiertos, árboles de trabajo vinculados y subrepositorios de Git MM. Haz doble clic para abrir un repositorio.
+- **Fetch por lotes** actualiza los remotos de los repositorios marcados sin fusionar cambios. Puedes detener el proceso o reintentar solo los fallidos.
 - **Flujo de trabajo git mm**: subcomando `git mm` integrado que proporciona el flujo de trabajo Lean Branching para gestionar y sincronizar cambios de varios subrepositorios
 - **Desarrollo asistido por IA**: revisión de código con IA, generación automática de mensajes de commit y modificación de código asistida por IA
 - **Mapa de calor de contribuciones**: mapa de calor de commits estilo GitHub de 53 semanas × 7 días, con leyenda de escala de color y resumen estadístico (commits totales / racha más larga / día más activo); al pasar el cursor se muestran los commits del día y el Top 3 de autores

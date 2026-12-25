@@ -16,6 +16,7 @@
 - **跨平台**：基於 Avalonia 12 的跨平台 UI 層，CI 同時產出 Windows x64 / Windows ARM64 / Linux x64 / Linux ARM64 / macOS arm64 / macOS x64 六平台建置，產物為自包含（self-contained）發布，無需安裝 .NET 執行時
 - **多語言支援**：內建英語、簡體中文、繁體中文、日本語、한국어、Français、Deutsch、Español 8 種語言，並支援透過 JSON 檔案擴充更多語言
 - **多主題皮膚**：內建 22 套預設皮膚（Light/Dark、Solarized、GitHub、Dracula、Monokai，以及紅/橙/黃/綠/青/藍/紫各含淺色與深色兩套），並支援使用者自訂顏色覆蓋，即時生效
+- **批次擷取** 在工作區總覽勾選儲存庫即可取得遠端更新，不合併程式碼。可以中途停止或只重試失敗的項目。
 - **工作區總覽** 可查看已開啟的儲存庫、關聯工作樹和 Git MM 子儲存庫的變更、衝突及上游差異，按兩下即可切換。
 - **git mm 工作流**：內建 `git mm` 子命令，提供精益分支（Lean Branching）工作流，統一管理多子倉的變更與同步
 - **AI 輔助開發**：整合 AI 程式碼審查、自動產生提交訊息、AI 輔助修改程式碼

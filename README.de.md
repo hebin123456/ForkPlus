@@ -17,6 +17,7 @@ Ein plattformübergreifender Git-Client: Die UI-Schicht ist auf .NET 10 + Avalon
 - **Mehrsprachigkeit**: 8 integrierte Sprachen (Englisch, vereinfachtes Chinesisch, traditionelles Chinesisch, Japanisch, Koreanisch, Französisch, Deutsch, Spanisch), per JSON-Dateien erweiterbar
 - **Mehrere Themes**: 22 eingebaute Preset-Skins (Light/Dark, Solarized, GitHub, Dracula, Monokai sowie Rot/Orange/Gelb/Grün/Cyan/Blau/Violett — jeweils in heller und dunkler Variante) sowie benutzerdefinierte Farbüberschreibungen, die sofort angewendet werden
 - Die **Arbeitsbereichsübersicht** zeigt lokale Änderungen, Konflikte und Abweichungen vom Upstream für geöffnete Repositories, verknüpfte Worktrees und Git MM-Unterprojekte. Ein Doppelklick öffnet das Repository.
+- **Gesammelter Abruf** aktualisiert in der Arbeitsbereichsübersicht die Remotes der markierten Repositories ohne Merge. Der Abruf kann gestoppt oder nur für fehlgeschlagene Einträge wiederholt werden.
 - **git mm-Workflow**: Mitgelieferter `git mm`-Unterbefehl für Lean-Branching-Workflows zur einheitlichen Verwaltung und Synchronisierung von Änderungen über mehrere Sub-Repositories
 - **KI-gestützte Entwicklung**: Integrierte KI-Codeüberprüfung, automatische Commit-Nachrichten-Generierung und KI-gestützte Codeänderung
 - **Beitrags-Heatmap**: GitHub-artige Commit-Heatmap über 53 Wochen × 7 Tage mit Farbskala-Legende und Statistikzusammenfassung (Gesamtcommits / längste Serie / aktivster Tag); beim Hovern werden Commits des Tages und Top-3-Autoren angezeigt

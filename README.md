@@ -16,6 +16,7 @@
 - **跨平台**：基于 Avalonia 12 的跨平台 UI 层，CI 同时产出 Windows x64 / Windows ARM64 / Linux x64 / Linux ARM64 / macOS arm64 / macOS x64 六平台构建，产物为自包含（self-contained）发布，无需安装 .NET 运行时
 - **多语言支持**：内置英语、简体中文、繁體中文、日本語、한국어、Français、Deutsch、Español 8 种语言，并支持通过 JSON 文件扩展更多语言
 - **多主题皮肤**：内置 22 套预设皮肤（Light/Dark、Solarized、GitHub、Dracula、Monokai，以及红/橙/黄/绿/青/蓝/紫各含浅色与深色两套），并支持用户自定义颜色覆盖，即时生效
+- **[批量获取](docs/evidence/e2e/workspace-overview/02-fetch.png)** 在工作区总览勾选仓库获取远端更新，可停止或只重试失败项。获取不合并代码。
 - **[工作区总览](docs/evidence/e2e/workspace-overview/01-workspace.png)** 通过「窗口 → 工作区总览」跨仓库查看改动、冲突及上游差异，支持关联工作树和 Git MM 子仓库，双击即可切换。
 - **git mm 工作流**：内置 `git mm` 子命令，提供精益分支（Lean Branching）工作流，统一管理多子仓的变更与同步
 - **AI 辅助开发**：集成 AI 代码审查、自动生成提交信息、AI 辅助修改代码
@@ -25,6 +26,8 @@
 - **性能优化**：针对大型仓库的刷新、diff 渲染、子模块管理做了专项优化
 - **代码统计**：集成 tokei（Rust 编写，支持 200+ 语言），按语言统计代码行数、文件数、注释行、空白行，饼图可视化，支持 Workspace/分支/tag 切换 ref
 - **插件化对比视图**：文件对比视图可插拔，内置图片与二进制 / Hex 两个插件；每个插件独占 `plugins/<AssemblyName>/` 目录（含 `plugin.json` 清单）以隔离依赖，宿主按插件声明的最低支持主程序版本校验兼容性，支持卸载（含内置插件）。第三方插件见 [ForkPlus-Plugins 仓库](https://github.com/hebin123456/ForkPlus-Plugins)
+
+[6.0.0 规划草案与验收目标](docs/roadmap-6.0.0.md)
 
 ## 项目结构
 

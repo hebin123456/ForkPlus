@@ -16,6 +16,7 @@ A cross-platform Git client: the UI layer is built on .NET 10 + Avalonia 12, and
 - **Cross-platform**: Avalonia 12 based cross-platform UI layer; CI produces Windows x64 / Windows ARM64 / Linux x64 / Linux ARM64 / macOS arm64 / macOS x64 builds in parallel, published self-contained (no .NET runtime installation needed)
 - **Multi-language support**: Built-in English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German, Spanish, extensible with more languages via JSON files
 - **Multiple themes**: 22 built-in preset skins (Light/Dark, Solarized, GitHub, Dracula, Monokai, and red/orange/yellow/green/cyan/blue/purple each with both a light and a dark variant) plus user-customizable color overrides applied instantly
+- **Batch fetch** updates remotes for checked repositories in Workspace Overview without merging. Stop the batch or retry just the failed rows.
 - **Workspace Overview** shows local changes, conflicts and upstream differences across open repositories, linked worktrees and Git MM subrepositories. Double-click a row to switch to it.
 - **git mm workflow**: Bundled `git mm` subcommand providing Lean Branching workflows that manage changes and sync across multiple sub-repositories
 - **AI-assisted development**: Integrated AI code review, automatic commit message generation, and AI-assisted code modification
