@@ -2,6 +2,9 @@
   "code": "en",
   "name": "English",
   "translations": {
+    "Files changed during the git-ai checkpoint. Please retry.": "Files changed during the git-ai checkpoint. Please retry.",
+    "Range covering {0} commits": "Range covering {0} commits",
+    "Changes saved. git-ai checkpoint failed.": "Changes saved. git-ai checkpoint failed.",
     "Load": "Load",
     "Create subdirectory": "Create subdirectory",
     "Load branches and manifest files from repository": "Load branches and manifest files from repository",

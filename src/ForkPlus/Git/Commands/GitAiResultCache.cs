@@ -16,7 +16,7 @@ namespace ForkPlus.Git.Commands
 	/// </list>
 	/// <para>
 	/// 失败结果一律不缓存——可能是 daemon 冷启动等瞬时原因，值得下次重试；
-	/// 成功的空结果（仓库未使用 git-ai、提交无 AI 代码）会缓存（负缓存），
+	/// 归属信息以 notes 版本隔离，未初始化 notes 时直接查询，
 	/// 避免在没用 git-ai 的仓库上每次都白跑一遍。
 	/// </para>
 	/// </summary>
@@ -121,10 +121,33 @@ namespace ForkPlus.Git.Commands
 			}
 		}
 
-		/// <summary>缓存键：仓库路径（忽略大小写，Windows 路径大小写可能不一致）+ 仓库内唯一标识（sha / revSpec）。</summary>
+		// Resolve the notes tip before consulting either cache. Notes can arrive
+		// after a commit, including on another linked working tree.
+		internal static string Snapshot(GitModule module, string executable, string target)
+		{
+			if (target == null || !System.Text.RegularExpressions.Regex.IsMatch(target,
+				@"\A(?:[0-9a-f]{40}|[0-9a-f]{64})(?:\.\.(?:[0-9a-f]{40}|[0-9a-f]{64}))?\z"))
+				return null;
+			try
+			{
+				var notes = new Interaction.GitRequest(module)
+					.Command("rev-parse", "--verify", "--quiet", "refs/notes/ai").Execute(silent: true);
+				if (!notes.Success || string.IsNullOrWhiteSpace(notes.Stdout)) return null;
+				var file = new System.IO.FileInfo(executable);
+				return string.Join("\0", target, notes.Stdout.Trim(), file.FullName, file.LastWriteTimeUtc.Ticks.ToString());
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("Cannot identify git-ai cache version: " + ex.Message);
+				return null;
+			}
+		}
+
 		private static string BuildKey(string repoPath, string id)
 		{
-			return (repoPath ?? "").ToLowerInvariant() + "\n" + (id ?? "");
+			// Case folding is unsafe on case-sensitive volumes, including opt-in
+			// Windows directories. An extra miss is preferable to mixing repositories.
+			return (repoPath ?? "") + "\0" + (id ?? "");
 		}
 	}
 }

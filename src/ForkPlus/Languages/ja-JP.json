@@ -2,6 +2,9 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "Files changed during the git-ai checkpoint. Please retry.": "git-ai 記録中にファイルが変更されました。再試行してください。",
+    "Range covering {0} commits": "対象コミット数 {0}",
+    "Changes saved. git-ai checkpoint failed.": "変更を保存しました。git-ai の記録に失敗しました。",
     "Refresh to check the latest status.": "更新して最新の状態を確認してください。",
     "Queued": "待機中",
     "Fetched": "取得済み",

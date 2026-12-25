@@ -2,6 +2,9 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Files changed during the git-ai checkpoint. Please retry.": "记录 git-ai 检查点期间文件已变化，请重试。",
+    "Range covering {0} commits": "实际覆盖 {0} 个提交",
+    "Changes saved. git-ai checkpoint failed.": "修改已保存，git-ai 检查点记录失败。",
     "Refresh to check the latest status.": "刷新以查看最新状态。",
     "Queued": "排队中",
     "Fetched": "已获取",

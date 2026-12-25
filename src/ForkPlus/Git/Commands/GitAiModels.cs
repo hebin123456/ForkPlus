@@ -119,6 +119,7 @@ namespace ForkPlus.Git.Commands
 				return new List<GitAiLineAttribution>();
 			}
 			string normalized = ForkPlus.PathHelper.NormalizeUnix(filePath);
+			if (Files.TryGetValue(normalized, out var exact)) return exact;
 			foreach (KeyValuePair<string, List<GitAiLineAttribution>> kv in Files)
 			{
 				if (string.Equals(ForkPlus.PathHelper.NormalizeUnix(kv.Key), normalized, StringComparison.OrdinalIgnoreCase))
@@ -139,7 +140,7 @@ namespace ForkPlus.Git.Commands
 			JObject root = JObject.Parse(json);
 			Dictionary<string, GitAiSession> sessions = DecodeSessions(root["sessions"] as JObject);
 			// 优先用 hunks（带行号区间 + 直接关联 session），annotations 作为兜底。
-			Dictionary<string, List<GitAiLineAttribution>> files = new Dictionary<string, List<GitAiLineAttribution>>(StringComparer.OrdinalIgnoreCase);
+			Dictionary<string, List<GitAiLineAttribution>> files = new Dictionary<string, List<GitAiLineAttribution>>(StringComparer.Ordinal);
 			JArray hunks = root["hunks"] as JArray;
 			if (hunks != null)
 			{
@@ -383,6 +384,8 @@ namespace ForkPlus.Git.Commands
 			{
 				statsNode = root;
 			}
+			if (statsNode["git_diff_added_lines"] == null && statsNode["ai_additions"] == null && statsNode["human_additions"] == null)
+				throw new FormatException("Unsupported git-ai stats JSON");
 			long humanAdditions = statsNode["human_additions"]?.Value<long>() ?? 0L;
 			long unknownAdditions = statsNode["unknown_additions"]?.Value<long>() ?? 0L;
 			long aiAdditions = statsNode["ai_additions"]?.Value<long>() ?? 0L;

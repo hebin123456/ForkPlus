@@ -887,17 +887,22 @@ namespace ForkPlus.UI.Dialogs
 			}
 		}
 
-		private void ApplySuggestion(int index)
+		private readonly string _attributionSession = Guid.NewGuid().ToString();
+		private bool _applyingSuggestion;
+
+		private async void ApplySuggestion(int index)
 		{
-			if (_suggestions == null || index < 0 || index >= _suggestions.Count)
+			if (_applyingSuggestion || _suggestions == null || index < 0 || index >= _suggestions.Count)
 			{
 				return;
 			}
 			AiReviewSuggestion suggestion = _suggestions[index];
 			try
 			{
-				string filePath = _repositoryUserControl.GitModule.MakePath(suggestion.File);
-				if (!File.Exists(filePath))
+				_applyingSuggestion = true;
+				var module = _repositoryUserControl.GitModule;
+				string filePath = module.MakePath(suggestion.File);
+				if (!AiDevelopmentWindow.IsRepositoryPath(module.Path, filePath) || !File.Exists(filePath))
 				{
 					ShowError(PreferencesLocalization.FormatCurrent("Cannot find file: {0}", suggestion.File));
 					return;
@@ -910,16 +915,32 @@ namespace ForkPlus.UI.Dialogs
 					return;
 				}
 				string updated = content.Remove(matchIndex, suggestion.OldText.Length).Insert(matchIndex, suggestion.NewText);
+				if (content == updated) return;
+				var report = await GitAiCheckpointShellCommand.BeginAsync(module, ReviewProviderName(_aiAgent),
+					_attributionSession, new[] { filePath });
+				if (report != null && (!IsVisible || _repositoryUserControl.GitModule != module ||
+					index >= _suggestions.Count || _suggestions[index] != suggestion ||
+					!AiDevelopmentWindow.IsRepositoryPath(module.Path, filePath) || File.ReadAllText(filePath) != content))
+				{
+					ShowError(PreferencesLocalization.FormatCurrent("Cannot apply suggestion because the target text was not found in {0}.", suggestion.File));
+					return;
+				}
 				File.WriteAllText(filePath, updated, Encoding.UTF8);
 				_suggestions.RemoveAt(index);
 				_aiReviewStatusMessage = PreferencesLocalization.FormatCurrent("Applied suggestion to {0}.", suggestion.File);
 				RenderAiReviewOutput();
 				_repositoryUserControl.InvalidateAndRefresh(SubDomain.Status, null, RepositoryViewMode.CommitViewMode);
+				if (report != null && !await report(new[] { filePath }) && IsVisible)
+					ShowError(PreferencesLocalization.Current("Changes saved. git-ai checkpoint failed."));
 			}
 			catch (Exception ex)
 			{
 				Log.Warn("Failed to apply AI suggestion", ex);
 				ShowError(ex.Message);
+			}
+			finally
+			{
+				_applyingSuggestion = false;
 			}
 		}
 

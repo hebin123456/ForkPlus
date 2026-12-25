@@ -293,6 +293,8 @@ namespace ForkPlus.UI.Dialogs
 				{
 					CodeEditorFallbackUserControl.Hide();
 					TextDiffControl.Show();
+					RetryAttribution.IsVisible = false;
+					_retryAttribution = null;
 					TextDiffControl.SetDiff(diff, tabWidth, entireFile: true, DiffLocation.Revision);
 				});
 				// git-ai 行级归属与 git blame 并行执行（同为后台线程）：
@@ -330,7 +332,7 @@ namespace ForkPlus.UI.Dialogs
 							RevisionListFallbackBorder.Hide();
 							RevisionListFallbackUserControl.Hide();
 							BlameListBox.Show();
-							ApplyAiAttributions(diff, aiAttributionTask, blockContexts);
+							ApplyAiAttributions(diff, aiAttributionTask, blockContexts, gitModule, args);
 						}
 					});
 				}
@@ -462,7 +464,7 @@ namespace ForkPlus.UI.Dialogs
 			GitCommandResult<GitAiDiffAttribution> aiResult = new GetGitAiDiffAttributionGitCommand().Execute(gitModule, args.Sha, App.GitAiPath);
 			if (!aiResult.Succeeded)
 			{
-				return new List<GitAiLineAttribution>();
+				throw new InvalidOperationException(aiResult.Error.FriendlyDescription);
 			}
 			return aiResult.Result.GetAttributions(args.Filepath);
 		}
@@ -473,32 +475,32 @@ namespace ForkPlus.UI.Dialogs
 		/// 首屏之后异步浮现（SetAiAttribution 触发属性变更通知），
 		/// 窗口交互不被 git-ai 的冷启动/超时阻塞。
 		/// </summary>
-		private void ApplyAiAttributions(Diff diff, Task<List<GitAiLineAttribution>> aiAttributionTask, List<BlameBlockContext> blockContexts)
+		private Action _retryAttribution;
+
+		private void RetryAttribution_Click(object sender, global::Avalonia.Interactivity.RoutedEventArgs e)
 		{
-			if (blockContexts.Count == 0)
+			RetryAttribution.IsVisible = false;
+			_retryAttribution?.Invoke();
+		}
+
+		private async void ApplyAiAttributions(Diff diff, Task<List<GitAiLineAttribution>> task,
+			List<BlameBlockContext> blocks, GitModule module, BlameArgs args)
+		{
+			List<GitAiLineAttribution> lines;
+			try { lines = await task; }
+			catch (Exception ex)
 			{
+				if (TextDiffControl.VisualPatch?.VisualDiff?.Node != diff || blocks.Count == 0) return;
+				RetryAttribution.Content = "git-ai · " + PreferencesLocalization.Current("Retry");
+				ToolTip.SetTip(RetryAttribution, ex.Message);
+				_retryAttribution = () => ApplyAiAttributions(diff, Task.Run(() => GetAiAttributions(module, args)), blocks, module, args);
+				RetryAttribution.IsVisible = true;
 				return;
 			}
-			new Task(delegate
-			{
-				List<GitAiLineAttribution> aiAttributions = aiAttributionTask.Result;
-				if (aiAttributions.Count == 0)
-				{
-					return;
-				}
-				base.Dispatcher.Post(delegate
-				{
-					// 用户已切到其他提交/文件（diff 已被替换）时丢弃，避免把陈旧徽标打到新列表上
-					if (TextDiffControl.VisualPatch.VisualDiff.Node != diff)
-					{
-						return;
-					}
-					foreach (BlameBlockContext blockContext in blockContexts)
-					{
-						MatchAiAttribution(blockContext, aiAttributions);
-					}
-				});
-			}).Start();
+			if (TextDiffControl.VisualPatch?.VisualDiff?.Node != diff) return;
+			_retryAttribution = null;
+			RetryAttribution.IsVisible = false;
+			foreach (var block in blocks) MatchAiAttribution(block, lines);
 		}
 
 		/// <summary>

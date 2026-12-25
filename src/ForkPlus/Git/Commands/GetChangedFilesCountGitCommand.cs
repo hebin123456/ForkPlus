@@ -39,6 +39,9 @@ namespace ForkPlus.Git.Commands
 				{
 					continue;
 				}
+				// With --untracked-files=all Git emits untracked nested repositories
+				// as directories. Match WorkspaceStatus without hiding tracked submodules.
+				if (entry.StartsWith("?? ", StringComparison.Ordinal) && entry[^1] == '/') continue;
 				char x = entry[0], y = entry[1];
 				skipSource = x is 'R' or 'C' || y is 'R' or 'C';
 				changed++;

@@ -2,6 +2,9 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "Files changed during the git-ai checkpoint. Please retry.": "Dateien während des git-ai-Checkpoints geändert. Bitte erneut versuchen.",
+    "Range covering {0} commits": "Bereich mit {0} Commits",
+    "Changes saved. git-ai checkpoint failed.": "Änderungen gespeichert. git-ai-Checkpoint fehlgeschlagen.",
     "Refresh to check the latest status.": "Aktualisieren, um den neuesten Status zu sehen.",
     "Queued": "In Warteschlange",
     "Fetched": "Abgerufen",

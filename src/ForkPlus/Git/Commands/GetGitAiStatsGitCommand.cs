@@ -23,7 +23,7 @@ namespace ForkPlus.Git.Commands
 		private const int TimeoutMilliseconds = 60000;
 
 		/// <summary>
-		/// 获取 AI 统计。命中缓存时零开销直接返回（再次打开统计页/切回同一区间秒出结果）。
+		/// 获取 AI 统计。命中同一提交范围和 notes 版本时复用结果。
 		/// </summary>
 		/// <param name="gitModule">仓库模块。</param>
 		/// <param name="gitAiPath">git-ai 可执行文件路径（App.GitAiPath），null 表示未安装。</param>
@@ -36,9 +36,10 @@ namespace ForkPlus.Git.Commands
 				return GitCommandResult<GitAiStats>.Failure(new GitCommandError.GenericError("git-ai not found. Install it from https://usegitai.com and configure the instance in Preferences → Git."));
 			}
 			string target = string.IsNullOrWhiteSpace(revSpec) ? "HEAD" : revSpec;
-			if (!forceRefresh)
+			var key = GitAiResultCache.Snapshot(gitModule, gitAiPath, target);
+			if (!forceRefresh && key != null)
 			{
-				GitAiStats cached = GitAiResultCache.GetStats(gitModule.Path, target);
+				GitAiStats cached = GitAiResultCache.GetStats(gitModule.Path, key);
 				if (cached != null)
 				{
 					return GitCommandResult<GitAiStats>.Success(cached);
@@ -63,7 +64,7 @@ namespace ForkPlus.Git.Commands
 					return GitCommandResult<GitAiStats>.Failure(new GitCommandError.GenericError(message));
 				}
 				GitAiStats stats = GitAiStats.Decode(result.Stdout);
-				GitAiResultCache.PutStats(gitModule.Path, target, stats);
+				if (key != null) GitAiResultCache.PutStats(gitModule.Path, key, stats);
 				return GitCommandResult<GitAiStats>.Success(stats);
 			}
 			catch (Exception ex)

@@ -36,6 +36,7 @@ namespace ForkPlus.UI.Dialogs
 		private readonly RepositoryUserControl _repositoryUserControl;
 
 		private readonly GitModule _gitModule;
+		private readonly string _attributionSession = Guid.NewGuid().ToString();
 
 		private Job _activeJob;
 
@@ -464,7 +465,7 @@ namespace ForkPlus.UI.Dialogs
 					// Parse AI response for file changes
 					ParsedAiChanges parsedChanges = ParseAiResponse(aiResponse);
 
-						base.Dispatcher.Post(delegate
+						base.Dispatcher.Post(async () =>
 						{
 							string status = "Done";
 							try
@@ -474,6 +475,15 @@ namespace ForkPlus.UI.Dialogs
 								{
 									return;
 								}
+								var pending = App.IsAiCheckpointReportingEnabled
+									? parsedChanges.Files.Select(file => ResolveChangePath(file.FilePath)).Where(path => path != null)
+										.Distinct().ToDictionary(path => path, path => File.GetLastWriteTimeUtc(path))
+									: null;
+								var report = pending == null ? null : await GitAiCheckpointShellCommand.BeginAsync(
+									_gitModule, model, _attributionSession, pending.Keys);
+								if (report != null && pending.Any(file => File.GetLastWriteTimeUtc(file.Key) != file.Value))
+									throw new IOException(PreferencesLocalization.Current("Files changed during the git-ai checkpoint. Please retry."));
+								if (monitor.IsCanceled || _activeJob?.Monitor != monitor) return;
 								// 记录本轮对话到历史（user 需求 + assistant 响应），实现多轮记忆
 								JObject histUser = new JObject();
 								histUser["role"] = "user";
@@ -501,6 +511,8 @@ namespace ForkPlus.UI.Dialogs
 									_fileChanges.Clear();
 									_fileChanges.AddRange(appliedChanges);
 									ShowDiffResults(appliedChanges);
+									if (report != null && !await report(appliedChanges.Select(file => ResolveChangePath(file.FilePath))))
+										AddStatusMessage(PreferencesLocalization.Current("Changes saved. git-ai checkpoint failed."), Brushes.OrangeRed);
 									AddStatusMessage(
 										PreferencesLocalization.FormatCurrent("AI modified {0} files", appliedChanges.Count),
 										SuccessStatusBrush());
@@ -1589,7 +1601,7 @@ Additionally, the user has defined the following coding standards / skills that 
 			return IsRepositoryPath(root, path) && !Directory.Exists(path) ? path : null;
 		}
 
-		private static bool IsRepositoryPath(string root, string path)
+		internal static bool IsRepositoryPath(string root, string path)
 		{
 			string relative = Path.GetRelativePath(root, path);
 			if (Path.IsPathRooted(relative))

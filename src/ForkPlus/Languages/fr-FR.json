@@ -2,6 +2,9 @@
   "code": "fr-FR",
   "name": "Français",
   "translations": {
+    "Files changed during the git-ai checkpoint. Please retry.": "Fichiers modifiés pendant le point de contrôle git-ai. Réessayez.",
+    "Range covering {0} commits": "Plage de {0} commits",
+    "Changes saved. git-ai checkpoint failed.": "Modifications enregistrées. Échec du point de contrôle git-ai.",
     "Refresh to check the latest status.": "Actualisez pour afficher le dernier état.",
     "Queued": "En attente",
     "Fetched": "Récupéré",

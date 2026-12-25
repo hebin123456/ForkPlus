@@ -1160,7 +1160,7 @@ namespace ForkPlus.Settings
 
 		private bool _aiAttributionEnabled = false;
 
-		private bool _aiCheckpointReportingEnabled = true;
+		private bool _aiCheckpointReportingEnabled;
 
 		// v5.6.0：被对比视图插件认领的文本文件（如 .json），默认走插件结构化视图；
 		// 开启此项后改走内置文本视图，从而保留「部分暂存 / Stage 选中行」能力。
@@ -2761,7 +2761,7 @@ namespace ForkPlus.Settings
 
 		/// <summary>
 		/// 是否把 ForkPlus 内置 AI（AI 开发 / AI 代码审查）的文件修改上报给 git-ai checkpoint，
-		/// 使其进入 git-ai 的作者归属体系。默认开启；需同时开启 AiAttributionEnabled 且 git-ai 可用。
+		/// 使其进入 git-ai 的作者归属体系。默认关闭；需同时开启 AiAttributionEnabled 且 git-ai 可用。
 		/// </summary>
 		public bool AiCheckpointReportingEnabled
 		{
@@ -3097,7 +3097,7 @@ namespace ForkPlus.Settings
 			string gitMmInstancePath = json["GitMmInstancePath"]?.Value<string>();
 			string gitAiInstancePath = json["GitAiInstancePath"]?.Value<string>();
 			bool aiAttributionEnabled = json["AiAttributionEnabled"]?.Value<bool>() ?? false;
-			bool aiCheckpointReportingEnabled = json["AiCheckpointReportingEnabled"]?.Value<bool>() ?? true;
+			bool aiCheckpointReportingEnabled = json["AiCheckpointReportingOptIn"]?.Value<bool>() ?? false;
 			bool preferTextDiffForClaimedFiles = json["PreferTextDiffForClaimedFiles"]?.Value<bool>() ?? false;
 			bool onboardingCompleted = json["OnboardingCompleted"]?.Value<bool>() ?? false;
 			bool verboseGitOutput = json["VerboseGitOutput"]?.Value<bool>() ?? false;
@@ -3848,7 +3848,7 @@ namespace ForkPlus.Settings
 				new JValue(target.AiAttributionEnabled)
 			},
 			{
-				"AiCheckpointReportingEnabled",
+				"AiCheckpointReportingOptIn",
 				new JValue(target.AiCheckpointReportingEnabled)
 			},
 			{

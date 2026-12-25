@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using ForkPlus.Git.Interaction;
 using ForkPlus.Shell.Interaction;
 using Newtonsoft.Json.Linq;
@@ -25,6 +27,43 @@ namespace ForkPlus.Git.Commands
 	/// </summary>
 	public class GitAiCheckpointShellCommand
 	{
+		// Never submit an empty list: git-ai interprets it as the whole tree.
+		internal static string[] EligiblePaths(GitModule module, IEnumerable<string> paths)
+		{
+			var result = new HashSet<string>(StringComparer.Ordinal);
+			foreach (var path in paths)
+			{
+				if (string.IsNullOrWhiteSpace(path)) continue;
+				string relative = Path.GetRelativePath(module.Path, Path.GetFullPath(path, module.Path));
+				if (Path.IsPathRooted(relative) || relative == "." || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar)) continue;
+				string name = Path.GetFileName(relative).ToLowerInvariant();
+				if (name == ".env" || name.StartsWith(".env.", StringComparison.Ordinal) ||
+					name is "credentials" or "id_rsa" or "id_ed25519" || Path.GetExtension(name) is ".p12" or ".pem" or ".key" or ".pfx") continue;
+				if (relative.Split(Path.DirectorySeparatorChar).Any(part => string.Equals(part, ".git", StringComparison.OrdinalIgnoreCase))) continue;
+				result.Add(NormalizeRepoPath(relative));
+			}
+			return result.ToArray();
+		}
+
+		// A failed baseline must not attribute pre-existing human changes to AI.
+		internal static async Task<Func<IEnumerable<string>, Task<bool>>> BeginAsync(GitModule module, string model,
+			string conversation, IEnumerable<string> paths)
+		{
+			if (module == null || !App.IsAiCheckpointReportingEnabled) return null;
+			var executable = App.GitAiPath;
+			string[] candidates = EligiblePaths(module, paths);
+			if (candidates.Length == 0) return null;
+			var command = new GitAiCheckpointShellCommand();
+			bool ready = await Task.Run(() => command.ReportHumanCheckpoint(module, executable, candidates));
+			return async applied =>
+			{
+				var actual = EligiblePaths(module, applied).Intersect(candidates, StringComparer.Ordinal).ToArray();
+				if (actual.Length == 0 || !App.IsAiCheckpointReportingEnabled) return true;
+				if (!ready || executable != App.GitAiPath) return false;
+				return await Task.Run(() => command.ReportAiCheckpoint(module, executable, model, conversation, actual, null));
+			};
+		}
+
 		/// <summary>agent-v1 协议约定的 agent 名。统计页按智能体维度聚合时会显示为 ForkPlus。</summary>
 		public const string AgentName = "ForkPlus";
 
@@ -154,7 +193,7 @@ namespace ForkPlus.Git.Commands
 				if (!result.Success)
 				{
 					// 常见失败：git-ai 版本过旧不认识 agent-v1 preset。静默降级，不打扰用户。
-					Log.Info("git-ai " + checkpointType + " checkpoint failed (ignored): " + result.Stderr.Trim());
+					Log.Info("git-ai " + checkpointType + " checkpoint failed");
 					return false;
 				}
 				return true;

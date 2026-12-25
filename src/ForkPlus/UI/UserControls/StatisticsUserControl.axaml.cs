@@ -1005,8 +1005,16 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 			GitModule gitModule = _gitModule;
 			_aiStatsJobQueue.Add("AiStats", delegate (JobMonitor monitor)
 			{
-				string revSpec = ResolveAiRevSpec(gitModule, commitCount);
-				var result = new GetGitAiStatsGitCommand().Execute(gitModule, App.GitAiPath, revSpec, forceRefresh);
+				GitCommandResult<GitAiStats> result;
+				try
+				{
+					string revSpec = ResolveAiRevSpec(gitModule, commitCount);
+					result = new GetGitAiStatsGitCommand().Execute(gitModule, App.GitAiPath, revSpec, forceRefresh);
+				}
+				catch (Exception ex)
+				{
+					result = GitCommandResult<GitAiStats>.Failure(new GitCommandError.GenericError(ex.Message));
+				}
 				Dispatcher.Post(delegate
 				{
 					// 期间用户又切了范围/仓库，丢弃过期结果
@@ -1042,54 +1050,45 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 			}
 		}
 
-		/// <summary>
-		/// 把范围提交数解析为 git-ai stats 接受的 revSpec：
-		/// 最近 N 个提交 → <c>&lt;第 N+1 个提交&gt;..HEAD</c>（排除第 N+1 个提交及其祖先，恰好 N 个）；
-		/// 全部历史（或仓库提交数不足 N）→ <c>&lt;空树哈希&gt;..HEAD</c> —— 空树不是任何提交的祖先，
-		/// 区间恰好覆盖全部提交（含根提交；<c>root^..HEAD</c> 在 git / git-ai 均不可解析，实测空树可行）。
-		/// 空树哈希按仓库对象格式现算（git hash-object -t tree --stdin，sha1=4b825dc…，兼容 sha256 仓库）。
-		/// </summary>
-		private string ResolveAiRevSpec(GitModule gitModule, int commitCount)
+		// git-ai computes the net diff between *two trees*. Different sides
+		// of a merge cannot be summed without counting the same lines twice.
+		// Anchor the tip to a full id; only use an N+1 boundary when the selected
+		// set has a single parent outside the range. Otherwise use the first
+		// parent baseline and show the real number of commits reported by git-ai.
+		internal static string ResolveAiRevSpec(GitModule gitModule, int commitCount)
 		{
-			try
+			var list = new Git.Interaction.GitRequest(gitModule)
+				.Command("rev-list", "--parents", "--max-count=" + (commitCount > 0 ? commitCount + 1 : 1), "HEAD")
+				.Execute(silent: true);
+			if (!list.Success || string.IsNullOrWhiteSpace(list.Stdout))
+				throw new InvalidOperationException("git rev-list HEAD: " + list.Stderr.Trim());
+			var lines = list.Stdout.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+			string tip = lines[0].Split(' ')[0];
+			if (commitCount > 0 && lines.Length > commitCount)
 			{
-				if (commitCount > 0)
+				var selected = new Dictionary<string, string[]>(StringComparer.Ordinal);
+				var boundary = new HashSet<string>(StringComparer.Ordinal);
+				for (int i = 0; i < commitCount; i++)
 				{
-					ForkPlus.Git.Interaction.GitRequestResult listResult = new ForkPlus.Git.Interaction.GitRequest(gitModule)
-						.Command("rev-list", "--max-count=" + (commitCount + 1), "HEAD")
-						.Execute(silent: true);
-					if (listResult.Success)
-					{
-						List<string> shas = new List<string>();
-						foreach (string line in listResult.Stdout.Split(Consts.Chars.NewLine))
-						{
-							string trimmed = line.Trim();
-							if (!string.IsNullOrEmpty(trimmed))
-							{
-								shas.Add(trimmed);
-							}
-						}
-						if (shas.Count > commitCount)
-						{
-							return shas[commitCount] + "..HEAD";
-						}
-					}
+					var fields = lines[i].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+					selected.Add(fields[0], fields);
+					for (int j = 1; j < fields.Length; j++) boundary.Add(fields[j]);
 				}
-				// 全部历史：空树作区间下界。GitRequest.Stdin 空数组不写不关 stdin（git 会等 EOF 挂起），
-				// 故走 ShellRequest（空字符串 stdin 会立即写空并关闭，git 读到 EOF 输出空树哈希）。
-				ForkPlus.Git.Interaction.GitRequestResult treeResult = new ForkPlus.Shell.Interaction.ShellRequest(gitModule.Path, App.GitPath,
-					new string[4] { "hash-object", "-t", "tree", "--stdin" }) { StandardInput = "" }.Execute();
-				string emptyTree = treeResult.Stdout.Trim();
-				if (treeResult.Success && !string.IsNullOrEmpty(emptyTree))
-				{
-					return emptyTree + "..HEAD";
-				}
+				boundary.ExceptWith(selected.Keys);
+				if (boundary.Count == 1)
+					foreach (string lower in boundary) return lower + ".." + tip;
+				// Walk to the first parent outside the selection, not an unrelated
+				// N+1th commit on another branch. Merges may span more than N.
+				string parent = tip;
+				while (selected.TryGetValue(parent, out var row) && row.Length > 1)
+					parent = row[1];
+				if (!selected.ContainsKey(parent)) return parent + ".." + tip;
 			}
-			catch (Exception ex)
-			{
-				Log.Error("Failed to resolve git-ai stats range", ex);
-			}
-			return "HEAD";
+			var tree = new Shell.Interaction.ShellRequest(gitModule.Path, App.GitPath,
+				new[] { "hash-object", "-t", "tree", "--stdin" }) { StandardInput = "" }.Execute();
+			if (!tree.Success || string.IsNullOrWhiteSpace(tree.Stdout))
+				throw new InvalidOperationException("git hash-object: " + tree.Stderr.Trim());
+			return tree.Stdout.Trim() + ".." + tip;
 		}
 
 		/// <summary>把 GitAiStats 渲染到饼图（Human/AI/Unknown）+ 细分列表 + 摘要。</summary>
@@ -1134,6 +1133,8 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 
 			// 摘要：范围内 AI 生成行数占比；区间模式追加带归属数据的提交数
 			string label = AiRangeLabel(commitCount);
+			if (commitCount > 0 && stats.TotalCommits is long actual && actual != commitCount)
+				label = PreferencesLocalization.FormatCurrent("Range covering {0} commits", actual);
 			if (stats.TotalCommits.HasValue && stats.CommitsWithAuthorship.HasValue)
 			{
 				AiStatsSummary.Text = string.Format(CultureInfo.CurrentUICulture,

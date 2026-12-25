@@ -2,6 +2,9 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "Files changed during the git-ai checkpoint. Please retry.": "記錄 git-ai 檢查點時檔案已變動，請重試。",
+    "Range covering {0} commits": "實際包含 {0} 個提交",
+    "Changes saved. git-ai checkpoint failed.": "已儲存變更，git-ai 檢查點記錄失敗。",
     "Refresh to check the latest status.": "重新整理以查看最新狀態。",
     "Queued": "排隊中",
     "Fetched": "已擷取",

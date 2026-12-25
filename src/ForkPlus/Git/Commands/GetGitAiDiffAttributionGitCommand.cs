@@ -19,7 +19,7 @@ namespace ForkPlus.Git.Commands
 		private const int TimeoutMilliseconds = 15000;
 
 		/// <summary>
-		/// 获取指定提交的 AI 归属。命中缓存（含此前确认过的空归属）时零开销直接返回。
+		/// 获取指定提交的 AI 归属。命中同一 notes 版本的非空归属时复用结果。
 		/// </summary>
 		/// <param name="gitModule">仓库模块。</param>
 		/// <param name="sha">提交 sha。</param>
@@ -31,7 +31,8 @@ namespace ForkPlus.Git.Commands
 				return GitCommandResult<GitAiDiffAttribution>.Success(GitAiDiffAttribution.Empty);
 			}
 			string shaText = sha.ToString();
-			GitAiDiffAttribution cached = GitAiResultCache.GetDiffAttribution(gitModule.Path, shaText);
+			var key = GitAiResultCache.Snapshot(gitModule, gitAiPath, shaText);
+			var cached = key == null ? null : GitAiResultCache.GetDiffAttribution(gitModule.Path, key);
 			if (cached != null)
 			{
 				return GitCommandResult<GitAiDiffAttribution>.Success(cached);
@@ -41,23 +42,21 @@ namespace ForkPlus.Git.Commands
 				GitRequestResult result = new ShellRequest(gitModule.Path, gitAiPath, new string[3] { "diff", shaText, "--json" }).Execute(TimeoutMilliseconds);
 				if (!result.Success)
 				{
-					// 老仓库/根提交/未使用 git-ai 的仓库可能产生非零退出码，属正常情况，
-					// 记日志并返回空归属，不打断正常 blame 流程。失败不缓存（可能是 daemon 冷启动瞬时问题）。
-					Log.Info("git-ai diff for '" + shaText + "' returned no attribution: " + result.Stderr.Trim());
-					return GitCommandResult<GitAiDiffAttribution>.Success(GitAiDiffAttribution.Empty);
+					return GitCommandResult<GitAiDiffAttribution>.Failure(new GitCommandError.GenericError(
+						GetGitAiStatsGitCommand.IsGitProxyForwardingSymptom(result.Stderr)
+							? "git-ai proxy" : "git-ai diff failed"));
 				}
-				GitAiDiffAttribution attribution = string.IsNullOrWhiteSpace(result.Stdout)
-					? GitAiDiffAttribution.Empty
-					: GitAiDiffAttribution.Decode(result.Stdout);
-				// 空归属同样缓存：未使用 git-ai 的仓库后续 blame 不再反复 spawn 进程
-				GitAiResultCache.PutDiffAttribution(gitModule.Path, shaText, attribution);
+				if (string.IsNullOrWhiteSpace(result.Stdout))
+					throw new FormatException("git-ai diff returned empty output");
+				var attribution = GitAiDiffAttribution.Decode(result.Stdout);
+				if (key != null && !attribution.IsEmpty)
+					GitAiResultCache.PutDiffAttribution(gitModule.Path, key, attribution);
 				return GitCommandResult<GitAiDiffAttribution>.Success(attribution);
 			}
 			catch (Exception ex)
 			{
 				Log.Error("Failed to get git-ai diff attribution for '" + shaText + "'", ex);
-				// AI 归属是增强信息，解析失败不影响主流程；不缓存，下次重试
-				return GitCommandResult<GitAiDiffAttribution>.Success(GitAiDiffAttribution.Empty);
+				return GitCommandResult<GitAiDiffAttribution>.Failure(new GitCommandError.GenericError("git-ai diff JSON"));
 			}
 		}
 	}
