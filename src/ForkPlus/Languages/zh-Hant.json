@@ -111,6 +111,7 @@
     "AI Review": "AI檢視",
     "AI Review is not configured.": "尚未配置 AI 檢視。",
     "AI changes reverted": "AI 修改已復原",
+    "Cannot undo AI changes because {0} has changed.": "{0} 已變更，無法復原 AI 修改。",
     "AI commit message generation uses the AI Review settings tab.": "AI 產生提交資訊使用 AI檢視 設定頁中的配置。",
     "AI is not configured. Please configure AI review settings in Preferences first.": "AI 尚未設定。請先在偏好設定中設定 AI 檢視設定。",
     "AI is not configured.": "AI 尚未設定。",

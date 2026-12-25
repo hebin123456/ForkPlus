@@ -32,6 +32,7 @@ namespace ForkPlus.UI.Dialogs
 	public partial class AiCommitComposerWindow : AiResultWindowBase, ILocalizableControl
 	{
 		private readonly GitModule _gitModule;
+		private readonly RepositoryUserControl _repository;
 		private readonly bool _amend;
 		private readonly ChangedFile[] _stagedFiles;
 
@@ -44,25 +45,32 @@ namespace ForkPlus.UI.Dialogs
 		// 切换分组时把新选中分组的 subject/body 写回 TextBox，期间用 _suppressTextBoxSync 抑制 TextChanged。
 		private bool _suppressTextBoxSync;
 
-		// v3.9.0：基类 AiResultWindowBase 要求的 UI 元素（XAML 生成的字段）
-		protected override ComboBox AiModelComboBox => ModelComboBox;
-		protected override Button AiStopButton => StopButton;
-		protected override Button AiRetryButton => RetryButton;
-		protected override TextBlock AiStatusTextBlock => StatusTextBlock;
-		protected override ProgressBar AiStatusProgressBar => StatusProgressBar;
+		internal override ForkPlus.UI.Controls.AiTaskHeader HeaderBar => TaskHeader;
 
 		public AiCommitComposerWindow(GitModule gitModule, ChangedFile[] stagedFiles, bool amend)
 		{
 			InitializeComponent();
+			TaskHeader.Configure(StopButton_Click, RetryButton_Click);
 			_gitModule = gitModule;
+			_repository = MainWindow.ActiveRepositoryUserControl;
 			_amend = amend;
 			_stagedFiles = stagedFiles ?? new ChangedFile[0];
 			PreferencesLocalization.ApplyCurrent(this);
+			ApplyAllButton.IsEnabled = false;
 			Loaded += AiCommitComposerWindow_Loaded;
+			Closing += (_, e) =>
+			{
+				if (_applying)
+				{
+					e.Cancel = true;
+				}
+			};
+			Closed += (_, _) => _currentMonitor?.Cancel();
 		}
 
 		private void AiCommitComposerWindow_Loaded(object sender, RoutedEventArgs e)
 		{
+			Loaded -= AiCommitComposerWindow_Loaded;
 			InitializeModelComboBox();
 			ApplyLocalizationToButtons();
 			// 启动时立即触发一次 AI 请求
@@ -83,17 +91,9 @@ namespace ForkPlus.UI.Dialogs
 			MessageHeaderLabel.Text = PreferencesLocalization.Current("Commit Message");
 			SubjectTextBox.Placeholder = PreferencesLocalization.Current("Subject");
 			BodyTextBox.Placeholder = PreferencesLocalization.Current("Body (optional)");
-			global::Avalonia.Controls.ToolTip.SetTip(RetryButton,PreferencesLocalization.Current("Retry"));
-			global::Avalonia.Controls.ToolTip.SetTip(StopButton,PreferencesLocalization.Current("Stop the current AI task"));
-			global::Avalonia.Controls.ToolTip.SetTip(ModelComboBox,PreferencesLocalization.Current("Select AI model"));
+			TaskHeader.ApplyLocalization();
 			ApplyAllButton.Content = PreferencesLocalization.Current("Apply All");
 			CancelButton.Content = PreferencesLocalization.Current("Cancel");
-		}
-
-		/// <summary>v3.9.0：模型切换后更新状态栏文字。</summary>
-		protected override void OnModelChanged(string selected)
-		{
-			StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Model switched to: {0}", selected);
 		}
 
 		/// <summary>启动 AI 请求：拉取 staged diff → 调 GenerateWipCommitSplits 流式 → 解析为 WipCommitPlan → 填充 UI。</summary>
@@ -119,12 +119,13 @@ namespace ForkPlus.UI.Dialogs
 				return;
 			}
 
+			string model = ModelComboBox.SelectedItem as string;
 			_aiRunning = true;
-			RetryButton.IsEnabled = false;
+			_plan = null;
+			PlanEditor.IsEnabled = false;
+			TaskHeader.SetBusy(true);
 			ApplyAllButton.IsEnabled = false;
-			StopButton.IsVisible = true;
-			StatusProgressBar.IsVisible = true;
-			StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Composing with {0}...", ForkPlusSettings.Default.AiReviewSelectedModel ?? "AI");
+			StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Composing with {0}...", model ?? "AI");
 			GroupsListBox.Items.Clear();
 			FilesListBox.Items.Clear();
 			ReasonTextBlock.Text = "";
@@ -132,20 +133,19 @@ namespace ForkPlus.UI.Dialogs
 			BodyTextBox.Text = "";
 			UnassignedFilesHint.Text = "";
 
-			StringBuilder liveOutput = new StringBuilder();
-			RepositoryUserControl activeRepo = MainWindow.ActiveRepositoryUserControl;
-			if (activeRepo == null)
+			int chars = 0;
+			RepositoryUserControl activeRepo = _repository;
+			if (activeRepo == null || activeRepo.GitModule != _gitModule)
 			{
 				_aiRunning = false;
-				RetryButton.IsEnabled = true;
-				StopButton.IsVisible = false;
-				StatusProgressBar.IsVisible = false;
+				CancelButton.IsEnabled = true;
+				PlanEditor.IsEnabled = true;
+				TaskHeader.SetBusy(false);
 				StatusTextBlock.Text = PreferencesLocalization.Current("No active repository.");
 				return;
 			}
-			activeRepo.JobQueue.Add(PreferencesLocalization.Current("AI Commit Composer"), delegate(JobMonitor monitor)
+			_currentMonitor = activeRepo.JobQueue.Add(PreferencesLocalization.Current("AI Commit Composer"), delegate(JobMonitor monitor)
 			{
-				_currentMonitor = monitor;
 				try
 				{
 					// 1. 获取 staged diff
@@ -154,7 +154,7 @@ namespace ForkPlus.UI.Dialogs
 					{
 						Dispatcher.Post(delegate
 						{
-							ShowError(patchResult.Error.FriendlyDescription);
+							if (!monitor.IsCanceled) ShowError(patchResult.Error.FriendlyDescription);
 						});
 						return;
 					}
@@ -165,7 +165,7 @@ namespace ForkPlus.UI.Dialogs
 
 					// 2. AI 流式请求
 					string[] filePaths = _stagedFiles.Select(f => f.Path).ToArray();
-					OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings();
+					OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings(model);
 					ServiceResult<OpenAiResponse> response = openAiService.GenerateWipCommitSplits(
 						patchResult.Result, filePaths, _gitModule, monitor,
 						delegate(string chunk)
@@ -174,11 +174,14 @@ namespace ForkPlus.UI.Dialogs
 							{
 								return;
 							}
-							liveOutput.Append(chunk);
-							int chars = liveOutput.Length;
+							chars += chunk.Length;
+							int received = chars;
 							Dispatcher.Post(delegate
 							{
-								StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Generating... ({0} chars)", chars);
+								if (!monitor.IsCanceled && _currentMonitor == monitor)
+								{
+									StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Generating... ({0} chars)", received);
+								}
 							});
 						});
 
@@ -190,7 +193,7 @@ namespace ForkPlus.UI.Dialogs
 					{
 						Dispatcher.Post(delegate
 						{
-							ShowError(response.Error.FriendlyMessage);
+							if (!monitor.IsCanceled) ShowError(response.Error.FriendlyMessage);
 						});
 						return;
 					}
@@ -223,18 +226,29 @@ namespace ForkPlus.UI.Dialogs
 						ApplyAllButton.IsEnabled = plan.Groups.Count > 0;
 					});
 				}
+				catch (Exception ex)
+				{
+					Log.Error("Failed to generate AI commit plan", ex);
+					Dispatcher.Post(delegate
+					{
+						if (!monitor.IsCanceled) ShowError(ex.Message);
+					});
+				}
 				finally
 				{
 					Dispatcher.Post(delegate
 					{
 						_aiRunning = false;
 						_currentMonitor = null;
-						RetryButton.IsEnabled = true;
-						StopButton.IsVisible= false;
-						StatusProgressBar.IsVisible= false;
+						PlanEditor.IsEnabled = _plan != null;
+						TaskHeader.SetBusy(false);
+						if (monitor.IsCanceled)
+						{
+							StatusTextBlock.Text = PreferencesLocalization.Current("Stopped");
+						}
 					});
 				}
-			}, JobFlags.SaveToLog);
+			}, JobFlags.SaveToLog).Monitor;
 		}
 
 		private void ShowError(string message)
@@ -351,12 +365,10 @@ namespace ForkPlus.UI.Dialogs
 
 		private void CancelButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (_applying)
+			if (!_applying)
 			{
-				_currentMonitor?.Cancel();
-				return;
+				Close();
 			}
-			Close();
 		}
 
 		/// <summary>Apply All：把所有分组（含用户编辑后的 subject/body）交给 ComposeWipCommitsGitCommand 执行。
@@ -393,32 +405,40 @@ namespace ForkPlus.UI.Dialogs
 
 			_applying = true;
 			ApplyAllButton.IsEnabled = false;
-			RetryButton.IsEnabled = false;
-			StopButton.IsVisible = true;
-			StatusProgressBar.IsVisible = true;
+			TaskHeader.SetBusy(true, canStop: false);
+			PlanEditor.IsEnabled = false;
+			CancelButton.IsEnabled = false;
 			StatusTextBlock.Text = PreferencesLocalization.Current("Applying...");
 
-			RepositoryUserControl activeRepo = MainWindow.ActiveRepositoryUserControl;
-			if (activeRepo == null)
+			RepositoryUserControl activeRepo = _repository;
+			if (activeRepo == null || activeRepo.GitModule != _gitModule)
 			{
 				_applying = false;
 				ApplyAllButton.IsEnabled = true;
-				RetryButton.IsEnabled = true;
-				StopButton.IsVisible = false;
-				StatusProgressBar.IsVisible = false;
+				CancelButton.IsEnabled = true;
+				PlanEditor.IsEnabled = true;
+				TaskHeader.SetBusy(false);
 				StatusTextBlock.Text = PreferencesLocalization.Current("No active repository.");
 				return;
 			}
 			activeRepo.AddUndoable(PreferencesLocalization.Current("Compose WIP commits"), delegate(JobMonitor monitor)
 			{
-				_currentMonitor = monitor;
-				GitCommandResult<string[]> result = new ComposeWipCommitsGitCommand().Execute(_gitModule, _plan, commitAndPush: false, monitor: monitor);
+				GitCommandResult<string[]> result;
+				try
+				{
+					result = new ComposeWipCommitsGitCommand().Execute(_gitModule, _plan, commitAndPush: false, monitor: monitor);
+				}
+				catch (Exception ex)
+				{
+					Log.Error("Failed to apply AI commit plan", ex);
+					result = GitCommandResult<string[]>.Failure(new GitCommandError.GitError("", ex.Message));
+				}
 				Dispatcher.Post(delegate
 				{
 					_applying = false;
-					_currentMonitor = null;
-					StopButton.IsVisible= false;
-					StatusProgressBar.IsVisible= false;
+					PlanEditor.IsEnabled = true;
+					CancelButton.IsEnabled = true;
+					TaskHeader.SetBusy(false);
 					if (result.Succeeded)
 					{
 						StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Composed {0} commits", result.Result.Length);
@@ -438,7 +458,6 @@ namespace ForkPlus.UI.Dialogs
 						StatusTextBlock.Text = PreferencesLocalization.Current("Failed");
 						new ErrorWindow(result.Error.FriendlyDescription).ShowDialog();
 						ApplyAllButton.IsEnabled = true;
-						RetryButton.IsEnabled = true;
 					}
 				});
 				return result.Succeeded ? GitCommandResult.Success() : GitCommandResult.Failure(result.Error);

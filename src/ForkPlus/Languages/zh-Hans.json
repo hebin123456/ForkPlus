@@ -111,6 +111,7 @@
     "AI Review": "AI检视",
     "AI Review is not configured.": "尚未配置 AI 检视。",
     "AI changes reverted": "AI 修改已撤销",
+    "Cannot undo AI changes because {0} has changed.": "{0} 已更改，无法撤销 AI 修改。",
     "AI commit message generation uses the AI Review settings tab.": "AI 生成提交信息使用 AI检视 设置页中的配置。",
     "AI is not configured. Please configure AI review settings in Preferences first.": "AI 尚未配置。请先在偏好设置中配置 AI 检视设置。",
     "AI is not configured.": "AI 尚未配置。",

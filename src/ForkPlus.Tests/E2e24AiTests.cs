@@ -1,4 +1,4 @@
-// E2E 模块24（2026-09-06）：AI 功能（3 窗口，6 用例）。
+// E2E 模块24（2026-09-06）：AI 功能（4 窗口和内嵌按钮）。
 // 覆盖：AiCommitComposerWindow（WIP 拆分全链路：staged diff → 流式 SSE → JSON 解析 → 分组/文件
 // 装配 → Apply All → 真实 2 提交落盘 + 守卫：未配置 AI/无 staged 文件）
 //       AiCodeReviewWindow（Files 路径：收集 staged diff → 流式审查 → Markdown→HTML 装配；
@@ -28,6 +28,7 @@ using Avalonia.VisualTree;
 using ForkPlus.Accounts.AiServices;
 using ForkPlus.Git;
 using ForkPlus.Settings;
+using ForkPlus.Jobs;
 using ForkPlus.UI.Controls;
 using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
@@ -119,6 +120,214 @@ namespace ForkPlus.Tests
 					&& combo.Items.OfType<string>().Contains("stub-model-a")
 					&& combo.Items.OfType<string>().Contains("stub-model-c");
 			});
+		}
+
+		[Fact]
+		public void AiTextResult_StopRetryIgnoresOldCallbacksAndCopiesFinalResponse()
+		{
+			var snap = SnapshotPrefs();
+			using var server = OpenAiStubServer.Start();
+			ConfigureAi(server);
+			try
+			{
+				HeadlessAppBootstrap.Run(delegate
+				{
+					var window = new AiTextResultWindow { Width = 720, Height = 480 };
+					try
+					{
+						var calls = new System.Collections.Concurrent.ConcurrentQueue<(JobMonitor Monitor, string Model)>();
+						window.StartStreaming(new string('W', 200), (w, monitor, model) => calls.Enqueue((monitor, model)));
+						window.Show();
+						Assert.True(UiClick.WaitFor(() => calls.Count == 1 && window.StopButton.IsVisible));
+						Assert.False(window.ModelComboBox.IsEnabled);
+						Assert.False(window.RetryButton.IsVisible);
+						Assert.False(window.CopyButton.IsEnabled);
+						Assert.True(calls.TryDequeue(out var first));
+						window.OnChunk(first.Monitor, "partial");
+						UiClick.Click(window.StopButton);
+						RunJobs();
+						Assert.True(first.Monitor.IsCanceled);
+						Assert.Equal(Tr("Stopped"), window.StatusTextBlock.Text);
+						Assert.True(window.ModelComboBox.IsEnabled);
+						Assert.True(WaitForModels(window.ModelComboBox));
+						window.ModelComboBox.SelectedItem = "stub-model-b";
+						// 另一个窗口改变了默认模型，重试仍应使用当前窗口的选择。
+						ForkPlusSettings.Default.AiReviewSelectedModel = "stub-model-c";
+						UiClick.Click(window.RetryButton);
+						Assert.True(UiClick.WaitFor(() => calls.Count == 1));
+						Assert.True(calls.TryDequeue(out var second));
+						Assert.Equal("stub-model-b", second.Model);
+						window.OnChunk(first.Monitor, "stale");
+						window.OnError(first.Monitor, "late failure");
+						window.OnSuccess(first.Monitor, "late success");
+						window.OnChunk(second.Monitor, "new");
+						RunJobs();
+						Assert.True(window.StopButton.IsVisible);
+						Assert.Equal("new", window.AiStreamingView.GetMarkdown());
+						window.OnSuccess(second.Monitor, "new final response");
+						RunJobs();
+						Assert.Equal(Tr("Done"), window.StatusTextBlock.Text);
+						Assert.True(window.CopyButton.IsEnabled);
+						Assert.Equal("new final response", window.AiStreamingView.GetMarkdown());
+						Assert.True(window.RetryButton.IsVisible);
+						Assert.False(window.StopButton.IsVisible);
+						Assert.Empty(calls);
+					}
+					finally
+					{
+						window.Close();
+					}
+				});
+			}
+			finally
+			{
+				RestorePrefs(snap);
+			}
+		}
+
+		[Fact]
+		public void AiControls_KeepManualModelsAndRestoreBusyState()
+		{
+			var snap = SnapshotPrefs();
+			try
+			{
+				HeadlessAppBootstrap.Run(delegate
+				{
+					var settings = ForkPlusSettings.Default;
+					settings.AiReviewAutoFetchModels = false;
+					settings.AiReviewModels = new[] { "one", "one", "two", "" };
+					settings.AiReviewSelectedModel = "two";
+					var combo = new ComboBox();
+					AiModelComboBoxHelper.Initialize(combo, Dispatcher.UIThread);
+					AiModelComboBoxHelper.Initialize(combo, Dispatcher.UIThread);
+					Assert.Equal(2, combo.Items.Count);
+					Assert.Equal("two", combo.SelectedItem);
+					var button = new AiActionButton { ActionVerb = "Explain", IsEnabled = false };
+					var tip = new TextBlock { Text = "original" };
+					ToolTip.SetTip(button, tip);
+					var content = button.Content;
+					button.SetBusy(true, "loading");
+					button.SetBusy(true, "still loading");
+					button.SetBusyStatus("42");
+					button.SetBusy(false);
+					Assert.False(button.IsEnabled);
+					Assert.Same(tip, ToolTip.GetTip(button));
+					Assert.Same(content, button.Content);
+				});
+			}
+			finally
+			{
+				RestorePrefs(snap);
+			}
+		}
+
+		[Fact]
+		public void AiStash_PreservesUserEditsAndOnlyAppliesCompleteSuggestions()
+		{
+			string repo = TestRepoFactory.CreateStashWork();
+			var snap = SnapshotPrefs();
+			using var server = OpenAiStubServer.Start(_ => "stash draft\n  changes");
+			ConfigureAi(server);
+			try
+			{
+				HeadlessAppBootstrap.Run(delegate
+				{
+					var repository = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var dialog = new SaveStashWindow(repository.GitModule);
+					try
+					{
+						dialog.Show();
+						RunJobs();
+						var button = dialog.AiGenerateStashNameButton;
+						var input = dialog.StashMessageTextBox;
+						input.Text = "original";
+						button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						Assert.Equal("original", input.Text);
+						input.Text = "my new draft";
+						Assert.True(UiClick.WaitFor(() => button.IsEnabled, 15000));
+						Assert.Equal("my new draft", input.Text);
+						UiClick.Click(button);
+						Assert.True(UiClick.WaitFor(() => button.IsEnabled, 15000));
+						Assert.Equal("stash draft changes", input.Text);
+						Assert.Equal(2, server.ChatRequestBodies.Count);
+					}
+					finally
+					{
+						dialog.Close();
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally
+			{
+				RestorePrefs(snap);
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
+		[Fact]
+		public void AiDevelopment_ParsesFencedTextAndProtectsEditsOnUndo()
+		{
+			string repo = TestRepoFactory.CreateBasic();
+			var snap = SnapshotPrefs();
+			int calls = 0;
+			using var server = OpenAiStubServer.Start(_ => Interlocked.Increment(ref calls) == 1
+				? "===FILE: a.txt===\n```text\nDELETE\n===FILE: b.txt===\n```\n===FILE: b.txt===\n```text\nincomplete"
+				: "===FILE: src/app.cs===\n```csharp\nclass Changed { }\n```");
+			ConfigureAi(server);
+			try
+			{
+				HeadlessAppBootstrap.Run(delegate
+				{
+					var repository = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var dev = new AiDevelopmentWindow(repository, repository.GitModule);
+					try
+					{
+						dev.Show();
+						RunJobs();
+						string a = Path.Combine(repo, "a.txt");
+						string b = Path.Combine(repo, "b.txt");
+						string app = Path.Combine(repo, "src/app.cs");
+						byte[] originalApp = File.ReadAllBytes(app);
+						byte[] originalB = File.ReadAllBytes(b);
+						Button Send(string text)
+						{
+							dev.InputTextBox.Text = text;
+							UiClick.Click(dev.SendButton);
+							Assert.True(UiClick.WaitFor(() => !dev.StopButton.IsVisible, 15000));
+							return dev.MessagePanel.GetVisualDescendants().OfType<Button>()
+								.Single(button => button.IsEnabled && Equals(button.Content, Tr("Undo AI Changes")));
+						}
+
+						var first = Send("Write sample text");
+						Assert.Contains("DELETE", File.ReadAllText(a));
+						Assert.Contains("===FILE: b.txt===", File.ReadAllText(a));
+						Assert.Equal(originalB, File.ReadAllBytes(b));
+						var second = Send("Update app");
+						Assert.False(first.IsEnabled);
+						UiClick.Click(first);
+						string generated = File.ReadAllText(app);
+						Assert.Contains("class Changed", generated);
+						File.WriteAllText(app, "user edit");
+						UiClick.Click(second);
+						Assert.Equal("user edit", File.ReadAllText(app));
+						File.WriteAllText(app, generated);
+						UiClick.Click(second);
+						Assert.Equal(originalApp, File.ReadAllBytes(app));
+						Assert.False(second.IsEnabled);
+					}
+					finally
+					{
+						dev.Close();
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally
+			{
+				RestorePrefs(snap);
+				TestRepoFactory.Cleanup(repo);
+			}
 		}
 
 		// ============================ 1) AI Commit Composer：WIP 全链路 ============================
@@ -419,11 +628,11 @@ namespace ForkPlus.Tests
 						Assert.Contains(TrFormat("{0} files", 3), review.TitleTextBlock.Text);
 						Assert.True(WaitForModels(review.ModelComboBox), "模型下拉应拉取");
 
-						// ===== 2) 审查完成：状态栏清空 + Retry 启用 =====
+						// ===== 2) 审查完成：状态栏显示完成 + Retry 启用 =====
 						bool reviewDone = UiClick.WaitFor(delegate
 						{
 							return review.RetryButton.IsEnabled
-								&& string.IsNullOrEmpty(review.StatusTextBlock.Text);
+								&& review.StatusTextBlock.Text == Tr("Done");
 						}, 20000);
 						Assert.True(reviewDone, "代码审查应完成，状态: "
 							+ review.StatusTextBlock.Text);
@@ -515,7 +724,7 @@ namespace ForkPlus.Tests
 						bool reviewDone = UiClick.WaitFor(delegate
 						{
 							return review.RetryButton.IsEnabled
-								&& string.IsNullOrEmpty(review.StatusTextBlock.Text);
+								&& review.StatusTextBlock.Text == Tr("Done");
 						}, 20000);
 						Assert.True(reviewDone, "Branch 审查应完成，状态: "
 							+ review.StatusTextBlock.Text);
@@ -672,6 +881,8 @@ namespace ForkPlus.Tests
 						bool stopVisible = UiClick.WaitFor(delegate { return dev.StopButton.IsVisible; }, 5000);
 						if (stopVisible)
 						{
+							Assert.False(dev.ClearConversationButton.IsEnabled);
+							Assert.False(dev.ModelComboBox.IsEnabled);
 							UiClick.Click(dev.StopButton);
 							RunJobs();
 							// 停止后状态消息含 "Stopped" 或请求完成
@@ -682,6 +893,8 @@ namespace ForkPlus.Tests
 							Assert.True(stopped, "停止后 Stop 按钮应隐藏");
 						}
 
+						Assert.True(dev.ClearConversationButton.IsEnabled);
+						Assert.True(dev.ModelComboBox.IsEnabled);
 						ScreenshotHelper.Snap(dev, "07-dev-stopped", ModuleDir);
 
 						// ===== 2) 清除对话 =====

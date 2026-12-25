@@ -38,11 +38,11 @@ namespace ForkPlus.Accounts.AiServices
 				&& !string.IsNullOrWhiteSpace(ForkPlusSettings.Default.AiReviewSelectedModel);
 		}
 
-		public static OpenAiService CreateFromAiReviewSettings()
+		public static OpenAiService CreateFromAiReviewSettings(string model = null)
 		{
 			string serviceUrl = NormalizeServiceUrl(ForkPlusSettings.Default.AiReviewServiceUrl);
 			PrivateAccessTokenAuthentication authentication = new PrivateAccessTokenAuthentication(serviceUrl, "ai-review", ForkPlusSettings.Default.AiReviewApiKey);
-			return new OpenAiService(new Connection(serviceUrl, authentication, ForkPlusSettings.Default.AiReviewTimeoutSeconds), ForkPlusSettings.Default.AiReviewSelectedModel);
+			return new OpenAiService(new Connection(serviceUrl, authentication, ForkPlusSettings.Default.AiReviewTimeoutSeconds), model ?? ForkPlusSettings.Default.AiReviewSelectedModel);
 		}
 
 		public ServiceResult<OpenAiResponse> Test()
@@ -75,7 +75,7 @@ namespace ForkPlus.Accounts.AiServices
 				monitor.AppendOutputLine(serviceResult.Error.FriendlyMessage);
 				return ServiceResult<OpenAiResponse>.Failure(serviceResult.Error);
 			}
-			string message = serviceResult.Result.Message;
+			string message = StripCodeFences(serviceResult.Result.Message).Trim();
 			// 流式输出已将内容逐 chunk 追加到 monitor，此处无需再 AppendOutputLine(message)
 			if (!MatchesCommitMessageRegex(message, commitMessageRegex, out string regexError) && !string.IsNullOrWhiteSpace(commitMessageRegex))
 			{
@@ -84,7 +84,7 @@ namespace ForkPlus.Accounts.AiServices
 				ServiceResult<OpenAiResponse> retryResult = OpenAiRequestStreamingWithRetry(CreateRegexRetryPrompt(message, commitMessageRegex, responseLanguage), monitor);
 				if (retryResult.Succeeded)
 				{
-					message = retryResult.Result.Message;
+					message = StripCodeFences(retryResult.Result.Message).Trim();
 				}
 				if (!MatchesCommitMessageRegex(message, commitMessageRegex, out regexError))
 				{
@@ -978,9 +978,8 @@ namespace ForkPlus.Accounts.AiServices
 			{
 				return ServiceResult<OpenAiResponse>.Failure(DecodeStreamError(httpResult.Error));
 			}
-			char[] trimChars = "```".ToCharArray();
-			string trimmed = content.ToString().TrimStart(trimChars).TrimEnd(trimChars).Trim();
-			return ServiceResult<OpenAiResponse>.Success(new OpenAiResponse(trimmed));
+			// 代码围栏可能是最后一个文件的结束标记。只有明确需要纯文本的调用方才剥离外层围栏。
+			return ServiceResult<OpenAiResponse>.Success(new OpenAiResponse(content.ToString().Trim()));
 		}
 
 		/// <summary>多轮对话流式请求：携带历史消息上下文。</summary>
@@ -996,9 +995,8 @@ namespace ForkPlus.Accounts.AiServices
 			{
 				return ServiceResult<OpenAiResponse>.Failure(DecodeStreamError(httpResult.Error));
 			}
-			char[] trimChars = "```".ToCharArray();
-			string trimmed = content.ToString().TrimStart(trimChars).TrimEnd(trimChars).Trim();
-			return ServiceResult<OpenAiResponse>.Success(new OpenAiResponse(trimmed));
+			// 代码围栏可能是最后一个文件的结束标记。只有明确需要纯文本的调用方才剥离外层围栏。
+			return ServiceResult<OpenAiResponse>.Success(new OpenAiResponse(content.ToString().Trim()));
 		}
 
 		/// <summary>

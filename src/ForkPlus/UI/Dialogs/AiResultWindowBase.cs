@@ -21,31 +21,33 @@ namespace ForkPlus.UI.Dialogs
 	/// </summary>
 	public abstract class AiResultWindowBase : CustomWindow
 	{
-		// ── 子类通过 XAML 生成的字段实现这些属性 ──
-
-		protected abstract ComboBox AiModelComboBox { get; }
-		protected abstract Button AiStopButton { get; }
-		protected abstract Button AiRetryButton { get; }
-		protected abstract TextBlock AiStatusTextBlock { get; }
-		protected abstract ProgressBar AiStatusProgressBar { get; }
+		internal abstract AiTaskHeader HeaderBar { get; }
+		internal ComboBox ModelComboBox => HeaderBar.ModelComboBox;
+		internal Button StopButton => HeaderBar.StopButton;
+		internal Button RetryButton => HeaderBar.RetryButton;
+		internal TextBlock TitleTextBlock => HeaderBar.TitleTextBlock;
+		internal TextBlock StatusTextBlock => HeaderBar.StatusTextBlock;
 
 		// ── ModelComboBox 共享逻辑（v3.10.3 委托 AiModelComboBoxHelper，与 AiDevelopmentWindow 共用） ──
 
 		/// <summary>初始化模型下拉框。先用当前选中模型占位，再后台拉取完整列表。</summary>
 		protected void InitializeModelComboBox()
 		{
-			AiModelComboBoxHelper.Initialize(AiModelComboBox, Dispatcher);
+			ModelComboBox.SelectionChanged -= ModelComboBox_SelectionChanged;
+			ModelComboBox.SelectionChanged += ModelComboBox_SelectionChanged;
+			AiModelComboBoxHelper.Initialize(ModelComboBox, Dispatcher);
 		}
 
 		/// <summary>切换模型时保存到设置。子类可 override OnModelChanged 做额外反馈。</summary>
 		protected void ModelComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
 		{
-			AiModelComboBoxHelper.HandleSelectionChanged(AiModelComboBox, OnModelChanged);
+			AiModelComboBoxHelper.HandleSelectionChanged(ModelComboBox, OnModelChanged);
 		}
 
 		/// <summary>模型切换后的回调，子类可 override 做额外反馈（如更新状态栏文字）。</summary>
 		protected virtual void OnModelChanged(string selected)
 		{
+			StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Model switched to: {0}", selected);
 		}
 
 		// ── CSS / Markdown 共享逻辑（委托给 AiStreamingWebView 静态方法，v3.9.0 统一收口） ──

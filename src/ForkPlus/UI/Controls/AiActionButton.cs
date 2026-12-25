@@ -10,7 +10,7 @@ using Avalonia.Interactivity;
 namespace ForkPlus.UI.Controls
 {
 	/// <summary>
-	/// v3.9.0：统一的 AI 操作按钮。封装统一样式、Loading 态（⏳前缀+tooltip切换）、
+	/// v3.9.0：统一的 AI 操作按钮。封装统一样式、忙碌状态和提示、
 	/// AI 配置检测（未配置时自动隐藏）。所有嵌入式 AI 按钮应使用此控件。
 	/// </summary>
 	public class AiActionButton : Button
@@ -18,7 +18,20 @@ namespace ForkPlus.UI.Controls
 		public static readonly global::Avalonia.StyledProperty<string> ActionVerbProperty =
     global::ForkPlus.UI.WpfCompat.WpfPropertyCompat.Register<AiActionButton, string>("ActionVerb", null, (owner, e) => OnActionVerbChanged(owner, e));
 
-		private string _savedToolTip;
+		protected override System.Type StyleKeyOverride => typeof(Button);
+
+		// 部分入口在未配置时仍需保留，引导用户打开偏好设置。
+		public bool HideWhenUnconfigured { get; set; } = true;
+
+		public static Geometry Sparkles { get; } = Geometry.Parse(
+			"M 9,4 C 10.7,10.5 11.5,11.3 18,13 C 11.5,14.7 10.7,15.5 9,22 C 7.3,15.5 6.5,14.7 0,13 C 6.5,11.3 7.3,10.5 9,4 Z " +
+			"M 18,0 L 19.4,3.6 L 23,5 L 19.4,6.4 L 18,10 L 16.6,6.4 L 13,5 L 16.6,3.6 Z");
+
+		private readonly TextBlock _label = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+		private readonly PathIcon _icon = new PathIcon { Data = Sparkles, Width = 13, Height = 13 };
+		private readonly ProgressBar _progress = new ProgressBar { Width = 16, Height = 3, IsVisible = false };
+		private object _savedToolTip;
+		private bool _wasEnabled;
 		private bool _isBusy;
 		// v4.0.9：busy 期间按钮上直接可见的动态状态（排队等待/重试/生成进度），
 		// 解决此前仅 ToolTip 承载、不悬停看不到的问题（AI 服务排队时 UI 静默最长 30 分钟）
@@ -31,7 +44,7 @@ namespace ForkPlus.UI.Controls
 			set => global::Avalonia.Controls.ToolTip.SetTip(this, value);
 		}
 
-		/// <summary>动作动词，显示为 "🤖 AI {verb}"。为空时显示 "🤖 AI"。</summary>
+		/// <summary>动作动词，为空时只显示 AI。</summary>
 		public string ActionVerb
 		{
 			get => (string)GetValue(ActionVerbProperty);
@@ -46,38 +59,51 @@ namespace ForkPlus.UI.Controls
 			Height = 22;
 			FontSize = 12;
 			VerticalAlignment = VerticalAlignment.Center;
+			Content = new StackPanel
+			{
+				Orientation = Orientation.Horizontal,
+				Spacing = 5,
+				Children = { _icon, _progress, _label }
+			};
 			UpdateContent();
 			Loaded += AiActionButton_Loaded;
 		}
 
 		private void AiActionButton_Loaded(object sender, RoutedEventArgs e)
 		{
+			UpdateContent();
 			RefreshVisibility();
 		}
 
 		/// <summary>根据 AI 配置状态刷新按钮可见性。</summary>
 		public void RefreshVisibility()
 		{
-			IsVisible = OpenAiService.IsAiReviewConfigured() ? true : false;
+			IsVisible = !HideWhenUnconfigured || OpenAiService.IsAiReviewConfigured();
 		}
 
-		/// <summary>设置 Loading 状态：禁用按钮、切换 tooltip、内容加 ⏳ 前缀。</summary>
+		/// <summary>忙碌期间保留按钮原始状态。</summary>
 		public void SetBusy(bool busy, string busyToolTip = null)
 		{
 			if (busy)
 			{
-				_savedToolTip = ToolTip?.ToString();
+				if (!_isBusy)
+				{
+					_savedToolTip = ToolTip;
+					_wasEnabled = IsEnabled;
+				}
 				ToolTip = busyToolTip;
 				IsEnabled = false;
 			}
-			else
+			else if (_isBusy)
 			{
 				ToolTip = busyToolTip ?? _savedToolTip;
 				_savedToolTip = null;
-				IsEnabled = true;
+				IsEnabled = _wasEnabled;
 				_busyStatus = null;
 			}
 			_isBusy = busy;
+			_icon.IsVisible = !busy;
+			_progress.IsVisible = _progress.IsIndeterminate = busy;
 			UpdateContent();
 		}
 
@@ -85,29 +111,19 @@ namespace ForkPlus.UI.Controls
 		/// 传 null 恢复为默认 busy 文案。非 busy 时调用无效果。</summary>
 		public void SetBusyStatus([Null] string status)
 		{
+			if (!_isBusy || _busyStatus == status)
+			{
+				return;
+			}
 			_busyStatus = status;
 			UpdateContent();
 		}
 
-		/// <summary>v4.0.12：action 动词点击文案国际化——原 "🤖 AI {verb}" 的 verb 直接裸露
-		/// （"AI Explain"/"AI Resolve" 显示英文）。改为对 "AI {verb}" 整体走
-		/// PreferencesLocalization.Current 翻译（键 "AI Explain"/"AI Resolve" 等已存在于
-		/// 各语言字典；无键/verb 为空时回退原样），与按钮 ToolTip 的翻译口径一致。</summary>
 		private void UpdateContent()
 		{
-			string prefix = _isBusy ? "⏳" : "🤖";
-			string verb = ActionVerb;
-			string label = string.IsNullOrWhiteSpace(verb) ? "AI" : "AI " + verb;
-			string text = prefix + " " + PreferencesLocalization.Current(label);
-			if (_isBusy && !string.IsNullOrWhiteSpace(_busyStatus))
-			{
-				text = text + " · " + _busyStatus;
-			}
-			Content = new TextBlock
-			{
-				Text = text,
-				FontFamily = new FontFamily("Segoe UI, Segoe UI Emoji")
-			};
+			string label = string.IsNullOrWhiteSpace(ActionVerb) ? "AI" : "AI " + ActionVerb;
+			string text = PreferencesLocalization.Current(label);
+			_label.Text = _isBusy && !string.IsNullOrWhiteSpace(_busyStatus) ? text + " · " + _busyStatus : text;
 		}
 
 		private static void OnActionVerbChanged(global::Avalonia.AvaloniaObject d, global::Avalonia.AvaloniaPropertyChangedEventArgs e)

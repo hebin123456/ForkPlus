@@ -41,8 +41,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private readonly List<AiFileChange> _fileChanges = new List<AiFileChange>();
 
-		// 撤销支持：记录上一次 AI 修改前的文件内容
-		private Dictionary<string, string> _lastBeforeContents = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		private Button _undoButton;
 
 		private readonly DispatcherTimer _statusTimer;
 
@@ -132,12 +131,17 @@ namespace ForkPlus.UI.Dialogs
 			return IsDarkTheme() ? new SolidColorBrush(Color.FromRgb(0x4E, 0xCA, 0xA0)) : Brushes.Green;
 		}
 
+		internal ComboBox ModelComboBox => TaskHeader.ModelComboBox;
+		internal Button StopButton => TaskHeader.StopButton;
+
 		public AiDevelopmentWindow(RepositoryUserControl repositoryUserControl, GitModule gitModule)
 		{
 			InitializeComponent();
+			TaskHeader.Configure(StopButton_Click);
+			ModelComboBox.SelectionChanged += ModelComboBox_SelectionChanged;
 			_repositoryUserControl = repositoryUserControl;
 			_gitModule = gitModule;
-			base.Title = PreferencesLocalization.Current("AI-Assisted Development");
+			TaskHeader.TitleTextBlock.Text = base.Title = PreferencesLocalization.Current("AI-Assisted Development");
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			InputTextBox.TextChanged += InputTextBox_TextChanged;
 			InputTextBox.AddHandler(global::Avalonia.Input.InputElement.KeyDownEvent,InputTextBox_PreviewKeyDown,global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -149,6 +153,13 @@ namespace ForkPlus.UI.Dialogs
 				Interval = TimeSpan.FromMilliseconds(500)
 			};
 			_statusTimer.Tick += StatusTimer_Tick;
+			Closed += (_, _) =>
+			{
+				_statusTimer.Stop();
+				_pendingRequests.Clear();
+				_activeJob?.Monitor.Cancel();
+				_activeJob = null;
+			};
 			_skillEntries = new List<AiSkillEntry>();
 			// 主题切换跟随（2026-09-07，AI 气泡"看不清"批量修复）：
 			// 刷新聊天气泡配色；气泡内 WebView 由兼容层自身的主题钩子重渲染。
@@ -166,9 +177,7 @@ namespace ForkPlus.UI.Dialogs
 		{
 			AiModelComboBoxHelper.HandleSelectionChanged(ModelComboBox, delegate(string selected)
 			{
-				AddStatusMessage(
-					PreferencesLocalization.FormatCurrent("Model switched to: {0}", selected),
-					Brushes.Gray);
+				TaskHeader.StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Model switched to: {0}", selected);
 			});
 		}
 
@@ -203,15 +212,6 @@ namespace ForkPlus.UI.Dialogs
 				Margin = new Thickness(0, 4, 0, 8),
 				HorizontalAlignment = HorizontalAlignment.Stretch
 			};
-			StackPanel panel = new StackPanel();
-			TextBlock title = new TextBlock
-			{
-				Text = "✦ " + PreferencesLocalization.Current("AI-Assisted Development"),
-				FontSize = 15,
-				FontWeight = FontWeights.SemiBold,
-				FontFamily = new FontFamily("Segoe UI, Segoe UI Emoji"),
-				Margin = new Thickness(0, 0, 0, 6)
-			};
 			TextBlock desc = new TextBlock
 			{
 				Text = PreferencesLocalization.Current("Describe your development requirement below. The AI will analyze your codebase and generate file changes. You can have a continuous conversation - the AI remembers previous context in this session."),
@@ -220,9 +220,7 @@ namespace ForkPlus.UI.Dialogs
 				Foreground = (Brush)this.TryFindResource("SecondaryLabelBrush"), // Migration note：WPF FindResource → TryFindResource 兼容扩展。
 				Margin = new Thickness(0, 0, 0, 4)
 			};
-			panel.Children.Add(title);
-			panel.Children.Add(desc);
-			welcomeBorder.Child = panel;
+			welcomeBorder.Child = desc;
 			MessagePanel.Children.Add(welcomeBorder);
 		}
 
@@ -309,7 +307,7 @@ namespace ForkPlus.UI.Dialogs
 			// Show status by updating progress bar and status text
 			if (!string.IsNullOrEmpty(message))
 			{
-				AddStatusMessage(message, Brushes.Gray);
+				TaskHeader.StatusTextBlock.Text = message;
 			}
 		}
 
@@ -343,26 +341,20 @@ namespace ForkPlus.UI.Dialogs
 
 		private void ProcessRequest(string requirement)
 		{
+			string model = ModelComboBox.SelectedItem as string;
 			_isProcessing = true;
 			// 任务2：不再禁用输入框和发送按钮——用户可以在 AI 处理期间继续输入并排队新需求，
 			// 无需等待当前请求回复完成。SendButton 的启用状态仅由输入框文本决定（见 UpdateSendButton）。
-			ProgressBar.IsVisible = true;
-			StopButton.IsVisible = true;
+			TaskHeader.SetBusy(true);
+			ClearConversationButton.IsEnabled = false;
 			UpdateQueueIndicator();
-			AddStatusMessage(PreferencesLocalization.Current("Queued..."), Brushes.Gray);
+			UpdateProcessingStatus(PreferencesLocalization.Current("Queued..."));
 
 			// Start timer to track job status (Pending → Running)
 			_statusTimer.Start();
 
-			// Save current file state for diff later and undo support
-			Dictionary<string, string> beforeContents = GetCurrentFileContents();
-
 			// Create streaming response bubble (will be populated chunk by chunk)
-			WebView2 streamingWebView = null;
-			base.Dispatcher.Post(delegate
-			{
-				streamingWebView = CreateStreamingResponseBubble();
-			});
+			WebView2 streamingWebView = CreateStreamingResponseBubble();
 
 			_activeJob = _repositoryUserControl.JobQueue.Add(
 				PreferencesLocalization.Current("AI Development"),
@@ -370,15 +362,18 @@ namespace ForkPlus.UI.Dialogs
 				{
 					try
 				{
-					OpenAiService aiService = OpenAiService.CreateFromAiReviewSettings();
+					OpenAiService aiService = OpenAiService.CreateFromAiReviewSettings(model);
 					string systemPrompt = BuildSystemPrompt();
 					// 任务4：发送前若上下文超长，自动压缩早期对话为摘要，避免 token 超限。
-					CompressHistoryIfNeeded(monitor);
+					CompressHistoryIfNeeded(monitor, aiService);
 					// 多轮对话：携带历史上下文 + 当前需求
 					List<JObject> historySnapshot = new List<JObject>(_conversationHistory);
 					base.Dispatcher.Post(delegate
 					{
-						AddStatusMessage(PreferencesLocalization.FormatCurrent("Requesting AI ({0})...", ForkPlusSettings.Default.AiReviewSelectedModel), Brushes.Gray);
+						if (!monitor.IsCanceled)
+						{
+							UpdateProcessingStatus(PreferencesLocalization.FormatCurrent("Requesting AI ({0})...", model));
+						}
 					});
 
 					// 流式输出：onChunk 回调实时追加到 _streamingMarkdown，节流渲染到 WebView2
@@ -397,7 +392,7 @@ namespace ForkPlus.UI.Dialogs
 					}
 					result = aiService.OpenAiRequestStreamingWithRetry(currentHistory, systemPrompt, currentRequirement, monitor, delegate(string delta)
 						{
-							if (string.IsNullOrEmpty(delta))
+							if (monitor.IsCanceled || string.IsNullOrEmpty(delta))
 							{
 								return;
 							}
@@ -411,7 +406,7 @@ namespace ForkPlus.UI.Dialogs
 							}
 							base.Dispatcher.Post(delegate
 							{
-								TryRenderStreamingPreview();
+								if (!monitor.IsCanceled) TryRenderStreamingPreview();
 							});
 						});
 					if (monitor.IsCanceled)
@@ -447,7 +442,7 @@ namespace ForkPlus.UI.Dialogs
 					{
 						// 取消可能由 Stop 按钮触发，此时位于后台线程；
 						// FinishRequest 会操作 UI 元素，需切回 UI 线程执行。
-						base.Dispatcher.Post(delegate { FinishRequest(); });
+						base.Dispatcher.Post(delegate { FinishRequest(monitor); });
 						return;
 					}
 
@@ -455,40 +450,49 @@ namespace ForkPlus.UI.Dialogs
 						{
 							base.Dispatcher.Post(delegate
 							{
-								AddStatusMessage(PreferencesLocalization.FormatCurrent("AI request failed: {0}", result.Error.FriendlyMessage), Brushes.Red);
-								FinishRequest();
+								if (!monitor.IsCanceled)
+								{
+									AddStatusMessage(PreferencesLocalization.FormatCurrent("AI request failed: {0}", result.Error.FriendlyMessage), Brushes.Red);
+								}
+								FinishRequest(monitor, "Failed");
 							});
 							return;
 						}
 
 						string aiResponse = result.Result.Message;
 
-					// 记录本轮对话到历史（user 需求 + assistant 响应），实现多轮记忆
-					JObject histUser = new JObject();
-					histUser["role"] = "user";
-					histUser["content"] = requirement;
-					JObject histAssistant = new JObject();
-					histAssistant["role"] = "assistant";
-					histAssistant["content"] = aiResponse;
-					_conversationHistory.Add(histUser);
-					_conversationHistory.Add(histAssistant);
-					// 超出条数上限时丢弃最早的消息（保留最近 MaxHistoryMessages 条）。
-					// 注意：token 级别的压缩由 CompressHistoryIfNeeded 在下次发送前处理，
-					// 这里只做条数兜底，防止单条消息极多时列表无限增长。
-					while (_conversationHistory.Count > MaxHistoryMessages)
-					{
-						_conversationHistory.RemoveAt(0);
-					}
-
 					// Parse AI response for file changes
 					ParsedAiChanges parsedChanges = ParseAiResponse(aiResponse);
 
 						base.Dispatcher.Post(delegate
 						{
+							string status = "Done";
 							try
 							{
+								// Stop 或关闭可能发生在网络完成后、UI 派发之前。
+								if (monitor.IsCanceled || _activeJob?.Monitor != monitor)
+								{
+									return;
+								}
+								// 记录本轮对话到历史（user 需求 + assistant 响应），实现多轮记忆
+								JObject histUser = new JObject();
+								histUser["role"] = "user";
+								histUser["content"] = requirement;
+								JObject histAssistant = new JObject();
+								histAssistant["role"] = "assistant";
+								histAssistant["content"] = aiResponse;
+								_conversationHistory.Add(histUser);
+								_conversationHistory.Add(histAssistant);
+								// 超出条数上限时丢弃最早的消息（保留最近 MaxHistoryMessages 条）。
+								// 注意：token 级别的压缩由 CompressHistoryIfNeeded 在下次发送前处理，
+								// 这里只做条数兜底，防止单条消息极多时列表无限增长。
+								while (_conversationHistory.Count > MaxHistoryMessages)
+								{
+									_conversationHistory.RemoveAt(0);
+								}
+
 								// Apply file changes
-								List<AiFileChange> appliedChanges = ApplyFileChanges(parsedChanges, beforeContents);
+								List<AiFileChange> appliedChanges = ApplyFileChanges(parsedChanges);
 
 								if (appliedChanges.Count > 0)
 								{
@@ -496,7 +500,6 @@ namespace ForkPlus.UI.Dialogs
 									RemoveStreamingResponseBubble(streamingWebView);
 									_fileChanges.Clear();
 									_fileChanges.AddRange(appliedChanges);
-									_lastBeforeContents = beforeContents;
 									ShowDiffResults(appliedChanges);
 									AddStatusMessage(
 										PreferencesLocalization.FormatCurrent("AI modified {0} files", appliedChanges.Count),
@@ -513,11 +516,12 @@ namespace ForkPlus.UI.Dialogs
 							}
 							catch (Exception ex)
 							{
+								status = "Failed";
 								AddStatusMessage(PreferencesLocalization.FormatCurrent("Error applying changes: {0}", ex.Message), Brushes.Red);
 							}
 							finally
 							{
-								FinishRequest();
+								FinishRequest(monitor, status);
 							}
 						});
 					}
@@ -525,8 +529,11 @@ namespace ForkPlus.UI.Dialogs
 					{
 						base.Dispatcher.Post(delegate
 						{
-							AddStatusMessage(PreferencesLocalization.FormatCurrent("AI request error: {0}", ex.Message), Brushes.Red);
-							FinishRequest();
+							if (!monitor.IsCanceled)
+							{
+								AddStatusMessage(PreferencesLocalization.FormatCurrent("AI request error: {0}", ex.Message), Brushes.Red);
+							}
+							FinishRequest(monitor, "Failed");
 						});
 					}
 				},
@@ -534,9 +541,17 @@ namespace ForkPlus.UI.Dialogs
 			);
 		}
 
-		private void FinishRequest()
+		private void FinishRequest(JobMonitor monitor, string status = "Done")
 		{
-			ProgressBar.IsVisible = false;
+			if (_activeJob?.Monitor != monitor)
+			{
+				return;
+			}
+			if ((monitor.IsCanceled || status == "Failed") && _streamingWebView != null)
+			{
+				RemoveStreamingResponseBubble(_streamingWebView);
+			}
+			TaskHeader.StatusTextBlock.Text = PreferencesLocalization.Current(monitor.IsCanceled ? "Stopped" : status);
 			_statusTimer.Stop();
 			_activeJob = null;
 
@@ -556,7 +571,8 @@ namespace ForkPlus.UI.Dialogs
 			else
 			{
 				_isProcessing = false;
-				StopButton.IsVisible = false;
+				TaskHeader.SetBusy(false);
+				ClearConversationButton.IsEnabled = true;
 				UpdateQueueIndicator();
 				UpdateSendButton();
 				InputTextBox.Focus();
@@ -575,26 +591,12 @@ namespace ForkPlus.UI.Dialogs
 			int cleared = _pendingRequests.Count;
 			_pendingRequests.Clear();
 
-			Job activeJob = _activeJob;
-			if (activeJob != null && activeJob.Monitor != null && !activeJob.Monitor.IsCanceled)
+			_activeJob?.Monitor.Cancel();
+			UpdateQueueIndicator();
+			if (cleared > 0)
 			{
-				activeJob.Monitor.Cancel();
-				AddStatusMessage(
-				PreferencesLocalization.FormatCurrent(cleared > 0 ? "⏹ Stopped current task (also cleared {0} queued request(s))" : "⏹ Stopped current task", cleared),
-				Brushes.OrangeRed);
-			}
-			else if (cleared > 0)
-			{
-				AddStatusMessage(
-					PreferencesLocalization.FormatCurrent("⏹ Cleared {0} queued request(s)", cleared),
-					Brushes.OrangeRed);
-				_isProcessing = false;
-				StopButton.IsVisible = false;
-				ProgressBar.IsVisible = false;
-				_statusTimer.Stop();
-				_activeJob = null;
-				UpdateQueueIndicator();
-				UpdateSendButton();
+				string message = PreferencesLocalization.FormatCurrent("⏹ Stopped current task (also cleared {0} queued request(s))", cleared);
+				AddStatusMessage(message.TrimStart('⏹', ' '), BubbleHeaderBrush());
 			}
 		}
 
@@ -759,10 +761,9 @@ namespace ForkPlus.UI.Dialogs
 
 			TextBlock header = new TextBlock
 			{
-				Text = PreferencesLocalization.Current("🧑 My Request"),
+				Text = PreferencesLocalization.Current("🧑 My Request").Replace("🧑", "").TrimStart(),
 				FontSize = 11,
 				FontWeight = FontWeights.SemiBold,
-				FontFamily = new FontFamily("Segoe UI, Segoe UI Emoji"),
 				Foreground = BubbleHeaderBrush(),
 				Margin = new Thickness(0, 0, 0, 2)
 			};
@@ -771,7 +772,6 @@ namespace ForkPlus.UI.Dialogs
 			{
 				Text = message,
 				FontSize = 13,
-				FontFamily = new FontFamily("Segoe UI, Segoe UI Emoji"),
 				TextWrapping = TextWrapping.Wrap,
 				Foreground = UserBubbleTextBrush(),
 				IsReadOnly = true,
@@ -810,10 +810,9 @@ namespace ForkPlus.UI.Dialogs
 
 			TextBlock header = new TextBlock
 			{
-				Text = PreferencesLocalization.Current("🤖 AI Response"),
+				Text = PreferencesLocalization.Current("🤖 AI Response").Replace("🤖", "").TrimStart(),
 				FontSize = 11,
 				FontWeight = FontWeights.SemiBold,
-				FontFamily = new FontFamily("Segoe UI, Segoe UI Emoji"),
 				Foreground = BubbleHeaderBrush(),
 				Margin = new Thickness(0, 0, 0, 4)
 			};
@@ -883,7 +882,7 @@ namespace ForkPlus.UI.Dialogs
 		}
 
 		/// <summary>
-		/// 撤销上一次 AI 修改：用 _lastBeforeContents / _fileChanges 回写文件原内容。
+		/// 只允许撤销当前一批，写入前先检查是否有用户后续修改。
 		/// </summary>
 		private void UndoAiChanges()
 		{
@@ -894,42 +893,38 @@ namespace ForkPlus.UI.Dialogs
 			}
 			try
 			{
-				List<string> allowedDirectories = GetAllowedDirectories();
-				foreach (AiFileChange change in _fileChanges)
+				var paths = new List<string>();
+				foreach (var change in _fileChanges)
 				{
-					string fullPath = System.IO.Path.Combine(_gitModule.Path, change.FilePath);
-					string resolvedPath = Path.GetFullPath(fullPath);
-					if (!IsPathInAllowedDirectories(resolvedPath, allowedDirectories))
+					string path = ResolveChangePath(change.FilePath);
+					if (path == null || Directory.Exists(path) || (change.IsDelete
+						? File.Exists(path)
+						: !File.Exists(path) || File.ReadAllText(path) != change.NewContent))
 					{
-						continue;
+						AddStatusMessage(PreferencesLocalization.FormatCurrent("Cannot undo AI changes because {0} has changed.", change.FilePath), Brushes.OrangeRed);
+						return;
 					}
-					if (change.IsDelete)
+					paths.Add(path);
+				}
+				for (int i = 0; i < _fileChanges.Count; i++)
+				{
+					var change = _fileChanges[i];
+					if (change.IsNewFile)
 					{
-						// 恢复被删除的文件
-						if (!File.Exists(resolvedPath) && change.OldContent != null)
-						{
-							string dir = System.IO.Path.GetDirectoryName(resolvedPath);
-							if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-							File.WriteAllText(resolvedPath, change.OldContent, Encoding.UTF8);
-						}
-					}
-					else if (change.IsNewFile)
-					{
-						// 删除新建的文件
-						if (File.Exists(resolvedPath)) File.Delete(resolvedPath);
+						File.Delete(paths[i]);
 					}
 					else
 					{
-						// 恢复修改前的内容
-						if (File.Exists(resolvedPath) && change.OldContent != null)
+						if (change.IsDelete)
 						{
-							File.WriteAllText(resolvedPath, change.OldContent, Encoding.UTF8);
+							Directory.CreateDirectory(Path.GetDirectoryName(paths[i]));
 						}
+						File.WriteAllBytes(paths[i], change.OriginalBytes);
 					}
 				}
 				AddStatusMessage(PreferencesLocalization.Current("AI changes reverted"), SuccessStatusBrush());
 				_fileChanges.Clear();
-				_lastBeforeContents.Clear();
+				_undoButton.IsEnabled = false;
 				RefreshRepositoryStatus();
 			}
 			catch (Exception ex)
@@ -940,15 +935,19 @@ namespace ForkPlus.UI.Dialogs
 
 		private void UndoButton_Click(object sender, RoutedEventArgs e)
 		{
-			UndoAiChanges();
+			if (sender == _undoButton)
+			{
+				UndoAiChanges();
+			}
 		}
 
 		/// <summary>清空对话历史和界面消息，重新开始。</summary>
 		private void ClearConversation()
 		{
+			TaskHeader.StatusTextBlock.Text = PreferencesLocalization.Current("Conversation cleared.");
 			_conversationHistory.Clear();
 			_fileChanges.Clear();
-			_lastBeforeContents.Clear();
+			_undoButton = null;
 			_streamingWebView = null;
 			lock (_streamingLock)
 			{
@@ -956,7 +955,6 @@ namespace ForkPlus.UI.Dialogs
 			}
 			MessagePanel.Children.Clear();
 			ShowWelcomeMessage();
-			AddStatusMessage(PreferencesLocalization.Current("Conversation cleared."), Brushes.Gray);
 		}
 
 		private void ClearConversationButton_Click(object sender, RoutedEventArgs e)
@@ -987,7 +985,7 @@ namespace ForkPlus.UI.Dialogs
 		/// 摘要失败时退回到简单截断（丢弃早期消息）。
 		/// 此方法在后台线程（Job 内）调用，调用方已持有 monitor。
 		/// </summary>
-		private void CompressHistoryIfNeeded(JobMonitor monitor)
+		private void CompressHistoryIfNeeded(JobMonitor monitor, OpenAiService aiService)
 		{
 			if (_isCompressingContext)
 			{
@@ -1045,7 +1043,6 @@ namespace ForkPlus.UI.Dialogs
 						Brushes.Gray);
 				});
 
-				OpenAiService aiService = OpenAiService.CreateFromAiReviewSettings();
 				// 复用流式+重试请求：享受排队/重试机制；onChunk 不需要（我们只取最终结果）
 				ServiceResult<OpenAiResponse> summaryResult = aiService.OpenAiRequestStreamingWithRetry(summaryPrompt, monitor, null);
 
@@ -1108,10 +1105,9 @@ namespace ForkPlus.UI.Dialogs
 
 			TextBlock header = new TextBlock
 			{
-				Text = PreferencesLocalization.Current("🤖 AI Response"),
+				Text = PreferencesLocalization.Current("🤖 AI Response").Replace("🤖", "").TrimStart(),
 				FontSize = 11,
 				FontWeight = FontWeights.SemiBold,
-				FontFamily = new FontFamily("Segoe UI, Segoe UI Emoji"),
 				Foreground = BubbleHeaderBrush(),
 				Margin = new Thickness(0, 0, 0, 4)
 			};
@@ -1322,7 +1318,7 @@ namespace ForkPlus.UI.Dialogs
 			return "[tool error] repository path is not available.";
 		}
 		// 安全校验：路径必须在仓库根目录内，禁止 .. 越界
-		string relPath = string.IsNullOrWhiteSpace(request.Path) ? "." : request.Path.Trim().Replace('/', '\\').TrimStart('\\');
+		string relPath = string.IsNullOrWhiteSpace(request.Path) ? "." : request.Path.Trim().Replace('\\', Path.DirectorySeparatorChar);
 		string fullPath;
 		try
 		{
@@ -1335,8 +1331,7 @@ namespace ForkPlus.UI.Dialogs
 			{
 				fullPath = Path.GetFullPath(Path.Combine(repoRoot, relPath));
 			}
-			string rootWithSep = Path.GetFullPath(repoRoot).TrimEnd('\\') + "\\";
-			if (!fullPath.StartsWith(rootWithSep, StringComparison.OrdinalIgnoreCase) && !string.Equals(fullPath, Path.GetFullPath(repoRoot).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+			if (Path.IsPathRooted(relPath) || !IsRepositoryPath(repoRoot, fullPath))
 			{
 				return $"[tool error] path '{request.Path}' is outside the repository. Only paths inside the repository root are allowed.";
 			}
@@ -1528,6 +1523,7 @@ Additionally, the user has defined the following coding standards / skills that 
 		private class AiFileChange
 		{
 			public string FilePath { get; set; }
+			public byte[] OriginalBytes { get; set; }
 			public string OldContent { get; set; }
 			public string NewContent { get; set; }
 			public bool IsNewFile { get; set; }
@@ -1536,242 +1532,85 @@ Additionally, the user has defined the following coding standards / skills that 
 
 		private static ParsedAiChanges ParseAiResponse(string response)
 		{
-			ParsedAiChanges changes = new ParsedAiChanges();
-			string[] lines = response.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
-			ParsedFileChange currentFile = null;
-			bool inCodeBlock = false;
-			List<string> codeLines = new List<string>();
-
-			for (int i = 0; i < lines.Length; i++)
+			var changes = new ParsedAiChanges();
+			var code = new List<string>();
+			string file = null;
+			bool inCode = false;
+			foreach (string line in response.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
 			{
-				string line = lines[i];
-
-				if (line.TrimStart().StartsWith("===FILE:"))
+				string token = line.Trim();
+				if (inCode)
 				{
-					// Save previous file
-					if (currentFile != null)
+					// 文件正文中的 DELETE 和文件头都是普通文本，未闭合的代码块不落盘。
+					if (token == "```")
 					{
-						if (inCodeBlock && codeLines.Count > 0)
-						{
-							currentFile.Content = string.Join("\n", codeLines);
-						}
-						changes.Files.Add(currentFile);
+						changes.Files.Add(new ParsedFileChange { FilePath = file, Content = string.Join("\n", code) });
+						inCode = false;
+						file = null;
+						code.Clear();
 					}
-					codeLines.Clear();
-					inCodeBlock = false;
-
-					string filePath = line.Substring(line.IndexOf(':') + 1).Trim().Trim('=').Trim();
-					currentFile = new ParsedFileChange { FilePath = filePath };
-					continue;
+					else
+					{
+						code.Add(line);
+					}
 				}
-
-				if (currentFile != null)
+				else if (token.StartsWith("===FILE:", StringComparison.Ordinal) && token.EndsWith("===", StringComparison.Ordinal) && token.Length > 11)
 				{
-					if (line.Trim().Equals("DELETE"))
+					file = token[8..^3].Trim();
+				}
+				else if (!string.IsNullOrWhiteSpace(file) && token.Length > 0)
+				{
+					if (token.StartsWith("```", StringComparison.Ordinal))
 					{
-						currentFile.IsDelete = true;
-						continue;
+						inCode = true;
 					}
-
-					if (line.TrimStart().StartsWith("```"))
+					else
 					{
-						if (inCodeBlock)
+						if (token == "DELETE")
 						{
-							// End of code block
-							currentFile.Content = string.Join("\n", codeLines);
-							inCodeBlock = false;
+							changes.Files.Add(new ParsedFileChange { FilePath = file, IsDelete = true });
 						}
-						else
-						{
-							inCodeBlock = true;
-							codeLines.Clear();
-						}
-						continue;
-					}
-
-					if (inCodeBlock)
-					{
-						codeLines.Add(line);
+						file = null;
 					}
 				}
 			}
-
-			// Save last file
-			if (currentFile != null)
-			{
-				if (inCodeBlock && codeLines.Count > 0)
-				{
-					currentFile.Content = string.Join("\n", codeLines);
-				}
-				changes.Files.Add(currentFile);
-			}
-
 			return changes;
 		}
 
-		private Dictionary<string, string> GetCurrentFileContents()
+		private string ResolveChangePath(string relativePath)
 		{
-			Dictionary<string, string> contents = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-			if (_gitModule?.Path == null)
+			if (Path.IsPathRooted(relativePath))
 			{
-				return contents;
+				return null;
 			}
-			try
-			{
-				string workDir = _gitModule.Path;
-				foreach (string file in Directory.EnumerateFiles(workDir, "*.*", SearchOption.AllDirectories)
-					.Where(f => !f.Contains("\\.git\\") && !f.Contains("\\.git/"))
-					.Take(100))
-				{
-					try
-					{
-						string relativePath = GetRelativePath(workDir, file);
-						contents[relativePath] = File.ReadAllText(file);
-					}
-					catch
-					{
-						// Skip files that can't be read
-					}
-				}
-			}
-			catch
-			{
-				// Ignore errors
-			}
-			return contents;
+			string path = Path.GetFullPath(Path.Combine(_gitModule.Path, relativePath.Replace('\\', Path.DirectorySeparatorChar)));
+			// 子模块窗口沿用父仓范围。子模块目录已包含在仓库下，无需每次查询 .gitmodules。
+			string root = string.IsNullOrWhiteSpace(_gitModule.ParentRepoPath) ? _gitModule.Path : _gitModule.ParentRepoPath;
+			return IsRepositoryPath(root, path) && !Directory.Exists(path) ? path : null;
 		}
 
-		private static string GetRelativePath(string basePath, string fullPath)
+		private static bool IsRepositoryPath(string root, string path)
 		{
-			basePath = basePath.TrimEnd('\\', '/') + "\\";
-			if (fullPath.StartsWith(basePath, StringComparison.OrdinalIgnoreCase))
+			string relative = Path.GetRelativePath(root, path);
+			if (Path.IsPathRooted(relative))
 			{
-				return fullPath.Substring(basePath.Length);
+				return false;
 			}
-			return fullPath;
-		}
-
-		/// <summary>
-		/// 获取 AI 允许修改的目录列表：
-		/// - 当前仓库目录（始终允许）
-		/// - 如果当前仓库是子模块：父仓目录 + 所有兄弟子模块目录
-		/// - 如果当前仓库有子模块：所有子模块目录
-		/// 所有路径均经 Path.GetFullPath 规范化，防止路径穿越。
-		/// </summary>
-		private List<string> GetAllowedDirectories()
-		{
-			List<string> allowed = new List<string>();
-			string workDir = _gitModule?.Path;
-			if (workDir == null)
+			string current = root;
+			foreach (string part in relative.Split(Path.DirectorySeparatorChar))
 			{
-				return allowed;
-			}
-
-			// 1. 当前仓库目录（始终允许）
-			allowed.Add(Path.GetFullPath(workDir));
-
-			if (_gitModule.ParentRepoPath != null)
-			{
-				// 当前仓库是子模块：允许父仓目录
-				string parentPath = Path.GetFullPath(_gitModule.ParentRepoPath);
-				if (!allowed.Contains(parentPath, StringComparer.OrdinalIgnoreCase))
+				if (part == ".." || part.TrimEnd(' ', '.').Equals(".git", StringComparison.OrdinalIgnoreCase) || part.Contains(':'))
 				{
-					allowed.Add(parentPath);
+					return false;
 				}
-
-				// 也允许兄弟子模块目录（父仓下所有子模块）
-				try
+				current = Path.Combine(current, part);
+				var info = new FileInfo(current);
+				if (info.LinkTarget != null || (info.Attributes != (FileAttributes)(-1) && info.Attributes.HasFlag(FileAttributes.ReparsePoint)))
 				{
-					string parentGitModules = System.IO.Path.Combine(parentPath, ".gitmodules");
-					GitCommandResult<Submodule[]> result = new GetSubmodulesGitCommand().Execute(parentGitModules);
-					if (result.Succeeded)
-					{
-						foreach (Submodule sm in result.Result)
-						{
-							string siblingPath = Path.GetFullPath(System.IO.Path.Combine(parentPath, sm.Path));
-							if (!allowed.Contains(siblingPath, StringComparer.OrdinalIgnoreCase))
-							{
-								allowed.Add(siblingPath);
-							}
-						}
-					}
-				}
-				catch
-				{
-					// 无法读取子模块配置时，仅允许父仓
+					return false;
 				}
 			}
-			else
-			{
-				// 当前仓库是普通仓库：如果有子模块，也允许子模块目录
-				try
-				{
-					GitCommandResult<Submodule[]> result = new GetSubmodulesGitCommand().Execute(_gitModule);
-					if (result.Succeeded)
-					{
-						foreach (Submodule sm in result.Result)
-						{
-							string smPath = Path.GetFullPath(System.IO.Path.Combine(workDir, sm.Path));
-							if (!allowed.Contains(smPath, StringComparer.OrdinalIgnoreCase))
-							{
-								allowed.Add(smPath);
-							}
-						}
-					}
-				}
-				catch
-				{
-					// 无法读取子模块配置时，仅允许仓库目录
-				}
-			}
-
-			return allowed;
-		}
-
-		/// <summary>
-		/// 检查文件路径是否在允许的目录范围内（防止路径穿越攻击）。
-		/// </summary>
-		private static bool IsPathInAllowedDirectories(string fullPath, List<string> allowedDirectories)
-		{
-			string normalizedPath = Path.GetFullPath(fullPath);
-			foreach (string allowedDir in allowedDirectories)
-			{
-				string normalizedAllowedDir = Path.GetFullPath(allowedDir);
-				// 确保路径以分隔符结尾，防止 /dir 匹配 /dir-other
-				if (!normalizedAllowedDir.EndsWith("\\"))
-				{
-					normalizedAllowedDir += "\\";
-				}
-				if (normalizedPath.StartsWith(normalizedAllowedDir, StringComparison.OrdinalIgnoreCase))
-				{
-					return true;
-				}
-			}
-			return false;
-		}
-
-		/// <summary>
-		/// 获取 git 索引中指定文件的內容（git show :path），用于与写入内容对比，
-		/// 避免写入相同内容导致 git 误报文件被修改。
-		/// </summary>
-		private string GetIndexContent(string relativePath)
-		{
-			try
-			{
-				GitCommandResult<MemoryStream> result = new GetBlobGitCommand().Execute(_gitModule, new BlobTarget.Revision("", relativePath));
-				if (result.Succeeded && result.Result != null)
-				{
-					using (StreamReader reader = new StreamReader(result.Result, Encoding.UTF8, detectEncodingFromByteOrderMarks: true))
-					{
-						return reader.ReadToEnd();
-					}
-				}
-			}
-			catch
-			{
-				// 文件可能不在索引中（新建文件）
-			}
-			return null;
+			return true;
 		}
 
 		/// <summary>
@@ -1803,7 +1642,7 @@ Additionally, the user has defined the following coding standards / skills that 
 			return normalized;
 		}
 
-		private List<AiFileChange> ApplyFileChanges(ParsedAiChanges parsedChanges, Dictionary<string, string> beforeContents)
+		private List<AiFileChange> ApplyFileChanges(ParsedAiChanges parsedChanges)
 		{
 			List<AiFileChange> appliedChanges = new List<AiFileChange>();
 			string workDir = _gitModule?.Path;
@@ -1812,16 +1651,11 @@ Additionally, the user has defined the following coding standards / skills that 
 				return appliedChanges;
 			}
 
-			// 路径安全：计算允许修改的目录列表
-			List<string> allowedDirectories = GetAllowedDirectories();
-
+			var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 			foreach (ParsedFileChange fileChange in parsedChanges.Files)
 			{
-				string fullPath = System.IO.Path.Combine(workDir, fileChange.FilePath);
-				string resolvedPath = Path.GetFullPath(fullPath);
-
-				// 安全检查：拒绝越界路径
-				if (!IsPathInAllowedDirectories(resolvedPath, allowedDirectories))
+				string resolvedPath = ResolveChangePath(fileChange.FilePath);
+				if (resolvedPath == null)
 				{
 					base.Dispatcher.Post(delegate
 					{
@@ -1832,6 +1666,10 @@ Additionally, the user has defined the following coding standards / skills that 
 					continue;
 				}
 
+				if (!seen.Add(resolvedPath))
+				{
+					continue;
+				}
 				string dirPath = System.IO.Path.GetDirectoryName(resolvedPath);
 
 				AiFileChange change = new AiFileChange
@@ -1845,7 +1683,8 @@ Additionally, the user has defined the following coding standards / skills that 
 				{
 					if (File.Exists(resolvedPath))
 					{
-						change.OldContent = beforeContents.TryGetValue(fileChange.FilePath, out var oldContent) ? oldContent : File.ReadAllText(resolvedPath);
+						change.OriginalBytes = File.ReadAllBytes(resolvedPath);
+						change.OldContent = Encoding.UTF8.GetString(change.OriginalBytes);
 						change.NewContent = null;
 						File.Delete(resolvedPath);
 						appliedChanges.Add(change);
@@ -1878,7 +1717,9 @@ Additionally, the user has defined the following coding standards / skills that 
 				else
 				{
 					// Read current on-disk content
-					string onDiskContent = File.ReadAllText(resolvedPath);
+					change.OriginalBytes = File.ReadAllBytes(resolvedPath);
+					using var reader = new StreamReader(new MemoryStream(change.OriginalBytes), new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true);
+					string onDiskContent = reader.ReadToEnd();
 					string onDiskLineEnding = DetectLineEnding(onDiskContent);
 
 					// Normalize the AI output to use the same line endings as the current file
@@ -1890,33 +1731,14 @@ Additionally, the user has defined the following coding standards / skills that 
 
 					if (onDiskTrimmed != newTrimmed)
 					{
-						// Compare against git index as well to confirm the change is meaningful
-						string indexContent = GetIndexContent(fileChange.FilePath);
-						if (indexContent != null)
+						// 与工作区比较并记录每次写入，即使生成结果刚好等于暂存版本。
+						if (onDiskContent.EndsWith('\n'))
 						{
-							string indexTrimmed = indexContent.TrimEnd('\r', '\n');
-							if (indexTrimmed == newTrimmed)
-							{
-								// AI output matches git index content - no real change needed
-								// But the file on disk might differ from index; if so, restore from index
-								if (onDiskTrimmed != indexTrimmed)
-								{
-									// Write the index content to disk to clear stale modification
-									try
-									{
-										string indexLineEnding = DetectLineEnding(indexContent);
-										string normalizedIndexContent = NormalizeLineEndings(indexContent, indexLineEnding);
-										File.WriteAllText(resolvedPath, normalizedIndexContent, Encoding.UTF8);
-									}
-									catch { }
-								}
-								continue;
-							}
+							normalizedNewContent += onDiskLineEnding;
 						}
-
 						change.OldContent = onDiskContent;
 						change.NewContent = normalizedNewContent;
-						File.WriteAllText(resolvedPath, normalizedNewContent, Encoding.UTF8);
+						File.WriteAllText(resolvedPath, normalizedNewContent, reader.CurrentEncoding);
 						appliedChanges.Add(change);
 					}
 				}
@@ -1952,6 +1774,11 @@ Additionally, the user has defined the following coding standards / skills that 
 				VerticalAlignment = VerticalAlignment.Center
 			};
 			DockPanel.SetDock(undoButton, Dock.Right);
+			if (_undoButton != null)
+			{
+				_undoButton.IsEnabled = false;
+			}
+			_undoButton = undoButton;
 			undoButton.Click += UndoButton_Click;
 			headerRow.Children.Add(undoButton);
 			TextBlock diffHeader = new TextBlock

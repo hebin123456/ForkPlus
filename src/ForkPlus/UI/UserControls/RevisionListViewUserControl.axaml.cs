@@ -1708,7 +1708,7 @@ namespace ForkPlus.UI.UserControls
 			AiTextResultWindow window = new AiTextResultWindow();
 			string title = PreferencesLocalization.FormatCurrent("AI PR Description: {0}", rangeLabel);
 			AiWindowService.Show(window); // v3.10.3：弹窗行为统一（非模态+owner=主窗口+任务栏+跟随主窗口屏幕）
-			window.StartStreaming(title, delegate(AiTextResultWindow w, JobMonitor monitor)
+			window.StartStreaming(title, delegate(AiTextResultWindow w, JobMonitor monitor, string model)
 			{
 				try
 				{
@@ -1734,24 +1734,24 @@ namespace ForkPlus.UI.UserControls
 					{
 						aggregatedDiff = diffResult.Stdout;
 					}
-					OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings();
-					ServiceResult<OpenAiResponse> response = openAiService.GeneratePullRequestDescription(commitLog, aggregatedDiff, monitor, w.OnChunk);
+					OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings(model);
+					ServiceResult<OpenAiResponse> response = openAiService.GeneratePullRequestDescription(commitLog, aggregatedDiff, monitor, chunk => w.OnChunk(monitor, chunk));
 					if (monitor.IsCanceled)
 					{
 						return;
 					}
 					if (!response.Succeeded)
 					{
-						w.OnError(response.Error.FriendlyMessage);
+						w.OnError(monitor, response.Error.FriendlyMessage);
 					}
 					else
 					{
-						w.OnSuccess(response.Result.Message);
+						w.OnSuccess(monitor, response.Result.Message);
 					}
 				}
 				catch (Exception ex)
 				{
-					w.OnError(ex.Message);
+					w.OnError(monitor, ex.Message);
 				}
 			});
 	}
@@ -1775,7 +1775,7 @@ namespace ForkPlus.UI.UserControls
 			AiTextResultWindow window = new AiTextResultWindow();
 			string title = PreferencesLocalization.FormatCurrent("AI Explain {0}", abbreviatedSha);
 			AiWindowService.Show(window); // v3.10.3：弹窗行为统一（非模态+owner=主窗口+任务栏+跟随主窗口屏幕）
-			window.StartStreaming(title, delegate(AiTextResultWindow w, JobMonitor monitor)
+			window.StartStreaming(title, delegate(AiTextResultWindow w, JobMonitor monitor, string model)
 			{
 				try
 				{
@@ -1812,24 +1812,24 @@ namespace ForkPlus.UI.UserControls
 							diffSummary = diffSummary.Substring(0, maxDiffChars) + "\n... (diff truncated)\n";
 						}
 					}
-					OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings();
-					ServiceResult<OpenAiResponse> response = openAiService.ExplainCommit(commitSubject, commitBody, diffSummary, monitor, w.OnChunk);
+					OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings(model);
+					ServiceResult<OpenAiResponse> response = openAiService.ExplainCommit(commitSubject, commitBody, diffSummary, monitor, chunk => w.OnChunk(monitor, chunk));
 					if (monitor.IsCanceled)
 					{
 						return;
 					}
 					if (!response.Succeeded)
 					{
-						w.OnError(response.Error.FriendlyMessage);
+						w.OnError(monitor, response.Error.FriendlyMessage);
 					}
 					else
 					{
-						w.OnSuccess(response.Result.Message);
+						w.OnSuccess(monitor, response.Result.Message);
 					}
 				}
 				catch (Exception ex)
 				{
-					w.OnError(ex.Message);
+					w.OnError(monitor, ex.Message);
 				}
 			});
 		}

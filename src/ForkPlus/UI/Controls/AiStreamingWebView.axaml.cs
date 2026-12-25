@@ -207,7 +207,15 @@ namespace ForkPlus.UI.Controls
 		/// <summary>开始流式渲染：重置 markdown 缓冲和节流计时器。</summary>
 		public void StartStreaming()
 		{
-			_streamingMarkdown = new StringBuilder();
+			lock (_streamingLock)
+			{
+				_streamingMarkdown = new StringBuilder();
+			}
+			if (!_blankShown && AiResponseWebView?.CoreWebView2 != null)
+			{
+				AiResponseWebView.NavigateToString(BuildThemedBlankDocument());
+				_blankShown = true;
+			}
 			_lastStreamingRenderUtc = DateTime.MinValue;
 			_streamingActive = true;
 			_streamingUserAtBottom = true;
@@ -231,28 +239,61 @@ namespace ForkPlus.UI.Controls
 		}
 
 		/// <summary>追加流式 chunk：写入缓冲 + 节流触发渲染。由调用方在 AI 请求的 onChunk 中调用。</summary>
-		public void AppendChunk(string chunk)
+		public void AppendChunk(string chunk, ForkPlus.Jobs.JobMonitor monitor = null)
 		{
-			if (string.IsNullOrEmpty(chunk) || !_streamingActive)
+			if (string.IsNullOrEmpty(chunk))
 			{
 				return;
 			}
+			StringBuilder buffer;
 			lock (_streamingLock)
 			{
-				_streamingMarkdown?.Append(chunk);
+				if (!_streamingActive || monitor?.IsCanceled == true || _streamingMarkdown == null)
+				{
+					return;
+				}
+				buffer = _streamingMarkdown;
+				buffer.Append(chunk);
+				if (_queuedPreview == buffer)
+				{
+					return;
+				}
+				_queuedPreview = buffer;
 			}
-			int lengthSoFar;
-			lock (_streamingLock)
+			// 每个缓冲区只排一个 UI 回调。重试后的新缓冲区不接收上一轮的预览。
+			Dispatcher.Post(delegate
 			{
-				lengthSoFar = _streamingMarkdown?.Length ?? 0;
-			}
-			Dispatcher.Post(delegate { TryRenderStreamingPreview(lengthSoFar); });
+				int length;
+				lock (_streamingLock)
+				{
+					if (_queuedPreview != buffer)
+					{
+						return;
+					}
+					_queuedPreview = null;
+					if (_streamingMarkdown != buffer || monitor?.IsCanceled == true)
+					{
+						return;
+					}
+					length = buffer.Length;
+				}
+				TryRenderStreamingPreview(length);
+			});
 		}
+
+		private StringBuilder _queuedPreview;
 
 		/// <summary>渲染最终内容并停止流式。如果传入 finalMarkdown 则覆盖渲染，否则渲染当前缓冲。</summary>
 		public void RenderFinal(string finalMarkdown = null)
 		{
 			_streamingActive = false;
+			if (!string.IsNullOrEmpty(finalMarkdown))
+			{
+				lock (_streamingLock)
+				{
+					_streamingMarkdown = new StringBuilder(finalMarkdown);
+				}
+			}
 			string md = finalMarkdown;
 			if (string.IsNullOrEmpty(md))
 			{

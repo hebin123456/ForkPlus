@@ -6,7 +6,6 @@ using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup;
-using ForkPlus.Accounts.AiServices;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.Git.Interaction;
@@ -14,7 +13,6 @@ using ForkPlus.Jobs;
 using ForkPlus.Settings;
 using ForkPlus.UI.Controls;
 using ForkPlus.UI.UserControls.Preferences;
-using ForkPlus.Utils.Http;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Interactivity;
@@ -25,7 +23,6 @@ namespace ForkPlus.UI.Dialogs
 	public partial class CreatePartialStashWindow : ForkPlusDialogWindow
 	{
 		private GitModule _gitModule;
-		private bool _aiGenerating;
 
 		protected override bool IsSubmitAllowed => GetFirstSelectedFile() != null;
 
@@ -67,113 +64,18 @@ namespace ForkPlus.UI.Dialogs
 		RefreshCommandPreview();
 	}
 
-	/// <summary>AI 生成 stash message：读取选中文件相对 HEAD 的 diff，发送给 AI，流式写入 StashMessageTextBox。</summary>
-	private void AiGenerateStashNameButton_Click(object sender, RoutedEventArgs e)
-	{
-		if (_aiGenerating)
+		private void AiGenerateStashNameButton_Click(object sender, RoutedEventArgs e)
 		{
-			return;
-		}
-		if (!OpenAiService.IsAiReviewConfigured())
-		{
-				new MessageBoxWindow("AI Generate Stash Name", "AI is not configured. Please configure AI review settings in Preferences first.", "OK", showCancelButton: false, showWarningIcon: true).ShowDialog();
-			return;
-		}
-		// 收集当前选中的文件路径
-		List<string> selectedPaths = new List<string>();
-		foreach (PartialStashFileViewModel item in (IEnumerable)PartialStashListBox.Items)
-		{
-			if (item.Selected)
+			var selectedPaths = new List<string>();
+			foreach (PartialStashFileViewModel item in (IEnumerable)PartialStashListBox.Items)
 			{
-				selectedPaths.Add(item.FilePath);
-			}
-		}
-		if (selectedPaths.Count == 0)
-		{
-			new MessageBoxWindow("AI Generate Stash Name", "No files selected. Nothing to generate a stash message for.", "OK", showCancelButton: false).ShowDialog();
-			return;
-		}
-		_aiGenerating = true;
-		AiGenerateStashNameButton.SetBusy(true, Translate("AI is generating..."));
-		StashMessageTextBox.Text = "";
-		StringBuilder liveMsg = new StringBuilder();
-		MainWindow.ActiveRepositoryUserControl.JobQueue.Add(Translate("AI Generate Stash Name"), delegate(JobMonitor monitor)
-		{
-			try
-			{
-				// 拉取选中文件相对 HEAD 的 diff（staged + unstaged 都包含）
-				List<string> args = new List<string>
+				if (item.Selected)
 				{
-					"diff", "--find-renames", "--no-ext-diff", "--no-color", "--submodule=short", "--unified=50", "HEAD", "--"
-				};
-				args.AddRange(selectedPaths);
-				GitCommand gitCommand = new GitCommand(args.ToArray());
-				GitRequestResult gitRequestResult = new GitRequest(_gitModule).Command(gitCommand).Execute();
-				if (gitRequestResult.ExitCode >= 2)
-				{
-					base.Dispatcher.Post(delegate
-					{
-						new ErrorWindow(gitRequestResult.ToGitCommandError().FriendlyDescription).ShowDialog();
-					});
-					return;
+					selectedPaths.Add(item.FilePath);
 				}
-				string patch = gitRequestResult.Stdout;
-				if (string.IsNullOrWhiteSpace(patch))
-				{
-					base.Dispatcher.Post(delegate
-					{
-						new MessageBoxWindow("AI Generate Stash Name", "No working directory changes detected for selected files. Nothing to generate a stash message for.", "OK", showCancelButton: false).ShowDialog();
-					});
-					return;
-					}
-				OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings();
-				ServiceResult<OpenAiResponse> response = openAiService.GenerateStashName(patch, monitor, delegate(string chunk)
-				{
-					if (string.IsNullOrEmpty(chunk))
-					{
-						return;
-					}
-					liveMsg.Append(chunk);
-					string snapshot = liveMsg.ToString();
-					base.Dispatcher.Post(delegate
-					{
-						StashMessageTextBox.Text = snapshot;
-					});
-				});
-				base.Dispatcher.Post(delegate
-				{
-					if (monitor.IsCanceled)
-					{
-						return;
-					}
-					if (!response.Succeeded)
-					{
-						new ErrorWindow(response.Error.FriendlyMessage).ShowDialog();
-					}
-					else
-					{
-						// stash message 应该是单行，去掉可能的换行
-						string msg = response.Result.Message?.Trim() ?? "";
-						msg = msg.Replace("\r", " ").Replace("\n", " ");
-						while (msg.Contains("  "))
-						{
-							msg = msg.Replace("  ", " ");
-						}
-						StashMessageTextBox.Text = msg;
-					}
-				});
 			}
-			finally
-			{
-				// 任务结束（无论成功失败/取消）恢复按钮状态
-				base.Dispatcher.Post(delegate
-				{
-					_aiGenerating = false;
-				AiGenerateStashNameButton.SetBusy(false);
-				});
-			}
-		}, JobFlags.SaveToLog);
-	}
+			AiStashMessageHelper.Generate(this, _gitModule, AiGenerateStashNameButton, StashMessageTextBox, selectedPaths);
+		}
 
 		private void FileCheckBox_Changed(object sender, RoutedEventArgs e)
 	{

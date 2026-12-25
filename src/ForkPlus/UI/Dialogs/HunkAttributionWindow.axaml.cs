@@ -36,7 +36,7 @@ namespace ForkPlus.UI.Dialogs
 		private readonly DiffCodeEditor _editor;
 		private readonly string _defaultFilePath;
 		private string _selectedLabel;
-		private bool _aiRunning;
+		private Controls.AiActionButton _busyButton;
 		private JobMonitor _aiMonitor;
 
 		public HunkAttributionWindow(HunkAttributionService service, DiffCodeEditor editor, string defaultFilePath)
@@ -48,6 +48,7 @@ namespace ForkPlus.UI.Dialogs
 			DialogTitle = Translate("Hunk Attribution");
 			SubmitButtonTitle = Translate("Close");
 			ShowCancelButton = false;
+			Closed += (_, _) => _aiMonitor?.Cancel();
 			RefreshLists();
 		}
 
@@ -186,7 +187,7 @@ namespace ForkPlus.UI.Dialogs
 		/// <summary>v5.7.0-feature：AI 建议标签——读取当前 diff 选中改动，让 AI 建议一个逻辑意图标签填入输入框。</summary>
 		private void AiSuggestLabelButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (!BeginAiOperation())
+			if (!BeginAiOperation(AiSuggestLabelButton))
 			{
 				return;
 			}
@@ -199,9 +200,13 @@ namespace ForkPlus.UI.Dialogs
 			}
 			string[] existingLabels = _service.GetLabels().ToArray();
 			SetAiStatus(Format("Suggesting label with {0}...", ForkPlusSettings.Default.AiReviewSelectedModel ?? "AI"));
+			JobMonitor monitor = _aiMonitor;
 			ThreadPool.QueueUserWorkItem(delegate
 			{
-				JobMonitor monitor = _aiMonitor;
+				if (monitor.IsCanceled)
+				{
+					return;
+				}
 				HunkLabelSuggestion suggestion = null;
 				string error = null;
 				try
@@ -227,9 +232,8 @@ namespace ForkPlus.UI.Dialogs
 				}
 				Dispatcher.UIThread.Post(delegate
 				{
-					if (monitor != null && monitor.IsCanceled)
+					if (monitor != _aiMonitor || monitor.IsCanceled)
 					{
-						EndAiOperation();
 						return;
 					}
 					if (suggestion != null)
@@ -251,7 +255,7 @@ namespace ForkPlus.UI.Dialogs
 		/// <summary>v5.7.0-feature：AI 智能分组——把所有归属记录按逻辑意图重新分配标签，批量应用。</summary>
 		private void AiGroupButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (!BeginAiOperation())
+			if (!BeginAiOperation(AiGroupButton))
 			{
 				return;
 			}
@@ -269,9 +273,13 @@ namespace ForkPlus.UI.Dialogs
 				PatchText = x.PatchText
 			}).ToList();
 			SetAiStatus(Format("Grouping with {0}...", ForkPlusSettings.Default.AiReviewSelectedModel ?? "AI"));
+			JobMonitor monitor = _aiMonitor;
 			ThreadPool.QueueUserWorkItem(delegate
 			{
-				JobMonitor monitor = _aiMonitor;
+				if (monitor.IsCanceled)
+				{
+					return;
+				}
 				IReadOnlyList<HunkSuggestedLabel> suggestions = null;
 				string error = null;
 				try
@@ -297,9 +305,8 @@ namespace ForkPlus.UI.Dialogs
 				}
 				Dispatcher.UIThread.Post(delegate
 				{
-					if (monitor != null && monitor.IsCanceled)
+					if (monitor != _aiMonitor || monitor.IsCanceled)
 					{
-						EndAiOperation();
 						return;
 					}
 					if (suggestions != null && suggestions.Count > 0)
@@ -321,9 +328,9 @@ namespace ForkPlus.UI.Dialogs
 		}
 
 		/// <summary>启动 AI 操作前的统一检查：未配置拦截 + 防重入 + 按钮禁用。</summary>
-		private bool BeginAiOperation()
+		private bool BeginAiOperation(Controls.AiActionButton button)
 		{
-			if (_aiRunning)
+			if (_aiMonitor != null)
 			{
 				return false;
 			}
@@ -331,16 +338,27 @@ namespace ForkPlus.UI.Dialogs
 			{
 				return false;
 			}
-			_aiRunning = true;
+			_busyButton = button;
+			button.SetBusy(true);
+			AiStopButton.IsVisible = true;
 			_aiMonitor = new JobMonitor();
 			AiSuggestLabelButton.IsEnabled = false;
 			AiGroupButton.IsEnabled = false;
 			return true;
 		}
 
+		private void AiStopButton_Click(object sender, RoutedEventArgs e)
+		{
+			_aiMonitor?.Cancel();
+			EndAiOperation();
+			SetAiStatus(Translate("Stopped"));
+		}
+
 		private void EndAiOperation()
 		{
-			_aiRunning = false;
+			_busyButton?.SetBusy(false);
+			_busyButton = null;
+			AiStopButton.IsVisible = false;
 			_aiMonitor = null;
 			AiSuggestLabelButton.IsEnabled = true;
 			AiGroupButton.IsEnabled = true;

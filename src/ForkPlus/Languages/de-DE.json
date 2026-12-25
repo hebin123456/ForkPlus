@@ -111,6 +111,7 @@
     "AI Review": "KI-Überprüfung",
     "AI Review is not configured.": "KI-Überprüfung ist nicht konfiguriert.",
     "AI changes reverted": "KI-Änderungen rückgängig gemacht",
+    "Cannot undo AI changes because {0} has changed.": "Die KI-Änderungen können nicht rückgängig gemacht werden, da {0} geändert wurde.",
     "AI commit message generation uses the AI Review settings tab.": "Die KI-Commit-Nachrichtengenerierung verwendet den Tab für KI-Überprüfungseinstellungen.",
     "AI is not configured. Please configure AI review settings in Preferences first.": "KI ist nicht konfiguriert. Bitte konfigurieren Sie zuerst die KI-Überprüfungseinstellungen in den Einstellungen.",
     "AI is not configured.": "KI ist nicht konfiguriert.",

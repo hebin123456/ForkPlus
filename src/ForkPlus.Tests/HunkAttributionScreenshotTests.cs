@@ -104,8 +104,8 @@ namespace ForkPlus.Tests
 				var aiGroupButton = window.FindControl<Button>("AiGroupButton");
 				Assert.NotNull(aiSuggestButton);
 				Assert.NotNull(aiGroupButton);
-				Assert.Equal("AI 建议标签", aiSuggestButton.Content as string);
-				Assert.Equal("AI 智能分组", aiGroupButton.Content as string);
+				Assert.Equal("AI 建议标签", Assert.IsType<StackPanel>(aiSuggestButton.Content).Children.OfType<TextBlock>().Single().Text);
+				Assert.Equal("AI 智能分组", Assert.IsType<StackPanel>(aiGroupButton.Content).Children.OfType<TextBlock>().Single().Text);
 				ScreenshotHelper.Snap(window, "01-hunk-attribution-manager", ModuleDir);
 
 				// 再截一张：只留一个标签组的明细选中态（点选分组列表首项）

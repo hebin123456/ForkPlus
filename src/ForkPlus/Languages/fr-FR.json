@@ -111,6 +111,7 @@
     "AI Review": "Revue IA",
     "AI Review is not configured.": "La revue IA n'est pas configurée.",
     "AI changes reverted": "Modifications de l'IA annulées",
+    "Cannot undo AI changes because {0} has changed.": "Impossible d’annuler les modifications de l’IA car {0} a changé.",
     "AI commit message generation uses the AI Review settings tab.": "La génération de message de commit par l'IA utilise l'onglet des paramètres de Revue IA.",
     "AI is not configured. Please configure AI review settings in Preferences first.": "L'IA n'est pas configurée. Veuillez d'abord configurer les paramètres de révision IA dans les Préférences.",
     "AI is not configured.": "L'IA n'est pas configurée.",

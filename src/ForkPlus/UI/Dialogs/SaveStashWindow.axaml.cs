@@ -4,7 +4,6 @@ using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup;
-using ForkPlus.Accounts.AiServices;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.Git.Interaction;
@@ -12,7 +11,6 @@ using ForkPlus.Jobs;
 using ForkPlus.Settings;
 using ForkPlus.UI.Controls;
 using ForkPlus.UI.UserControls.Preferences;
-using ForkPlus.Utils.Http;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Interactivity;
@@ -23,7 +21,6 @@ namespace ForkPlus.UI.Dialogs
 	public partial class SaveStashWindow : ForkPlusDialogWindow
 	{
 		private GitModule _gitModule;
-		private bool _aiGenerating;
 
 		protected override string GetCommandPreview()
 		{
@@ -55,94 +52,9 @@ namespace ForkPlus.UI.Dialogs
 			global::Avalonia.Controls.ToolTip.SetTip(AiGenerateStashNameButton,Translate("Use AI to generate a stash message"));
 		}
 
-		/// <summary>AI 生成 stash message：读取工作区 diff，发送给 AI，流式写入 StashMessageTextBox。</summary>
 		private void AiGenerateStashNameButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (_aiGenerating)
-			{
-				return;
-			}
-			if (!OpenAiService.IsAiReviewConfigured())
-			{
-				new MessageBoxWindow("AI Generate Stash Name", "AI is not configured. Please configure AI review settings in Preferences first.", "OK", showCancelButton: false, showWarningIcon: true).ShowDialog();
-				return;
-			}
-			_aiGenerating = true;
-			AiGenerateStashNameButton.SetBusy(true, Translate("AI is generating..."));
-			StashMessageTextBox.Text = "";
-			StringBuilder liveMsg = new StringBuilder();
-			MainWindow.ActiveRepositoryUserControl.JobQueue.Add(Translate("AI Generate Stash Name"), delegate(JobMonitor monitor)
-			{
-				try
-				{
-					// 获取工作区全量 diff（staged + unstaged，相对 HEAD）
-				// v3.10.2：与 status 命令完全对齐 fsmonitor/untrackedCache/checkStat/--no-optional-locks 四件套。
-			GitCommand gitCommand = new GitCommand("-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "core.checkStat=default", "--no-optional-locks", "diff", "--find-renames", "--no-ext-diff", "--no-color", "--submodule=short", "--unified=50", "HEAD");
-					GitRequestResult gitRequestResult = new GitRequest(_gitModule).Command(gitCommand).Execute();
-					if (gitRequestResult.ExitCode >= 2)
-					{
-						base.Dispatcher.Post(delegate
-						{
-							new ErrorWindow(gitRequestResult.ToGitCommandError().FriendlyDescription).ShowDialog();
-						});
-						return;
-					}
-					string patch = gitRequestResult.Stdout;
-					if (string.IsNullOrWhiteSpace(patch))
-					{
-						base.Dispatcher.Post(delegate
-						{
-						new MessageBoxWindow("AI Generate Stash Name", "No working directory changes detected. Nothing to generate a stash message for.", "OK", showCancelButton: false).ShowDialog();
-						});
-						return;
-						}
-					OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings();
-					ServiceResult<OpenAiResponse> response = openAiService.GenerateStashName(patch, monitor, delegate(string chunk)
-					{
-						if (string.IsNullOrEmpty(chunk))
-						{
-							return;
-						}
-						liveMsg.Append(chunk);
-						string snapshot = liveMsg.ToString();
-						base.Dispatcher.Post(delegate
-						{
-							StashMessageTextBox.Text = snapshot;
-						});
-					});
-					base.Dispatcher.Post(delegate
-					{
-						if (monitor.IsCanceled)
-						{
-							return;
-						}
-						if (!response.Succeeded)
-						{
-							new ErrorWindow(response.Error.FriendlyMessage).ShowDialog();
-						}
-						else
-						{
-							// stash message 应该是单行，去掉可能的换行
-							string msg = response.Result.Message?.Trim() ?? "";
-							msg = msg.Replace("\r", " ").Replace("\n", " ");
-							while (msg.Contains("  "))
-							{
-								msg = msg.Replace("  ", " ");
-							}
-							StashMessageTextBox.Text = msg;
-						}
-					});
-				}
-				finally
-				{
-					// 任务结束（无论成功失败/取消）恢复按钮状态
-					base.Dispatcher.Post(delegate
-					{
-						_aiGenerating = false;
-					AiGenerateStashNameButton.SetBusy(false);
-					});
-				}
-			}, JobFlags.SaveToLog);
+			AiStashMessageHelper.Generate(this, _gitModule, AiGenerateStashNameButton, StashMessageTextBox);
 		}
 
 		protected override void OnSubmit()

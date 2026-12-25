@@ -84,12 +84,7 @@ namespace ForkPlus.UI.Dialogs
 
 		// v3.9.0：流式渲染字段已移至 AiStreamingWebView 控件，本窗口不再直接管理
 
-		// v3.9.0：基类 AiResultWindowBase 要求的 UI 元素（XAML 生成的字段）
-		protected override ComboBox AiModelComboBox => ModelComboBox;
-		protected override Button AiStopButton => StopButton;
-		protected override Button AiRetryButton => RetryButton;
-		protected override TextBlock AiStatusTextBlock => StatusTextBlock;
-		protected override ProgressBar AiStatusProgressBar => StatusProgressBar;
+		internal override ForkPlus.UI.Controls.AiTaskHeader HeaderBar => TaskHeader;
 
 		public AiCodeReviewWindow()
 		{
@@ -97,6 +92,9 @@ namespace ForkPlus.UI.Dialogs
 			// 修复链 23：删除 WindowStartupLocation=CenterScreen——多显示器下它把窗口
 			// 居中到主显示器而非主窗口所在屏（打开方改用 ShowAtOwnerScreen 定位）。
 			InitializeComponent();
+			TaskHeader.Configure(StopButton_Click, RetryButton_Click);
+			AiStreamingView.StreamingProgress += chars =>
+				StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Generating... ({0} chars)", chars);
 			FileReviewFileListUserControl.SelectionChanged += FileReviewFileListUserControl_SelectionChanged;
 			FileReviewGrid.SizeChanged += FileReviewGrid_SizeChanged;
 			if (global::ForkPlus.DesignTimeHelper.IsInDesignMode())
@@ -118,13 +116,25 @@ namespace ForkPlus.UI.Dialogs
 			_target = target;
 			_aiAgent = aiAgent;
 			ApplyLocalization();
-			base.Loaded += async delegate
+			base.Loaded += StartReview;
+			async void StartReview(object sender, RoutedEventArgs e)
 			{
+				base.Loaded -= StartReview;
 				await aiCodeReviewWindow.InitializeStreamingView();
-			};
+				if (!_isClosed)
+				{
+					RetryAiReview(_target, replaceAll: true);
+				}
+			}
 			base.SizeChanged += Window_SizeChanged;
 			base.Activated += Window_Activated;
-			RetryAiReview(_target, replaceAll: true);
+			// 初始化模型下拉选择（后台拉取模型列表）
+			ModelComboBox.IsVisible = _aiAgent == null;
+			if (ModelComboBox.IsVisible)
+			{
+				InitializeModelComboBox();
+			}
+			TaskHeader.SetBusy(true, canStop: false);
 			RestoreAiResultColumnWidth();
 			if (target is AiCodeReviewTarget.Files fileTarget)
 			{
@@ -165,17 +175,12 @@ namespace ForkPlus.UI.Dialogs
 				aiCodeReviewWindow.SaveFileReviewTreeColumnWidth();
 			};
 			WeakEventManager<NotificationCenter, EventArgs<ThemeType>>.AddHandler(NotificationCenter.Current, "ApplicationThemeChanged", ApplicationThemeChanged);
-			// 初始化模型下拉选择（后台拉取模型列表）
-			InitializeModelComboBox();
 		}
 
 		public void ApplyLocalization()
 		{
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
-			RetryButton.Content = PreferencesLocalization.Current("Retry");
-			global::Avalonia.Controls.ToolTip.SetTip(RetryButton,PreferencesLocalization.Current("Retry AI Review"));
-			StopButton.Content = PreferencesLocalization.Current("Stop");
-			global::Avalonia.Controls.ToolTip.SetTip(StopButton,PreferencesLocalization.Current("Stop the current AI task and abort its request"));
+			TaskHeader.ApplyLocalization();
 			ApplyTargetTitleLocalization();
 			RevisionDetails.ApplyLocalization();
 			if (FileReviewDiffControl is ILocalizableControl localizableDiffControl)
@@ -344,9 +349,15 @@ namespace ForkPlus.UI.Dialogs
 			base.Title = revisionDetails.Sha.ToAbbreviatedString() + " " + subject;
 		}
 
-		private static string ReviewProviderName([Null] AiAgent aiAgent)
+		protected override void OnModelChanged(string selected)
 		{
-			return aiAgent?.Name ?? ForkPlusSettings.Default.AiReviewSelectedModel ?? "AI";
+			base.OnModelChanged(selected);
+			ApplyTargetTitleLocalization();
+		}
+
+		private string ReviewProviderName([Null] AiAgent aiAgent)
+		{
+			return aiAgent?.Name ?? (ModelComboBox.SelectedItem as string) ?? ForkPlusSettings.Default.AiReviewSelectedModel ?? "AI";
 		}
 
 		private void RestoreAiResultColumnWidth()
@@ -397,10 +408,8 @@ namespace ForkPlus.UI.Dialogs
 		{
 			// v3.9.0：流式渲染状态委托给 AiStreamingWebView
 			AiStreamingView.ShowBusy();
-			RetryButton.IsEnabled = false;
+			TaskHeader.SetBusy(true);
 			AiStreamingView.Fallback.Collapse();
-			StopButton.IsVisible = true;
-			StatusProgressBar.IsVisible = true;
 			if (replaceAll)
 			{
 				AiStreamingView.WebView.Collapse();
@@ -421,8 +430,6 @@ namespace ForkPlus.UI.Dialogs
 				AiStreamingView.ResumeStreaming();
 			}
 			StatusTextBlock.Text = PreferencesLocalization.Current("Queued...");
-			StatusProgressBar.IsVisible = true;
-			StopButton.IsVisible = true;
 		}
 
 		private void ReviewWithOpenAi(GitModule gitModule, AiCodeReviewTarget target, bool replaceAll)
@@ -448,14 +455,15 @@ namespace ForkPlus.UI.Dialogs
 				src = shaRange.Src;
 				dst = shaRange.Dst;
 			}
+			string model = ModelComboBox.SelectedItem as string;
 			_aiReviewJob = _repositoryUserControl.JobQueue.Add(PreferencesLocalization.Current("AI Code Review"), delegate(JobMonitor monitor)
 			{
 				// 订阅进度回调：monitor.Update 触发时把阶段文字（排队/请求中/生成中等）同步到状态栏
 				monitor.SetProgressAction(delegate
 				{
-					UpdateStatus(monitor.ProgressMessage);
+					UpdateStatus(monitor, monitor.ProgressMessage);
 				});
-				UpdateStatus(PreferencesLocalization.Current("Collecting diff..."));
+				UpdateStatus(monitor, PreferencesLocalization.Current("Collecting diff..."));
 				GitCommandResult<string> patchResult = new GetRangePatchGitCommand().Execute(gitModule, src, dst);
 				if (monitor.IsCanceled)
 				{
@@ -469,22 +477,14 @@ namespace ForkPlus.UI.Dialogs
 						{
 							return;
 						}
-						AiStreamingView.StopStreaming();
-						AiStreamingView.HideBusy();
-						StatusProgressBar.IsVisible= false;
-						StopButton.IsVisible= false;
-						StatusTextBlock.Text = "";
-						RetryButton.IsEnabled = true;
-						AiStreamingView.ShowFallback(
-							PreferencesLocalization.Current("Error"),
-							PreferencesLocalization.Current("Cannot get diff:\n") + patchResult.Error.FriendlyDescription);
+						ShowError(PreferencesLocalization.Current("Cannot get diff:\n") + patchResult.Error.FriendlyDescription);
 						SendAiReviewCompletedNotification(gitModule, success: false);
 					});
 				}
 				else
 				{
-					OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings();
-					ServiceResult<OpenAiResponse> codeReviewResult = openAiService.CodeReview(patchResult.Result, monitor, OnStreamingChunk);
+					OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings(model);
+					ServiceResult<OpenAiResponse> codeReviewResult = openAiService.CodeReview(patchResult.Result, monitor, chunk => AiStreamingView.AppendChunk(chunk, monitor));
 					if (monitor.IsCanceled)
 					{
 						return;
@@ -530,14 +530,15 @@ namespace ForkPlus.UI.Dialogs
 
 		private void ReviewFilesWithOpenAi(GitModule gitModule, AiCodeReviewTarget.Files target, bool replaceAll)
 		{
+			string model = ModelComboBox.SelectedItem as string;
 			_aiReviewJob = _repositoryUserControl.JobQueue.Add(PreferencesLocalization.Current("AI Code Review"), delegate(JobMonitor monitor)
 			{
 				// 订阅进度回调：monitor.Update 触发时把阶段文字（排队/请求中/生成中等）同步到状态栏
 				monitor.SetProgressAction(delegate
 				{
-					UpdateStatus(monitor.ProgressMessage);
+					UpdateStatus(monitor, monitor.ProgressMessage);
 				});
-				UpdateStatus(PreferencesLocalization.Current("Collecting diff..."));
+				UpdateStatus(monitor, PreferencesLocalization.Current("Collecting diff..."));
 				GitCommandResult<string> contextResult = BuildFileReviewContext(gitModule, target, monitor);
 				if (monitor.IsCanceled)
 				{
@@ -556,8 +557,8 @@ namespace ForkPlus.UI.Dialogs
 					});
 					return;
 				}
-				OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings();
-				ServiceResult<OpenAiResponse> codeReviewResult = openAiService.CodeReviewFiles(contextResult.Result, monitor, OnStreamingChunk);
+				OpenAiService openAiService = OpenAiService.CreateFromAiReviewSettings(model);
+				ServiceResult<OpenAiResponse> codeReviewResult = openAiService.CodeReviewFiles(contextResult.Result, monitor, chunk => AiStreamingView.AppendChunk(chunk, monitor));
 				if (monitor.IsCanceled)
 				{
 					return;
@@ -933,8 +934,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void ApplyAiReviewResult(AiCodeReviewTarget target, string displayMarkdown, string rawMarkdown, string html, bool replaceAll)
 		{
-			// 检视成功完成：停止流式预览并清除状态栏（进度条/Stop 按钮/状态文字）
-			ClearStatus();
+			FinishReview("Done");
 			List<AiReviewSuggestion> newSuggestions = ExtractSuggestions(rawMarkdown);
 			if (!replaceAll && target is AiCodeReviewTarget.Files files)
 			{
@@ -1029,7 +1029,7 @@ namespace ForkPlus.UI.Dialogs
 			// ReviewFilesWithOpenAi）对齐：订阅进度回调，把阶段文字同步到状态栏。
 			monitor.SetProgressAction(delegate
 			{
-				UpdateStatus(monitor.ProgressMessage);
+				UpdateStatus(monitor, monitor.ProgressMessage);
 			});
 			GitCommandResult<string> codeReviewResult = new MakeCodeReviewShellCommand().Execute(aiAgent, target, gitModule.Path, monitor);
 			if (monitor.IsCanceled)
@@ -1076,79 +1076,34 @@ namespace ForkPlus.UI.Dialogs
 
 		private void ShowError(string error)
 		{
-			AiStreamingView.StopStreaming();
-			AiStreamingView.HideBusy();
-			StatusProgressBar.IsVisible = false;
-			StopButton.IsVisible = false;
-			StatusTextBlock.Text = "";
-			RetryButton.IsEnabled = true;
+			FinishReview("Failed");
 			AiStreamingView.ShowFallback(PreferencesLocalization.Current("Error"), error);
 		}
 
-		/// <summary>更新状态栏文字 + 显示进度条（用于排队/请求中/收集 diff/生成中等阶段提示）。</summary>
-		private void UpdateStatus(string message)
+		private void UpdateStatus(JobMonitor monitor, string message)
 		{
-			base.Dispatcher.Post(delegate
+			Dispatcher.Post(delegate
 			{
-				if (_isClosed)
+				if (!_isClosed && _aiReviewJob?.Monitor == monitor && !monitor.IsCanceled)
 				{
-					return;
+					StatusTextBlock.Text = message ?? "";
 				}
-				StatusTextBlock.Text = message ?? "";
-				StatusProgressBar.IsVisible= true;
-				AiStreamingView.ShowBusy();
-				StopButton.IsVisible= true;
 			});
 		}
 
-		/// <summary>清除状态栏 + 隐藏进度条（用于完成/取消/出错）。</summary>
-		private void ClearStatus()
+		private void FinishReview(string status)
 		{
+			_aiReviewJob = null;
 			AiStreamingView.StopStreaming();
-			base.Dispatcher.Post(delegate
-			{
-				if (_isClosed)
-				{
-					return;
-				}
-				StatusTextBlock.Text = "";
-				StatusProgressBar.IsVisible= false;
-				AiStreamingView.HideBusy();
-				StopButton.IsVisible= false;
-			});
+			AiStreamingView.HideBusy();
+			TaskHeader.SetBusy(false);
+			StatusTextBlock.Text = PreferencesLocalization.Current(status);
 		}
 
-		/// <summary>Stop 按钮：取消当前 AI 检视任务。</summary>
 		private void StopButton_Click(object sender, RoutedEventArgs e)
 		{
 			_aiReviewJob?.Monitor.Cancel();
-			ClearStatus();
-			StatusTextBlock.Text = PreferencesLocalization.Current("Stopped");
-			RetryButton.IsEnabled = true;
-		}
-
-		/// <summary>
-		/// 流式 chunk 回调（由后台 job 线程在 SSE 解析时调用）：
-		/// v3.9.0：委托给 AiStreamingWebView.AppendChunk，节流渲染/滚动跟随均由控件内部处理。
-		/// </summary>
-		private void OnStreamingChunk(string chunk)
-		{
-			if (string.IsNullOrEmpty(chunk))
-			{
-				return;
-			}
-			AiStreamingView.AppendChunk(chunk);
-			// 在状态栏展示已接收字数，让用户感知进度
-			int lengthSoFar = AiStreamingView.GetMarkdown().Length;
-			base.Dispatcher.Post(delegate
-			{
-				if (_isClosed)
-				{
-					return;
-				}
-				StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Generating... ({0} chars)", lengthSoFar);
-				StatusProgressBar.IsVisible= true;
-			});
+			FinishReview("Stopped");
 		}
 
 		private void ShowMarkdownOutput(string markdown, string html, bool preserveStatusMessage = false)
@@ -1166,7 +1121,6 @@ namespace ForkPlus.UI.Dialogs
 		private void RenderAiReviewOutput()
 		{
 			AiStreamingView.HideBusy();
-			RetryButton.IsEnabled = true;
 			AiStreamingView.Fallback.Collapse();
 			AiStreamingView.WebView.Show();
 			string css = GetCss();

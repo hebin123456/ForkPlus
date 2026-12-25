@@ -111,6 +111,7 @@
     "AI Review": "AI レビュー",
     "AI Review is not configured.": "AI レビューが設定されていません。",
     "AI changes reverted": "AIの変更を元に戻しました",
+    "Cannot undo AI changes because {0} has changed.": "{0} が変更されたため、AI の変更を元に戻せません。",
     "AI commit message generation uses the AI Review settings tab.": "AI コミットメッセージ生成は AI レビュー設定タブを使用します。",
     "AI is not configured. Please configure AI review settings in Preferences first.": "AIが設定されていません。先に設定でAIレビューを設定してください。",
     "AI is not configured.": "AIが設定されていません。",

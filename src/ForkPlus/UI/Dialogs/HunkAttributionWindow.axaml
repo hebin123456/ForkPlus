@@ -1,4 +1,4 @@
-<dialogs:ForkPlusDialogWindow Width="720" Height="610" SizeToContent="Manual" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.HunkAttributionWindow" xmlns="https://github.com/avaloniaui">
+<dialogs:ForkPlusDialogWindow Width="720" Height="610" SizeToContent="Manual" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.HunkAttributionWindow" xmlns="https://github.com/avaloniaui">
   <!-- 标准 ForkPlusDialogWindow 结构：Column0=80px logo 列，Column1=内容列；
        Row0=基类标题区，Row1=内容，Row2=基类 footer。内容必须放在 Row1/Column1，
        否则会和基类画的 logo/标题一起挤在 (0,0) 造成左上角重叠。 -->
@@ -28,10 +28,11 @@
       </Grid>
 
       <!-- v5.7.0-feature：AI 建议行。两个入口：选中改动建议标签 / 全部归属智能分组。 -->
-      <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*" Margin="0,0,0,8">
-        <Button Grid.Column="0" Content="AI Suggest Label" x:Name="AiSuggestLabelButton" Click="AiSuggestLabelButton_Click" />
-        <Button Grid.Column="1" Content="AI Smart Grouping" Margin="6,0,0,0" x:Name="AiGroupButton" Click="AiGroupButton_Click" />
-        <TextBlock Grid.Column="2" x:Name="AiStatusTextBlock" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="#666666" TextWrapping="Wrap" />
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" Margin="0,0,0,8">
+        <controls:AiActionButton Grid.Column="0" HideWhenUnconfigured="False" ActionVerb="Suggest Label" x:Name="AiSuggestLabelButton" Click="AiSuggestLabelButton_Click" />
+        <controls:AiActionButton Grid.Column="1" HideWhenUnconfigured="False" ActionVerb="Smart Grouping" Margin="6,0,0,0" x:Name="AiGroupButton" Click="AiGroupButton_Click" />
+        <TextBlock Grid.Column="2" x:Name="AiStatusTextBlock" VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        <Button Grid.Column="3" x:Name="AiStopButton" Margin="6,0,0,0" Padding="10,0" Content="Stop" IsVisible="False" Click="AiStopButton_Click" />
       </Grid>
 
       <Grid Grid.Row="2">

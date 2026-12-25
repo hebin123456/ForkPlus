@@ -20,103 +20,76 @@ namespace ForkPlus.UI.Dialogs
 	/// </summary>
 	internal static class AiModelComboBoxHelper
 	{
-		/// <summary>每个下拉框只允许后台列表替换填充一次（防止 Loaded 重复触发时覆盖用户选择）。</summary>
-		private static readonly ConditionalWeakTable<ComboBox, StrongBox<bool>> ModelListLoaded = new();
+		// 标记已初始化的下拉框。程序填充列表时不要把临时选择写回全局设置。
+		private static readonly ConditionalWeakTable<ComboBox, StrongBox<bool>> Updating = new();
 
-		/// <summary>初始化模型下拉框。先用当前选中模型占位，再后台拉取完整列表。</summary>
 		public static void Initialize(ComboBox comboBox, Dispatcher dispatcher)
 		{
-			string currentModel = ForkPlusSettings.Default.AiReviewSelectedModel;
-			if (!string.IsNullOrWhiteSpace(currentModel))
+			if (Updating.TryGetValue(comboBox, out _))
 			{
-				comboBox.Items.Add(currentModel);
-				comboBox.SelectedIndex = 0;
+				return;
 			}
-			else
+			var updating = new StrongBox<bool>();
+			Updating.Add(comboBox, updating);
+			var settings = ForkPlusSettings.Default;
+			Populate(settings.AiReviewModels, settings.AiReviewSelectedModel);
+			if (!settings.AiReviewAutoFetchModels || !OpenAiService.IsAiReviewConfigured())
 			{
-				comboBox.Items.Add(PreferencesLocalization.Current("Select model..."));
-				comboBox.SelectedIndex = 0;
+				return;
 			}
 
 			System.Threading.ThreadPool.QueueUserWorkItem(delegate(object state)
 			{
-				List<string> models = null;
 				try
 				{
-					if (OpenAiService.IsAiReviewConfigured())
+					var result = OpenAiService.CreateFromAiReviewSettings().ListModels();
+					if (result.Succeeded && result.Result?.Length > 0)
 					{
-						OpenAiService aiService = OpenAiService.CreateFromAiReviewSettings();
-						ServiceResult<string[]> result = aiService.ListModels();
-						if (result.Succeeded && result.Result != null)
-						{
-							models = new List<string>(result.Result);
-						}
+						dispatcher.Post(() => Populate(result.Result, comboBox.SelectedItem as string));
 					}
 				}
 				catch (Exception ex)
 				{
 					Log.Warn("Failed to load AI model list: " + ex.Message);
 				}
-
-				if (models == null || models.Count == 0)
-				{
-					return;
-				}
-
-				dispatcher.Post(delegate
-				{
-					try
-					{
-						if (ModelListLoaded.TryGetValue(comboBox, out StrongBox<bool> loaded) && loaded.Value)
-						{
-							return;
-						}
-						ModelListLoaded.Remove(comboBox);
-						ModelListLoaded.Add(comboBox, new StrongBox<bool>(true));
-						string selected = ForkPlusSettings.Default.AiReviewSelectedModel;
-						comboBox.Items.Clear();
-						foreach (string m in models)
-						{
-							if (!string.IsNullOrWhiteSpace(m))
-							{
-								comboBox.Items.Add(m);
-							}
-						}
-						int idx = -1;
-						for (int i = 0; i < comboBox.Items.Count; i++)
-						{
-							if (string.Equals((string)comboBox.Items[i], selected, StringComparison.OrdinalIgnoreCase))
-							{
-								idx = i;
-								break;
-							}
-						}
-						if (idx >= 0)
-						{
-							comboBox.SelectedIndex = idx;
-						}
-						else if (!string.IsNullOrWhiteSpace(selected))
-						{
-							comboBox.Items.Insert(0, selected);
-							comboBox.SelectedIndex = 0;
-						}
-						else if (comboBox.Items.Count > 0)
-						{
-							comboBox.SelectedIndex = 0;
-						}
-					}
-					catch (Exception ex)
-					{
-						Log.Warn("Failed to populate model combo box: " + ex.Message);
-					}
-				});
 			});
+
+			void Populate(string[] models, string selected)
+			{
+				updating.Value = true;
+				try
+				{
+					comboBox.Items.Clear();
+					var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+					foreach (var model in models ?? Array.Empty<string>())
+					{
+						if (!string.IsNullOrWhiteSpace(model) && seen.Add(model))
+						{
+							comboBox.Items.Add(model);
+							if (string.Equals(model, selected, StringComparison.OrdinalIgnoreCase))
+							{
+								comboBox.SelectedIndex = comboBox.Items.Count - 1;
+							}
+						}
+					}
+					if (comboBox.SelectedIndex < 0)
+					{
+						comboBox.Items.Insert(0, string.IsNullOrWhiteSpace(selected)
+							? PreferencesLocalization.Current("Select model...") : selected);
+						comboBox.SelectedIndex = 0;
+					}
+				}
+				finally
+				{
+					updating.Value = false;
+				}
+			}
 		}
 
 		/// <summary>切换模型时保存到设置，并回调 onModelChanged 做窗口内反馈（如更新状态栏文字）。</summary>
 		public static void HandleSelectionChanged(ComboBox comboBox, Action<string> onModelChanged)
 		{
-			if (comboBox.SelectedItem == null)
+			if (comboBox.SelectedItem == null || (Updating.TryGetValue(comboBox, out var updating) && updating.Value))
 			{
 				return;
 			}
@@ -125,12 +98,11 @@ namespace ForkPlus.UI.Dialogs
 			{
 				return;
 			}
-			if (string.Equals(selected, ForkPlusSettings.Default.AiReviewSelectedModel, StringComparison.OrdinalIgnoreCase))
+			if (!string.Equals(selected, ForkPlusSettings.Default.AiReviewSelectedModel, StringComparison.OrdinalIgnoreCase))
 			{
-				return;
+				ForkPlusSettings.Default.AiReviewSelectedModel = selected;
+				ForkPlusSettings.Default.Save();
 			}
-			ForkPlusSettings.Default.AiReviewSelectedModel = selected;
-			ForkPlusSettings.Default.Save();
 			onModelChanged?.Invoke(selected);
 		}
 	}
