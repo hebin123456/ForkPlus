@@ -741,9 +741,55 @@ namespace ForkPlus.UI.UserControls
 			menu.Items.Add(menuItem5);
 		}
 
+		private void StageResolvedFiles(ChangedFile[] selected)
+		{
+			ClearStaleStageJob();
+			var repo = RepositoryUserControl;
+			var module = GitModule;
+			if (StageJob != null || module == null || CommittingInProgress || selected.Length == 0) return;
+			var paths = new List<string>();
+			var rows = new List<KeyValuePair<string, string>>();
+			foreach (var file in selected)
+			{
+				paths.Add(file.Path);
+				rows.Add(new(file.Path, PreferencesLocalization.Current("Conflict")));
+			}
+			const string title = "Stage resolved conflicts only";
+			string hint = PreferencesLocalization.Current("Only these conflicts will be staged. Check binary files and deletions manually. Remaining conflict markers stop the entire selection.");
+			if (new GitWorkflowWindow(title, hint, rows, "Stage").ShowDialog() != true ||
+				GitModule != module || StageJob != null || CommittingInProgress) return;
+			StageJob = repo.JobQueue.Add(PreferencesLocalization.Current(title), monitor =>
+			{
+				GitCommandResult result;
+				try { result = GitWorkflowCommands.StageResolved(module, paths, monitor); }
+				catch (Exception ex) { result = GitCommandResult.Failure(ex); }
+				Dispatcher.Post(() =>
+				{
+					if (StageJob?.Monitor == monitor) StageJob = null;
+					if (repo.GitModule != module) return;
+					if (!result.Succeeded && !monitor.IsCanceled) new ErrorWindow(repo, result.Error).ShowDialog();
+					repo.InvalidateAndRefresh(SubDomain.Status, null, RepositoryViewMode.CommitViewMode);
+				});
+			});
+		}
+
 		private IEnumerable<Control> CreateUnstagedFileListContextMenuItems()
 		{
 			ChangedFile[] selectedFiles = StageFileUserControl.SelectedUnstagedFiles;
+			if (selectedFiles.Length == 0) yield break;
+			var conflicts = StageFileUserControl.ExpandedSelectedUnstagedFiles
+				.Filter(file => !file.IsDirectory && file.ChangeType == ChangeType.Unmerged && file is not SubmoduleChangedFile).ToArray();
+			if (conflicts.Length > 0)
+			{
+				var resolved = new MenuItem
+				{
+					Header = PreferencesLocalization.MenuHeader("Stage resolved conflicts only"),
+					IsEnabled = GitWorkflowCommands.Supported
+				};
+				if (!resolved.IsEnabled) ToolTip.SetTip(resolved, PreferencesLocalization.Current("Requires Git 2.56 or later"));
+				resolved.Click += (_, _) => StageResolvedFiles(conflicts);
+				yield return resolved;
+			}
 			ChangedFile selectedFile = selectedFiles.FirstItem();
 			bool multipleFilesSelected = selectedFiles.Length > 1;
 			bool isSubmodule = false;

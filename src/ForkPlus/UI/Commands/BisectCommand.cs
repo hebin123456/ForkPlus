@@ -30,7 +30,7 @@ namespace ForkPlus.UI.Commands
 
 		public KeyGesture SecondaryShortcut => null;
 
-		public void Execute(RepositoryUserControl repositoryUserControl, BisectGitCommand.BisectCommand bisectCommand)
+		public void Execute(RepositoryUserControl repositoryUserControl, BisectGitCommand.BisectCommand bisectCommand, string resetWhenFound = null)
 		{
 			GitModule gitModule = repositoryUserControl.GitModule;
 			if (gitModule == null)
@@ -40,7 +40,7 @@ namespace ForkPlus.UI.Commands
 			SubmodulesToUpdate submodulesToUpdate = repositoryUserControl.SubmodulesToUpdate();
 			repositoryUserControl.JobQueue.Add(string.Format(Translate("Bisect: {0}"), Translate(GetBisectCommandName(bisectCommand))), delegate(JobMonitor monitor)
 			{
-				GitCommandResult bisectResult = PerformBisect(gitModule, bisectCommand, submodulesToUpdate, monitor);
+				GitCommandResult bisectResult = PerformBisect(gitModule, bisectCommand, submodulesToUpdate, monitor, resetWhenFound);
 				repositoryUserControl.Dispatcher.Post(delegate
 				{
 					if (!bisectResult.Succeeded)
@@ -69,9 +69,9 @@ namespace ForkPlus.UI.Commands
 			});
 		}
 
-		private static GitCommandResult PerformBisect(GitModule gitModule, BisectGitCommand.BisectCommand bisectCommand, SubmodulesToUpdate submodulesToUpdate, JobMonitor monitor)
+		private static GitCommandResult PerformBisect(GitModule gitModule, BisectGitCommand.BisectCommand bisectCommand, SubmodulesToUpdate submodulesToUpdate, JobMonitor monitor, string resetWhenFound)
 		{
-			GitCommandResult gitCommandResult = new BisectGitCommand().Execute(gitModule, bisectCommand, monitor);
+			GitCommandResult gitCommandResult = new BisectGitCommand().Execute(gitModule, bisectCommand, monitor, resetWhenFound);
 			if (!gitCommandResult.Succeeded)
 			{
 				return gitCommandResult;

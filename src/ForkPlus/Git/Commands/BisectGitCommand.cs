@@ -15,7 +15,7 @@ namespace ForkPlus.Git.Commands
 			Bad
 		}
 
-		public GitCommandResult Execute(GitModule gitModule, BisectCommand bisectCommand, JobMonitor monitor)
+		public GitCommandResult Execute(GitModule gitModule, BisectCommand bisectCommand, JobMonitor monitor, string resetWhenFound = null)
 		{
 			// 修复（2026-09-11，"好和坏可以同时选中"）：git 对"同一提交既标记好又标记坏"的行为是
 			// 先落库再报错——bisect start 后首个标记（good 或 bad）HEAD 不动（git 等待另一基准），
@@ -33,7 +33,14 @@ namespace ForkPlus.Git.Commands
 					return GitCommandResult.Failure(new GitCommandError.GitError(oppositeMarkConflict, string.Empty));
 				}
 			}
-			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command("bisect", GetBisectCommandName(bisectCommand)).ExecuteBt(monitor);
+			var command = new GitCommand("bisect", GetBisectCommandName(bisectCommand));
+			if (resetWhenFound != null)
+			{
+				if (bisectCommand != BisectCommand.Start || resetWhenFound is not ("original" or "found") || !GitWorkflowCommands.Supported)
+					return GitCommandResult.Failure(new GitCommandError.GenericError("git bisect --reset-when-found"));
+				command.Add("--reset-when-found=" + resetWhenFound);
+			}
+			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command(command).ExecuteBt(monitor);
 			if (!gitRequestResult.Success)
 			{
 				return GitCommandResult.Failure(gitRequestResult.ToGitCommandError());

@@ -1,0 +1,24 @@
+<dialogs:ForkPlusDialogWindow xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs"
+    x:Class="ForkPlus.UI.Dialogs.GitWorkflowWindow"
+    Width="650" MinWidth="460" Height="414" MinHeight="274">
+  <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="0,*">
+    <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,*" Margin="0,14,0,12" RowSpacing="10">
+      <TextBlock x:Name="Heading" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock Grid.Row="1" x:Name="Hint" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryLabelBrush}" />
+      <Border Grid.Row="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="4">
+        <ListBox x:Name="ItemsList" BorderThickness="0">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Spacing="2" Margin="4,4">
+                <TextBlock Text="{Binding Key}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <SelectableTextBlock Text="{Binding Value}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryLabelBrush}" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+    </Grid>
+  </Grid>
+</dialogs:ForkPlusDialogWindow>

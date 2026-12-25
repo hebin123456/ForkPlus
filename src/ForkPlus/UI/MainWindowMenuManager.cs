@@ -210,13 +210,34 @@ namespace ForkPlus.UI
 			yield return commands.ShowCreateBranchWindow.CreateMenuItem(delegate { commands.ShowCreateBranchWindow.Execute(repositoryUserControl, null); });
 			yield return commands.ShowCreateTagWindow.CreateMenuItem(delegate { commands.ShowCreateTagWindow.Execute(repositoryUserControl, null); });
 			yield return commands.ShowCreateWorktreeWindow.CreateMenuItem(delegate { commands.ShowCreateWorktreeWindow.Execute(repositoryUserControl); });
+			var directories = new MenuItem { Header = PreferencesLocalization.MenuHeader("Worktree directories") };
+			directories.Click += async (_, _) => await GitWorkflowWindow.ShowDirectories(repositoryUserControl);
+			yield return directories;
+			bool modern = GitWorkflowCommands.Supported;
+			var merged = new MenuItem { Header = PreferencesLocalization.MenuHeader("Preview merged branches"), IsEnabled = modern };
+			if (!modern) ToolTip.SetTip(merged, PreferencesLocalization.Current("Requires Git 2.56 or later"));
+			merged.Click += async (_, _) => await GitWorkflowWindow.ShowMerged(repositoryUserControl);
+			yield return merged;
 			yield return new Separator();
 			yield return CreateGitFlowMenuItem(repositoryUserControl, gitModule, repositoryData);
 			yield return CreateGitLfsMenuItem(repositoryUserControl, gitModule, repositoryData.GitLfsInitialized);
 			yield return new Separator();
 			yield return RepositoryUserControl.Commands.ApplyPatch.CreateMenuItem(delegate { RepositoryUserControl.Commands.ApplyPatch.Execute(repositoryUserControl); });
 			yield return new Separator();
-			yield return RepositoryUserControl.Commands.Bisect.CreateMenuItem(delegate { RepositoryUserControl.Commands.Bisect.Execute(repositoryUserControl, BisectGitCommand.BisectCommand.Start); });
+			var bisect = RepositoryUserControl.Commands.Bisect;
+			if (!modern)
+				yield return bisect.CreateMenuItem((_, _) => bisect.Execute(repositoryUserControl, BisectGitCommand.BisectCommand.Start));
+			else
+			{
+				var menu = new MenuItem { Header = PreferencesLocalization.MenuHeader("Bisect") };
+				foreach (var (key, mode) in new[] { ("Start bisect", (string)null), ("Return to starting point when found", "original"), ("Stay on first bad commit when found", "found") })
+				{
+					var option = new MenuItem { Header = PreferencesLocalization.MenuHeader(key) };
+					option.Click += (_, _) => bisect.Execute(repositoryUserControl, BisectGitCommand.BisectCommand.Start, mode);
+					menu.Items.Add(option);
+				}
+				yield return menu;
+			}
 			yield return new Separator();
 			yield return commands.OpenRepositoryInFileExplorer.CreateMenuItem(delegate { commands.OpenRepositoryInFileExplorer.Execute(gitModule); });
 			yield return commands.OpenRepositoryInShellTool.CreateMenuItem(delegate { commands.OpenRepositoryInShellTool.Execute(gitModule); });
