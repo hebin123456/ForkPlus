@@ -15,6 +15,28 @@ namespace ForkPlus.Tests
 	public class AttributionRecoveryTests
 	{
 		[Fact]
+		public void MergeStats_UseAnAncestorBoundaryInsteadOfTruncatingTheSideBranch()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string root = CreateClean();
+			try
+			{
+				GitOutput(root, "checkout -qb side");
+				GitOutput(root, "commit --allow-empty -qm side-1");
+				GitOutput(root, "commit --allow-empty -qm side-2");
+				GitOutput(root, "checkout -q main");
+				GitOutput(root, "commit --allow-empty -qm primary");
+				string primary = GitOutput(root, "rev-parse HEAD").Trim();
+				GitOutput(root, "merge --no-ff -qm merge side");
+				var module = new OpenGitRepositoryGitCommand().Execute(root).Result;
+				string range = StatisticsUserControl.ResolveAiRevSpec(module, 1);
+				Assert.Equal(primary + ".." + GitOutput(root, "rev-parse HEAD").Trim(), range);
+				Assert.Equal("3", GitOutput(root, "rev-list --count " + range).Trim());
+			}
+			finally { Cleanup(root); }
+		}
+
+		[Fact]
 		public void GitMmSkipsNestedRepositoriesWhileCountingFilesAndTrackedSubmodules()
 		{
 			Assert.Equal((2, 0, false), GetChangedFilesCountGitCommand.SummarizeStatus("?? vendor/\0?? file.txt\0 M tracked\0"));

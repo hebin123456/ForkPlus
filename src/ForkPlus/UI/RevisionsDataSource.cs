@@ -606,7 +606,14 @@ namespace ForkPlus.UI
 			_failedPages.Clear();
 			HeaderFailuresChanged?.Invoke(0);
 			foreach (int index in pages)
-				LoadHeaders(Page.FromPage(index, Count));
+			{
+				// An append can grow a failed partial page while it is off screen.
+				// Its new rows may not have been requested by Avalonia yet.
+				var page = Page.FromPage(index, Count);
+				if (page.Rows.Start >= Count) continue;
+				EnsureDecorated(page);
+				LoadHeaders(page);
+			}
 		}
 
 		private void LoadHeaders(Page page)

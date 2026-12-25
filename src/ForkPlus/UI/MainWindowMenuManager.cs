@@ -66,20 +66,10 @@ namespace ForkPlus.UI
 
 		private void RefreshRepositoryItemState()
 		{
-			bool visibility = false;
-			try
-			{
-				RepositoryUserControl activeRepositoryUserControl = Application.Current.TabManager().ActiveRepositoryUserControl;
-				if (activeRepositoryUserControl != null)
-				{
-					visibility = true;
-				}
-			}
-			finally
-			{
-				_viewMenuItem.IsVisible = visibility;
-				_repositoryMenuItem.IsVisible = visibility;
-			}
+			// Git MM can finish rebuilding tabs after their owner has closed.
+			bool visible = Application.Current?.TabManager()?.ActiveRepositoryUserControl != null;
+			_viewMenuItem.IsVisible = visible;
+			_repositoryMenuItem.IsVisible = visible;
 		}
 
 		private MenuItem AddRootMenuItem(string header)

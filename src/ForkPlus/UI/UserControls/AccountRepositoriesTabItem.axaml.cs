@@ -42,6 +42,8 @@ namespace ForkPlus.UI.UserControls
 		public void Refresh(Account account)
 		{
 			_account = account;
+			_repositories = null;
+			RepositoriesListBox.ItemsSource = null;
 			_icon = account.ServiceType.Icon();
 			FallbackUserControl.FallbackMessage = Translate("Loading repositories...");
 			FallbackUserControl.Show();
@@ -52,6 +54,7 @@ namespace ForkPlus.UI.UserControls
 				{
 					base.Dispatcher.Post(delegate
 					{
+						if (_account != account) return;
 						RepositoriesListBox.ItemsSource = null;
 						FallbackUserControl.FallbackTitle = Translate("Unable to load repositories");
 						FallbackUserControl.FallbackMessage = repositoriesResponse.Error.FriendlyMessage;
@@ -62,6 +65,7 @@ namespace ForkPlus.UI.UserControls
 				{
 					base.Dispatcher.Post(delegate
 					{
+						if (_account != account) return;
 						FallbackUserControl.Collapse();
 						_repositories = repositoriesResponse.Result;
 						_refreshFilterAction.InvokeNow(FilterTextBox.FilterRequest);
@@ -85,7 +89,9 @@ namespace ForkPlus.UI.UserControls
 
 		private void UpdateList(string filterString)
 		{
-			List<GitServiceRepository> repositories = _repositories.Filter((GitServiceRepository x) => x.Name.ToLower().Contains(filterString.ToLower()));
+			if (_repositories == null) return;
+			List<GitServiceRepository> repositories = _repositories.Filter(x =>
+				x.Name?.Contains(filterString ?? string.Empty, StringComparison.OrdinalIgnoreCase) == true);
 			RepositoriesListBox.ItemsSource = GetAccountItems(repositories, _icon);
 		}
 

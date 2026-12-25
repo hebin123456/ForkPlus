@@ -8,6 +8,7 @@ using System.Threading;
 using ForkPlus.Git;
 using ForkPlus.Jobs;
 using ForkPlus.UI;
+using ForkPlus.UI.UserControls;
 using Xunit;
 using static ForkPlus.Tests.RevisionListLoadPerfTests;
 
@@ -21,6 +22,44 @@ namespace ForkPlus.Tests
 
 		private static RevisionHeader[] Headers(Sha[] input) =>
 			input.Select(id => new RevisionHeader(UserIdentity.Dummy, DateTime.UtcNow, id.ToString(), false)).ToArray();
+
+		[Fact]
+		public void DelayedSearchAndMenuCallbacks_AreSafeBeforeTheRepositoryIsAttached()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+				var list = new RevisionListViewUserControl();
+				Assert.Null(list.RepositoryUserControl);
+				typeof(RevisionListViewUserControl).GetMethod("RefreshContextSearch", flags)
+					.Invoke(list, new object[] { "delayed" });
+				var account = new AccountRepositoriesTabItem();
+				typeof(AccountRepositoriesTabItem).GetMethod("UpdateList", flags)
+					.Invoke(account, new object[] { "filter" });
+				var menu = new MainWindowMenuManager(new Avalonia.Controls.Menu());
+				typeof(MainWindowMenuManager).GetMethod("RefreshRepositoryItemState", flags).Invoke(menu, null);
+			});
+		}
+
+		[Fact]
+		public void HundredThousandRows_DeepJumpsLoadOnlyVisitedPages()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var source = CreateLinearSource(100000);
+				source.HeaderReader = (_, ids) => Headers(ids);
+				var positions = new[] { 0, 90001, 99999, 123, 89999, 100, 90001, 0 };
+				for (int iteration = 0; iteration < 20; iteration++)
+					foreach (int index in positions)
+					{
+						var row = source.GetDecoratedRevisionAtRow(index);
+						Assert.Equal(source.ShaAtRow(index), row.Sha);
+						Assert.Equal(0, row.GraphInfo.CurrentCommitColumn);
+					}
+				Assert.True(UiClick.WaitFor(() => positions.All(i => source.GetDecoratedRevisionAtRow(i).IsRevisionHeaderLoaded)));
+				Assert.True(Rows(source).OfType<DecoratedRevision>().Count() <= 500);
+			});
+		}
 
 		[Fact]
 		public void MergesAcrossPageBoundaries_MatchAStraightTraversal()
@@ -107,6 +146,26 @@ namespace ForkPlus.Tests
 				Assert.Equal(first.Sha.ToString(), first.Subject);
 				Assert.Equal(0, failed);
 				Assert.Equal(3, loads);
+			});
+		}
+
+		[Fact]
+		public void FailedPartialPage_CanRetryAfterAppendBeforeAnyNewRowIsRealized()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var source = CreateLinearSource(25);
+				int failures = 0;
+				source.HeaderFailuresChanged += n => failures = n;
+				source.HeaderReader = (_, _) => Array.Empty<RevisionHeader>();
+				var first = source.GetDecoratedRevisionAtRow(0);
+				Assert.True(UiClick.WaitFor(() => failures == 1));
+				source.Extend(CreateLinearSource(130).RevisionStorage);
+				source.HeaderReader = (_, ids) => Headers(ids);
+				source.RetryHeaders();
+				Assert.True(UiClick.WaitFor(() => first.IsRevisionHeaderLoaded));
+				Assert.True(source.GetDecoratedRevisionAtRow(99).IsRevisionHeaderLoaded);
+				Assert.Equal(0, failures);
 			});
 		}
 

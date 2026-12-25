@@ -185,6 +185,7 @@ namespace ForkPlus.UI.UserControls
 
 		private void RefreshBusyIndicator()
 		{
+			if (BusyIndicator == null || SearchTextBox == null) return;
 			if (_isBusyIndicatorVisible)
 			{
 				BusyIndicator.Show();

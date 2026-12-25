@@ -2055,6 +2055,8 @@ namespace ForkPlus.UI.UserControls
 		{
 			_activeContextSearchJob?.Monitor.Cancel();
 			_activeContextSearchJob = null;
+			// A delayed TextChanged can arrive while the control is being created.
+			if (RepositoryUserControl == null) return;
 			RepositoryUserControl.CancelActiveFetchRevisionsJobs();
 			this.SearchQueryChanged?.Invoke(this, new EventArgs<RevisionSearchQuery>(new RevisionSearchQuery(RevisionSearchType.All, RevisionSearchScope.Repository, searchString)));
 			if (!string.IsNullOrEmpty(searchString))
@@ -2077,12 +2079,16 @@ namespace ForkPlus.UI.UserControls
 							{
 								base.Dispatcher.Post(delegate
 								{
-									RevisionSearchPanelUserControl.IsBusyIndicatorVisible = true;
+									if (_activeContextSearchJob?.Monitor == monitor && !monitor.IsCanceled)
+										RevisionSearchPanelUserControl.IsBusyIndicatorVisible = true;
 								});
 								GitCommandResult<Sha[]> searchResult = new RevisionContextSearchGitCommand().Execute(gitModule, searchString, shas.ToArray(), refMatches, monitor);
 								base.Dispatcher.Post(delegate
 								{
-									if (!monitor.IsCanceled)
+									if (_activeContextSearchJob?.Monitor != monitor) return;
+									_activeContextSearchJob = null;
+									RevisionSearchPanelUserControl.IsBusyIndicatorVisible = false;
+									if (!monitor.IsCanceled && RepositoryUserControl?.GitModule == gitModule)
 									{
 										RevisionContextSearch? revisionContextSearch;
 										if (searchResult.Succeeded)
@@ -2100,8 +2106,6 @@ namespace ForkPlus.UI.UserControls
 											revisionContextSearch = null;
 											new ErrorWindow(searchResult.Error.FriendlyDescription).ShowDialog();
 										}
-										_activeContextSearchJob = null;
-										RevisionSearchPanelUserControl.IsBusyIndicatorVisible = false;
 										RevisionSearchPanelUserControl.UpdateMatchesCount(revisionContextSearch?.MatchCount ?? 0);
 										RevisionsDataSource.SetContextSearch(revisionContextSearch);
 										JumpToNextContextSearchResult(initialJump: true);
