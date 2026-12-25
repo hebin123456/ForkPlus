@@ -12,6 +12,8 @@ namespace ForkPlus.Tests
 	/// UpdateChecker 的 release 查询地址可注入本地桩服务器（loopback 等价直连重试），
 	/// 响应按顺序回放：第 1 个 = 直连尝试的结果，第 2 个 = 代理回退尝试的结果。
 	/// </summary>
+	// Share the collection with GeneralUpdateSettingsScreenshotTests: all read or change DisableUpdateCheck.
+	[Collection("HeadlessAvalonia")]
 	public class UpdateCheckerProxyFallbackTests
 	{
 		private const string ReleasePath = "/repos/hebin123456/ForkPlus/releases/latest";

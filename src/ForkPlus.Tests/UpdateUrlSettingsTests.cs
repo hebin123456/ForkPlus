@@ -8,6 +8,8 @@ namespace ForkPlus.Tests
 	/// v5.7.1：自定义"最新版本获取地址"与禁用更新的单元测试。
 	/// 覆盖 URL 合法性校验、默认地址回退、禁用开关对自动检查与手动检查的影响。
 	/// </summary>
+	// Share the collection with GeneralUpdateSettingsScreenshotTests: all read or change DisableUpdateCheck.
+	[Collection("HeadlessAvalonia")]
 	public class UpdateUrlSettingsTests
 	{
 		[Theory]

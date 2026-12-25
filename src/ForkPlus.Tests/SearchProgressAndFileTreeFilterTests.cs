@@ -21,55 +21,61 @@ namespace ForkPlus.Tests
 		[Fact]
 		public void SearchPanel_MatchesCount_LocalizedText()
 		{
-			string originalLanguage = ForkPlusSettings.Default.UiLanguage;
-			try
+			HeadlessAppBootstrap.Run(() =>
 			{
-				ForkPlusSettings.Default.UiLanguage = "en";
-				var panel = new RevisionSearchPanelUserControl();
+				string originalLanguage = ForkPlusSettings.Default.UiLanguage;
+				try
+				{
+					ForkPlusSettings.Default.UiLanguage = "en";
+					var panel = new RevisionSearchPanelUserControl();
 
-				panel.UpdateMatchesCount(null);
-				Assert.Equal("", panel.MatchesTextBlock.Text);
+					panel.UpdateMatchesCount(null);
+					Assert.Equal("", panel.MatchesTextBlock.Text);
 
-				panel.UpdateMatchesCount(3);
-				Assert.Equal("3 matches", panel.MatchesTextBlock.Text);
+					panel.UpdateMatchesCount(3);
+					Assert.Equal("3 matches", panel.MatchesTextBlock.Text);
 
-				panel.UpdateMatchesCount(1);
-				Assert.Equal("1 match", panel.MatchesTextBlock.Text);
+					panel.UpdateMatchesCount(1);
+					Assert.Equal("1 match", panel.MatchesTextBlock.Text);
 
-				// v5.3.0 进度：跳转到第 2/3 个匹配。
-				panel.UpdateMatchesCount(3);
-				panel.UpdateCurrentMatchIndex(2);
-				Assert.Equal("2/3 matches", panel.MatchesTextBlock.Text);
+					// v5.3.0 进度：跳转到第 2/3 个匹配。
+					panel.UpdateMatchesCount(3);
+					panel.UpdateCurrentMatchIndex(2);
+					Assert.Equal("2/3 matches", panel.MatchesTextBlock.Text);
 
-				// 索引越界（非匹配行）回退为总数显示。
-				panel.UpdateCurrentMatchIndex(null);
-				Assert.Equal("3 matches", panel.MatchesTextBlock.Text);
-			}
-			finally
-			{
-				ForkPlusSettings.Default.UiLanguage = originalLanguage;
-			}
+					// 索引越界（非匹配行）回退为总数显示。
+					panel.UpdateCurrentMatchIndex(null);
+					Assert.Equal("3 matches", panel.MatchesTextBlock.Text);
+				}
+				finally
+				{
+					ForkPlusSettings.Default.UiLanguage = originalLanguage;
+				}
+			});
 		}
 
 		[Fact]
 		public void SearchPanel_ProgressText_ChineseLocalization()
 		{
-			string originalLanguage = ForkPlusSettings.Default.UiLanguage;
-			try
+			HeadlessAppBootstrap.Run(() =>
 			{
-				ForkPlusSettings.Default.UiLanguage = "zh-Hans";
-				var panel = new RevisionSearchPanelUserControl();
+				string originalLanguage = ForkPlusSettings.Default.UiLanguage;
+				try
+				{
+					ForkPlusSettings.Default.UiLanguage = "zh-Hans";
+					var panel = new RevisionSearchPanelUserControl();
 
-				panel.UpdateMatchesCount(45);
-				Assert.Equal("45 个匹配", panel.MatchesTextBlock.Text);
+					panel.UpdateMatchesCount(45);
+					Assert.Equal("45 个匹配", panel.MatchesTextBlock.Text);
 
-				panel.UpdateCurrentMatchIndex(7);
-				Assert.Equal("匹配 7/45", panel.MatchesTextBlock.Text);
-			}
-			finally
-			{
-				ForkPlusSettings.Default.UiLanguage = originalLanguage;
-			}
+					panel.UpdateCurrentMatchIndex(7);
+					Assert.Equal("匹配 7/45", panel.MatchesTextBlock.Text);
+				}
+				finally
+				{
+					ForkPlusSettings.Default.UiLanguage = originalLanguage;
+				}
+			});
 		}
 
 		// ===== 2) 文件树过滤 =====
