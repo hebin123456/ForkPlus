@@ -2,6 +2,9 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Workspace members": "工作区成员",
+    "Add to workspace": "加入工作区",
+    "Remove from workspace": "移出工作区",
     "Stage resolved conflicts only": "仅暂存已解决的冲突",
     "Only these conflicts will be staged. Check binary files and deletions manually. Remaining conflict markers stop the entire selection.": "只暂存下列冲突。请手动检查二进制文件和删除操作。若仍有冲突标记，整批暂存将中止。",
     "Requires Git 2.56 or later": "需要 Git 2.56 或更高版本",

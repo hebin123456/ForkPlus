@@ -2,6 +2,9 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "Workspace members": "工作區成員",
+    "Add to workspace": "加入工作區",
+    "Remove from workspace": "移出工作區",
     "Stage resolved conflicts only": "只暫存已解決的衝突",
     "Only these conflicts will be staged. Check binary files and deletions manually. Remaining conflict markers stop the entire selection.": "只暫存下列衝突。請手動檢查二進位檔案及刪除操作。若仍有衝突標記，整批暫存將中止。",
     "Requires Git 2.56 or later": "需要 Git 2.56 或更新版本",

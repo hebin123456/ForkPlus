@@ -2,6 +2,9 @@
   "code": "en",
   "name": "English",
   "translations": {
+    "Workspace members": "Workspace members",
+    "Add to workspace": "Add to workspace",
+    "Remove from workspace": "Remove from workspace",
     "Stage resolved conflicts only": "Stage resolved conflicts only",
     "Only these conflicts will be staged. Check binary files and deletions manually. Remaining conflict markers stop the entire selection.": "Only these conflicts will be staged. Check binary files and deletions manually. Remaining conflict markers stop the entire selection.",
     "Requires Git 2.56 or later": "Requires Git 2.56 or later",

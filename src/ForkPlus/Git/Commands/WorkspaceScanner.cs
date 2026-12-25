@@ -38,7 +38,15 @@ namespace ForkPlus.Git.Commands
 
 	internal sealed class WorkspaceStatus
 	{
-		internal WorkspaceEntry Entry { get; }
+		internal WorkspaceEntry Entry { get; private set; }
+
+		internal WorkspaceStatus ForEntry(WorkspaceEntry entry)
+		{
+			if (entry == Entry) return this;
+			var copy = (WorkspaceStatus)MemberwiseClone();
+			copy.Entry = entry;
+			return copy;
+		}
 		internal string CommonDirectory { get; init; }
 		internal string Branch { get; private set; }
 		internal string Upstream { get; private set; }
@@ -52,6 +60,8 @@ namespace ForkPlus.Git.Commands
 		internal int Untracked { get; private set; }
 		internal int Conflicts { get; private set; }
 		internal string Error { get; }
+		internal bool IsGitMmRoot { get; init; }
+		internal bool CanFetch => CanOpen && !IsGitMmRoot;
 		internal bool CanOpen => Error == null && !Entry.IsBare && !Entry.IsPrunable;
 		internal int Priority => Conflicts > 0 ? 0 : !CanOpen ? 1 : Changed > 0 ? 2 : Ahead + Behind > 0 ? 3 : 4;
 		private bool _skipSource;
@@ -168,18 +178,70 @@ namespace ForkPlus.Git.Commands
 			});
 		}
 
-		private static async Task<WorkspaceStatus> InspectAsync(WorkspaceEntry entry, CancellationToken token)
+		private sealed class PendingStatus
 		{
-			if (entry.IsBare || entry.IsPrunable)
-				return new WorkspaceStatus(entry);
-			// Never let Git walk up to a parent repository if a subrepo disappeared.
-			string common = entry.ResolveCommonDirectory();
-			if (common == null)
-				return new WorkspaceStatus(entry, "Repository unavailable");
+			internal readonly CancellationTokenSource Cancellation = new();
+			internal Task<WorkspaceStatus> Task;
+			internal int Readers;
+		}
+
+		private static readonly Dictionary<string, PendingStatus> Pending = new(PathComparer);
+
+		// Share only concurrent reads. Each subscriber keeps its own row metadata
+		// and cancelling one view must not kill another view's Git process.
+		internal static async Task<WorkspaceStatus> InspectAsync(WorkspaceEntry entry, CancellationToken token)
+		{
+			token.ThrowIfCancellationRequested();
+			if (entry.IsBare || entry.IsPrunable) return new WorkspaceStatus(entry);
+			PendingStatus pending;
+			lock (Pending)
+			{
+				if (!Pending.TryGetValue(entry.Path, out pending) || pending.Task.IsCompleted)
+				{
+					var request = new PendingStatus();
+					request.Task = Task.Run(() => ReadStatusAsync(entry, request.Cancellation.Token));
+					Pending[entry.Path] = pending = request;
+				}
+				pending.Readers++;
+			}
 			try
 			{
+				return (await pending.Task.WaitAsync(token).ConfigureAwait(false)).ForEntry(entry);
+			}
+			finally
+			{
+				bool last;
+				lock (Pending)
+				{
+					last = --pending.Readers == 0;
+					if (last && Pending.GetValueOrDefault(entry.Path) == pending)
+						Pending.Remove(entry.Path);
+				}
+				if (last)
+				{
+					if (!pending.Task.IsCompleted) pending.Cancellation.Cancel();
+					try { await pending.Task.ConfigureAwait(false); }
+					catch (OperationCanceledException) { }
+					finally { pending.Cancellation.Dispose(); }
+				}
+			}
+		}
+
+		private static async Task<WorkspaceStatus> ReadStatusAsync(WorkspaceEntry entry, CancellationToken token)
+		{
+			try
+			{
+				// Never let Git walk up to a parent repository if a subrepo disappeared.
+				string common = entry.ResolveCommonDirectory();
+				if (common == null)
+				{
+					if (Directory.Exists(Path.Combine(entry.Path, ".mm")) || Directory.Exists(Path.Combine(entry.Path, ".repo")))
+						return new WorkspaceStatus(entry) { IsGitMmRoot = true };
+					return new WorkspaceStatus(entry, "Repository unavailable");
+				}
 				var status = new WorkspaceStatus(entry) { CommonDirectory = common };
 				int exit = await ReadAsync(entry.Path, new GitCommand("-c", "core.fsmonitor=false",
+					"-c", "core.untrackedCache=false", "-c", "core.checkStat=default",
 					"--no-optional-locks", "status", "--porcelain=v2", "-z", "--branch", "--ahead-behind",
 					"--untracked-files=all"), status.Accept, token);
 				return exit != 0 || status.Branch == null ? new WorkspaceStatus(entry, "Status unavailable") : status;
@@ -206,6 +268,8 @@ namespace ForkPlus.Git.Commands
 			var start = default(GitRequest).Command(command).CreateGitProcessStartInfo(path);
 			start.Environment["GIT_TERMINAL_PROMPT"] = "0";
 			start.Environment["GIT_NO_LAZY_FETCH"] = "1";
+			var parent = Directory.GetParent(path);
+			if (parent != null) start.Environment["GIT_CEILING_DIRECTORIES"] = parent.FullName;
 			using var process = Process.Start(start) ?? throw new IOException("Could not start Git");
 			try
 			{

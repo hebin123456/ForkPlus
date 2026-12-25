@@ -1,3 +1,5 @@
+using System;
+using System.Threading;
 using System.Text.RegularExpressions;
 using ForkPlus.Git.Interaction;
 using ForkPlus.Jobs;
@@ -13,6 +15,18 @@ namespace ForkPlus.Git.Commands
 
 		public GitCommandResult Execute(GitModule gitModule, Remote remote, bool fetchAllRemotes, JobMonitor monitor, bool noPrompt, bool allTags = false, bool force = false)
 		{
+			using var waiting = new CancellationTokenSource();
+			monitor.SetCancellationAction(waiting.Cancel);
+			FetchGate gate;
+			try
+			{
+				if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+				gate = FetchGate.EnterAsync(gitModule.CommonGitDir ?? gitModule.GitDir(), waiting.Token).GetAwaiter().GetResult();
+			}
+			catch (OperationCanceledException) { return GitCommandResult.Failure(new GitCommandError.Cancelled()); }
+			finally { monitor.SetCancellationAction(null); }
+			using var lease = gate;
+			if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
 			GitCommand gitCommand = new GitCommand(App.OverrideCredentialHelper);
 			gitCommand.Add("fetch");
 			gitCommand.Add("--prune");

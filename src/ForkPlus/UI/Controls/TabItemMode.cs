@@ -4,6 +4,7 @@ namespace ForkPlus.UI.Controls
 	{
 		Repository,
 		RepositoryManager,
-		GitMm
+		GitMm,
+		Workspace
 	}
 }

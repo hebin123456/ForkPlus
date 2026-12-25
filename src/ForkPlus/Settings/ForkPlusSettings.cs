@@ -337,7 +337,16 @@ namespace ForkPlus.Settings
 						string? name = json["Name"].Value<string>();
 						string[] repositories = JsonHelper.DecodeStringArray(json["Repositories"] as JArray) ?? new string[0];
 						string activeRepository = json["ActiveRepository"]?.Value<string>();
-						return new Workspace(name, repositories, activeRepository);
+						// A missing Members field means a 5.x session. An empty array is intentional.
+						System.Guid.TryParse(json["Id"]?.ToString(), out System.Guid id);
+						string[] members = json["Members"] is JArray items
+							? items.Where(item => item.Type == JTokenType.String).Select(item => item.Value<string>()).ToArray()
+							: repositories;
+						return new Workspace(name, repositories, activeRepository, id, members)
+						{
+							OverviewOpen = json["OverviewOpen"]?.ToString() == bool.TrueString,
+							OverviewSelected = json["OverviewSelected"]?.ToString() == bool.TrueString
+						};
 					}
 					catch
 					{
@@ -365,6 +374,18 @@ namespace ForkPlus.Settings
 				{
 					return new JObject
 					{
+						{
+							"OverviewOpen", new JValue(workspace.OverviewOpen)
+						},
+						{
+							"OverviewSelected", new JValue(workspace.OverviewSelected)
+						},
+						{
+							"Id", new JValue(workspace.Id.ToString("D"))
+						},
+						{
+							"Members", JsonHelper.EncodeStringArray(workspace.Members)
+						},
 						{
 							"Name",
 							new JValue(workspace.Name)

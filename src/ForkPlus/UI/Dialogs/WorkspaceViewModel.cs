@@ -81,7 +81,12 @@ namespace ForkPlus.UI.Dialogs
 		{
 			string[] array = _workspace?.Repositories ?? new string[0];
 			string activeRepository = _workspace?.ActiveRepository ?? array.FirstItem();
-			return new Workspace(Name, array, activeRepository);
+			return _workspace == null ? new Workspace(Name, array, activeRepository)
+				: new Workspace(Name, array, activeRepository, _workspace.Id, _workspace.Members)
+				{
+					OverviewOpen = _workspace.OverviewOpen,
+					OverviewSelected = _workspace.OverviewSelected
+				};
 		}
 
 		private void NotifyPropertyChanged([CallerMemberName] string propertyName = "")

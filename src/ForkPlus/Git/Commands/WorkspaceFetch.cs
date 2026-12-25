@@ -7,6 +7,8 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using ForkPlus.Git.Interaction;
+using ForkPlus.Jobs;
+using static ForkPlus.UI.UserControls.Preferences.PreferencesLocalization;
 
 namespace ForkPlus.Git.Commands
 {
@@ -36,6 +38,52 @@ namespace ForkPlus.Git.Commands
 			return WorkspaceFetchState.Failed;
 		}
 
+		internal static Task ScheduleAsync(JobQueue jobs, WorkspaceEntry[] entries,
+			Action<WorkspaceEntry, WorkspaceFetchState, string> report, CancellationTokenSource work)
+		{
+			var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+			var targets = entries.ToArray();
+			string title = FormatCurrent("Fetch selected ({0})", targets.Length);
+			string failed = Current("Fetch failed");
+			jobs.Add(title, monitor =>
+			{
+				int count = 0, failures = 0;
+				void Update(WorkspaceEntry entry, WorkspaceFetchState state, string common)
+				{
+					report(entry, state, common);
+					if (state == WorkspaceFetchState.Fetching) return;
+					if (CanRetry(state)) Interlocked.Increment(ref failures);
+					int finished = Interlocked.Increment(ref count);
+					monitor.Update(100.0 * finished / targets.Length, $"{finished} / {targets.Length}");
+				}
+
+				monitor.SetCancellationAction(work.Cancel);
+				Exception error = null;
+				try
+				{
+					if (monitor.IsCanceled) work.Cancel();
+					RunAsync(targets, Update, work.Token).GetAwaiter().GetResult();
+					if (work.IsCancellationRequested) monitor.Cancel();
+					else if (failures > 0) monitor.Fail($"{failed} ({failures})");
+					else monitor.Success(title);
+				}
+				catch (OperationCanceledException) when (work.IsCancellationRequested) { monitor.Cancel(); }
+				catch (Exception ex)
+				{
+					error = ex;
+					monitor.Fail(failed);
+				}
+				finally
+				{
+					monitor.SetCancellationAction(null);
+					if (error != null) done.TrySetException(error);
+					else if (work.IsCancellationRequested) done.TrySetCanceled(work.Token);
+					else done.TrySetResult();
+				}
+			}, JobFlags.Default | JobFlags.LongRunning);
+			return done.Task;
+		}
+
 		internal static async Task RunAsync(IEnumerable<WorkspaceEntry> selected,
 			Action<WorkspaceEntry, WorkspaceFetchState, string> report, CancellationToken token)
 		{
@@ -50,11 +98,12 @@ namespace ForkPlus.Git.Commands
 			var options = new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = token };
 			await Parallel.ForEachAsync(groups, options, async (group, ct) =>
 			{
+				using var gate = group.Key == null ? null : await FetchGate.EnterAsync(group.Key, ct);
 				var completed = group.Count() > 1 ? new Dictionary<string, WorkspaceFetchState>(StringComparer.Ordinal) : null;
 				foreach (var entry in group)
 				{
 					ct.ThrowIfCancellationRequested();
-					if (group.Key == null)
+					if (group.Key == null || !WorkspaceScanner.PathComparer.Equals(entry.ResolveCommonDirectory(), group.Key))
 					{
 						report(entry, WorkspaceFetchState.Unavailable, null);
 						continue;
@@ -130,6 +179,7 @@ namespace ForkPlus.Git.Commands
 				try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
 				catch (InvalidOperationException) { }
 				catch (System.ComponentModel.Win32Exception) { }
+				await process.WaitForExitAsync(CancellationToken.None);
 				throw;
 			}
 		}

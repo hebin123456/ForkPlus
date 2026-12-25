@@ -2,6 +2,9 @@
   "code": "ko-KR",
   "name": "한국어",
   "translations": {
+    "Workspace members": "작업 영역 구성원",
+    "Add to workspace": "작업 영역에 추가",
+    "Remove from workspace": "작업 영역에서 제거",
     "Stage resolved conflicts only": "해결된 충돌만 스테이징",
     "Only these conflicts will be staged. Check binary files and deletions manually. Remaining conflict markers stop the entire selection.": "아래 충돌만 스테이징합니다. 바이너리 파일과 삭제를 직접 확인하세요. 충돌 표시가 남아 있으면 전체 작업을 중단합니다.",
     "Requires Git 2.56 or later": "Git 2.56 이상 필요",

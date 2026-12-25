@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using ForkPlus.Git.Commands;
 using ForkPlus.UI.Dialogs;
+using ForkPlus.Jobs;
 using Xunit;
 using static ForkPlus.Tests.TestRepoFactory;
 
@@ -23,6 +24,44 @@ namespace ForkPlus.Tests
 			GitOutput(peer, "commit --allow-empty -qm next");
 			GitOutput(peer, "push -q origin main");
 			return GitOutput(peer, "rev-parse HEAD");
+		}
+
+		[Fact]
+		public async Task SameCommonDirectory_SerializesAndCancelledWaiterDoesNotReleaseOwner()
+		{
+			string path = Path.GetTempPath();
+			using var owner = await FetchGate.EnterAsync(path, default);
+			using var cancel = new CancellationTokenSource();
+			var waiter = FetchGate.EnterAsync(Path.TrimEndingDirectorySeparator(path), cancel.Token);
+			Assert.False(waiter.IsCompleted);
+			using var independent = await FetchGate.EnterAsync(Path.Combine(path, "other"), default);
+			cancel.Cancel();
+			await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiter);
+			var next = FetchGate.EnterAsync(path, default);
+			Assert.False(next.IsCompleted);
+			owner.Dispose();
+			using var acquired = await next.WaitAsync(TimeSpan.FromSeconds(3));
+		}
+
+		[Fact]
+		public async Task ScheduledBatch_CanCancelFromActivityManagerWhileWaiting()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string root = CreateClean();
+			try
+			{
+				using var owner = await FetchGate.EnterAsync(Path.Combine(root, ".git"), default);
+				var queue = new JobQueue();
+				using var work = new CancellationTokenSource();
+				var batch = WorkspaceFetch.ScheduleAsync(queue, new[] { new WorkspaceEntry(root) },
+					(_, _, _) => throw new InvalidOperationException("Fetch must wait for the owner"), work);
+				var job = Assert.Single(queue.GetJobHistory(_ => true));
+				job.Monitor.Cancel();
+				await Assert.ThrowsAnyAsync<OperationCanceledException>(() => batch.WaitAsync(TimeSpan.FromSeconds(8)));
+				Assert.True(work.IsCancellationRequested);
+				Assert.True(job.Monitor.IsCanceled);
+			}
+			finally { Cleanup(root); }
 		}
 
 		[Fact]
@@ -139,10 +178,12 @@ namespace ForkPlus.Tests
 					new WorkspaceEntry(skipped, "Local"), new WorkspaceEntry(Path.Combine(work, "missing"), "Missing") };
 				HeadlessAppBootstrap.Run(() =>
 				{
-					var dialog = new WorkspaceOverviewWindow(entries, work, null, false, (_, _) => true);
+					var host = new Window { Width = 1080, Height = 678 };
+					var dialog = new WorkspaceOverviewControl(() => entries, work, null, false, (_, _) => true, null, host.Close);
+					host.Content = dialog;
 					try
 					{
-						dialog.Show();
+						host.Show();
 						WorkspaceRow Row(string path) => dialog.Rows.Items.Cast<WorkspaceRow>().Single(r => r.Path == path);
 						Assert.True(UiClick.WaitFor(() => dialog.SelectVisible.IsEnabled && dialog.Rows.ItemCount == 4));
 						Assert.False(dialog.FetchButton.IsEnabled);
@@ -164,7 +205,7 @@ namespace ForkPlus.Tests
 						Assert.True(Row(failing).Retryable);
 						Assert.Equal(2, Row(work).Status.Behind);
 						Assert.Equal(expected, GitOutput(work, "rev-parse origin/main"));
-						ScreenshotHelper.Snap(dialog, "02-fetch", "workspace-overview");
+						ScreenshotHelper.Snap(host, "02-fetch", "workspace-overview");
 						AdvanceRemote(work);
 						GitOutput(failing, "remote set-url origin \"" + Path.Combine(Path.GetDirectoryName(work), "remote.git") + "\"");
 						dialog.RetryButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -172,7 +213,7 @@ namespace ForkPlus.Tests
 						Assert.Equal(WorkspaceFetchState.Fetched, Row(failing).FetchState);
 						Assert.Equal(expected, GitOutput(work, "rev-parse origin/main"));
 					}
-					finally { dialog.Close(); }
+					finally { dialog.Detach(); host.Close(); }
 				});
 			}
 			finally

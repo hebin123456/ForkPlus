@@ -302,6 +302,13 @@ namespace ForkPlus.UI.Controls
 			}
 		}
 
+		internal void ActivateWorkspaceMode(Dialogs.WorkspaceOverviewControl overview)
+		{
+			Mode = TabItemMode.Workspace;
+			VisualTreeAttachmentHelper.TrySetContent(this, overview, GetType().Name + ".Content");
+			RefreshTitle();
+		}
+
 		public void ActivateRepositoryManagerMode()
 		{
 			RepositoryUserControl = null;
@@ -479,6 +486,10 @@ namespace ForkPlus.UI.Controls
 			else if (Mode == TabItemMode.GitMm)
 			{
 				SetTitleText(GitMmUserControl?.WorkspaceTitle ?? "git mm");
+			}
+			else if (Mode == TabItemMode.Workspace)
+			{
+				SetTitleText(PreferencesLocalization.Current("Workspace Overview"));
 			}
 			else
 			{

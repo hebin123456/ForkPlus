@@ -15,6 +15,8 @@ using Avalonia.Media;
 using ForkPlus.UI.WpfCompat;
 using Avalonia.Threading;
 using ForkPlus.Git.Commands;
+using ForkPlus.Settings;
+using ForkPlus.Jobs;
 using static ForkPlus.UI.UserControls.Preferences.PreferencesLocalization;
 
 namespace ForkPlus.UI.Dialogs
@@ -48,7 +50,7 @@ namespace ForkPlus.UI.Dialogs
 		}
 
 		public bool CanMark { get; private set; }
-		public bool Available => Status.CanOpen;
+		public bool Available => Status.CanFetch;
 		internal WorkspaceFetchState FetchState { get; private set; }
 		public bool Retryable => WorkspaceFetch.CanRetry(FetchState);
 		public string FetchLabel => FetchState switch
@@ -76,14 +78,14 @@ namespace ForkPlus.UI.Dialogs
 		internal void SetBatchState(WorkspaceFetchState state, bool busy)
 		{
 			FetchState = state;
-			CanMark = !busy && Status.CanOpen;
+			CanMark = !busy && Status.CanFetch;
 			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
 		}
 
 		internal WorkspaceRow(WorkspaceStatus status, string active)
 		{
 			Status = status;
-			CanMark = status.CanOpen;
+			CanMark = status.CanFetch;
 			var entry = status.Entry;
 			Name = entry.Name;
 			if (WorkspaceScanner.PathComparer.Equals(entry.Path, active))
@@ -92,66 +94,58 @@ namespace ForkPlus.UI.Dialogs
 				Name += "  ·  " + Current("Locked");
 			Branch = status.Branch == "(detached)" ? Current("Detached HEAD") : status.Branch ?? "—";
 			Revision = status.Commit == "(initial)" ? Current("No commits yet") : status.Commit?[..Math.Min(8, status.Commit.Length)] ?? "";
-			State = entry.IsPrunable ? Current("Prunable") : entry.IsBare ? Current("Bare repository") :
+			State = status.IsGitMmRoot ? "Git MM" : entry.IsPrunable ? Current("Prunable") : entry.IsBare ? Current("Bare repository") :
 				status.Error != null ? Current(status.Error) : status.Conflicts != 0 ? FormatCurrent("Conflicts: {0}", status.Conflicts) :
 				status.Changed > 0 ? FormatCurrent("Changes: {0}", status.Changed) : Current("Clean");
-			Sync = !status.CanOpen ? "—" : status.Upstream == null ? Current("No upstream") :
+			Sync = !status.CanFetch ? "—" : status.Upstream == null ? Current("No upstream") :
 				!status.HasTrackingCounts ? Current("Unavailable") : $"↑ {status.Ahead}    ↓ {status.Behind}";
-			Details = status.CanOpen
+			Details = status.CanFetch
 				? FormatCurrent("Staged {0}    Unstaged {1}    Untracked {2}    Conflicts {3}",
 					status.Staged, status.Unstaged, status.Untracked, status.Conflicts)
 				: State + "    " + entry.Path;
 		}
 	}
 
-	public partial class WorkspaceOverviewWindow : ForkPlusDialogWindow
+	public partial class WorkspaceOverviewControl : UserControl
 	{
-		private readonly WorkspaceEntry[] _open;
-		private readonly WorkspaceEntry[] _mm;
-		private readonly string _active;
+		private readonly Func<WorkspaceEntry[]> _open;
+		private readonly Workspace _workspace;
+		private readonly object _memberScope;
+		private readonly Action _close;
+		private readonly JobQueue _jobs;
+		private WorkspaceEntry[] _mm;
+		private string _active;
 		private readonly Func<string, bool, bool> _openEntry;
 		private readonly List<WorkspaceRow> _results = new();
 		private readonly List<TextBlock> _counts = new();
 		private readonly List<Border> _markers = new();
-		private readonly object _worktreeScope;
-		private readonly object _mmScope;
+		private object _worktreeScope;
+		private object _mmScope;
 		private CancellationTokenSource _scan;
 		private int _total;
 		private int _filter;
 		private string _message;
 		private string _preferred;
 		private bool _rendering;
+		private bool _loadedOnce;
+		private readonly HashSet<string> _dirty = new(WorkspaceScanner.PathComparer);
 
-		internal WorkspaceOverviewWindow(WorkspaceEntry[] open, string active, WorkspaceEntry[] mm,
-			bool worktrees, Func<string, bool, bool> openEntry, Action<HashSet<string>> invalidate = null)
+		internal WorkspaceOverviewControl(Func<WorkspaceEntry[]> open, string active, WorkspaceEntry[] mm,
+			bool worktrees, Func<string, bool, bool> openEntry, Action<HashSet<string>> invalidate, Action close,
+			Workspace workspace = null, JobQueue jobs = null)
 		{
-			ShowLogo = ShowHeader = ShowFooter = false;
 			InitializeComponent();
-			CanResize = true;
+			_workspace = workspace;
+			if (_workspace != null) _fetchHistory = _workspace.LastFetch;
+			UserControls.Preferences.PreferencesLocalization.ApplyCurrent(this);
+			_jobs = jobs;
+			_close = close;
+			CloseButton.IsVisible = _workspace == null;
 			_open = open;
-			_mm = mm;
-			_active = active == null ? null : System.IO.Path.TrimEndingDirectorySeparator(active);
 			_openEntry = openEntry;
 			_invalidate = invalidate;
-			Title = Current("Workspace Overview");
-			ScopeBox.Items.Add(Current("Open repositories"));
-			if (active != null)
-			{
-				_worktreeScope = Current("Worktrees");
-				ScopeBox.Items.Add(_worktreeScope);
-			}
-			if (mm != null)
-			{
-				_mmScope = Current("Git MM subrepositories");
-				ScopeBox.Items.Add(_mmScope);
-			}
-			ScopeBox.SelectedItem = (worktrees ? _worktreeScope : _mmScope) ?? ScopeBox.Items[0];
-			ScopeBox.SelectionChanged += (_, _) =>
-			{
-				_fetchHistory.Clear();
-				FetchSummary.Text = FetchHelp;
-				StartScan();
-			};
+			if (_workspace != null) _memberScope = Current("Workspace members");
+			UpdateContext(active, mm, worktrees);
 			FetchSummary.Text = FetchHelp;
 			SearchBox.TextChanged += (_, _) =>
 			{
@@ -161,13 +155,107 @@ namespace ForkPlus.UI.Dialogs
 			};
 			foreach (string key in new[] { "Repositories", "Changes", "Conflicts", "Ahead / behind", "Unavailable" })
 				AddFilter(Current(key));
-			Opened += (_, _) => { SearchBox.Focus(); StartScan(); };
-			Closed += (_, _) =>
+			if (_workspace != null)
+				WeakEventManager<NotificationCenter, EventArgs<UserControls.RepositoryUserControl>>.AddHandler(
+					NotificationCenter.Current, nameof(NotificationCenter.RepositoryStatusUpdated), RepositoryUpdated);
+			Loaded += (_, _) =>
 			{
-				_closed = true;
-				_fetch?.Cancel();
-				StopScan();
+				SearchBox.Focus();
+				if (_scan != null || _fetch != null) return;
+				bool changed = ScopeBox.SelectedIndex == 0 && !new HashSet<string>(
+					_open().Select(e => e.Path), WorkspaceScanner.PathComparer).SetEquals(_results.Select(r => r.Path));
+				if (!_loadedOnce || changed) StartScan();
+				else RefreshDirty();
 			};
+		}
+
+		private void RepositoryUpdated(object sender, EventArgs<UserControls.RepositoryUserControl> args)
+		{
+			string path = args.Value?.GitModule?.Path;
+			if (_closed || path == null || !_loadedOnce) return;
+			_dirty.Add(System.IO.Path.TrimEndingDirectorySeparator(path));
+			if (IsLoaded && IsEffectivelyVisible) RefreshDirty();
+		}
+
+		private async void RefreshDirty()
+		{
+			if (_closed || !IsLoaded || !IsEffectivelyVisible || _scan != null || _fetch != null || _dirty.Count == 0) return;
+			var targets = _results.Where(row => _dirty.Contains(row.Path)).Select(row => row.Status.Entry).ToArray();
+			_dirty.Clear();
+			if (targets.Length == 0) return;
+			using var work = new CancellationTokenSource();
+			_scan = work;
+			UpdateBatchButtons();
+			try
+			{
+				var updates = new ConcurrentDictionary<string, WorkspaceStatus>(WorkspaceScanner.PathComparer);
+				await WorkspaceScanner.ScanAsync(targets, status => updates[status.Entry.Path] = status, work.Token);
+				if (_scan != work) return;
+				for (int i = 0; i < _results.Count; i++)
+				{
+					var previous = _results[i];
+					if (!updates.TryGetValue(previous.Path, out var status)) continue;
+					var row = new WorkspaceRow(status, _active) { Marked = previous.Marked };
+					row.SetBatchState(previous.FetchState, false);
+					row.PropertyChanged += RowChanged;
+					_results[i] = row;
+				}
+			}
+			catch (OperationCanceledException) { }
+			catch (Exception ex) { Log.Warn("Workspace update failed: " + ex.GetType().Name); }
+			finally
+			{
+				if (_scan == work)
+				{
+					_scan = null;
+					RenderRows();
+					RefreshDirty();
+				}
+			}
+		}
+
+		internal bool UpdateContext(string active, WorkspaceEntry[] mm, bool worktrees)
+		{
+			if (_fetch != null || _closed) return false;
+			StopScan();
+			_loadedOnce = false;
+			_mm = mm;
+			_active = active == null ? null : System.IO.Path.TrimEndingDirectorySeparator(active);
+			ScopeBox.SelectionChanged -= ScopeChanged;
+			ScopeBox.Items.Clear();
+			ScopeBox.Items.Add(Current("Open repositories"));
+			_worktreeScope = active == null ? null : Current("Worktrees");
+			_mmScope = mm == null ? null : Current("Git MM subrepositories");
+			if (_worktreeScope != null) ScopeBox.Items.Add(_worktreeScope);
+			if (_mmScope != null) ScopeBox.Items.Add(_mmScope);
+			if (_memberScope != null) ScopeBox.Items.Add(_memberScope);
+			ScopeBox.SelectedItem = (worktrees ? _worktreeScope : _mmScope) ??
+				(_workspace?.Members.Length > 0 ? _memberScope : ScopeBox.Items[0]);
+			ScopeBox.SelectionChanged += ScopeChanged;
+			if (IsLoaded) StartScan();
+			return true;
+		}
+
+		private void ScopeChanged(object sender, SelectionChangedEventArgs e)
+		{
+			FetchSummary.Text = FetchHelp;
+			StartScan();
+		}
+
+		internal void Detach()
+		{
+			_closed = true;
+			if (_jobs == null) _fetch?.Cancel();
+			StopScan();
+		}
+
+		private void Membership_Click(object sender, RoutedEventArgs e)
+		{
+			if (_workspace == null || _fetch != null || Rows.SelectedItem is not WorkspaceRow row) return;
+			_workspace.SetMembership(row.Path, !_workspace.ContainsMember(row.Path));
+			ForkPlusSettings.Default.Save();
+			if (ScopeBox.SelectedItem == _memberScope) StartScan();
+			else UpdateDetails();
 		}
 
 		private void AddFilter(string label)
@@ -200,6 +288,8 @@ namespace ForkPlus.UI.Dialogs
 		{
 			if (_closed || _fetch != null) return;
 			StopScan();
+			_loadedOnce = true;
+			_dirty.Clear();
 			using var work = new CancellationTokenSource();
 			_scan = work;
 			_message = null;
@@ -225,7 +315,8 @@ namespace ForkPlus.UI.Dialogs
 			timer.Tick += (_, _) => Drain();
 			try
 			{
-				IEnumerable<WorkspaceEntry> entries = ScopeBox.SelectedItem == _mmScope ? _mm : _open;
+				IEnumerable<WorkspaceEntry> entries = ScopeBox.SelectedItem == _mmScope ? _mm :
+					ScopeBox.SelectedItem == _memberScope ? _workspace.Members.Select(path => new WorkspaceEntry(path)) : _open();
 				if (ScopeBox.SelectedItem == _worktreeScope)
 					entries = await Task.Run(() => WorkspaceScanner.WorktreesAsync(_active, work.Token), work.Token);
 				if (_scan != work) return;
@@ -253,6 +344,7 @@ namespace ForkPlus.UI.Dialogs
 					_scan = null;
 					RefreshButton.Content = Current("Refresh");
 					RenderRows();
+					RefreshDirty();
 				}
 			}
 		}
@@ -310,8 +402,15 @@ namespace ForkPlus.UI.Dialogs
 			var selected = Rows.SelectedItem as WorkspaceRow;
 			DetailsText.Text = selected?.Retryable == true ? selected.FetchHint + "    " + selected.Details : selected?.Details ?? " ";
 			ToolTip.SetTip(DetailsText, DetailsText.Text);
+			MembershipButton.IsVisible = _workspace != null && selected != null;
+			if (MembershipButton.IsVisible)
+			{
+				bool member = _workspace.ContainsMember(selected.Path);
+				MembershipButton.Content = Current(member ? "Remove from workspace" : "Add to workspace");
+				MembershipButton.IsEnabled = _fetch == null && (member || selected.Status.CanOpen);
+			}
 			CopyButton.IsEnabled = selected != null;
-			OpenButton.IsEnabled = _fetch == null && selected?.Status.CanOpen == true;
+			OpenButton.IsEnabled = selected?.Status.CanOpen == true;
 			CopyButton.Content = Current("Copy Path");
 		}
 
@@ -340,9 +439,9 @@ namespace ForkPlus.UI.Dialogs
 
 		private void UpdateBatchButtons()
 		{
-			int eligible = _visible.Count(r => r.Status.CanOpen);
+			int eligible = _visible.Count(r => r.Status.CanFetch);
 			int marked = _visible.Count(r => r.Marked);
-			int failed = _visible.Count(r => r.Retryable && r.Status.CanOpen);
+			int failed = _visible.Count(r => r.Retryable && r.Status.CanFetch);
 			bool idle = _scan == null && _fetch == null;
 			SelectVisible.IsEnabled = idle && eligible > 0;
 			SelectVisible.IsChecked = marked == 0 ? false : marked == eligible ? true : null;
@@ -359,9 +458,15 @@ namespace ForkPlus.UI.Dialogs
 		private async void RunBatch(bool retry)
 		{
 			if (_closed || _scan != null || _fetch != null) return;
-			var targets = _visible.Where(r => r.Status.CanOpen && (retry ? r.Retryable : r.Marked))
+			var targets = _visible.Where(r => r.Status.CanFetch && (retry ? r.Retryable : r.Marked))
 				.ToDictionary(r => r.Path, WorkspaceScanner.PathComparer);
 			if (targets.Count == 0) return;
+			if (_workspace != null)
+			{
+				var rows = targets.Values.Select(row => new KeyValuePair<string, string>(row.Name, row.Path));
+				if (new GitWorkflowWindow("Workspace Overview", FetchHelp, rows,
+					FormatCurrent("Fetch selected ({0})", targets.Count)).ShowDialog() != true || _closed) return;
+			}
 
 			using var work = new CancellationTokenSource();
 			_fetch = work;
@@ -390,7 +495,7 @@ namespace ForkPlus.UI.Dialogs
 						changed.Add(update.common);
 						changed.Add(row.Path);
 					}
-					if (!_closed) row.SetBatchState(update.state, true);
+					row.SetBatchState(update.state, true);
 				}
 				if (!_closed)
 					ProgressText.Text = $"{Current("Fetching...")}  {finished} / {targets.Count}";
@@ -401,8 +506,11 @@ namespace ForkPlus.UI.Dialogs
 			{
 				Drain();
 				timer.Start();
-				await WorkspaceFetch.RunAsync(targets.Values.Select(row => row.Status.Entry),
-					(entry, state, common) => pending.Enqueue((entry, state, common)), work.Token);
+				var entries = targets.Values.Select(row => row.Status.Entry).ToArray();
+				void Publish(WorkspaceEntry entry, WorkspaceFetchState state, string common) =>
+					pending.Enqueue((entry, state, common));
+				if (_jobs == null) await WorkspaceFetch.RunAsync(entries, Publish, work.Token);
+				else await WorkspaceFetch.ScheduleAsync(_jobs, entries, Publish, work);
 				Drain();
 				if (!_closed && changed.Count > 0)
 				{
@@ -432,7 +540,6 @@ namespace ForkPlus.UI.Dialogs
 				foreach (var path in refreshed.Keys) changed.Add(path);
 				_invalidate?.Invoke(changed);
 			}
-			if (_closed) return;
 			int fetched = 0, skipped = 0, failed = 0, stopped = 0;
 			foreach (var row in targets.Values)
 			{
@@ -445,6 +552,7 @@ namespace ForkPlus.UI.Dialogs
 				else if (state == WorkspaceFetchState.Stopped) stopped++;
 				else failed++;
 			}
+			if (_closed) return;
 			FetchSummary.Text = FormatCurrent("Fetched {0}   Failed {1}   No remotes {2}   Stopped {3}", fetched, failed, skipped, stopped);
 			if (work.IsCancellationRequested)
 				FetchSummary.Text += "   " + Current("Refresh to check the latest status.");
@@ -463,6 +571,7 @@ namespace ForkPlus.UI.Dialogs
 			RefreshButton.Content = Current("Refresh");
 			ScopeBox.IsEnabled = Filters.IsEnabled = SearchBox.IsEnabled = ClearButton.IsEnabled = true;
 			RenderRows();
+			RefreshDirty();
 		}
 
 		private void Refresh_Click(object sender, RoutedEventArgs e)
@@ -477,7 +586,7 @@ namespace ForkPlus.UI.Dialogs
 			if (Rows.SelectedItem is not WorkspaceRow row) return;
 			try
 			{
-				await Clipboard.SetTextAsync(row.Path);
+				await TopLevel.GetTopLevel(this).Clipboard.SetTextAsync(row.Path);
 				if (Rows.SelectedItem == row) CopyButton.Content = Current("Copied");
 			}
 			catch (Exception)
@@ -498,12 +607,19 @@ namespace ForkPlus.UI.Dialogs
 
 		private void Open(WorkspaceRow row)
 		{
-			if (_fetch != null || !row.Status.CanOpen) return;
+			if (!row.Status.CanOpen) return;
+			// A path removed since the last scan must not resolve to its parent.
+			if (row.Status.IsGitMmRoot ? !UserControls.GitMmUserControl.IsGitMmWorkspace(row.Path) :
+				!System.IO.Directory.Exists(System.IO.Path.Combine(row.Path, ".git")) && !System.IO.File.Exists(System.IO.Path.Combine(row.Path, ".git")))
+			{
+				DetailsText.Text = Current("Repository unavailable") + "    " + row.Path;
+				return;
+			}
 			try
 			{
 				if (_openEntry(row.Path, ScopeBox.SelectedItem == _mmScope))
 				{
-					Close();
+					if (_workspace == null) _close();
 					return;
 				}
 			}
@@ -520,11 +636,11 @@ namespace ForkPlus.UI.Dialogs
 			SearchBox.Focus();
 		}
 
-		private void Close_Click(object sender, RoutedEventArgs e) => Close();
+		private void Close_Click(object sender, RoutedEventArgs e) => _close();
 
 		protected override void OnKeyDown(KeyEventArgs e)
 		{
-			if (e.Key == Key.Escape) Close();
+			if (e.Key == Key.Escape && _workspace == null) _close();
 			else if (e.Key == Key.F5 && _scan == null && _fetch == null) StartScan();
 			else if (e.Key == Key.F && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
 			{

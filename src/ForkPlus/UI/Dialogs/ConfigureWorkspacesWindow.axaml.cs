@@ -45,7 +45,7 @@ namespace ForkPlus.UI.Dialogs
 			if (_workspaceViewModels.Count > 1)
 			{
 				Workspace[] array = _workspaceViewModels.Map((WorkspaceViewModel x) => x.CreateWorkspace());
-				Workspace activeWorkspace = IReadOnlyListExtensions.FirstItem(array, (Workspace x) => x.Name == ForkPlusSettings.Default.Workspaces.ActiveWorkspace.Name) ?? array.FirstItem();
+				Workspace activeWorkspace = IReadOnlyListExtensions.FirstItem(array, (Workspace x) => x.Id == ForkPlusSettings.Default.Workspaces.ActiveWorkspace.Id) ?? array.FirstItem();
 				bool valueOrDefault = ShowWorkspaceInTitleCheckBox.IsChecked.GetValueOrDefault();
 				ForkPlusSettings.Default.Workspaces.Update(array, activeWorkspace, valueOrDefault);
 				ForkPlusSettings.Default.Save();

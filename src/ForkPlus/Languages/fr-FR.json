@@ -2,6 +2,9 @@
   "code": "fr-FR",
   "name": "Français",
   "translations": {
+    "Workspace members": "Membres de l’espace de travail",
+    "Add to workspace": "Ajouter à l’espace de travail",
+    "Remove from workspace": "Retirer de l’espace de travail",
     "Stage resolved conflicts only": "Indexer uniquement les conflits résolus",
     "Only these conflicts will be staged. Check binary files and deletions manually. Remaining conflict markers stop the entire selection.": "Seuls ces conflits seront indexés. Vérifiez les fichiers binaires et les suppressions. Tout marqueur de conflit restant interrompt l’opération.",
     "Requires Git 2.56 or later": "Nécessite Git 2.56 ou une version ultérieure",

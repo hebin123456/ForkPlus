@@ -8,6 +8,7 @@ using ForkPlus.Git.Commands;
 using ForkPlus.Settings;
 using ForkPlus.UI;
 using ForkPlus.UI.Controls;
+using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -36,6 +37,39 @@ namespace ForkPlus
 
 		[Null]
 		public GitMmUserControl ActiveGitMmUserControl => ActiveTab?.GitMmUserControl;
+
+		private ClosableTabItem _overviewTab;
+		private string _overviewMmPath;
+
+		internal void ShowWorkspaceOverview(bool worktrees = false)
+		{
+			var mm = ActiveGitMmUserControl;
+			string active = ActiveRepositoryUserControl?.GitModule?.Path ?? mm?.SelectedRepositoryPath;
+			if (_overviewTab == null)
+				CreateOverviewTab(active, mm, worktrees);
+			else if (ActiveTab != _overviewTab && _overviewTab.Content is WorkspaceOverviewControl overview &&
+				overview.UpdateContext(active, mm?.OverviewEntries(), worktrees))
+				_overviewMmPath = mm?.WorkspacePath;
+			_tabControl.SelectTab(_overviewTab);
+		}
+
+		private void CreateOverviewTab(string active, GitMmUserControl mm, bool worktrees)
+		{
+			var tab = new ClosableTabItem();
+			_overviewMmPath = mm?.WorkspacePath;
+			tab.ActivateWorkspaceMode(new WorkspaceOverviewControl(OpenWorkspaceEntries, active, mm?.OverviewEntries(),
+				worktrees, OpenOverviewEntry, InvalidateFetchedRepositories, tab.Close,
+				ForkPlusSettings.Default.Workspaces.ActiveWorkspace, MainWindow.Instance?.JobQueue));
+			_overviewTab = tab;
+			_tabControl.AddTab(tab);
+		}
+
+		private void ForgetOverview()
+		{
+			(_overviewTab?.Content as WorkspaceOverviewControl)?.Detach();
+			_overviewTab = null;
+			_overviewMmPath = null;
+		}
 
 		internal WorkspaceEntry[] OpenWorkspaceEntries()
 		{
@@ -70,7 +104,17 @@ namespace ForkPlus
 		internal bool OpenOverviewEntry(string path, bool inGitMm)
 		{
 			if (inGitMm)
-				return ActiveGitMmUserControl?.SelectOverviewEntry(path) == true;
+			{
+				if (ActiveGitMmUserControl != null) return ActiveGitMmUserControl.SelectOverviewEntry(path);
+				var owner = _overviewMmPath == null ? null : FindTab(_overviewMmPath);
+				if (owner?.GitMmUserControl?.SelectOverviewEntry(path) == true)
+				{
+					_tabControl.SelectTab(owner);
+					return true;
+				}
+				// The original Git MM tab may have been closed since the scan.
+				return OpenRepository(path);
+			}
 			foreach (ClosableTabItem tab in _tabControl.Items)
 			{
 				string existing = tab.RepositoryUserControl?.GitModule?.Path ?? tab.GitMmUserControl?.SelectedRepositoryPath;
@@ -150,13 +194,19 @@ namespace ForkPlus
 					list.Add(path);
 				}
 			}
-			ForkPlusSettings.Default.Workspaces.ActiveWorkspace.Repositories = list.ToArray();
-			ForkPlusSettings.Default.Workspaces.ActiveWorkspace.ActiveRepository = activeRepository;
+			var workspace = ForkPlusSettings.Default.Workspaces.ActiveWorkspace;
+			workspace.OverviewOpen = _overviewTab != null && _tabControl.Items.Contains(_overviewTab);
+			workspace.OverviewSelected = workspace.OverviewOpen && _tabControl.SelectedTab == _overviewTab;
+			if (workspace.OverviewSelected && workspace.ActiveRepository != null && list.Contains(workspace.ActiveRepository))
+				activeRepository = workspace.ActiveRepository;
+			workspace.Repositories = list.ToArray();
+			workspace.ActiveRepository = activeRepository;
 		}
 
 		public void RestoreSession()
 		{
 			_tabRestoreInprogress = true;
+			ForgetOverview();
 			_tabControl.Items.Clear();
 			Workspace activeWorkspace = ForkPlusSettings.Default.Workspaces.ActiveWorkspace;
 			Log.Info($"Restore workspance '{activeWorkspace.Name}' with {activeWorkspace.Repositories.Length} tabs");
@@ -185,6 +235,11 @@ namespace ForkPlus
 				{
 					closableTabItem = closableTabItem2;
 				}
+			}
+			if (activeWorkspace.OverviewOpen)
+			{
+				CreateOverviewTab(closableTabItem?.RepositoryUserControl?.GitModule?.Path, null, false);
+				if (activeWorkspace.OverviewSelected) closableTabItem = _overviewTab;
 			}
 			RefreshTabTitles();
 			closableTabItem = closableTabItem ?? _tabControl.Items.FirstItem<ClosableTabItem>();
@@ -405,6 +460,7 @@ namespace ForkPlus
 
 		private void TabControl_TabItemClosed(object sender, EventArgs<ClosableTabItem> e)
 		{
+			if (e.Value == _overviewTab) ForgetOverview();
 			string path = GetReopenablePath(e.Value);
 			if (path == null)
 			{

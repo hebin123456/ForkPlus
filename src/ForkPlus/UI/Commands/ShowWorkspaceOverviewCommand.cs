@@ -1,5 +1,4 @@
 using Avalonia.Input;
-using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
 
 namespace ForkPlus.UI.Commands
@@ -18,11 +17,7 @@ namespace ForkPlus.UI.Commands
 
 		public void Execute(bool worktrees = false)
 		{
-			var tabs = MainWindow.Instance.TabManager;
-			var mm = tabs.ActiveGitMmUserControl;
-			string active = tabs.ActiveRepositoryUserControl?.GitModule?.Path ?? mm?.SelectedRepositoryPath;
-			new WorkspaceOverviewWindow(tabs.OpenWorkspaceEntries(), active, mm?.OverviewEntries(),
-				worktrees, tabs.OpenOverviewEntry, tabs.InvalidateFetchedRepositories).ShowDialog();
+			MainWindow.Instance.TabManager.ShowWorkspaceOverview(worktrees);
 		}
 	}
 }

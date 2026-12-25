@@ -1,13 +1,13 @@
-<dialogs:ForkPlusDialogWindow xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs"
-    x:Class="ForkPlus.UI.Dialogs.WorkspaceOverviewWindow"
-    Title="Workspace Overview" Width="1080" Height="678" MinWidth="860" MinHeight="470">
-  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
-    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,6,0,16">
+    x:Class="ForkPlus.UI.Dialogs.WorkspaceOverviewControl">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto" Margin="16">
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10" Margin="0,6,0,16">
       <TextBlock Text="Workspace Overview" TextTrimming="CharacterEllipsis" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-      <ComboBox Grid.Column="1" x:Name="ScopeBox" MinWidth="190" VerticalAlignment="Center"/>
-      <Button Grid.Column="2" x:Name="RefreshButton" Content="Refresh" Click="Refresh_Click" MinWidth="86" VerticalAlignment="Center"/>
+      <Button Grid.Column="1" x:Name="MembershipButton" IsVisible="False" Click="Membership_Click" VerticalAlignment="Center"/>
+      <ComboBox Grid.Column="2" x:Name="ScopeBox" MinWidth="190" VerticalAlignment="Center"/>
+      <Button Grid.Column="3" x:Name="RefreshButton" Content="Refresh" Click="Refresh_Click" MinWidth="86" VerticalAlignment="Center"/>
     </Grid>
     <UniformGrid Grid.Row="1" Rows="1" Columns="5" x:Name="Filters" Margin="-4,0,-4,12"/>
     <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="14" Margin="0,0,0,12">
@@ -111,8 +111,8 @@
         <Button x:Name="RetryButton" Click="Retry_Click" IsVisible="False"/>
       </StackPanel>
       <Button Grid.Column="1" x:Name="CopyButton" Content="Copy Path" Click="Copy_Click" IsEnabled="False"/>
-      <Button Grid.Column="2" Content="Close" Click="Close_Click" MinWidth="72"/>
+      <Button Grid.Column="2" x:Name="CloseButton" Content="Close" Click="Close_Click" MinWidth="72"/>
       <Button Grid.Column="3" x:Name="OpenButton" Content="Open" Click="Open_Click" IsEnabled="False" MinWidth="88"/>
     </Grid>
   </Grid>
-</dialogs:ForkPlusDialogWindow>
+</UserControl>

@@ -2,6 +2,9 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "Workspace members": "ワークスペースのメンバー",
+    "Add to workspace": "ワークスペースに追加",
+    "Remove from workspace": "ワークスペースから除外",
     "Stage resolved conflicts only": "解決済みの競合のみステージ",
     "Only these conflicts will be staged. Check binary files and deletions manually. Remaining conflict markers stop the entire selection.": "対象は以下の競合のみです。バイナリと削除を手動で確認してください。競合マーカーが残っている場合は全体を中止します。",
     "Requires Git 2.56 or later": "Git 2.56 以降が必要です",

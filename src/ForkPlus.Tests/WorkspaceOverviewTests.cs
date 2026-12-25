@@ -10,6 +10,10 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using ForkPlus.Git.Commands;
 using ForkPlus.UI.Dialogs;
+using ForkPlus.Settings;
+using ForkPlus.UI;
+using ForkPlus.UI.Controls;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace ForkPlus.Tests
@@ -17,6 +21,106 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class WorkspaceOverviewTests
 	{
+		[Fact]
+		public async Task GitMmRoot_IsNavigableWithoutFetchingAnUnselectedSubrepo()
+		{
+			string root = TestRepoFactory.CreateGitMmWorkspace();
+			try
+			{
+				var status = await WorkspaceScanner.InspectAsync(new WorkspaceEntry(root), default);
+				Assert.True(status.IsGitMmRoot);
+				Assert.True(status.CanOpen);
+				Assert.False(status.CanFetch);
+			}
+			finally { TestRepoFactory.Cleanup(root); }
+		}
+
+		[Fact]
+		public void MigrationKeepsMembersAcrossTabCloseRenameAndEmptyMembership()
+		{
+			var roots = Enumerable.Range(1, 20).Select(i => Path.Combine(Path.GetTempPath(), "仓库 " + i)).ToArray();
+			var legacy = new JObject
+			{
+				["ActiveWorkspace"] = "Home",
+				["All"] = new JArray(new JObject
+				{
+					["Name"] = "Home",
+					["Repositories"] = new JArray(roots),
+					["ActiveRepository"] = roots[0]
+				})
+			};
+			var settings = ForkPlusSettings.WorkspacesSettings.Coder.Decode(legacy);
+			var original = settings.ActiveWorkspace;
+			Assert.Equal(roots, original.Members);
+			original.Repositories = roots.Take(2).ToArray();
+			original.Repositories = new[] { roots[0] };
+			original.OverviewOpen = true;
+			var renamed = new WorkspaceViewModel(original) { Name = "New name" }.CreateWorkspace();
+			settings.Update(new[] { renamed }, renamed, true);
+			Workspace Restore() => ForkPlusSettings.WorkspacesSettings.Coder.Decode(
+				(JObject)ForkPlusSettings.WorkspacesSettings.Coder.Encode(settings)).ActiveWorkspace;
+			var restored = Restore();
+			Assert.Equal(original.Id, restored.Id);
+			Assert.True(restored.OverviewOpen);
+			Assert.Single(restored.Repositories);
+			Assert.Equal(roots, restored.Members);
+			foreach (string path in roots) renamed.SetMembership(path, false);
+			Assert.Empty(Restore().Members);
+			renamed.SetMembership(roots[1], true);
+			renamed.SetMembership(roots[1] + Path.DirectorySeparatorChar, true);
+			Assert.Equal(roots[1], Assert.Single(Restore().Members));
+			Assert.Equal(roots[0], Assert.Single(Restore().Repositories));
+		}
+
+		[Fact]
+		public void OverviewTab_ReusesTabAndKeepsMemberAfterClosingEditor()
+		{
+			string path = TestRepoFactory.CreateClean();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					E2eMainWindowHarness.OpenTab(path, out var window);
+					var tabs = window.TabManager;
+					var workspace = ForkPlusSettings.Default.Workspaces.ActiveWorkspace;
+					try
+					{
+						tabs.ShowWorkspaceOverview();
+						var tab = tabs.ActiveTab;
+						Assert.Equal(TabItemMode.Workspace, tab.Mode);
+						var overview = Assert.IsType<WorkspaceOverviewControl>(tab.Content);
+						tabs.ShowWorkspaceOverview();
+						Assert.Same(tab, tabs.ActiveTab);
+						overview.ScopeBox.SelectedIndex = 0;
+						Assert.True(UiClick.WaitFor(() => overview.Rows.Items.Cast<WorkspaceRow>().Any(r => r.Path == path)));
+						overview.Rows.SelectedItem = overview.Rows.Items.Cast<WorkspaceRow>().Single(r => r.Path == path);
+						overview.MembershipButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						Assert.True(workspace.ContainsMember(path));
+						tabs.CloseTab(path);
+						tabs.SaveSession();
+						Assert.True(workspace.OverviewOpen);
+						Assert.DoesNotContain(path, workspace.Repositories);
+						overview.ScopeBox.SelectedIndex = overview.ScopeBox.ItemCount - 1;
+						Assert.True(UiClick.WaitFor(() => overview.Rows.Items.Cast<WorkspaceRow>().Any(r => r.Path == path)));
+						overview.Rows.SelectedItem = overview.Rows.Items.Cast<WorkspaceRow>().Single(r => r.Path == path);
+						overview.OpenButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						Assert.True(UiClick.WaitFor(() => tabs.ActiveRepositoryUserControl?.GitModule?.Path == path));
+						tabs.ShowWorkspaceOverview();
+						Assert.Same(tab, tabs.ActiveTab);
+						tabs.CloseActiveTab();
+						Assert.True(workspace.ContainsMember(path));
+					}
+					finally
+					{
+						workspace.SetMembership(path, false);
+						if (tabs.ActiveTab?.Mode == TabItemMode.Workspace) tabs.CloseActiveTab();
+						E2eMainWindowHarness.CloseRepositoryTab(window, path);
+					}
+				});
+			}
+			finally { TestRepoFactory.Cleanup(path); }
+		}
+
 		[Fact]
 		public async Task Scan_StatusesStayIndependent_AndDoNotTouchIndex()
 		{
@@ -160,16 +264,18 @@ namespace ForkPlus.Tests
 				HeadlessAppBootstrap.Run(delegate
 				{
 					string opened = null;
-					var dialog = new WorkspaceOverviewWindow(open, a, mm, false,
-						(path, inMm) => { if (inMm) opened = path; return true; });
+					var host = new Window { Width = 1080, Height = 678 };
+					var dialog = new WorkspaceOverviewControl(() => open, a, mm, false,
+						(path, inMm) => { if (inMm) opened = path; return true; }, null, host.Close);
+					host.Content = dialog;
 					try
 					{
-						dialog.Show();
+						host.Show();
 						Assert.True(UiClick.WaitFor(() => dialog.Rows.ItemCount == 2), dialog.EmptyText.Text);
 						dialog.ScopeBox.SelectedIndex = 1;
 						dialog.ScopeBox.SelectedIndex = 0;
 						Assert.True(UiClick.WaitFor(() => dialog.Rows.ItemCount == 5));
-						ScreenshotHelper.Snap(dialog, "01-workspace", "workspace-overview");
+						ScreenshotHelper.Snap(host, "01-workspace", "workspace-overview");
 						var conflictFilter = (Button)((Border)dialog.Filters.Children[2]).Child;
 						conflictFilter.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 						Assert.Single(dialog.Rows.Items);
@@ -183,9 +289,9 @@ namespace ForkPlus.Tests
 						Assert.True(UiClick.WaitFor(() => dialog.Rows.ItemCount == 1));
 						dialog.OpenButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 						Assert.Equal(b, opened);
-						Assert.False(dialog.IsVisible);
+						Assert.False(host.IsVisible);
 					}
-					finally { if (dialog.IsVisible) dialog.Close(); }
+					finally { dialog.Detach(); if (host.IsVisible) host.Close(); }
 				});
 			}
 			finally

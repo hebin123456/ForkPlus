@@ -248,7 +248,7 @@ namespace ForkPlus.UI.UserControls
 			foreach (var item in _workspace.Subrepos)
 			{
 				var control = item.RepositoryControl as RepositoryUserControl;
-				if (!paths.Contains(item.Path) && !paths.Contains(control?.GitModule?.CommonGitDir))
+				if (!paths.Contains(item.Path) && !paths.Contains(control?.GitModule?.CommonGitDir ?? item.CommonDirectory))
 					continue;
 				touched = true;
 				item.RuntimeStateUpdatedAtUtc = null;
@@ -2356,7 +2356,7 @@ namespace ForkPlus.UI.UserControls
 			GitMmSubrepoItem selectedSubrepo = _workspace.SelectedSubrepo;
 			GitMmSubrepoItem[] subrepos = _workspace.Subrepos
 				.Where(item => affected == null || affected.Contains(item.Path) ||
-					affected.Contains((item.RepositoryControl as RepositoryUserControl)?.GitModule?.CommonGitDir))
+					affected.Contains((item.RepositoryControl as RepositoryUserControl)?.GitModule?.CommonGitDir ?? item.CommonDirectory))
 				.OrderBy((GitMmSubrepoItem subrepo) => selectedSubrepo == null || !IsSamePath(subrepo.Path, selectedSubrepo.Path))
 				.ThenBy((GitMmSubrepoItem subrepo) => subrepo.RepositoryControl == null)
 				.ThenBy((GitMmSubrepoItem subrepo) => !IsSubrepoVisible(subrepo))
@@ -2433,6 +2433,7 @@ namespace ForkPlus.UI.UserControls
 						{
 							continue;
 						}
+						subrepos[i].CommonDirectory = states[i].CommonDirectory;
 						subrepos[i].HasLocalChanges = states[i].HasLocalChanges;
 						subrepos[i].ChangedFilesCount = states[i].ChangedFilesCount;
 						subrepos[i].HasConflicts = states[i].HasConflicts;
@@ -2466,31 +2467,24 @@ namespace ForkPlus.UI.UserControls
 		internal static GitMmSubrepoRuntimeState GetSubrepoRuntimeState(GitMmSubrepoItem subrepo, JobMonitor monitor)
 		{
 			GitMmSubrepoRuntimeState state = new GitMmSubrepoRuntimeState();
-			// 单次 `git status -b --porcelain` 同时获取 porcelain 文件状态、当前分支、ahead/behind，
-			// 替代原先的 status + branch --show-current + rev-list --left-right --count 三次调用。
-			// 子仓本质上是普通单仓，按单仓对待——命令完全对齐单仓 GetChangedFilesGitCommand：
-			// 关闭 fsmonitor/untrackedCache + --no-optional-locks 规避锁竞争和 fsmonitor 误判；
-			// -z 用 NUL 分隔以正确处理含空格/特殊字符的文件名；
-			// --untracked-files=all 包含 untracked 文件，与单仓变更列表一致（“单仓有啥就显示啥”）。
-			GitRequestResult statusResult = RunGit(subrepo.Path, new GitCommand(
-				"-c", "core.fsmonitor=false",
-				"-c", "core.untrackedCache=false",
-				"-c", "core.checkStat=default",
-				"--no-optional-locks", "status", "-b", "--porcelain", "-z", "--untracked-files=all"), monitor);
-			if (!statusResult.Success)
+			using var cancellation = new System.Threading.CancellationTokenSource();
+			monitor.SetCancellationAction(cancellation.Cancel);
+			WorkspaceStatus status;
+			try
 			{
-				// 失败时返回 null，回调中 states[i]==null 会被跳过，保留已有的正确值不被 0 覆盖。
-				Log.Warn($"git mm subrepo status failed: path={subrepo.Path}, exitCode={statusResult.ExitCode}, stderr={statusResult.Stderr}");
-				return null;
+				if (monitor.IsCanceled) return null;
+				status = WorkspaceScanner.InspectAsync(new WorkspaceEntry(subrepo.Path), cancellation.Token).GetAwaiter().GetResult();
 			}
-			ParseBranchHeader(statusResult.Stdout, out string currentBranch, out int ahead, out int behind, out ReadOnlySpan<char> porcelainBody);
-			state.CurrentBranch = currentBranch;
-			state.AheadCount = ahead;
-			state.BehindCount = behind;
-			var summary = GetChangedFilesCountGitCommand.SummarizeStatus(porcelainBody);
-			state.ConflictFilesCount = summary.conflicts;
+			catch (OperationCanceledException) { return null; }
+			finally { monitor.SetCancellationAction(null); }
+			if (!status.CanFetch || monitor.IsCanceled) return null;
+			state.CommonDirectory = status.CommonDirectory;
+			state.CurrentBranch = status.Branch == "(detached)" ? "" : status.Branch;
+			state.AheadCount = status.Ahead;
+			state.BehindCount = status.Behind;
+			state.ConflictFilesCount = status.Conflicts;
 			state.HasConflicts = state.ConflictFilesCount > 0;
-			state.ChangedFilesCount = summary.changed;
+			state.ChangedFilesCount = status.Changed;
 			state.HasLocalChanges = state.ChangedFilesCount > 0;
 			if (monitor.IsCanceled)
 			{
@@ -2500,7 +2494,7 @@ namespace ForkPlus.UI.UserControls
 			state.IsNonDefaultBranch = !string.IsNullOrWhiteSpace(state.CurrentBranch)
 				&& !string.IsNullOrWhiteSpace(state.DefaultBranch)
 				&& !string.Equals(state.CurrentBranch, state.DefaultBranch, StringComparison.Ordinal);
-			if (!summary.hasStaged || monitor.IsCanceled)
+			if (status.Staged == 0 || monitor.IsCanceled)
 			{
 				return state;
 			}
@@ -2511,74 +2505,6 @@ namespace ForkPlus.UI.UserControls
 				state.StagedDeleted = stagedStats.Value.deleted;
 			}
 			return state;
-		}
-
-		/// <summary>
-		/// 解析 `git status -b --porcelain -z` 输出：第一段（NUL 之前）`## ` 头部包含分支名与 ahead/behind，
-		/// 其余 NUL 分隔的段是 porcelain 文件状态，拆分后分别供分支信息和冲突/改动计数使用。
-		/// </summary>
-		private static void ParseBranchHeader(string statusOutput, out string currentBranch, out int ahead, out int behind, out ReadOnlySpan<char> porcelainBody)
-		{
-			currentBranch = "";
-			ahead = 0;
-			behind = 0;
-			if (string.IsNullOrEmpty(statusOutput))
-			{
-				porcelainBody = "";
-				return;
-			}
-			int firstNul = statusOutput.IndexOf('\0');
-			string header = firstNul < 0 ? statusOutput : statusOutput.Substring(0, firstNul);
-			porcelainBody = firstNul < 0 ? default : statusOutput.AsSpan(firstNul + 1);
-			if (!header.StartsWith("## "))
-			{
-				return;
-			}
-			string info = header.Substring(3);
-			if (info.StartsWith("HEAD") && info.Contains("(no branch)"))
-			{
-				currentBranch = "";
-			}
-			else if (info.StartsWith("No commits yet on "))
-			{
-				currentBranch = info.Substring("No commits yet on ".Length).Trim();
-			}
-			else
-			{
-				int branchEnd = info.Length;
-				int dotIdx = info.IndexOf("...");
-				int spaceIdx = info.IndexOf(' ');
-				if (dotIdx >= 0 && (spaceIdx < 0 || dotIdx < spaceIdx))
-				{
-					branchEnd = dotIdx;
-				}
-				else if (spaceIdx >= 0)
-				{
-					branchEnd = spaceIdx;
-				}
-				currentBranch = info.Substring(0, branchEnd);
-			}
-			int bracketIdx = info.IndexOf('[');
-			if (bracketIdx >= 0)
-			{
-				int closeIdx = info.IndexOf(']', bracketIdx);
-				if (closeIdx > bracketIdx)
-				{
-					string bracket = info.Substring(bracketIdx + 1, closeIdx - bracketIdx - 1);
-					foreach (string part in bracket.Split(','))
-					{
-						string trimmed = part.Trim();
-						if (trimmed.StartsWith("ahead ") && int.TryParse(trimmed.Substring(6), out int a))
-						{
-							ahead = a;
-						}
-						else if (trimmed.StartsWith("behind ") && int.TryParse(trimmed.Substring(7), out int b))
-						{
-							behind = b;
-						}
-					}
-				}
-			}
 		}
 
 		private static GitRequestResult RunGit(string path, GitCommand command, JobMonitor monitor = null)
@@ -2791,6 +2717,7 @@ namespace ForkPlus.UI.UserControls
 				n.BehindCount = old.BehindCount;
 				n.StagedAdded = old.StagedAdded;
 				n.StagedDeleted = old.StagedDeleted;
+				n.CommonDirectory = old.CommonDirectory;
 				n.RuntimeStateUpdatedAtUtc = old.RuntimeStateUpdatedAtUtc;
 			}
 		}
@@ -3215,6 +3142,7 @@ namespace ForkPlus.UI.UserControls
 		public int StagedDeleted { get; set; }
 
 		[Null]
+		internal string CommonDirectory { get; set; }
 		public DateTime? RuntimeStateUpdatedAtUtc { get; set; }
 
 		public string BaseDisplayName => FindRepositoryAlias(Path) ?? Name;
@@ -3264,6 +3192,7 @@ namespace ForkPlus.UI.UserControls
 
 	internal sealed class GitMmSubrepoRuntimeState
 	{
+		internal string CommonDirectory { get; set; }
 		public bool HasLocalChanges { get; set; }
 
 		public int ChangedFilesCount { get; set; }

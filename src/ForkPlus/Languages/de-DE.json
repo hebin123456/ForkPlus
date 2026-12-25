@@ -2,6 +2,9 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "Workspace members": "Arbeitsbereichsmitglieder",
+    "Add to workspace": "Zum Arbeitsbereich hinzufügen",
+    "Remove from workspace": "Aus Arbeitsbereich entfernen",
     "Stage resolved conflicts only": "Nur gelöste Konflikte vormerken",
     "Only these conflicts will be staged. Check binary files and deletions manually. Remaining conflict markers stop the entire selection.": "Nur diese Konflikte werden vorgemerkt. Binärdateien und Löschungen manuell prüfen. Verbliebene Konfliktmarker stoppen den gesamten Vorgang.",
     "Requires Git 2.56 or later": "Erfordert Git 2.56 oder neuer",
