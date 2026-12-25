@@ -119,7 +119,7 @@ done
 
 带目标平台的 `dotnet publish` 会通过 `PublishBundledGit` 下载 [dugite-native v2.56.1-1](https://github.com/desktop/dugite-native/releases/tag/v2.56.1-1) 对应的原始压缩包，并按 `src/ForkPlus/Git/BundledGit.props` 校验 SHA-256。普通的 `dotnet build` 不下载 Git。离线发布可用 `-p:GitBundleCache=/path/to/cache` 指定存放上游原名压缩包的目录。只使用系统 Git 的构建可在空输出目录下传入 `-p:BundleGit=false`。
 
-发布目录包含 `git.tar.gz` 和 `Docs/Git/` 下的许可及源码信息。保留原始归档可避免 ZIP 打包和自动更新丢失 Unix 符号链接或执行权限。首次使用时，客户端按照程序集内的清单再次校验，在用户数据目录 `ForkPlus/gitInstance/` 下解压并启动探测，通过后按平台和校验值缓存。新版本使用独立目录，避免覆盖正在运行的 Git。不会写入系统 PATH 或全局 Git 配置。
+发布目录包含 `git.tar.gz` 和 `Docs/Git/` 下的许可及源码信息。保留原始归档可避免 ZIP 打包和自动更新丢失 Unix 符号链接或执行权限。首次使用时，客户端按照程序集内的清单再次校验，在用户数据目录 `ForkPlus/gitInstance/` 下解压并启动探测，通过后按平台和校验值缓存。新版本使用独立目录，避免覆盖正在运行的 Git。不会写入系统 PATH 或全局 Git 配置。主程序或必要辅助程序缺失时，客户端会在校验归档和检查新实例通过后重新安装。旧缓存保留在同级的 `.incomplete-*` 后缀目录中。
 
 选择顺序为 `forkgitinstance`、偏好设置中有效的 Git 路径、随包 Git、已有 2.50.1 实例、系统 Git。单独安装的 Git MM 和 Git AI 仍可在偏好设置中配置。Linux 需要兼容的 glibc 和 libcurl，Unix 上的 SSH 以及依赖 Perl 等工具的脚本仍需系统提供。
 

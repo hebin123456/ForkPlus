@@ -64,6 +64,34 @@ namespace ForkPlus.Tests
 			}
 		}
 
+		[Fact]
+		public void IncompleteCacheCanBeRepairedOfflineWithoutReplacingHealthyInstances()
+		{
+			string archive = Environment.GetEnvironmentVariable("FORKPLUS_TEST_GIT_ARCHIVE");
+			if (string.IsNullOrEmpty(archive))
+				return;
+			var dir = Directory.CreateTempSubdirectory();
+			try
+			{
+				string rid = RuntimeInformation.RuntimeIdentifier;
+				string root = Path.Combine(dir.FullName, rid + "-" + BundledGit.ExpectedHash(rid)[..16]);
+				Directory.CreateDirectory(root);
+				File.WriteAllText(Path.Combine(root, "keep.txt"), "preserve");
+				string git = BundledGit.Install(archive, dir.FullName, rid);
+				Assert.True(File.Exists(git));
+				Assert.Single(Directory.GetFiles(dir.FullName, "keep.txt", SearchOption.AllDirectories));
+				string marker = Path.Combine(root, "marker");
+				File.WriteAllText(marker, "healthy");
+				Assert.Equal(git, BundledGit.Install(archive, dir.FullName, rid));
+				Assert.True(File.Exists(marker));
+
+				File.WriteAllBytes(git, Array.Empty<byte>());
+				Assert.Equal(git, BundledGit.Install(archive, dir.FullName, rid));
+				Assert.True(new FileInfo(git).Length > 0);
+			}
+			finally { dir.Delete(true); }
+		}
+
 		// Run against an actual published archive when provided. Ordinary builds stay offline.
 		[Fact]
 		public void PublishedArchiveCanCommitAndRunHelpers()
