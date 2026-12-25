@@ -1467,21 +1467,24 @@ namespace ForkPlus.Tests
 					// 逐行一致的生产正确行为（提示用户去配置），不是回归。断言走看门狗捕获
 					//（ErrorWindow.ShowDialog 的模态泵由 200ms 看门狗自动关闭，本段不得挂
 					// AnyDialogWatchdog——50ms 扫描会抢先关窗导致看门狗捕获不到文本）。
-					HeadlessAppBootstrap.ExpectErrorDialogs();
-					PressKeyOnFocused(window, Key.T, KeyModifiers.Control | KeyModifiers.Alt);
-					string shellPath = global::ForkPlus.Settings.ForkPlusSettings.Default.ShellTool.ApplicationPath;
-					Assert.True(UiClick.WaitFor(delegate
+					// 使用测试仓库下不存在的路径，避免已安装终端的机器真的启动外部进程。
+					var settings = global::ForkPlus.Settings.ForkPlusSettings.Default;
+					var previousShell = settings.ShellTool;
+					string missingShell = System.IO.Path.Combine(repo, "missing-terminal");
+					try
 					{
-						return HeadlessAppBootstrap.PeekCapturedErrorDialogs().Length > 0;
-					}), "Ctrl+Alt+T 在 ShellTool 未配置时应弹 ErrorWindow（看门狗捕获，15s 超时）");
-					string[] captured = HeadlessAppBootstrap.TakeCapturedErrorDialogs();
-				// 口径对齐（2026-09-07 ExternalToolManager 跨平台修复）：Unix 上 ShellTool.
-				// ApplicationPath 可能为 null（沙盒无终端模拟器），错误提示回退为候选终端列表
-				// （镜像生产 OpenRepositoryInShellToolCommand.Execute 的 notFoundDisplay 逻辑），
-				// 用户能看出该装哪个终端。
-				string expectedDisplay = shellPath ?? string.Join("/", global::ForkPlus.UI.ShellTool.UnixTerminalEmulatorCandidates);
-				Assert.Contains(E2eMainWindowHarness.TrFormat(
-					"Cannot find shellToolPath at '{0}'", expectedDisplay), captured);
+						settings.ShellTool = new ShellTool.Custom(missingShell, null);
+						HeadlessAppBootstrap.ExpectErrorDialogs();
+						PressKeyOnFocused(window, Key.T, KeyModifiers.Control | KeyModifiers.Alt);
+						Assert.True(UiClick.WaitFor(() => HeadlessAppBootstrap.PeekCapturedErrorDialogs().Length > 0),
+							"Ctrl+Alt+T 在 ShellTool 路径无效时应弹 ErrorWindow（看门狗捕获，15s 超时）");
+						Assert.Contains(E2eMainWindowHarness.TrFormat("Cannot find shellToolPath at '{0}'", missingShell),
+							HeadlessAppBootstrap.TakeCapturedErrorDialogs());
+					}
+					finally
+					{
+						settings.ShellTool = previousShell;
+					}
 					ScreenshotHelper.Snap(window, "15-manual-handlers-shelltool-error", ModuleDir);
 
 					// ===== 3) 应用仍可响应：视图切换照常工作 =====
