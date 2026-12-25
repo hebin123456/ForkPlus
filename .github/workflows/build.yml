@@ -498,7 +498,8 @@ jobs:
           # Theory displayName（覆盖率清单类，150+ 字符）会把下一个用例名拼进同一
           # 物理行（run2=5072 且并集膨胀出 22 个"双名幻影行"，本地两次枚举完全一致
           # 无此现象）。归一化三步免疫：
-          #   ① s/  +/\n/g——按 2+ 连续空格拆开拼接行（正常用例名行内无 2+ 空格）；
+          #   ① 仅在连续空格后出现下一个 ForkPlus. 测试名时拆行。Theory 参数也可能含
+          #     连续空格（如 "中文   " 和 "  "），直接拆分会把相同的尾部当作跨片重复测试；
           #   ② s/\(.*//——剥 Theory 参数（截断变体的载体，同方法各参数归并一行，
           #     守卫目的是"类不落网"，参数级归并不损失防护力）；
           #   ③ s/No test matches...// + 删空行——2026-10-23（v5.2.0）第三变体：
@@ -511,7 +512,7 @@ jobs:
             [ -n "$1" ] && args=(--filter "$1")
             dotnet test ForkPlus.sln --no-build --list-tests --nologo "${args[@]}" 2>/dev/null \
               | grep '^    ' | sed 's/^ *//' \
-              | sed -E 's/  +/\n/g' \
+              | sed -E 's/  +(ForkPlus\.)/\n\1/g' \
               | sed -E 's/\(.*//' \
               | sed 's/No test matches the given testcase filter.*//' \
               | sed '/^$/d' \
