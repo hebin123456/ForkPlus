@@ -7,10 +7,7 @@
 // 正常；内嵌 Noto CJK 子集没有 U+0020 映射 → 回退 run 的换行被丢 → GlyphRun 丢失
 // 换行 cluster → FindNearestCharacterHit 把 run 剩余字符全部算给最后一个 cluster
 // （"：\r\n" 成一个 3 字符导航单元）→ 光标跳过行末 CJK 字符后的停靠点、删除错乱。
-// 修复：两个内嵌 Noto 子集补 cmap[U+0020] = 零宽空字形 cid65531（空格是 ASCII，由主
-// 字体排版，永远不会出现在 CJK 回退 run 里；此映射唯一消费者是 HB 的 ignorable 替换，
-// 目标字形 hmtx advance=0，即使替换不置零宽度也零宽）。同时子集含零宽 U+200C 字形。
-// 本测试锁定：字体资产映射 + 光标停靠序列 + 换行删除行为，防止字体重新子集化时回退。
+// 保留空格映射以支持换行 cluster。普通空格也可能进入 CJK run，必须有宽度，ZWNJ 保持零宽。
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,23 +23,45 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class CommitCaretNavigationRegressionTests
 	{
-		// 字体资产回归：空格与 ZWNJ 必须映射到零宽字形（缺失会复发"光标跳过"）。
-		[Fact]
-		public void CjkFallbackFont_SpaceAndZwnj_MapToZeroWidthGlyph()
+		[Theory]
+		[InlineData(FontWeight.Normal)]
+		[InlineData(FontWeight.Bold)]
+		public void CjkFallbackFont_SpaceHasWidthAndZwnjIsZeroWidth(FontWeight weight)
 		{
 			HeadlessAppBootstrap.EnsureStarted();
 			Dispatcher.UIThread.InvokeAsync(delegate
 			{
-				var embedded = new Typeface(FontFamily.Parse(ForkPlus.FontSetup.CjkFallbackFontUri));
+				var embedded = new Typeface(FontFamily.Parse(ForkPlus.FontSetup.CjkFallbackFontUri), weight: weight);
 				var cmap = embedded.GlyphTypeface.CharacterToGlyphMap;
 
 				Assert.True(cmap.TryGetGlyph(0x0020, out var spaceGlyph),
 					"U+0020 缺失映射：HarfBuzz 会丢弃回退 run 末尾换行符（光标 bug 复发）");
 				Assert.True(embedded.GlyphTypeface.TryGetHorizontalGlyphAdvance(spaceGlyph, out var adv)
-					&& adv == 0, "空格映射的字形必须零宽（hmtx advance=0）");
-				Assert.True(cmap.TryGetGlyph(0x200C, out _), "U+200C(ZWNJ) 缺失映射");
+					&& adv > 0);
+				Assert.True(cmap.TryGetGlyph(0x200C, out var zwnj));
+				Assert.True(embedded.GlyphTypeface.TryGetHorizontalGlyphAdvance(zwnj, out var zero) && zero == 0);
 				return 0;
 			}).GetAwaiter().GetResult();
+		}
+
+		[Theory]
+		[InlineData("中   文")]
+		[InlineData("备注  end")]
+		[InlineData("中文   ")]
+		public void SpacesAfterCjkAdvanceTheCaret(string text)
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var box = MakeBox(text);
+				var presenter = box.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().First();
+				for (int i = 0; i < text.Length; i++)
+				{
+					if (text[i] != ' ') continue;
+					var start = presenter.TextLayout.HitTestTextPosition(i);
+					var end = presenter.TextLayout.HitTestTextPosition(i + 1);
+					Assert.True(end.X > start.X, $"Space {i}: {start.X} -> {end.X}");
+				}
+			});
 		}
 
 		[Theory]
