@@ -237,6 +237,38 @@ namespace ForkPlus.UI.UserControls
 		SetOutputOverlayVisible(true, save: false);
 	}
 
+		internal WorkspaceEntry[] OverviewEntries() =>
+			_workspace.Subrepos.Select(item => new WorkspaceEntry(item.Path, item.BaseDisplayName)).ToArray();
+
+		internal string SelectedRepositoryPath => _workspace.SelectedSubrepo?.Path;
+
+		internal bool SelectOverviewEntry(string path)
+		{
+			var entry = _workspace.Subrepos.FirstOrDefault(x => WorkspaceScanner.PathComparer.Equals(System.IO.Path.TrimEndingDirectorySeparator(x.Path), path));
+			if (entry == null)
+				return false;
+			if (!IsSubrepoVisible(entry))
+			{
+				_activeSummaryFilterMode = null;
+				SetSubrepoVisible(entry, true);
+				RebuildSubrepoTabs();
+				RefreshSubreposTitle();
+				SaveSettings();
+			}
+			foreach (TabItem tab in SubreposTabControl.Items)
+			{
+				if (ReferenceEquals(tab.Tag, entry))
+				{
+					SubreposTabControl.SelectedItem = tab;
+					return true;
+				}
+			}
+			return false;
+		}
+
+		private void WorkspaceOverview_Click(object sender, RoutedEventArgs e) =>
+			MainWindow.Commands.ShowWorkspaceOverview.Execute();
+
 	public bool ContainsSubrepoPath(string path)
 		{
 			string normalizedPath = NormalizePath(path);

@@ -37,6 +37,35 @@ namespace ForkPlus
 		[Null]
 		public GitMmUserControl ActiveGitMmUserControl => ActiveTab?.GitMmUserControl;
 
+		internal WorkspaceEntry[] OpenWorkspaceEntries()
+		{
+			var entries = new List<WorkspaceEntry>();
+			foreach (ClosableTabItem tab in _tabControl.Items)
+			{
+				var module = tab.RepositoryUserControl?.GitModule;
+				string path = module?.Path ?? tab.GitMmUserControl?.SelectedRepositoryPath;
+				if (!string.IsNullOrWhiteSpace(path))
+					entries.Add(new WorkspaceEntry(path, module?.RepositoryName));
+			}
+			return entries.ToArray();
+		}
+
+		internal bool OpenOverviewEntry(string path, bool inGitMm)
+		{
+			if (inGitMm)
+				return ActiveGitMmUserControl?.SelectOverviewEntry(path) == true;
+			foreach (ClosableTabItem tab in _tabControl.Items)
+			{
+				string existing = tab.RepositoryUserControl?.GitModule?.Path ?? tab.GitMmUserControl?.SelectedRepositoryPath;
+				if (existing != null && WorkspaceScanner.PathComparer.Equals(System.IO.Path.TrimEndingDirectorySeparator(existing), path))
+				{
+					_tabControl.SelectTab(tab);
+					return true;
+				}
+			}
+			return OpenRepository(path);
+		}
+
 		public RepositoryUserControl[] RepositoryUserControls
 		{
 			get

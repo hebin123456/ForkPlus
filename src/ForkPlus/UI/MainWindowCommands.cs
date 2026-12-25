@@ -42,6 +42,8 @@ namespace ForkPlus.UI
 
 		private ShowBenchmarkWindowCommand _showBenchmarkWindow;
 
+		private ShowWorkspaceOverviewCommand _showWorkspaceOverview;
+
 		private ShowRepositoryHealthWindowCommand _showRepositoryHealthWindow;
 
 		private ShowCreateBranchWindowCommand _showCreateBranchWindow;
@@ -184,6 +186,8 @@ namespace ForkPlus.UI
 		public ShowCheckoutBranchAsWorktreeWindowCommand ShowCheckoutBranchAsWorktreeWindow => CommandContainer.Lazy(ref _showCheckoutBranchAsWorktreeWindow);
 
 		public ShowBenchmarkWindowCommand ShowBenchmarkWindow => CommandContainer.Lazy(ref _showBenchmarkWindow);
+
+		public ShowWorkspaceOverviewCommand ShowWorkspaceOverview => CommandContainer.Lazy(ref _showWorkspaceOverview);
 
 		public ShowRepositoryHealthWindowCommand ShowRepositoryHealthWindow => CommandContainer.Lazy(ref _showRepositoryHealthWindow);
 

@@ -92,6 +92,7 @@
         <DockPanel DockPanel.Dock="Top" Margin="8,6,8,4">
           <Button DockPanel.Dock="Right" Margin="4,-2,0,-2" Padding="6,0" Width="24" Height="24" Foreground="{DynamicResource SecondaryLabelBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource BackgroundBrush}" Content="?" FontWeight="SemiBold" ToolTip.Tip="git mm help" Click="GitMmHelpButton_Click" x:Name="GitMmHelpButton" Theme="{DynamicResource TransparentButtonStyle}" />
           <Button DockPanel.Dock="Right" Margin="8,-2,0,-2" Padding="8,1" Foreground="{DynamicResource SecondaryLabelBrush}" Click="SubrepoFilterButton_Click" x:Name="SubrepoFilterButton" Theme="{DynamicResource TextButtonStyle}" />
+          <Button DockPanel.Dock="Right" Margin="8,-2,0,-2" Padding="8,1" Content="Overview" Click="WorkspaceOverview_Click" />
           <TextBlock Text="Sub repositories" FontWeight="Medium" VerticalAlignment="Center" x:Name="SubreposTitleTextBlock" />
           <WrapPanel Margin="10,0,0,0" VerticalAlignment="Center" x:Name="SubrepoSummaryPanel" />
         </DockPanel>

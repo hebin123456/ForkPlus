@@ -1,0 +1,101 @@
+<dialogs:ForkPlusDialogWindow xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs"
+    x:Class="ForkPlus.UI.Dialogs.WorkspaceOverviewWindow"
+    Title="Workspace Overview" Width="980" Height="630" MinWidth="780" MinHeight="440">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,6,0,16">
+      <TextBlock Text="Workspace Overview" TextTrimming="CharacterEllipsis" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <ComboBox Grid.Column="1" x:Name="ScopeBox" MinWidth="190" VerticalAlignment="Center"/>
+      <Button Grid.Column="2" x:Name="RefreshButton" Content="Refresh" Click="Refresh_Click" MinWidth="86" VerticalAlignment="Center"/>
+    </Grid>
+    <UniformGrid Grid.Row="1" Rows="1" Columns="5" x:Name="Filters" Margin="-4,0,-4,12"/>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="14" Margin="0,0,0,12">
+      <Grid>
+        <TextBox x:Name="SearchBox" Height="32" FontSize="13" Padding="30,4,32,4" VerticalContentAlignment="Center"/>
+        <Path Data="M10,6 A5,5 0 1 1 0,6 A5,5 0 1 1 10,6 M9,10 L13,14" IsHitTestVisible="False"
+              Stroke="{DynamicResource SecondaryLabelBrush}" StrokeThickness="1.6" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+        <TextBlock x:Name="SearchHint" Text="Search name, path, branch or commit" IsHitTestVisible="False"
+                   Margin="30,0,0,0" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+        <Button x:Name="ClearButton" Theme="{DynamicResource InlineButton}" Content="×" IsVisible="False" FontSize="16"
+                HorizontalAlignment="Right" VerticalAlignment="Center" Padding="6,0" Click="Clear_Click"/>
+      </Grid>
+      <TextBlock Grid.Column="1" x:Name="ProgressText" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+    </Grid>
+    <Grid Grid.Row="3" ColumnDefinitions="3*,2*,1.6*,1.45*" ColumnSpacing="12" Margin="14,0,24,7">
+      <TextBlock Text="Repository" FontSize="12" FontWeight="Medium"/>
+      <TextBlock Grid.Column="1" Text="Branch" FontSize="12" FontWeight="Medium"/>
+      <TextBlock Grid.Column="2" Text="Working tree" FontSize="12" FontWeight="Medium"/>
+      <TextBlock Grid.Column="3" Text="Upstream" FontSize="12" FontWeight="Medium"/>
+    </Grid>
+    <Border Grid.Row="4" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" ClipToBounds="True">
+      <Grid>
+        <ListBox x:Name="Rows" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto" SelectionChanged="Rows_SelectionChanged">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.ItemContainerTheme>
+            <ControlTheme TargetType="ListBoxItem">
+              <Setter Property="Height" Value="58"/>
+              <Setter Property="Template">
+                <ControlTemplate>
+                  <Grid Background="Transparent" Margin="4,0">
+                    <Border x:Name="Shade" Background="{DynamicResource AccentBrush}" CornerRadius="4" Opacity="0"/>
+                    <Border x:Name="Stripe" Background="{DynamicResource AccentBrush}" Width="3"
+                            HorizontalAlignment="Left" CornerRadius="2" Margin="0,6" Opacity="0"/>
+                    <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
+                  </Grid>
+                </ControlTemplate>
+              </Setter>
+              <Style Selector="^:pointerover /template/ Border#Shade">
+                <Setter Property="Opacity" Value="0.07"/>
+              </Style>
+              <Style Selector="^:selected /template/ Border#Shade">
+                <Setter Property="Opacity" Value="0.15"/>
+              </Style>
+              <Style Selector="^:selected /template/ Border#Stripe">
+                <Setter Property="Opacity" Value="1"/>
+              </Style>
+            </ControlTheme>
+          </ListBox.ItemContainerTheme>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid ColumnDefinitions="3*,2*,1.6*,1.45*" ColumnSpacing="12" Margin="10,0" Background="Transparent"
+                    DoubleTapped="Row_DoubleTapped" Height="56">
+                <StackPanel VerticalAlignment="Center" Spacing="3" ToolTip.Tip="{Binding Path}">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="14"/>
+                  <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" Opacity="0.72" FontSize="12"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" ToolTip.Tip="{Binding Branch}">
+                  <TextBlock Text="{Binding Branch}" TextTrimming="CharacterEllipsis" FontSize="13"/>
+                  <TextBlock Text="{Binding Revision}" TextTrimming="CharacterEllipsis" Opacity="0.72" FontSize="12"/>
+                </StackPanel>
+                <Grid Grid.Column="2" ColumnDefinitions="Auto,*" ColumnSpacing="7" VerticalAlignment="Center">
+                  <Ellipse Width="7" Height="7" Fill="{DynamicResource Merge.StatusLabel.Green}" IsVisible="{Binding Clean}"/>
+                  <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" IsVisible="{Binding Dirty}"/>
+                  <Ellipse Width="7" Height="7" Fill="{DynamicResource Merge.StatusLabel.Red}" IsVisible="{Binding Warning}"/>
+                  <TextBlock Grid.Column="1" Text="{Binding State}" ToolTip.Tip="{Binding Details}" TextTrimming="CharacterEllipsis" FontSize="13"/>
+                </Grid>
+                <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="3">
+                  <TextBlock Text="{Binding Sync}" TextTrimming="CharacterEllipsis" FontSize="13"/>
+                  <TextBlock Text="{Binding TrackingBranch}" ToolTip.Tip="{Binding TrackingBranch}" TextTrimming="CharacterEllipsis" Opacity="0.72" FontSize="12"/>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+      </Grid>
+    </Border>
+    <TextBlock x:Name="DetailsText" Grid.Row="5" FontSize="13" Margin="0,12,0,12" TextTrimming="CharacterEllipsis"/>
+    <Grid Grid.Row="6" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+      <TextBlock Text="Local status only. Upstream counts use the last fetch." Foreground="{DynamicResource SecondaryLabelBrush}"
+                 FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+      <Button Grid.Column="1" x:Name="CopyButton" Content="Copy Path" Click="Copy_Click" IsEnabled="False"/>
+      <Button Grid.Column="2" Content="Close" Click="Close_Click" MinWidth="72"/>
+      <Button Grid.Column="3" x:Name="OpenButton" Content="Open" Click="Open_Click" IsEnabled="False" MinWidth="88"/>
+    </Grid>
+  </Grid>
+</dialogs:ForkPlusDialogWindow>

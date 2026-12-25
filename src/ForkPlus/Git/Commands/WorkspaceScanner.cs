@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using ForkPlus.Git.Interaction;
+
+namespace ForkPlus.Git.Commands
+{
+	internal sealed class WorkspaceEntry
+	{
+		internal string Path { get; }
+		internal string Name { get; }
+		internal bool IsLocked { get; set; }
+		internal bool IsPrunable { get; set; }
+		internal bool IsBare { get; set; }
+
+		internal WorkspaceEntry(string path, string name = null)
+		{
+			Path = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(path));
+			Name = name ?? System.IO.Path.GetFileName(Path);
+		}
+	}
+
+	internal sealed class WorkspaceStatus
+	{
+		internal WorkspaceEntry Entry { get; }
+		internal string Branch { get; private set; }
+		internal string Upstream { get; private set; }
+		internal string Commit { get; private set; }
+		internal int Ahead { get; private set; }
+		internal int Behind { get; private set; }
+		internal bool HasTrackingCounts { get; private set; }
+		internal int Changed { get; private set; }
+		internal int Staged { get; private set; }
+		internal int Unstaged { get; private set; }
+		internal int Untracked { get; private set; }
+		internal int Conflicts { get; private set; }
+		internal string Error { get; }
+		internal bool CanOpen => Error == null && !Entry.IsBare && !Entry.IsPrunable;
+		internal int Priority => Conflicts > 0 ? 0 : !CanOpen ? 1 : Changed > 0 ? 2 : Ahead + Behind > 0 ? 3 : 4;
+		private bool _skipSource;
+
+		internal WorkspaceStatus(WorkspaceEntry entry, string error = null)
+		{
+			Entry = entry;
+			Error = error;
+		}
+
+		// Porcelain v2 -z emits one path per record except renames/copies, whose
+		// second path is a separate, unprefixed field (even if it looks like a header).
+		internal void Accept(ReadOnlySpan<char> field)
+		{
+			if (_skipSource)
+			{
+				_skipSource = false;
+				return;
+			}
+			if (field.StartsWith("# branch.head ", StringComparison.Ordinal))
+				Branch = field[14..].ToString();
+			else if (field.StartsWith("# branch.oid ", StringComparison.Ordinal))
+				Commit = field[13..].ToString();
+			else if (field.StartsWith("# branch.upstream ", StringComparison.Ordinal))
+				Upstream = field[18..].ToString();
+			else if (field.StartsWith("# branch.ab +", StringComparison.Ordinal))
+			{
+				int split = field.IndexOf(" -", StringComparison.Ordinal);
+				if (split > 13 && int.TryParse(field.Slice(13, split - 13), out int ahead)
+					&& int.TryParse(field[(split + 2)..], out int behind))
+				{
+					Ahead = ahead;
+					Behind = behind;
+					HasTrackingCounts = true;
+				}
+			}
+			else if (field.Length >= 2 && field[1] == ' ')
+			{
+				switch (field[0])
+				{
+					case '1':
+					case '2':
+						if (field.Length < 5) return;
+						_skipSource = field[0] == '2';
+						if (field[2] != '.') Staged++;
+						if (field[3] != '.') Unstaged++;
+						break;
+					case 'u': Conflicts++; break;
+					case '?':
+						// With -uall a trailing slash denotes a nested repository.
+						if (field[^1] == '/') return;
+						Untracked++;
+						break;
+					default: return;
+				}
+				Changed++;
+			}
+		}
+
+		internal bool Matches(string search) =>
+			string.IsNullOrEmpty(search) || Entry.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
+			|| Entry.Path.Contains(search, StringComparison.OrdinalIgnoreCase)
+			|| Branch?.Contains(search, StringComparison.OrdinalIgnoreCase) == true
+			|| Upstream?.Contains(search, StringComparison.OrdinalIgnoreCase) == true
+			|| Commit?.StartsWith(search, StringComparison.OrdinalIgnoreCase) == true;
+	}
+
+	internal static class WorkspaceScanner
+	{
+		internal static readonly StringComparer PathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+		internal static async Task<List<WorkspaceEntry>> WorktreesAsync(string path, CancellationToken token)
+		{
+			var entries = new List<WorkspaceEntry>();
+			WorkspaceEntry current = null;
+			void Accept(ReadOnlySpan<char> field)
+			{
+				if (field.StartsWith("worktree ", StringComparison.Ordinal))
+				{
+					if (!Path.IsPathFullyQualified(field[9..]))
+						throw new InvalidDataException("Invalid worktree path");
+					current = new WorkspaceEntry(field[9..].ToString());
+					entries.Add(current);
+				}
+				else if (current != null)
+				{
+					if (field.SequenceEqual("bare")) current.IsBare = true;
+					if (field.SequenceEqual("locked") || field.StartsWith("locked ", StringComparison.Ordinal)) current.IsLocked = true;
+					if (field.SequenceEqual("prunable") || field.StartsWith("prunable ", StringComparison.Ordinal)) current.IsPrunable = true;
+				}
+			}
+
+			int exit = await ReadAsync(path, new GitCommand("worktree", "list", "--porcelain", "-z"), Accept, token);
+			// Older Git rejects -z with usage error 129. Only fall back on that error.
+			if (exit == 129)
+			{
+				entries.Clear();
+				current = null;
+				exit = await ReadAsync(path, new GitCommand("worktree", "list", "--porcelain"), Accept, token, legacyLines: true);
+			}
+			if (exit != 0)
+				throw new IOException("git worktree list exited with code " + exit);
+			return entries;
+		}
+
+		internal static Task ScanAsync(IEnumerable<WorkspaceEntry> entries, Action<WorkspaceStatus> publish, CancellationToken token)
+		{
+			var options = new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = token };
+			return Parallel.ForEachAsync(entries.DistinctBy(x => x.Path, PathComparer), options, async (entry, ct) =>
+			{
+				var status = await InspectAsync(entry, ct);
+				ct.ThrowIfCancellationRequested();
+				publish(status);
+			});
+		}
+
+		private static async Task<WorkspaceStatus> InspectAsync(WorkspaceEntry entry, CancellationToken token)
+		{
+			if (entry.IsBare || entry.IsPrunable)
+				return new WorkspaceStatus(entry);
+			// Never let Git walk up to a parent repository if a subrepo disappeared.
+			if (!Path.Exists(Path.Combine(entry.Path, ".git")))
+				return new WorkspaceStatus(entry, "Repository unavailable");
+			try
+			{
+				var status = new WorkspaceStatus(entry);
+				int exit = await ReadAsync(entry.Path, new GitCommand("-c", "core.fsmonitor=false",
+					"--no-optional-locks", "status", "--porcelain=v2", "-z", "--branch", "--ahead-behind",
+					"--untracked-files=all"), status.Accept, token);
+				return exit != 0 || status.Branch == null ? new WorkspaceStatus(entry, "Status unavailable") : status;
+			}
+			catch (OperationCanceledException) when (!token.IsCancellationRequested)
+			{
+				return new WorkspaceStatus(entry, "Timed out");
+			}
+			catch (Exception ex) when (ex is not OperationCanceledException)
+			{
+				Log.Warn("Workspace status failed: " + ex.Message);
+				return new WorkspaceStatus(entry, "Status unavailable");
+			}
+		}
+
+		// Consume ordinary NUL records directly from the buffer. Only split records
+		// need stitching, and the parser retains branch metadata, never the file list.
+		private static async Task<int> ReadAsync(string path, GitCommand command, Action<ReadOnlySpan<char>> accept, CancellationToken token, bool legacyLines = false)
+		{
+			token.ThrowIfCancellationRequested();
+			using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+			timeout.CancelAfter(TimeSpan.FromSeconds(30));
+			var ct = timeout.Token;
+			var start = default(GitRequest).Command(command).CreateGitProcessStartInfo(path);
+			start.Environment["GIT_TERMINAL_PROMPT"] = "0";
+			start.Environment["GIT_NO_LAZY_FETCH"] = "1";
+			using var process = Process.Start(start) ?? throw new IOException("Could not start Git");
+			try
+			{
+				process.StandardInput.Close();
+				var errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null, ct);
+				await ReadFieldsAsync(process.StandardOutput, accept, ct, legacyLines).WaitAsync(ct);
+				await Task.WhenAll(errors, process.WaitForExitAsync(ct)).WaitAsync(ct);
+				return process.ExitCode;
+			}
+			catch
+			{
+				try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+				catch (Exception ex) { Log.Warn("Could not stop Git status: " + ex.Message); }
+				throw;
+			}
+		}
+
+		internal static async Task ReadFieldsAsync(TextReader reader, Action<ReadOnlySpan<char>> accept, CancellationToken token, bool legacyLines = false)
+		{
+			if (legacyLines)
+			{
+				while (await reader.ReadLineAsync(token) is string line)
+					accept(line.AsSpan());
+				return;
+			}
+			var buffer = new char[16384];
+			var field = new StringBuilder();
+			int count;
+			while ((count = await reader.ReadAsync(buffer.AsMemory(), token)) != 0)
+			{
+				int offset = 0;
+				while (offset < count)
+				{
+					int end = Array.IndexOf(buffer, '\0', offset, count - offset);
+					if (end < 0)
+					{
+						if (field.Length > 1024 * 1024)
+							throw new InvalidDataException("Git record too large");
+						field.Append(buffer, offset, count - offset);
+						break;
+					}
+					if (field.Length == 0)
+						accept(buffer.AsSpan(offset, end - offset));
+					else
+					{
+						accept(field.Append(buffer, offset, end - offset).ToString());
+						field.Clear();
+					}
+					offset = end + 1;
+				}
+			}
+			if (field.Length != 0)
+				throw new InvalidDataException("Incomplete Git record");
+		}
+	}
+}

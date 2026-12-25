@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using ForkPlus.Git.Commands;
+using ForkPlus.UI.Dialogs;
+using Xunit;
+
+namespace ForkPlus.Tests
+{
+	[Collection("HeadlessAvalonia")]
+	public class WorkspaceOverviewTests
+	{
+		[Fact]
+		public async Task Scan_StatusesStayIndependent_AndDoNotTouchIndex()
+		{
+			string clean = TestRepoFactory.CreateClean();
+			string diverged = TestRepoFactory.CreateAheadBehind();
+			string conflict = TestRepoFactory.CreateConflict();
+			string empty = TestRepoFactory.CreateEmpty(withUntracked: true);
+			try
+			{
+				File.AppendAllText(Path.Combine(clean, "a.txt"), "stage\n");
+				TestRepoFactory.GitOutput(clean, "add a.txt");
+				File.AppendAllText(Path.Combine(clean, "a.txt"), "modify\n");
+				string nested = Directory.CreateDirectory(Path.Combine(clean, "lost repository")).FullName;
+				File.WriteAllText(Path.Combine(nested, "新文件.txt"), "untracked");
+				var index = Path.Combine(clean, ".git", "index");
+				byte[] indexBefore = File.ReadAllBytes(index);
+				var entries = new[] { clean, clean + Path.DirectorySeparatorChar, diverged, conflict, nested, empty };
+				var rows = new ConcurrentDictionary<string, WorkspaceStatus>();
+				await WorkspaceScanner.ScanAsync(entries.Select(path => new WorkspaceEntry(path)), row =>
+					Assert.True(rows.TryAdd(row.Entry.Path, row)), default);
+				Assert.Equal(5, rows.Count);
+				Assert.Equal((2, 1, 1, 1), (rows[clean].Changed, rows[clean].Staged, rows[clean].Unstaged, rows[clean].Untracked));
+				Assert.Equal(indexBefore, File.ReadAllBytes(index));
+				Assert.Equal((2, 1, "origin/main"), (rows[diverged].Ahead, rows[diverged].Behind, rows[diverged].Upstream));
+				Assert.True(rows[diverged].HasTrackingCounts);
+				Assert.True(rows[diverged].Matches("ORIGIN/ma"));
+				Assert.Equal(1, rows[conflict].Conflicts);
+				Assert.False(rows[nested].CanOpen);
+				Assert.Equal("(initial)", rows[empty].Commit);
+				Assert.True(rows[empty].Untracked > 0);
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(clean);
+				TestRepoFactory.Cleanup(Path.GetDirectoryName(diverged));
+				TestRepoFactory.Cleanup(conflict);
+				TestRepoFactory.Cleanup(empty);
+			}
+		}
+
+		[Fact]
+		public async Task Worktrees_FromLinkedTree_ReportLockDetachAndMissingDirectory()
+		{
+			string parent = TestRepoFactory.CreateWithWorktree();
+			try
+			{
+				var linked = (await WorkspaceScanner.WorktreesAsync(parent, default)).Single(e => e.Name == "wt-one");
+				TestRepoFactory.GitOutput(linked.Path, "checkout --detach");
+				TestRepoFactory.GitOutput(parent, "worktree lock --reason test ../parent-worktrees/wt-one");
+				var entries = await WorkspaceScanner.WorktreesAsync(linked.Path, default);
+				Assert.Equal(2, entries.Count);
+				Assert.True(entries.Single(e => e.Name == "wt-one").IsLocked);
+				var rows = new ConcurrentBag<WorkspaceStatus>();
+				await WorkspaceScanner.ScanAsync(entries, rows.Add, default);
+				Assert.Equal("(detached)", rows.Single(x => x.Entry.Name == "wt-one").Branch);
+				Assert.Equal("main", rows.Single(x => x.Entry.Name == "parent").Branch);
+				TestRepoFactory.GitOutput(parent, "worktree unlock ../parent-worktrees/wt-one");
+				Directory.Move(linked.Path, linked.Path + "-moved");
+				Assert.True((await WorkspaceScanner.WorktreesAsync(parent, default)).Single(x => x.Name == "wt-one").IsPrunable);
+			}
+			finally { TestRepoFactory.Cleanup(Path.GetDirectoryName(parent)); }
+		}
+
+		[Fact]
+		public async Task Porcelain_SplitFieldsAndRenameSourceDoNotBecomeFakeHeaders()
+		{
+			var status = new WorkspaceStatus(new WorkspaceEntry(Path.GetTempPath()));
+			var records = "# branch.head release/next\0" + "2 RM " + new string('x', 32770) +
+				"\0# branch.head fake\0? new\nname\0u UU file\0? nested/\0";
+			await WorkspaceScanner.ReadFieldsAsync(new StringReader(records), status.Accept, default);
+			Assert.Equal("release/next", status.Branch);
+			Assert.Equal((3, 1, 1, 1, 1), (status.Changed, status.Staged, status.Unstaged, status.Untracked, status.Conflicts));
+			await Assert.ThrowsAsync<InvalidDataException>(() => WorkspaceScanner.ReadFieldsAsync(new StringReader("? truncated"), status.Accept, default));
+		}
+
+		[Fact]
+		public async Task LegacyWorktreeListing_PreservesSpacesAndNonAsciiPaths()
+		{
+			var lines = new List<string>();
+			await WorkspaceScanner.ReadFieldsAsync(new StringReader("worktree /code/前 端 \r\nlocked test\r\n\r\n"),
+				field => lines.Add(field.ToString()), default, legacyLines: true);
+			Assert.Equal(new[] { "worktree /code/前 端 ", "locked test", "" }, lines);
+		}
+
+		[Fact]
+		public async Task CanceledScan_DoesNotPublish()
+		{
+			var entries = new[] { new WorkspaceEntry(Path.GetTempPath()) };
+			await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+				WorkspaceScanner.ScanAsync(entries, _ => Assert.Fail("Canceled scan published a row"), new CancellationToken(true)));
+		}
+
+		[Fact]
+		public void GitMm_OverviewNavigatesWithinExistingTab()
+		{
+			string workspace = TestRepoFactory.CreateGitMmWorkspace();
+			try
+			{
+				HeadlessAppBootstrap.Run(delegate
+				{
+					HeadlessAppBootstrap.ExpectErrorDialogs();
+					E2eMainWindowHarness.OpenTab(workspace, out var window);
+					try
+					{
+						var tabs = window.TabManager;
+						var mm = tabs.ActiveGitMmUserControl;
+						Assert.NotNull(mm);
+						Assert.True(UiClick.WaitFor(() => mm.OverviewEntries().Length == 2 && mm.SelectedRepositoryPath != null));
+						var target = mm.OverviewEntries().Single(entry => entry.Path != mm.SelectedRepositoryPath);
+						Assert.True(tabs.OpenOverviewEntry(target.Path, true));
+						Assert.Same(mm, tabs.ActiveGitMmUserControl);
+						Assert.Equal(target.Path, mm.SelectedRepositoryPath);
+						Assert.Contains(tabs.OpenWorkspaceEntries(), entry => entry.Path == target.Path);
+						Assert.False(tabs.OpenOverviewEntry(Path.Combine(workspace, "missing"), true));
+						Assert.Equal(target.Path, mm.SelectedRepositoryPath);
+					}
+					finally
+					{
+						HeadlessAppBootstrap.TakeCapturedErrorDialogs();
+						E2eMainWindowHarness.CloseRepositoryTab(window, workspace);
+					}
+				});
+			}
+			finally { TestRepoFactory.Cleanup(workspace); }
+		}
+
+		[Fact]
+		public void Overview_FiltersSwitchesScopeAndOpensExactSubrepo()
+		{
+			string workspace = TestRepoFactory.CreateGitMmWorkspace();
+			string conflict = TestRepoFactory.CreateConflict();
+			string diverged = TestRepoFactory.CreateAheadBehind();
+			try
+			{
+				string a = Path.Combine(workspace, "repoA");
+				string b = Path.Combine(workspace, "repoB");
+				File.AppendAllText(Path.Combine(b, "b.txt"), "more\n");
+				var mm = new[] { new WorkspaceEntry(a, "Core"), new WorkspaceEntry(b, "Platform") };
+				var open = new[] { mm[0], mm[1], new WorkspaceEntry(conflict, "Web UI"), new WorkspaceEntry(diverged, "Services"),
+					new WorkspaceEntry(Path.Combine(workspace, "missing"), "Mobile") };
+				HeadlessAppBootstrap.Run(delegate
+				{
+					string opened = null;
+					var dialog = new WorkspaceOverviewWindow(open, a, mm, false,
+						(path, inMm) => { if (inMm) opened = path; return true; });
+					try
+					{
+						dialog.Show();
+						Assert.True(UiClick.WaitFor(() => dialog.Rows.ItemCount == 2), dialog.EmptyText.Text);
+						dialog.ScopeBox.SelectedIndex = 1;
+						dialog.ScopeBox.SelectedIndex = 0;
+						Assert.True(UiClick.WaitFor(() => dialog.Rows.ItemCount == 5));
+						ScreenshotHelper.Snap(dialog, "01-workspace", "workspace-overview");
+						var conflictFilter = (Button)((Border)dialog.Filters.Children[2]).Child;
+						conflictFilter.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						Assert.Single(dialog.Rows.Items);
+						Assert.Equal(conflict, ((WorkspaceRow)dialog.Rows.SelectedItem).Path);
+						((Button)((Border)dialog.Filters.Children[0]).Child).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						dialog.SearchBox.Text = "PLATFORM";
+						Dispatcher.UIThread.RunJobs();
+						Assert.Single(dialog.Rows.Items);
+						Assert.Equal(b, ((WorkspaceRow)dialog.Rows.SelectedItem).Path);
+						dialog.ScopeBox.SelectedIndex = 2;
+						Assert.True(UiClick.WaitFor(() => dialog.Rows.ItemCount == 1));
+						dialog.OpenButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						Assert.Equal(b, opened);
+						Assert.False(dialog.IsVisible);
+					}
+					finally { if (dialog.IsVisible) dialog.Close(); }
+				});
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(workspace);
+				TestRepoFactory.Cleanup(conflict);
+				TestRepoFactory.Cleanup(Path.GetDirectoryName(diverged));
+			}
+		}
+	}
+}

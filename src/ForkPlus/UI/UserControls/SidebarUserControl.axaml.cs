@@ -2194,6 +2194,10 @@ global::ForkPlus.UI.Theme.LayoutScaleTransform;
 
 		private IEnumerable<Control> CreateWorktreesSidebarItemGroupMenuItems(RepositoryUserControl repositoryUserControl)
 		{
+			yield return MainWindow.Commands.ShowWorkspaceOverview.CreateMenuItem(delegate
+			{
+				MainWindow.Commands.ShowWorkspaceOverview.Execute(worktrees: true);
+			});
 			yield return MainWindow.Commands.ShowCreateWorktreeWindow.CreateMenuItem(delegate
 			{
 				MainWindow.Commands.ShowCreateWorktreeWindow.Execute(repositoryUserControl);

@@ -570,7 +570,7 @@ namespace ForkPlus.Git.Interaction
 			return gitRequestResult;
 		}
 
-		private ProcessStartInfo CreateGitProcessStartInfo([Null] string currentDir, [Null] (string, string)[] environmentVariables = null)
+		internal ProcessStartInfo CreateGitProcessStartInfo([Null] string currentDir, [Null] (string, string)[] environmentVariables = null)
 		{
 			ProcessStartInfo processStartInfo = new ProcessStartInfo
 			{

@@ -253,6 +253,8 @@ namespace ForkPlus.UI
 		private static IEnumerable<Control> CreateWindowMenuItems()
 		{
 			MainWindowCommands commands = MainWindow.Commands;
+			yield return commands.ShowWorkspaceOverview.CreateMenuItem(delegate { commands.ShowWorkspaceOverview.Execute(); });
+			yield return new Separator();
 			yield return commands.SelectPreviousTab.CreateMenuItem(delegate { commands.SelectPreviousTab.Execute(); });
 			yield return commands.SelectNextTab.CreateMenuItem(delegate { commands.SelectNextTab.Execute(); });
 			yield return new Separator();
