@@ -18,7 +18,7 @@
   <ScaleTransform x:Key="LayoutScaleTransform" />
   <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu">
     
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{DynamicResource InterfaceMenuFontSize}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="FontFamily" Value="Segoe UI" />
     <Setter Property="Foreground" Value="{DynamicResource Menu.MenuItem.Static.Foreground}" />
@@ -59,7 +59,7 @@
   </ControlTheme>
   <ControlTheme x:Key="{x:Type Separator}" TargetType="Separator" BasedOn="{StaticResource SeparatorStyleKey}" />
   <ControlTheme x:Key="CustomContentMenuItemStyle" TargetType="MenuItem">
-    <Setter Property="Height" Value="22" />
+    <Setter Property="MinHeight" Value="22" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="MenuItem">
@@ -347,7 +347,7 @@
 </ControlTheme>
 <!-- Top-level items use Menu.ItemContainerTheme; nested items fall back to the implicit MenuItem theme. -->
   <ControlTheme x:Key="TopLevelMenuItemTheme" TargetType="MenuItem">
-    <Setter Property="Height" Value="26" />
+    <Setter Property="MinHeight" Value="26" />
     <Setter Property="Background" Value="#00FFFFFF" />
     <Setter Property="BorderBrush" Value="#00FFFFFF" />
     <Setter Property="Foreground" Value="{DynamicResource Menu.MenuItem.Static.Foreground}" />
@@ -376,7 +376,7 @@
   <ControlTheme x:Key="{x:Type Menu}" TargetType="Menu">
     <Setter Property="Background" Value="{DynamicResource Menu.Static.Background}" />
     <Setter Property="Foreground" Value="{DynamicResource Menu.Static.Foreground}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{DynamicResource InterfaceMenuFontSize}" />
     <!-- 修复（2026-09-29，"切换主题/标签布局子菜单里勾选项文字与未勾选项没对齐"）：
          行模板的图标列是 SharedSizeGroup="MenuItemIconColumnGroup" + Auto——共享列宽只在
          Grid.IsSharedSizeScope=True 的祖先作用域内生效。右键 ContextMenu 主题自己设了作用域

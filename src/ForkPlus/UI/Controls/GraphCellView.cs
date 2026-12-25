@@ -183,6 +183,8 @@ namespace ForkPlus.UI.Controls
 			};
 			_branchPens = _branchColors.Map((string c) => new Pen(new SolidColorBrush((Color)ColorConverter.ConvertFromString(c)), _penThickness));
 			CellHeightProperty = global::ForkPlus.UI.WpfCompat.WpfPropertyCompat.Register<GraphCellView, double>("CellHeight", _defaultCellHeight);
+			AffectsMeasure<GraphCellView>(CellHeightProperty);
+			AffectsRender<GraphCellView>(CellHeightProperty);
 			ShowGraphToolTipProperty = global::ForkPlus.UI.WpfCompat.WpfPropertyCompat.Register<GraphCellView, bool>("ShowGraphToolTip", true);
 			Pen[] branchPens = _branchPens;
 			for (int i = 0; i < branchPens.Length; i++)

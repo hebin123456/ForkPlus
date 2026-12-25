@@ -45,9 +45,11 @@ namespace ForkPlus.Git.Commands
 			{
 				return null;
 			}
-			int major = int.Parse(match.Groups[1].Value);
-			int minor = int.Parse(match.Groups[2].Value);
-			int build = match.Groups[3].Success ? int.Parse(match.Groups[3].Value) : 0;
+			int build = 0;
+			if (!int.TryParse(match.Groups[1].Value, out int major) ||
+				!int.TryParse(match.Groups[2].Value, out int minor) ||
+				(match.Groups[3].Success && !int.TryParse(match.Groups[3].Value, out build)))
+				return null;
 			return new Version(major, minor, build);
 		}
 

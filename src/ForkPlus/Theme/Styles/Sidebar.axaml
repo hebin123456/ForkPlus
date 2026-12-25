@@ -20,7 +20,7 @@
     <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
     <Setter Property="Padding" Value="20 2 20 2" />
     <Setter Property="Margin" Value="2,0,2,0" />
-    <Setter Property="Height" Value="22" />
+    <Setter Property="MinHeight" Value="{DynamicResource SidebarRowHeight}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="VerticalContentAlignment" Value="Center" />

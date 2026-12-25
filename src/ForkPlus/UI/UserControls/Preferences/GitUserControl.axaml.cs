@@ -6,6 +6,8 @@ using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Threading;
+using Avalonia.Input.Platform;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
@@ -386,9 +388,69 @@ namespace ForkPlus.UI.UserControls.Preferences
 			}
 		}
 
+		private CancellationTokenSource _diagnostics;
+
+		private void ClearDiagnostics()
+		{
+			_diagnostics?.Cancel();
+			GitReport.IsVisible = CopyReportButton.IsVisible = false;
+			GitReport.Text = "";
+		}
+
+		private async void CheckGitEnvironment(object sender, RoutedEventArgs e)
+		{
+			if (_diagnostics != null)
+				return;
+			using var work = new CancellationTokenSource();
+			_diagnostics = work;
+			CheckGitButton.IsEnabled = false;
+			GitReport.IsVisible = true;
+			GitReport.Text = PreferencesLocalization.Current("Checking... Please wait.");
+			CopyReportButton.IsVisible = false;
+			try
+			{
+				var report = await Task.Run(() => GitEnvironmentDiagnostics.CollectAsync(PreferencesLocalization.Current, work.Token));
+				work.Token.ThrowIfCancellationRequested();
+				GitReport.Text = report;
+				GitReport.CaretIndex = 0;
+				CopyReportButton.Content = PreferencesLocalization.Current("Copy report");
+				CopyReportButton.IsVisible = true;
+			}
+			catch (OperationCanceledException) when (work.IsCancellationRequested) { }
+			catch (Exception ex)
+			{
+				Log.Error("Git diagnostics failed", ex);
+				if (!work.IsCancellationRequested)
+					GitReport.Text = PreferencesLocalization.Current("Unavailable");
+			}
+			finally
+			{
+				CheckGitButton.IsEnabled = true;
+				_diagnostics = null;
+			}
+		}
+
+		private async void CopyGitReport(object sender, RoutedEventArgs e)
+		{
+			try
+			{
+				var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+				if (clipboard == null)
+					throw new InvalidOperationException("Clipboard unavailable");
+				await clipboard.SetTextAsync(GitReport.Text);
+				CopyReportButton.Content = PreferencesLocalization.Current("Copied");
+			}
+			catch (Exception ex)
+			{
+				Log.Error("Copy Git diagnostics failed", ex);
+				CopyReportButton.Content = PreferencesLocalization.Current("Copy failed");
+			}
+		}
+
 		public GitUserControl()
 		{
 			InitializeComponent();
+			DetachedFromVisualTree += (_, _) => ClearDiagnostics();
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			_updateAvatarAction = new DelayedAction<UserIdentity>(UpdateAvatar, 0.3);
 		}
@@ -477,6 +539,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		private void GitInstanceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
 		{
+			ClearDiagnostics();
 			GitInstanceItem selectedItem = ((e.RemovedItems.Count > 0) ? (e.RemovedItems[0] as GitInstanceItem) : null);
 			if (!(GitInstanceComboBox.SelectedItem is GitInstanceItem gitInstanceItem))
 			{
@@ -693,6 +756,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 	private void GitMmInstanceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
 	{
+		ClearDiagnostics();
 		// 刷新期间程序化设置 SelectedItem 会触发 SelectionChanged，跳过避免副作用（弹文件对话框/写磁盘）
 		if (_isRefreshingGitMm)
 		{
@@ -811,6 +875,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 	private void GitAiInstanceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
 	{
+		ClearDiagnostics();
 		// 刷新期间程序化设置 SelectedItem 会触发 SelectionChanged，跳过避免副作用（弹文件对话框/写磁盘）
 		if (_isRefreshingGitAi)
 		{

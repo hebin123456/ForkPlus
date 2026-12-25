@@ -32,7 +32,35 @@ namespace ForkPlus.UI.UserControls.Preferences
 		public GeneralUserControl()
 		{
 			InitializeComponent();
+			CodeEditorFontSizeTextBox.LostFocus += (_, _) =>
+				CodeEditorFontSizeTextBox.Text = ForkPlusSettings.Default.CodeEditorFontSize.ToString();
+			var settings = ForkPlusSettings.Default;
+			BindSize(MenuSizeBox, settings.MenuFontSize, size => settings.MenuFontSize = size);
+			BindSize(SidebarSizeBox, settings.SidebarFontSize, size => settings.SidebarFontSize = size);
+			BindSize(RevisionSizeBox, settings.RevisionListFontSize, size => settings.RevisionListFontSize = size);
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
+		}
+
+		private static void BindSize(ComboBox box, int initial, Action<int> update)
+		{
+			for (int size = ForkPlusSettings.MinInterfaceFontSize; size <= ForkPlusSettings.MaxInterfaceFontSize; size++)
+				box.Items.Add(size);
+			box.SelectedItem = initial;
+			box.SelectionChanged += (_, _) =>
+			{
+				if (box.SelectedItem is int value)
+				{
+					update(value);
+					Application.Current?.RefreshInterfaceFonts();
+				}
+			};
+		}
+
+		private void ResetInterfaceFonts(object sender, RoutedEventArgs e)
+		{
+			MenuSizeBox.SelectedItem = ForkPlusSettings.DefaultMenuFontSize;
+			SidebarSizeBox.SelectedItem = ForkPlusSettings.DefaultSidebarFontSize;
+			RevisionSizeBox.SelectedItem = ForkPlusSettings.DefaultRevisionListFontSize;
 		}
 
 		public void Initialize(ForkPlusDialogWindow parentWindow)
@@ -227,7 +255,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 		{
 			if (_initialized)
 			{
-				if (!double.TryParse(CodeEditorFontSizeTextBox.Text, out var result))
+				if (!double.TryParse(CodeEditorFontSizeTextBox.Text, out var result) || !double.IsFinite(result))
 				{
 					result = 13.0;
 				}

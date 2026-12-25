@@ -195,9 +195,9 @@
 <!-- Migration note：WPF 专有属性 Setter 已删（Avalonia 无此属性） -->
   </ControlTheme>
   <ControlTheme x:Key="SideBarSearchTreeViewControlItemStyle" TargetType="controls:TreeViewControlItem" BasedOn="{StaticResource ExpandButtonAutoWidthTreeViewControlItemStyle}">
-    <Setter Property="Height" Value="22" />
+    <Setter Property="Height" Value="{DynamicResource SidebarRowHeight}" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="{DynamicResource InterfaceSidebarFontSize}" />
     <Setter Property="Background" Value="{DynamicResource Sidebar.Static.Background}" />
     
   </ControlTheme>
@@ -224,8 +224,8 @@
 <!-- Migration note：WPF 专有属性 Setter 已删（Avalonia 无此属性） -->
   </ControlTheme>
   <ControlTheme x:Key="SideBarTreeViewControlItemStyle" TargetType="controls:TreeViewControlItem" BasedOn="{StaticResource TreeViewControlItemStyle}">
-    <Setter Property="Height" Value="22" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Height" Value="{DynamicResource SidebarRowHeight}" />
+    <Setter Property="FontSize" Value="{DynamicResource InterfaceSidebarFontSize}" />
     <Setter Property="Background" Value="{DynamicResource Sidebar.Static.Background}" />
     
   </ControlTheme>

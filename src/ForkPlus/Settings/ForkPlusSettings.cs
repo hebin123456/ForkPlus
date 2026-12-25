@@ -960,6 +960,18 @@ namespace ForkPlus.Settings
 
 		private bool _diffWordWrap;
 
+		public const int MinInterfaceFontSize = 11;
+		public const int MaxInterfaceFontSize = 18;
+
+		public const int DefaultMenuFontSize = 12;
+		private int _menuFontSize = DefaultMenuFontSize;
+
+		public const int DefaultSidebarFontSize = 13;
+		private int _sidebarFontSize = DefaultSidebarFontSize;
+
+		public const int DefaultRevisionListFontSize = 12;
+		private int _revisionListFontSize = DefaultRevisionListFontSize;
+
 		private double _codeEditorFontSize;
 
 		private bool _diffShowChangeMarks;
@@ -1616,6 +1628,24 @@ namespace ForkPlus.Settings
 			{
 				_diffWordWrap = value;
 			}
+		}
+
+		public int MenuFontSize
+		{
+			get => _menuFontSize;
+			set => _menuFontSize = Math.Clamp(value, MinInterfaceFontSize, MaxInterfaceFontSize);
+		}
+
+		public int SidebarFontSize
+		{
+			get => _sidebarFontSize;
+			set => _sidebarFontSize = Math.Clamp(value, MinInterfaceFontSize, MaxInterfaceFontSize);
+		}
+
+		public int RevisionListFontSize
+		{
+			get => _revisionListFontSize;
+			set => _revisionListFontSize = Math.Clamp(value, MinInterfaceFontSize, MaxInterfaceFontSize);
 		}
 
 		public double CodeEditorFontSize
@@ -3115,6 +3145,9 @@ namespace ForkPlus.Settings
 				DiffIgnoreWhitespaces = diffIgnoreWhitespaces,
 				DiffShowHiddenSymbols = diffShowHiddenSymbols,
 				DiffWordWrap = diffWordWrap,
+				MenuFontSize = json["MenuFontSize"]?.Value<int>() ?? DefaultMenuFontSize,
+				SidebarFontSize = json["SidebarFontSize"]?.Value<int>() ?? DefaultSidebarFontSize,
+				RevisionListFontSize = json["RevisionListFontSize"]?.Value<int>() ?? DefaultRevisionListFontSize,
 				CodeEditorFontSize = codeEditorFontSize,
 				DiffShowChangeMarks = diffShowChangeMarks,
 				DiffShowEntireFile = diffShowEntireFile,
@@ -3459,6 +3492,9 @@ namespace ForkPlus.Settings
 					"DiffWordWrap",
 					new JValue(target.DiffWordWrap)
 				},
+				{ "MenuFontSize", new JValue(target.MenuFontSize) },
+				{ "SidebarFontSize", new JValue(target.SidebarFontSize) },
+				{ "RevisionListFontSize", new JValue(target.RevisionListFontSize) },
 				{
 					"CodeEditorFontSize",
 					new JValue(target.CodeEditorFontSize)

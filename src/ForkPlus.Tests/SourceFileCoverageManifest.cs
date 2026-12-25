@@ -297,6 +297,7 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/Git/Commands/GitLfsPullGitCommand.cs",
 				"src/ForkPlus/Git/Commands/GitLfsUninstallGitCommand.cs",
 				"src/ForkPlus/Git/Commands/GitLfsUnlockGitCommand.cs",
+				"src/ForkPlus/Git/Commands/GitEnvironmentDiagnostics.cs",
 				"src/ForkPlus/Git/Commands/GitMmVersionChecker.cs",
 				"src/ForkPlus/Git/Commands/GitVersionChecker.cs",
 				"src/ForkPlus/Git/Commands/IgnoreFilesGitCommand.cs",

@@ -1,4 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:editor="clr-namespace:ForkPlus.UI.Controls.Editor.Diff" xmlns:fuup="clr-namespace:ForkPlus.UI.UserControls.Preferences" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.GeneralUserControl" xmlns:fuced="clr-namespace:ForkPlus.UI.Controls.Editor.Diff">
+  <ScrollViewer MaxHeight="650" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
   <Grid Width="500">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="Auto" />
@@ -136,7 +137,7 @@
         <StackPanel.Children>
           <CheckBox Margin="10,5,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="ShowDiffChangeMarksCheckBox_Changed" x:Name="ShowDiffChangeMarksCheckBox">Show -+ marks</CheckBox>
           <TextBlock Margin="14,4,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Font size:" />
-          <TextBox Text="" Width="30" Margin="10,4,0,0" HorizontalAlignment="Left" TextAlignment="Left" TextChanged="CodeEditorFontSizeTextBox_TextChanged" x:Name="CodeEditorFontSizeTextBox" />
+          <TextBox Text="" Width="46" Margin="10,4,0,0" HorizontalAlignment="Left" TextAlignment="Left" TextChanged="CodeEditorFontSizeTextBox_TextChanged" x:Name="CodeEditorFontSizeTextBox" />
         </StackPanel.Children>
       </StackPanel>
       <StackPanel Grid.Row="7" Grid.Column="1" Margin="10,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -144,7 +145,23 @@
           <CheckBox HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="DisableSyntaxHighlightingCheckBox_Changed" x:Name="DisableSyntaxHighlightingCheckBox">Disable syntax highlighting</CheckBox>
         </StackPanel.Children>
       </StackPanel>
-      <Separator Grid.Row="8" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,12,0,10" />
+      <TextBlock Grid.Row="8" Text="Interface font sizes" FontSize="13" Margin="0,8,0,12" VerticalAlignment="Center" HorizontalAlignment="Right" />
+      <Grid Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*,*,Auto" ColumnSpacing="8" Margin="10,8,0,12">
+        <StackPanel>
+          <TextBlock Text="Menus" FontSize="12" TextWrapping="Wrap" />
+          <ComboBox x:Name="MenuSizeBox" HorizontalAlignment="Stretch" />
+        </StackPanel>
+        <StackPanel Grid.Column="1">
+          <TextBlock Text="Sidebar" FontSize="12" TextWrapping="Wrap" />
+          <ComboBox x:Name="SidebarSizeBox" HorizontalAlignment="Stretch" />
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <TextBlock Text="Commit list" FontSize="12" TextWrapping="Wrap" />
+          <ComboBox x:Name="RevisionSizeBox" HorizontalAlignment="Stretch" />
+        </StackPanel>
+        <Button Grid.Column="3" Content="Reset" VerticalAlignment="Bottom" Click="ResetInterfaceFonts" />
+      </Grid>
+      <Separator Grid.Row="8" Grid.ColumnSpan="3" VerticalAlignment="Bottom" Margin="0,0,0,4" />
       <TextBlock Grid.Row="9" Grid.Column="0" Text="Sort commits:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
       <StackPanel Grid.Row="9" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,4,0,0" Orientation="Horizontal">
         <StackPanel.Children>
@@ -192,4 +209,5 @@
       </TextBlock>
     </Grid.Children>
   </Grid>
+  </ScrollViewer>
 </UserControl>

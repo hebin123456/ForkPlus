@@ -93,5 +93,14 @@
       <Span>
         <Run>Change the avatar at</Run> <HyperlinkButton NavigateUri="https://gravatar.com" Theme="{DynamicResource BlueHyperlinkStyle}"><TextBlock HorizontalAlignment="Center" Text="gravatar.com" /></HyperlinkButton></Span>
     </TextBlock>
+    <StackPanel Grid.Row="11" Grid.ColumnSpan="3" Margin="0,12,0,0" Spacing="8">
+      <Separator />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button x:Name="CheckGitButton" Content="Check Git environment" Click="CheckGitEnvironment" />
+        <Button x:Name="CopyReportButton" Content="Copy report" Click="CopyGitReport" IsVisible="False" />
+      </StackPanel>
+      <TextBox x:Name="GitReport" IsReadOnly="True" IsVisible="False" TextWrapping="Wrap"
+               MaxHeight="180" ScrollViewer.VerticalScrollBarVisibility="Auto" FontSize="13" Padding="8" />
+    </StackPanel>
   </Grid>
 </UserControl>

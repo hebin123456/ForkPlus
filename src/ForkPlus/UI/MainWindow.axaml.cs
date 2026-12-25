@@ -102,6 +102,7 @@ namespace ForkPlus.UI
 			bool flag = global::ForkPlus.DesignTimeHelper.IsInDesignMode();
 			if (!flag)
 			{
+				Application.Current?.RefreshInterfaceFonts();
 				Application.Current?.RefreshLayoutScaling();
 				StartupTimeReporter.MainWindowCreated();
 				foreach (Target configuredNamedTarget in LogManager.Configuration.ConfiguredNamedTargets)

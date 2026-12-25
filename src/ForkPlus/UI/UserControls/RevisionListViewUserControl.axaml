@@ -405,10 +405,10 @@
            与 WPF 第 0 列 CellTemplate 完全同构；组合列 ClipToBounds 超宽裁剪(对齐 WPF
            GridView 单元格裁剪语义)，author/sha/date 恒定可见、永不被顶走。 -->
       <DataTemplate x:Key="SingleRowRevisionTemplate">
-        <Grid Height="23" ClipToBounds="True" ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+        <Grid Height="{DynamicResource SingleRevisionHeight}" ClipToBounds="True" ColumnDefinitions="*,Auto,Auto,Auto,Auto">
           <!-- 左组合列（等价 WPF 第 0 复合列）：graph + 上游状态 + refs 徽章 + subject -->
           <Grid Grid.Column="0" ClipToBounds="True" ColumnDefinitions="Auto,Auto,Auto,*">
-            <controls:GraphCellView Grid.Column="0" CellHeight="23" Margin="8,0,0,0" ExpandToggle="GraphCellView_ExpandToggle" />
+            <controls:GraphCellView Grid.Column="0" CellHeight="{DynamicResource SingleRevisionHeight}" Margin="8,0,0,0" ExpandToggle="GraphCellView_ExpandToggle" />
             <Ellipse Grid.Column="1" Margin="4,0,4,0" Width="5" Height="5" HorizontalAlignment="Center" VerticalAlignment="Center">
               <Ellipse.Fill>
                 <Binding Path="UpstreamStatus"><Binding.Converter><usercontrols:RevisionUpstreamStatusToBrushConverter /></Binding.Converter></Binding>
@@ -486,8 +486,8 @@
         </Grid>
       </DataTemplate>
       <DataTemplate x:Key="DoubleRowRevisionTemplate">
-        <Grid Height="42" ClipToBounds="True" RowDefinitions="*,*" ColumnDefinitions="Auto,*,Auto">
-          <controls:GraphCellView Grid.Row="0" Grid.RowSpan="2" Grid.Column="0" CellHeight="42" Margin="8,0,0,0" ExpandToggle="GraphCellView_ExpandToggle" />
+        <Grid Height="{DynamicResource DoubleRevisionHeight}" ClipToBounds="True" RowDefinitions="*,*" ColumnDefinitions="Auto,*,Auto">
+          <controls:GraphCellView Grid.Row="0" Grid.RowSpan="2" Grid.Column="0" CellHeight="{DynamicResource DoubleRevisionHeight}" Margin="8,0,0,0" ExpandToggle="GraphCellView_ExpandToggle" />
           <StackPanel Grid.Row="0" Grid.Column="1" Margin="3,0,0,0" Orientation="Horizontal">
             <Border Margin="0,2,0,0" Width="18" Height="18" BorderThickness="1,1,0,1" CornerRadius="3,0,0,3">
               <Border.Background>
@@ -548,7 +548,7 @@
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
             </ItemsControl>
-            <controls:RevisionSubjectTextField DockPanel.Dock="Left" Margin="4,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" FontSize="13.5" IsParentSelected="False">
+            <controls:RevisionSubjectTextField DockPanel.Dock="Left" Margin="4,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource RevisionTitleFontSize}" IsParentSelected="False">
               <controls:RevisionSubjectTextField.StringValue>
                 <Binding Path="Subject" />
               </controls:RevisionSubjectTextField.StringValue>
@@ -576,7 +576,7 @@
          UpdateResizableColumnWidth(0) 的列宽钳制语义——行宽恒等于视口宽（100% 填充），
          多 lane 轨道图/超长 refs 徽章超宽时裁剪显示，横向滚动条永不出现。 -->
     <!-- 后台刷新恢复选中项时保留视口，主动导航由 SelectOptions.ScrollIntoView 负责。 -->
-    <controls:DragAndDropListView AutoScrollToSelectedItem="False" SizeChanged="RevisionListView_SizeChanged" SelectionChanged="RevisionListView_SelectionChanged" ContextRequested="RevisionListView_ContextMenuOpening" Grid.Row="1" BorderThickness="0" SelectionMode="Multiple" Margin="0,0,0,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="RevisionListView" DoubleTapped="RevisionListView_MouseDoubleClick" Theme="{DynamicResource ListViewWithGridViewStyle}" ItemContainerTheme="{DynamicResource ItemContainerStyle}" ItemTemplate="{StaticResource SingleRowRevisionTemplate}">
+    <controls:DragAndDropListView FontSize="{DynamicResource InterfaceRevisionFontSize}" AutoScrollToSelectedItem="False" SizeChanged="RevisionListView_SizeChanged" SelectionChanged="RevisionListView_SelectionChanged" ContextRequested="RevisionListView_ContextMenuOpening" Grid.Row="1" BorderThickness="0" SelectionMode="Multiple" Margin="0,0,0,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="RevisionListView" DoubleTapped="RevisionListView_MouseDoubleClick" Theme="{DynamicResource ListViewWithGridViewStyle}" ItemContainerTheme="{DynamicResource ItemContainerStyle}" ItemTemplate="{StaticResource SingleRowRevisionTemplate}">
       <controls:DragAndDropListView.ContextMenu>
         <ContextMenu />
       </controls:DragAndDropListView.ContextMenu>

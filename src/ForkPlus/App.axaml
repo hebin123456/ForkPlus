@@ -4,6 +4,13 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://ForkPlus/Theme/Generic.Light.axaml" />
       </ResourceDictionary.MergedDictionaries>
+      <x:Double x:Key="InterfaceMenuFontSize">12</x:Double>
+      <x:Double x:Key="InterfaceSidebarFontSize">13</x:Double>
+      <x:Double x:Key="SidebarRowHeight">22</x:Double>
+      <x:Double x:Key="InterfaceRevisionFontSize">12</x:Double>
+      <x:Double x:Key="RevisionTitleFontSize">13.5</x:Double>
+      <x:Double x:Key="SingleRevisionHeight">23</x:Double>
+      <x:Double x:Key="DoubleRevisionHeight">42</x:Double>
       <!-- Migration note：DataTrigger 视觉状态补齐——bool→FontWeight 转换器（IsActive 加粗当前分支），
            下方 DataTemplates 的 LocalBranch/ReferencePanel 模板引用。 -->
       <controls:BoolToFontWeightConverter x:Key="BoolToFontWeight" />
@@ -305,7 +312,7 @@
         <ColumnDefinition Width="16" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
-      <TextBlock Grid.Column="1" FontSize="13" Margin="4,0,0,0" Padding="0" VerticalAlignment="Center">
+      <TextBlock Grid.Column="1" FontSize="{DynamicResource InterfaceSidebarFontSize}" Margin="4,0,0,0" Padding="0" VerticalAlignment="Center">
         <HyperlinkButton NavigateUri=" " Theme="{DynamicResource SidebarTruncateHyperlink}">
           <TextBlock TextTrimming="CharacterEllipsis" HorizontalAlignment="Stretch" TextAlignment="Left">
             <TextBlock.Text>
