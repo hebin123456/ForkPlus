@@ -19,7 +19,7 @@ namespace ForkPlus.UI.Controls.Editor.Merge
 	{
 		// v3.13 修复（v3.12 同款）：WPF 原版 Typeface 第 5 参 fallback FontFamily("Courier New")
 		// 迁移时丢失——非 Windows 无 Consolas 时回退到等宽字体，避免行号测量与实际渲染宽度不一致。
-		private static readonly Typeface _typeface = new Typeface(new FontFamily("Consolas, Courier New, monospace"), FontStyles.Normal, FontWeights.Normal);
+		private static readonly Typeface _typeface = new Typeface(FontSetup.EditorFontFamily, FontStyles.Normal, FontWeights.Normal);
 
 		private static readonly Brush _textBrush = new SolidColorBrush(Color.FromRgb(192, 192, 192));
 

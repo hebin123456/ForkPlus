@@ -13,6 +13,7 @@ using Xunit;
 
 namespace ForkPlus.Tests
 {
+	[Collection("HeadlessAvalonia")]
 	public class GitMmSyncRootMrIdTests
 	{
 		[Fact]

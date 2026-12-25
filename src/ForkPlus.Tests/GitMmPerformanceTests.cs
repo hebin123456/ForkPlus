@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ForkPlus.Git;
+using ForkPlus.Git.Commands;
 using ForkPlus.Git.Interaction;
 using ForkPlus.Jobs;
 using ForkPlus.Settings;
@@ -24,7 +25,7 @@ namespace ForkPlus.Tests
 		[InlineData("MM both\0AD added then deleted\0", 2, 0, true)]
 		public void StatusCountsPathsOnce(string body, int changed, int conflicts, bool staged)
 		{
-			Assert.Equal((changed, conflicts, staged), GitMmUserControl.SummarizeStatus(body));
+			Assert.Equal((changed, conflicts, staged), GetChangedFilesCountGitCommand.SummarizeStatus(body));
 		}
 
 		[Fact]

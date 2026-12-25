@@ -4,34 +4,43 @@ using ForkPlus.Services;
 
 namespace ForkPlus
 {
-	/// <summary>
-	/// 带有延迟执行功能的泛型动作，使用 System.Timers.Timer 实现线程池计时。
-	/// 默认在 ThreadPool 线程上执行回调 —— 若需要回到 UI 线程，请在 action 内部使用 ServiceLocator.Dispatcher。
-	/// </summary>
-	public class DelayedAction<T>
+	/// <summary>连续请求只执行最后一次。定时器到期后将回调投递到 UI 线程。</summary>
+	public class DelayedAction<T> : IDisposable
 	{
-		private Timer _timer;
-
-		private Action<T> _action;
-
-		private T _parameter;
-
+		private readonly Timer _timer;
+		private readonly Action<T> _action;
+		private readonly Action<Action> _post;
 		private readonly object _lock = new object();
+		private T _parameter;
+		private long _generation;
+		private bool _pending;
+		private bool _disposed;
 
 		public DelayedAction(Action<T> action, double delaySeconds = 0.01)
+			: this(action, delaySeconds, callback => ServiceLocator.Dispatcher?.Post(callback))
 		{
-			_timer = new Timer(delaySeconds * 1000.0);
-			_timer.AutoReset = false;
+		}
+
+		internal DelayedAction(Action<T> action, double delaySeconds, Action<Action> post)
+		{
+			_timer = new Timer(delaySeconds * 1000.0) { AutoReset = false };
 			_timer.Elapsed += Timer_Elapsed;
 			_action = action;
+			_post = post;
 		}
 
 		public void InvokeWithDelay(T parameter)
 		{
 			lock (_lock)
 			{
+				if (_disposed)
+				{
+					return;
+				}
 				_timer.Stop();
 				_parameter = parameter;
+				_generation++;
+				_pending = true;
 				_timer.Start();
 			}
 		}
@@ -40,50 +49,88 @@ namespace ForkPlus
 		{
 			lock (_lock)
 			{
-				_timer.Stop();
+				if (_disposed)
+				{
+					return;
+				}
+				CancelPending();
 				_parameter = parameter;
-				RunAction();
 			}
+			_action(parameter);
 		}
 
 		public void ReinvokeNow()
 		{
+			T parameter;
 			lock (_lock)
 			{
-				_timer.Stop();
-				RunAction();
+				if (_disposed)
+				{
+					return;
+				}
+				CancelPending();
+				parameter = _parameter;
 			}
+			_action(parameter);
 		}
 
 		public void Cancel()
 		{
 			lock (_lock)
 			{
-				_timer.Stop();
+				if (!_disposed)
+				{
+					CancelPending();
+				}
 			}
+		}
+
+		private void CancelPending()
+		{
+			_pending = false;
+			_timer.Stop();
 		}
 
 		private void Timer_Elapsed(object sender, ElapsedEventArgs e)
 		{
-		 lock (_lock)
-		 {
-		  ServiceLocator.Dispatcher?.Post(() => RunAction());
-		 }
-		}
-
-		private void RunAction()
-		{
-		 _timer.Stop();
-		 _action(_parameter);
+			long generation;
+			lock (_lock)
+			{
+				// 单次定时器触发时已自动停止。若已重新启动，这是上一轮的事件。
+				if (!_pending || _timer.Enabled)
+				{
+					return;
+				}
+				generation = _generation;
+			}
+			_post(() =>
+			{
+				T parameter;
+				lock (_lock)
+				{
+					// Stop 无法撤回已排队的 UI 回调。旧回调不能抢跑或停止新定时器。
+					if (!_pending || generation != _generation)
+					{
+						return;
+					}
+					_pending = false;
+					parameter = _parameter;
+				}
+				_action(parameter);
+			});
 		}
 
 		public void Dispose()
 		{
 			lock (_lock)
 			{
-				_timer?.Stop();
-				_timer?.Dispose();
-				_timer = null;
+				if (_disposed)
+				{
+					return;
+				}
+				_disposed = true;
+				_pending = false;
+				_timer.Dispose();
 			}
 		}
 	}

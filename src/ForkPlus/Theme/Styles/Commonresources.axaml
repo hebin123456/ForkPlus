@@ -1,4 +1,4 @@
-<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:editor="clr-namespace:ForkPlus.UI.Controls.Editor" xmlns:editorHex="clr-namespace:ForkPlus.Plugins.BuiltIn.HexDiff;assembly=ForkPlus.Plugins.Ui" xmlns:usercontrols="clr-namespace:ForkPlus.UI.UserControls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns:app="clr-namespace:ForkPlus" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:editor="clr-namespace:ForkPlus.UI.Controls.Editor" xmlns:editorHex="clr-namespace:ForkPlus.Plugins.BuiltIn.HexDiff;assembly=ForkPlus.Plugins.Ui" xmlns:usercontrols="clr-namespace:ForkPlus.UI.UserControls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 <!-- Migration note：WPF PopupAnimation 资源（Avalonia 无此类型）。原始片段：
   <PopupAnimation x:Key="MenuPopupAnimationKey">None</PopupAnimation>-->
 
@@ -43,7 +43,7 @@
   <ControlTheme x:Key="{x:Type editor:CodeEditor}" TargetType="editor:CodeEditor">
     <Setter Property="Background" Value="{DynamicResource CodeEditorBackground}" />
     <Setter Property="Foreground" Value="{DynamicResource CodeEditorForeground}" />
-    <Setter Property="FontFamily" Value="Consolas" />
+    <Setter Property="FontFamily" Value="{x:Static app:FontSetup.EditorFontFamily}" />
     <Setter Property="FontSize" Value="13.0" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
     <Setter Property="IsReadOnly" Value="True" />

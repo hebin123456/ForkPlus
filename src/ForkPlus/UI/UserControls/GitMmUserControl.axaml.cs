@@ -251,7 +251,7 @@ namespace ForkPlus.UI.UserControls
 			}
 			return _workspace.Subrepos.Any(delegate(GitMmSubrepoItem subrepo)
 			{
-				string subrepoPath = NormalizePath(subrepo.Path);
+				string subrepoPath = subrepo.NormalizedPath;
 				return subrepoPath != null
 					&& (string.Equals(subrepoPath, normalizedPath, StringComparison.OrdinalIgnoreCase)
 						|| normalizedPath.StartsWith(subrepoPath + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
@@ -703,7 +703,7 @@ namespace ForkPlus.UI.UserControls
 			}
 			_activeSummaryFilterMode = filterMode;
 			_visibleSubrepoPaths = new HashSet<string>(matchingSubrepos
-				.Select((GitMmSubrepoItem subrepo) => NormalizePath(subrepo.Path))
+				.Select((GitMmSubrepoItem subrepo) => subrepo.NormalizedPath)
 				.Where((string path) => !string.IsNullOrWhiteSpace(path)), StringComparer.OrdinalIgnoreCase);
 			_hasPersistedVisibleSubrepoFilter = true;
 			RebuildSubrepoTabs();
@@ -740,7 +740,7 @@ namespace ForkPlus.UI.UserControls
 		{
 			EnsureVisibleSubrepos();
 			_visibleSubrepoPaths.UnionWith(_knownSubrepoPaths);
-			_hasPersistedVisibleSubrepoFilter = true;
+			_hasPersistedVisibleSubrepoFilter = false;
 			_filterNonDefaultBranchOnly = false;
 			_filterFailedOnly = false;
 			_activeSummaryFilterMode = null;
@@ -943,7 +943,7 @@ namespace ForkPlus.UI.UserControls
 				.Concat(settings.GetUploadLinks(_workspace.Path))
 				.Select(CleanUrl)
 				.Where((string link) => TryCreateHttpUri(link, out _))
-				.Distinct(StringComparer.OrdinalIgnoreCase)
+				.Distinct(StringComparer.Ordinal)
 				.Take(20)
 				.ToArray();
 			uploadLinksByWorkspace[_workspace.Path] = uploadLinks;
@@ -1299,6 +1299,12 @@ namespace ForkPlus.UI.UserControls
 					_activeSummaryFilterMode = null;
 				}
 				string[] visibleSubrepoPaths = settings.GetVisibleSubrepos(_workspace.Path);
+				// 旧版也会保存“全部显示”的路径快照，新同步的子仓不应因此被隐藏。
+				if (_activeSummaryFilterMode == null && visibleSubrepoPaths is { Length: > 0 }
+					&& new HashSet<string>(visibleSubrepoPaths, StringComparer.OrdinalIgnoreCase).SetEquals(settings.GetSubrepoOrder(_workspace.Path)))
+				{
+					visibleSubrepoPaths = null;
+				}
 				if (visibleSubrepoPaths != null)
 				{
 					_visibleSubrepoPaths = new HashSet<string>(visibleSubrepoPaths.Select(NormalizePath).Where((string path) => !string.IsNullOrWhiteSpace(path)), StringComparer.OrdinalIgnoreCase);
@@ -1352,7 +1358,11 @@ namespace ForkPlus.UI.UserControls
 				subrepoOrders[_workspace.Path] = _workspace.Subrepos.Map((GitMmSubrepoItem subrepo) => subrepo.Path);
 			}
 			Dictionary<string, string[]> visibleSubrepos = new Dictionary<string, string[]>(ForkPlusSettings.Default.GitMm.VisibleSubrepos, StringComparer.OrdinalIgnoreCase);
-			if (_visibleSubrepoPaths != null)
+			if (!_hasPersistedVisibleSubrepoFilter)
+			{
+				visibleSubrepos.Remove(_workspace.Path);
+			}
+			else if (_visibleSubrepoPaths != null && _workspace.Subrepos.Count > 0)
 			{
 				visibleSubrepos[_workspace.Path] = _workspace.Subrepos
 					.Where(IsSubrepoVisible)
@@ -1599,7 +1609,7 @@ namespace ForkPlus.UI.UserControls
 		private void EnsureVisibleSubrepos()
 		{
 			HashSet<string> currentPaths = new HashSet<string>(_workspace.Subrepos
-				.Select((GitMmSubrepoItem subrepo) => NormalizePath(subrepo.Path))
+				.Select((GitMmSubrepoItem subrepo) => subrepo.NormalizedPath)
 				.Where((string path) => !string.IsNullOrWhiteSpace(path)), StringComparer.OrdinalIgnoreCase);
 			HashSet<string> visibleSubrepoPaths = _visibleSubrepoPaths;
 			if (visibleSubrepoPaths == null)
@@ -1624,14 +1634,17 @@ namespace ForkPlus.UI.UserControls
 
 		private bool IsSubrepoVisible(GitMmSubrepoItem subrepo)
 		{
-			string path = NormalizePath(subrepo.Path);
+			string path = subrepo.NormalizedPath;
 			return path != null && (_visibleSubrepoPaths == null || _visibleSubrepoPaths.Contains(path));
 		}
 
 		private void SetSubrepoVisible(GitMmSubrepoItem subrepo, bool isVisible)
 		{
-			EnsureVisibleSubrepos();
-			string path = NormalizePath(subrepo.Path);
+			if (_visibleSubrepoPaths == null)
+			{
+				EnsureVisibleSubrepos();
+			}
+			string path = subrepo.NormalizedPath;
 			if (path == null)
 			{
 				return;
@@ -1644,7 +1657,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				_visibleSubrepoPaths.Remove(path);
 			}
-			_hasPersistedVisibleSubrepoFilter = true;
+			_hasPersistedVisibleSubrepoFilter = _visibleSubrepoPaths.Count != _knownSubrepoPaths.Count;
 		}
 
 		private void SubrepoFilterButton_Click(object sender, RoutedEventArgs e)
@@ -1727,7 +1740,7 @@ namespace ForkPlus.UI.UserControls
 				_activeSummaryFilterMode = null;
 				EnsureVisibleSubrepos();
 				_visibleSubrepoPaths.UnionWith(_knownSubrepoPaths);
-				_hasPersistedVisibleSubrepoFilter = true;
+				_hasPersistedVisibleSubrepoFilter = false;
 				RebuildSubrepoTabs();
 				RefreshSubreposTitle();
 				SaveSettings();
@@ -1739,7 +1752,7 @@ namespace ForkPlus.UI.UserControls
 				_activeSummaryFilterMode = null;
 				EnsureVisibleSubrepos();
 				_visibleSubrepoPaths.SymmetricExceptWith(_knownSubrepoPaths);
-				_hasPersistedVisibleSubrepoFilter = true;
+				_hasPersistedVisibleSubrepoFilter = !_visibleSubrepoPaths.SetEquals(_knownSubrepoPaths);
 				RebuildSubrepoTabs();
 				RefreshSubreposTitle();
 				SaveSettings();
@@ -2120,7 +2133,7 @@ namespace ForkPlus.UI.UserControls
 				.Select((TabItem item) => item.Tag as GitMmSubrepoItem)
 				.Where((GitMmSubrepoItem item) => item != null)
 				.ToList();
-			_workspace.SetSubrepos(reorderedSubrepos, selectPreferred: false);
+			_workspace.ReorderVisibleSubrepos(reorderedSubrepos);
 			SaveSettings();
 		}
 
@@ -2426,7 +2439,7 @@ namespace ForkPlus.UI.UserControls
 			state.CurrentBranch = currentBranch;
 			state.AheadCount = ahead;
 			state.BehindCount = behind;
-			var summary = SummarizeStatus(porcelainBody);
+			var summary = GetChangedFilesCountGitCommand.SummarizeStatus(porcelainBody);
 			state.ConflictFilesCount = summary.conflicts;
 			state.HasConflicts = state.ConflictFilesCount > 0;
 			state.ChangedFilesCount = summary.changed;
@@ -2518,37 +2531,6 @@ namespace ForkPlus.UI.UserControls
 					}
 				}
 			}
-		}
-
-		internal static (int changed, int conflicts, bool hasStaged) SummarizeStatus(ReadOnlySpan<char> status)
-		{
-			int changed = 0;
-			int conflicts = 0;
-			bool hasStaged = false;
-			bool skipSource = false;
-			foreach (var range in status.Split('\0'))
-			{
-				ReadOnlySpan<char> entry = status[range];
-				// porcelain v1 -z 的重命名和复制在目标路径之后还带一个不含状态码的源路径。
-				if (skipSource)
-				{
-					skipSource = false;
-					continue;
-				}
-				if (entry.Length < 3)
-				{
-					continue;
-				}
-				char x = entry[0], y = entry[1];
-				skipSource = x is 'R' or 'C' || y is 'R' or 'C';
-				changed++;
-				if (x == 'U' || y == 'U' || (x == y && x is 'A' or 'D'))
-				{
-					conflicts++;
-				}
-				hasStaged |= x is not (' ' or '?' or '!');
-			}
-			return (changed, conflicts, hasStaged);
 		}
 
 		private static GitRequestResult RunGit(string path, GitCommand command, JobMonitor monitor = null)
@@ -2723,7 +2705,7 @@ namespace ForkPlus.UI.UserControls
 			Dictionary<string, GitMmSubrepoItem> oldByPath = new Dictionary<string, GitMmSubrepoItem>(StringComparer.OrdinalIgnoreCase);
 			foreach (GitMmSubrepoItem old in oldSubrepos)
 			{
-				string key = NormalizePath(old.Path);
+				string key = old.NormalizedPath;
 				if (!string.IsNullOrEmpty(key))
 				{
 					oldByPath[key] = old;
@@ -2731,7 +2713,7 @@ namespace ForkPlus.UI.UserControls
 			}
 			foreach (GitMmSubrepoItem n in newSubrepos)
 			{
-				string key = NormalizePath(n.Path);
+				string key = n.NormalizedPath;
 				if (key == null || !oldByPath.TryGetValue(key, out GitMmSubrepoItem old) || old == null)
 				{
 					continue;
@@ -3003,7 +2985,7 @@ namespace ForkPlus.UI.UserControls
 		}
 
 		[Null]
-		private static string NormalizePath([Null] string path)
+		internal static string NormalizePath([Null] string path)
 		{
 			if (string.IsNullOrWhiteSpace(path))
 			{
@@ -3101,6 +3083,26 @@ namespace ForkPlus.UI.UserControls
 			Name = System.IO.Path.GetFileName(path.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar)) ?? path;
 		}
 
+		internal void ReorderVisibleSubrepos(IReadOnlyList<GitMmSubrepoItem> visible)
+		{
+			// 标签只包含可见子仓。隐藏子仓保留原位置和已加载的控件。
+			var moved = new HashSet<GitMmSubrepoItem>(visible);
+			if (moved.Count != visible.Count)
+			{
+				return;
+			}
+			var reordered = new List<GitMmSubrepoItem>(_subrepos.Count);
+			int next = 0;
+			foreach (var item in _subrepos)
+			{
+				reordered.Add(moved.Contains(item) ? visible[next++] : item);
+			}
+			if (next == visible.Count)
+			{
+				SetSubrepos(reordered, selectPreferred: false);
+			}
+		}
+
 		public void SetSubrepos(List<GitMmSubrepoItem> subrepos, bool selectPreferred)
 		{
 			_subrepos = subrepos ?? new List<GitMmSubrepoItem>();
@@ -3115,6 +3117,8 @@ namespace ForkPlus.UI.UserControls
 	public sealed class GitMmSubrepoItem
 	{
 		public string Path { get; }
+
+		internal string NormalizedPath { get; }
 
 		public string Name { get; }
 
@@ -3159,6 +3163,7 @@ namespace ForkPlus.UI.UserControls
 		public GitMmSubrepoItem(string path, string rootPath, bool isSubmodule)
 		{
 			Path = path;
+			NormalizedPath = GitMmUserControl.NormalizePath(path);
 			Name = CreateName(path, rootPath);
 			IsRootRepository = GitMmUserControl.IsSamePath(path, rootPath);
 			IsSubmodule = isSubmodule;

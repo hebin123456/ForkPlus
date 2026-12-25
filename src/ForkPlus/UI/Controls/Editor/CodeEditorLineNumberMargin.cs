@@ -43,7 +43,7 @@ namespace ForkPlus.UI.Controls.Editor
 			// 重载，用内联 fallback 列表等价表达：非 Windows 平台无 Consolas 时回退到等宽
 			// 字体（Courier New → monospace），避免回退到比例字体导致行号实际宽度与测量
 			// 宽度（'9'×N）不一致、右缘被代码区遮住。
-			_typeface = new Typeface(new FontFamily("Consolas, Courier New, monospace"), FontStyles.Normal, FontWeights.Normal);
+			_typeface = new Typeface(FontSetup.EditorFontFamily, FontStyles.Normal, FontWeights.Normal);
 			_lightBrush = new SolidColorBrush(Color.FromRgb(192, 192, 192));
 			_darkBrush = new SolidColorBrush(Color.FromRgb(160, 160, 160));
 			_separatorPenLight = new Pen(new SolidColorBrush(Color.FromRgb(218, 218, 215)), 1.0);

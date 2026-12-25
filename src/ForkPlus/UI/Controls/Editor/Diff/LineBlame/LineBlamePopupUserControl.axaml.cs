@@ -201,7 +201,7 @@ namespace ForkPlus.UI.Controls.Editor.Diff.LineBlame
 			{
 				Text = revision.Sha.ToAbbreviatedString(),
 				FontSize = 11,
-				FontFamily = new FontFamily("Consolas, Courier New, monospace"),
+				FontFamily = FontSetup.EditorFontFamily,
 				Foreground = LinkBrush,
 				TextDecorations = TextDecorations.Underline,
 				VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center

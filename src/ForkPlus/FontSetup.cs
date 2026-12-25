@@ -39,6 +39,9 @@ namespace ForkPlus
 	/// </summary>
 	public static class FontSetup
 	{
+		// 编辑器与行号栏共享等宽字体。缺少 Consolas 时让英文和中文混排行使用相同的行高。
+		public static FontFamily EditorFontFamily { get; } = new FontFamily("Consolas, Menlo, DejaVu Sans Mono, Liberation Mono, Courier New, monospace");
+
 		/// <summary>内嵌 CJK 回退字体的资源 URI（文件夹形式，两字重聚合为同一家族）。</summary>
 		public const string CjkFallbackFontUri = "avares://ForkPlus/Assets/Fonts#Noto Sans CJK SC";
 

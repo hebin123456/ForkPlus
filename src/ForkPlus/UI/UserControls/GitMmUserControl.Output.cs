@@ -164,7 +164,7 @@ namespace ForkPlus.UI.UserControls
 				.OfType<Match>()
 				.Select((Match match) => CleanUrl(match.Value))
 				.Where((string url) => TryCreateHttpUri(url, out _))
-				.Distinct(StringComparer.OrdinalIgnoreCase)
+				.Distinct(StringComparer.Ordinal)
 				.ToArray();
 		}
 
@@ -181,7 +181,7 @@ namespace ForkPlus.UI.UserControls
 			_latestUploadLinks = (links ?? new string[0])
 				.Select(CleanUrl)
 				.Where((string link) => TryCreateHttpUri(link, out _))
-				.Distinct(StringComparer.OrdinalIgnoreCase)
+				.Distinct(StringComparer.Ordinal)
 				.ToArray();
 			UploadLinksPanel.Children.Clear();
 		if (_latestUploadLinks.Length == 0)

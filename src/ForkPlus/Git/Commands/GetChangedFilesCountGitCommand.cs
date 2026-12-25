@@ -1,3 +1,4 @@
+using System;
 using ForkPlus.Git.Interaction;
 
 namespace ForkPlus.Git.Commands
@@ -16,16 +17,38 @@ namespace ForkPlus.Git.Commands
 			{
 				return GitCommandResult<int>.Failure(gitRequestResult.ToGitCommandError());
 			}
-			int num = 0;
-			string stdout = gitRequestResult.Stdout;
-			for (int i = 0; i < stdout.Length; i++)
+			return GitCommandResult<int>.Success(SummarizeStatus(gitRequestResult.Stdout).changed);
+		}
+
+		internal static (int changed, int conflicts, bool hasStaged) SummarizeStatus(ReadOnlySpan<char> status)
+		{
+			int changed = 0;
+			int conflicts = 0;
+			bool hasStaged = false;
+			bool skipSource = false;
+			foreach (var range in status.Split('\0'))
 			{
-				if (stdout[i] == Consts.Chars.NulChar)
+				ReadOnlySpan<char> entry = status[range];
+				// porcelain v1 -z 的重命名和复制在目标路径之后还带一个不含状态码的源路径。
+				if (skipSource)
 				{
-					num++;
+					skipSource = false;
+					continue;
 				}
+				if (entry.Length < 3)
+				{
+					continue;
+				}
+				char x = entry[0], y = entry[1];
+				skipSource = x is 'R' or 'C' || y is 'R' or 'C';
+				changed++;
+				if (x == 'U' || y == 'U' || (x == y && x is 'A' or 'D'))
+				{
+					conflicts++;
+				}
+				hasStaged |= x is not (' ' or '?' or '!');
 			}
-			return GitCommandResult<int>.Success(num);
+			return (changed, conflicts, hasStaged);
 		}
 	}
 }

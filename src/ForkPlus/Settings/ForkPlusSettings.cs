@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using Avalonia;
 using ForkPlus.Git;
@@ -446,13 +447,13 @@ namespace ForkPlus.Settings
 							jObject["ActiveWorkspace"]?.Value<string>(),
 							jObject["ActiveSubrepo"]?.Value<string>(),
 							DecodeActiveSubrepos(jObject["ActiveSubrepos"] as JObject),
-							DecodeSubrepoOrders(jObject["SubrepoOrders"] as JObject),
-							DecodeSubrepoOrders(jObject["VisibleSubrepos"] as JObject),
+							DecodeWorkspaceLists(jObject["SubrepoOrders"] as JObject),
+							DecodeWorkspaceLists(jObject["VisibleSubrepos"] as JObject),
 							jObject["CommandOutputCollapsed"]?.Value<bool>() ?? false,
 							jObject["CommandOutputHeight"]?.Value<double>() ?? 150.0,
 							JsonHelper.DecodeStringArray(jObject["CommandHistory"] as JArray) ?? new string[0],
 							JsonHelper.DecodeStringArray(jObject["UploadLinks"] as JArray) ?? new string[0],
-							DecodeSubrepoOrders(jObject["UploadLinksByWorkspace"] as JObject),
+							DecodeWorkspaceLists(jObject["UploadLinksByWorkspace"] as JObject),
 							jObject["SyncJobs"]?.Value<string>() ?? "4",
 							jObject["StartBranch"]?.Value<string>(),
 							jObject["InitUrl"]?.Value<string>(),
@@ -490,11 +491,11 @@ namespace ForkPlus.Settings
 						},
 						{
 							"SubrepoOrders",
-							EncodeSubrepoOrders(settings.SubrepoOrders)
+							EncodeWorkspaceLists(settings.SubrepoOrders)
 						},
 						{
 							"VisibleSubrepos",
-							EncodeSubrepoOrders(settings.VisibleSubrepos)
+							EncodeWorkspaceLists(settings.VisibleSubrepos)
 						},
 						{
 							"CommandOutputCollapsed",
@@ -514,7 +515,7 @@ namespace ForkPlus.Settings
 						},
 						{
 							"UploadLinksByWorkspace",
-							EncodeSubrepoOrders(settings.UploadLinksByWorkspace)
+							EncodeWorkspaceLists(settings.UploadLinksByWorkspace)
 						},
 						{
 							"SyncJobs",
@@ -583,39 +584,32 @@ namespace ForkPlus.Settings
 					return result;
 				}
 
-				private static Dictionary<string, string[]> DecodeSubrepoOrders([Null] JObject jObject)
+				private static Dictionary<string, string[]> DecodeWorkspaceLists([Null] JObject jObject)
 				{
 					Dictionary<string, string[]> result = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
 					if (jObject == null)
 					{
 						return result;
 					}
+					// 这里只读写数组。构造函数按具体字段区分路径、筛选和 URL。
 					foreach (JProperty property in jObject.Properties())
 					{
-						string workspacePath = NormalizePath(property.Name);
-						string[] subrepoPaths = NormalizePaths(JsonHelper.DecodeStringArray(property.Value as JArray));
-						if (!string.IsNullOrWhiteSpace(workspacePath) && subrepoPaths.Length > 0)
+						if (JsonHelper.DecodeStringArray(property.Value as JArray) is string[] items)
 						{
-							result[workspacePath] = subrepoPaths;
+							result[property.Name] = items;
 						}
 					}
 					return result;
 				}
 
-				private static JObject EncodeSubrepoOrders(Dictionary<string, string[]> subrepoOrders)
+				private static JObject EncodeWorkspaceLists(Dictionary<string, string[]> lists)
 				{
-					JObject result = new JObject();
-					if (subrepoOrders == null)
+					var result = new JObject();
+					foreach (var item in lists)
 					{
-						return result;
-					}
-					foreach (KeyValuePair<string, string[]> item in subrepoOrders)
-					{
-						string workspacePath = NormalizePath(item.Key);
-						string[] subrepoPaths = NormalizePaths(item.Value);
-						if (!string.IsNullOrWhiteSpace(workspacePath) && subrepoPaths.Length > 0)
+						if (item.Value != null)
 						{
-							result.Add(workspacePath, JsonHelper.EncodeStringArray(subrepoPaths));
+							result.Add(item.Key, JsonHelper.EncodeStringArray(item.Value));
 						}
 					}
 					return result;
@@ -704,13 +698,13 @@ namespace ForkPlus.Settings
 				ActiveWorkspace = NormalizePath(activeWorkspace);
 				ActiveSubrepo = NormalizePath(activeSubrepo);
 				ActiveSubrepos = NormalizeActiveSubrepos(activeSubrepos);
-				SubrepoOrders = NormalizeSubrepoOrders(subrepoOrders);
-				VisibleSubrepos = NormalizeSubrepoOrders(visibleSubrepos);
+				SubrepoOrders = NormalizeWorkspaceLists(subrepoOrders, NormalizePaths);
+				VisibleSubrepos = NormalizeWorkspaceLists(visibleSubrepos, NormalizePaths, keepEmpty: true);
 				CommandOutputCollapsed = commandOutputCollapsed;
 				CommandOutputHeight = commandOutputHeight > 0.0 ? commandOutputHeight : 150.0;
 				CommandHistory = NormalizeTextList(commandHistory, 20);
-				UploadLinks = NormalizeTextList(uploadLinks, 20);
-				UploadLinksByWorkspace = NormalizeSubrepoOrders(uploadLinksByWorkspace);
+				UploadLinks = NormalizeUploadLinks(uploadLinks);
+				UploadLinksByWorkspace = NormalizeWorkspaceLists(uploadLinksByWorkspace, NormalizeUploadLinks);
 				if (!string.IsNullOrWhiteSpace(activeWorkspace) && !string.IsNullOrWhiteSpace(activeSubrepo))
 				{
 					ActiveSubrepos[ActiveWorkspace] = ActiveSubrepo;
@@ -807,23 +801,41 @@ namespace ForkPlus.Settings
 				return result;
 			}
 
-			private static Dictionary<string, string[]> NormalizeSubrepoOrders(Dictionary<string, string[]> subrepoOrders)
+			private static Dictionary<string, string[]> NormalizeWorkspaceLists(Dictionary<string, string[]> lists,
+				Func<string[], string[]> normalize, bool keepEmpty = false)
 			{
-				Dictionary<string, string[]> result = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
-				if (subrepoOrders == null)
+				var result = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+				if (lists == null)
 				{
 					return result;
 				}
-				foreach (KeyValuePair<string, string[]> item in subrepoOrders)
+				foreach (var item in lists)
 				{
 					string workspacePath = NormalizePath(item.Key);
-					string[] subrepoPaths = NormalizePaths(item.Value);
-					if (!string.IsNullOrWhiteSpace(workspacePath) && subrepoPaths.Length > 0)
+					if (string.IsNullOrWhiteSpace(workspacePath) || item.Value == null)
 					{
-						result[workspacePath] = subrepoPaths;
+						continue;
+					}
+					var values = normalize(item.Value);
+					// 空的可见列表表示用户主动隐藏全部，缺少该字段表示未筛选。
+					if (values.Length > 0 || (keepEmpty && item.Value.Length == 0))
+					{
+						result[workspacePath] = values;
 					}
 				}
 				return result;
+			}
+
+			private static string[] NormalizeUploadLinks(string[] links)
+			{
+				// Windows 旧版把工作区上传链接按磁盘路径保存，恢复被替换的斜杠。
+				return (links ?? Array.Empty<string>())
+					.Where(link => !string.IsNullOrWhiteSpace(link))
+					.Select(link => link.StartsWith(@"https:\\", StringComparison.OrdinalIgnoreCase)
+						|| link.StartsWith(@"http:\\", StringComparison.OrdinalIgnoreCase) ? link.Replace('\\', '/') : link)
+					.Distinct(StringComparer.Ordinal)
+					.Take(20)
+					.ToArray();
 			}
 
 			private static string[] NormalizeTextList(string[] values, int maxCount)
