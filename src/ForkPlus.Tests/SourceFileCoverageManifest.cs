@@ -281,6 +281,7 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/Git/Commands/GetWorkingDirectoryChangedFilesGitCommand.cs",
 				"src/ForkPlus/Git/Commands/GetWorkingDirectoryFileChangesGitCommand.cs",
 				"src/ForkPlus/Git/Commands/GetWorktreesGitCommand.cs",
+				"src/ForkPlus/Git/Commands/WorkspaceFetch.cs",
 				"src/ForkPlus/Git/Commands/WorkspaceScanner.cs",
 				"src/ForkPlus/Git/Commands/GitAiCheckpointShellCommand.cs",
 				"src/ForkPlus/Git/Commands/GitAiModels.cs",

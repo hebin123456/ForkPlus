@@ -18,6 +18,17 @@ namespace ForkPlus.Git.Commands
 		internal bool IsPrunable { get; set; }
 		internal bool IsBare { get; set; }
 
+		// Resolve locally on a worker: regular repositories only need a directory check.
+		// Linked trees and submodules point to their Git directory via a .git file.
+		internal string ResolveCommonDirectory()
+		{
+			string git = System.IO.Path.Combine(Path, ".git");
+			if (Directory.Exists(git)) return git;
+			if (!File.Exists(git)) return null;
+			var result = new ReadGitDirectoryGitCommand().Execute(Path);
+			return result.Succeeded ? System.IO.Path.TrimEndingDirectorySeparator(result.Result.commonGitDir) : null;
+		}
+
 		internal WorkspaceEntry(string path, string name = null)
 		{
 			Path = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(path));
@@ -28,6 +39,7 @@ namespace ForkPlus.Git.Commands
 	internal sealed class WorkspaceStatus
 	{
 		internal WorkspaceEntry Entry { get; }
+		internal string CommonDirectory { get; init; }
 		internal string Branch { get; private set; }
 		internal string Upstream { get; private set; }
 		internal string Commit { get; private set; }
@@ -161,11 +173,12 @@ namespace ForkPlus.Git.Commands
 			if (entry.IsBare || entry.IsPrunable)
 				return new WorkspaceStatus(entry);
 			// Never let Git walk up to a parent repository if a subrepo disappeared.
-			if (!Path.Exists(Path.Combine(entry.Path, ".git")))
+			string common = entry.ResolveCommonDirectory();
+			if (common == null)
 				return new WorkspaceStatus(entry, "Repository unavailable");
 			try
 			{
-				var status = new WorkspaceStatus(entry);
+				var status = new WorkspaceStatus(entry) { CommonDirectory = common };
 				int exit = await ReadAsync(entry.Path, new GitCommand("-c", "core.fsmonitor=false",
 					"--no-optional-locks", "status", "--porcelain=v2", "-z", "--branch", "--ahead-behind",
 					"--untracked-files=all"), status.Accept, token);

@@ -2,7 +2,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs"
     x:Class="ForkPlus.UI.Dialogs.WorkspaceOverviewWindow"
-    Title="Workspace Overview" Width="980" Height="630" MinWidth="780" MinHeight="440">
+    Title="Workspace Overview" Width="1080" Height="678" MinWidth="860" MinHeight="470">
   <Grid RowDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="0,6,0,16">
       <TextBlock Text="Workspace Overview" TextTrimming="CharacterEllipsis" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -22,11 +22,15 @@
       </Grid>
       <TextBlock Grid.Column="1" x:Name="ProgressText" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}"/>
     </Grid>
-    <Grid Grid.Row="3" ColumnDefinitions="3*,2*,1.6*,1.45*" ColumnSpacing="12" Margin="14,0,24,7">
+    <Grid Grid.Row="3" ColumnDefinitions="28,*" Margin="14,0,24,7">
+      <CheckBox x:Name="SelectVisible" Click="SelectVisible_Click" VerticalAlignment="Center" ToolTip.Tip="Select visible repositories"/>
+      <Grid Grid.Column="1" ColumnDefinitions="3*,2*,1.6*,1.45*,1.45*" ColumnSpacing="12" VerticalAlignment="Center">
       <TextBlock Text="Repository" FontSize="12" FontWeight="Medium"/>
       <TextBlock Grid.Column="1" Text="Branch" FontSize="12" FontWeight="Medium"/>
       <TextBlock Grid.Column="2" Text="Working tree" FontSize="12" FontWeight="Medium"/>
       <TextBlock Grid.Column="3" Text="Upstream" FontSize="12" FontWeight="Medium"/>
+      <TextBlock Grid.Column="4" Text="Fetch" FontSize="12" FontWeight="Medium"/>
+      </Grid>
     </Grid>
     <Border Grid.Row="4" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" ClipToBounds="True">
       <Grid>
@@ -62,8 +66,11 @@
           </ListBox.ItemContainerTheme>
           <ListBox.ItemTemplate>
             <DataTemplate>
-              <Grid ColumnDefinitions="3*,2*,1.6*,1.45*" ColumnSpacing="12" Margin="10,0" Background="Transparent"
-                    DoubleTapped="Row_DoubleTapped" Height="56">
+              <Grid ColumnDefinitions="28,*" Margin="10,0" Height="56">
+                <CheckBox VerticalAlignment="Center" IsEnabled="{Binding CanMark}" IsVisible="{Binding Available}" IsChecked="{Binding Marked, Mode=TwoWay}"
+                          AutomationProperties.Name="{Binding Name}"/>
+                <Grid Grid.Column="1" ColumnDefinitions="3*,2*,1.6*,1.45*,1.45*" ColumnSpacing="12"
+                      Background="Transparent" DoubleTapped="Row_DoubleTapped">
                 <StackPanel VerticalAlignment="Center" Spacing="3" ToolTip.Tip="{Binding Path}">
                   <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="14"/>
                   <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" Opacity="0.72" FontSize="12"/>
@@ -82,6 +89,11 @@
                   <TextBlock Text="{Binding Sync}" TextTrimming="CharacterEllipsis" FontSize="13"/>
                   <TextBlock Text="{Binding TrackingBranch}" ToolTip.Tip="{Binding TrackingBranch}" TextTrimming="CharacterEllipsis" Opacity="0.72" FontSize="12"/>
                 </StackPanel>
+                <Grid Grid.Column="4" ColumnDefinitions="Auto,*" VerticalAlignment="Center" ToolTip.Tip="{Binding FetchHint}">
+                  <Ellipse Width="7" Height="7" Margin="0,0,6,0" Fill="{DynamicResource Merge.StatusLabel.Red}" IsVisible="{Binding Retryable}"/>
+                  <TextBlock Grid.Column="1" Text="{Binding FetchLabel}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                </Grid>
+                </Grid>
               </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
@@ -89,10 +101,15 @@
         <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14" Foreground="{DynamicResource SecondaryLabelBrush}"/>
       </Grid>
     </Border>
-    <TextBlock x:Name="DetailsText" Grid.Row="5" FontSize="13" Margin="0,12,0,12" TextTrimming="CharacterEllipsis"/>
+    <StackPanel Grid.Row="5" Margin="0,10,0,10" Spacing="5">
+      <TextBlock x:Name="DetailsText" FontSize="13" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="FetchSummary" FontSize="12" Foreground="{DynamicResource SecondaryLabelBrush}" TextWrapping="Wrap"/>
+    </StackPanel>
     <Grid Grid.Row="6" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-      <TextBlock Text="Local status only. Upstream counts use the last fetch." Foreground="{DynamicResource SecondaryLabelBrush}"
-                 FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,8,0"/>
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button x:Name="FetchButton" Click="Fetch_Click" IsEnabled="False"/>
+        <Button x:Name="RetryButton" Click="Retry_Click" IsVisible="False"/>
+      </StackPanel>
       <Button Grid.Column="1" x:Name="CopyButton" Content="Copy Path" Click="Copy_Click" IsEnabled="False"/>
       <Button Grid.Column="2" Content="Close" Click="Close_Click" MinWidth="72"/>
       <Button Grid.Column="3" x:Name="OpenButton" Content="Open" Click="Open_Click" IsEnabled="False" MinWidth="88"/>

@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using ForkPlus.Git.Interaction;
+
+namespace ForkPlus.Git.Commands
+{
+	internal enum WorkspaceFetchState
+	{
+		None, Queued, Fetching, Fetched, NoRemotes, Unavailable, Authentication, Network, Rejected, Timeout, Failed, Stopped
+	}
+
+	internal static class WorkspaceFetch
+	{
+		internal static bool CanRetry(WorkspaceFetchState state) =>
+			state is WorkspaceFetchState.Authentication or WorkspaceFetchState.Network or WorkspaceFetchState.Rejected
+				or WorkspaceFetchState.Timeout or WorkspaceFetchState.Failed or WorkspaceFetchState.Unavailable;
+
+		// Only report known categories. Git diagnostics may include private URLs, credentials or server output.
+		internal static WorkspaceFetchState Classify(string error)
+		{
+			bool Has(string text) => error.Contains(text, StringComparison.OrdinalIgnoreCase);
+			if (Has("authentication failed") || Has("could not read username") || Has("permission denied (publickey")
+				|| Has("terminal prompts disabled") || Has("returned error: 401") || Has("returned error: 403"))
+				return WorkspaceFetchState.Authentication;
+			if (Has("could not resolve") || Has("failed to connect") || Has("unable to connect") ||
+				Has("connection timed out") || Has("connection refused") || Has("network is unreachable"))
+				return WorkspaceFetchState.Network;
+			if (Has("cannot lock ref") || Has("[rejected]") || Has("unable to update local ref"))
+				return WorkspaceFetchState.Rejected;
+			return WorkspaceFetchState.Failed;
+		}
+
+		internal static async Task RunAsync(IEnumerable<WorkspaceEntry> selected,
+			Action<WorkspaceEntry, WorkspaceFetchState, string> report, CancellationToken token)
+		{
+			// Discover common directories off the UI thread. Only one worker can
+			// write a given repository's refs, even with per-worktree remotes.
+			var groups = await Task.Run(() => selected.DistinctBy(x => x.Path, WorkspaceScanner.PathComparer)
+				.GroupBy(entry =>
+				{
+					token.ThrowIfCancellationRequested();
+					return entry.IsBare || entry.IsPrunable ? null : entry.ResolveCommonDirectory();
+				}, WorkspaceScanner.PathComparer).ToArray(), token);
+			var options = new ParallelOptions { MaxDegreeOfParallelism = 3, CancellationToken = token };
+			await Parallel.ForEachAsync(groups, options, async (group, ct) =>
+			{
+				var completed = group.Count() > 1 ? new Dictionary<string, WorkspaceFetchState>(StringComparer.Ordinal) : null;
+				foreach (var entry in group)
+				{
+					ct.ThrowIfCancellationRequested();
+					if (group.Key == null)
+					{
+						report(entry, WorkspaceFetchState.Unavailable, null);
+						continue;
+					}
+					report(entry, WorkspaceFetchState.Fetching, group.Key);
+					WorkspaceFetchState result;
+					try
+					{
+						result = await FetchAsync(entry.Path, completed, ct);
+					}
+					catch (OperationCanceledException)
+					{
+						result = token.IsCancellationRequested ? WorkspaceFetchState.Stopped : WorkspaceFetchState.Timeout;
+					}
+					catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException
+						or ArgumentException or System.ComponentModel.Win32Exception)
+					{
+						result = WorkspaceFetchState.Failed;
+					}
+					report(entry, result, group.Key);
+				}
+			});
+		}
+
+		private static async Task<WorkspaceFetchState> FetchAsync(string path,
+			Dictionary<string, WorkspaceFetchState> completed, CancellationToken token)
+		{
+			// Linked trees can have different remote URLs or refspecs. Compare the
+			// effective configuration only inside this group, never log or display it.
+			// A truncated capture is not sufficient to prove two targets equivalent.
+			var remotes = await GitAsync(path, completed == null ? new GitCommand("remote")
+				: new GitCommand("config", "--null", "--get-regexp", "^remote[.]"), token);
+			if (completed != null && remotes.ExitCode == 1) return WorkspaceFetchState.NoRemotes;
+			if (remotes.ExitCode != 0) return WorkspaceFetchState.Unavailable;
+			if (string.IsNullOrWhiteSpace(remotes.Output)) return WorkspaceFetchState.NoRemotes;
+			bool cacheable = completed != null && remotes.Output.Length < OutputLimit;
+			if (cacheable && completed.TryGetValue(remotes.Output, out var previous)) return previous;
+
+			// Do not prune stale refs, overwrite FETCH_HEAD, or reach unselected submodules.
+			var command = new GitCommand(App.OverrideCredentialHelper, "fetch", "--all", "--quiet",
+				"--no-prune", "--no-prune-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--jobs=1");
+			var fetch = await GitAsync(path, command, token);
+			var result = fetch.ExitCode == 0 ? WorkspaceFetchState.Fetched : Classify(fetch.Error);
+			if (cacheable) completed[remotes.Output] = result;
+			return result;
+		}
+
+		private static async Task<(int ExitCode, string Output, string Error)> GitAsync(
+			string path, GitCommand command, CancellationToken token)
+		{
+			token.ThrowIfCancellationRequested();
+			using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+			timeout.CancelAfter(TimeSpan.FromMinutes(2));
+			var ct = timeout.Token;
+			var start = default(GitRequest).Command(command).CreateGitProcessStartInfo(path);
+			start.Environment[Consts.Env.NoPrompt] = "1";
+			start.Environment["GIT_TERMINAL_PROMPT"] = "0";
+			start.Environment["LC_ALL"] = "C";
+			// If a subrepo disappears between commands, never fetch in its parent.
+			var parent = Directory.GetParent(path);
+			if (parent != null) start.Environment["GIT_CEILING_DIRECTORIES"] = parent.FullName;
+			using var process = Process.Start(start) ?? throw new IOException("Could not start Git");
+			try
+			{
+				process.StandardInput.Close();
+				var stdout = DrainAsync(process.StandardOutput, ct);
+				var stderr = DrainAsync(process.StandardError, ct);
+				await Task.WhenAll(stdout, stderr, process.WaitForExitAsync(ct)).WaitAsync(ct);
+				return (process.ExitCode, await stdout, await stderr);
+			}
+			catch
+			{
+				try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+				catch (InvalidOperationException) { }
+				catch (System.ComponentModel.Win32Exception) { }
+				throw;
+			}
+		}
+
+		private const int OutputLimit = 32768;
+
+		private static async Task<string> DrainAsync(StreamReader stream, CancellationToken token)
+		{
+			var buffer = new char[4096];
+			var text = new StringBuilder();
+			int read;
+			while ((read = await stream.ReadAsync(buffer.AsMemory(), token)) > 0)
+				text.Append(buffer, 0, Math.Min(read, OutputLimit - text.Length));
+			return text.ToString();
+		}
+	}
+}

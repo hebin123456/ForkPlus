@@ -22,7 +22,7 @@ namespace ForkPlus.UI.Commands
 			var mm = tabs.ActiveGitMmUserControl;
 			string active = tabs.ActiveRepositoryUserControl?.GitModule?.Path ?? mm?.SelectedRepositoryPath;
 			new WorkspaceOverviewWindow(tabs.OpenWorkspaceEntries(), active, mm?.OverviewEntries(),
-				worktrees, tabs.OpenOverviewEntry).ShowDialog();
+				worktrees, tabs.OpenOverviewEntry, tabs.InvalidateFetchedRepositories).ShowDialog();
 		}
 	}
 }

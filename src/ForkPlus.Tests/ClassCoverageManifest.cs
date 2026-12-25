@@ -376,6 +376,8 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/GetWorkingDirectoryFileChangesGitCommand.cs", "class", "Revision", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/GetWorkingDirectoryFileChangesGitCommand.cs", "class", "WorkingDirectoryRevisionDiffTarget", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/GetWorktreesGitCommand.cs", "class", "GetWorktreesGitCommand", "UNIT-SOURCE-COVERAGE-001"),
+				new ClassCoverageEntry("src/ForkPlus/Git/Commands/WorkspaceFetch.cs", "class", "WorkspaceFetch", "UNIT-SOURCE-COVERAGE-001"),
+				new ClassCoverageEntry("src/ForkPlus/Git/Commands/WorkspaceFetch.cs", "enum", "WorkspaceFetchState", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/WorkspaceScanner.cs", "class", "WorkspaceEntry", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/WorkspaceScanner.cs", "class", "WorkspaceStatus", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/WorkspaceScanner.cs", "class", "WorkspaceScanner", "UNIT-SOURCE-COVERAGE-001"),

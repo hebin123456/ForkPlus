@@ -50,6 +50,23 @@ namespace ForkPlus
 			return entries.ToArray();
 		}
 
+		internal void InvalidateFetchedRepositories(HashSet<string> paths)
+		{
+			foreach (ClosableTabItem tab in _tabControl.Items)
+			{
+				if (tab.GitMmUserControl != null)
+					tab.GitMmUserControl.InvalidateFetchedRepositories(paths);
+				var control = tab.RepositoryUserControl;
+				var module = control?.GitModule;
+				if (module == null || (!paths.Contains(module.Path) && !paths.Contains(module.CommonGitDir)))
+					continue;
+				if (tab == ActiveTab)
+					control.InvalidateAndRefresh(SubDomain.Revisions | SubDomain.References);
+				else
+					control.Invalidate(SubDomain.Revisions | SubDomain.References);
+			}
+		}
+
 		internal bool OpenOverviewEntry(string path, bool inGitMm)
 		{
 			if (inGitMm)

@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using ForkPlus.Git.Commands;
+using ForkPlus.UI.Dialogs;
+using Xunit;
+using static ForkPlus.Tests.TestRepoFactory;
+
+namespace ForkPlus.Tests
+{
+	[Collection("HeadlessAvalonia")]
+	public class WorkspaceFetchTests
+	{
+		private static string AdvanceRemote(string work)
+		{
+			string peer = Path.Combine(Path.GetDirectoryName(work), "other");
+			GitOutput(peer, "commit --allow-empty -qm next");
+			GitOutput(peer, "push -q origin main");
+			return GitOutput(peer, "rev-parse HEAD");
+		}
+
+		[Fact]
+		public async Task Fetch_UpdatesTrackingRefsButPreservesWorkingCopyAndStaleRefs()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string work = CreateAheadBehind();
+			string noRemote = CreateClean();
+			try
+			{
+				string head = GitOutput(work, "rev-parse HEAD");
+				string target = AdvanceRemote(work);
+				GitOutput(work, "worktree add --detach -q ../linked");
+				string linked = Path.Combine(Path.GetDirectoryName(work), "linked");
+				GitOutput(work, "config fetch.prune true");
+				GitOutput(work, "update-ref refs/remotes/origin/obsolete HEAD");
+				string tracked = Path.Combine(work, "base.txt");
+				File.AppendAllText(tracked, "stage\n");
+				GitOutput(work, "add base.txt");
+				File.AppendAllText(tracked, "uncommitted\n");
+				string index = GitOutput(work, "write-tree");
+				string fetchHead = Path.Combine(work, ".git", "FETCH_HEAD");
+				File.WriteAllText(fetchHead, "saved\n");
+				var results = new ConcurrentDictionary<string, WorkspaceFetchState>();
+				var common = new ConcurrentBag<string>();
+				var paths = new[] { work, work, linked, noRemote, Path.Combine(work, "absent") };
+				await WorkspaceFetch.RunAsync(paths.Select(p => new WorkspaceEntry(p)), (entry, state, dir) =>
+				{
+					if (state == WorkspaceFetchState.Fetching) return;
+					Assert.True(results.TryAdd(entry.Path, state));
+					if (state == WorkspaceFetchState.Fetched) common.Add(dir);
+				}, default);
+				Assert.Equal(WorkspaceFetchState.Fetched, results[work]);
+				Assert.Equal(WorkspaceFetchState.Fetched, results[linked]);
+				Assert.Single(common.Distinct());
+				Assert.Equal(WorkspaceFetchState.NoRemotes, results[noRemote]);
+				Assert.Equal(WorkspaceFetchState.Unavailable, results[paths.Last()]);
+				Assert.Equal(target, GitOutput(work, "rev-parse origin/main"));
+				Assert.Equal(head, GitOutput(work, "rev-parse HEAD"));
+				Assert.Equal(head, GitOutput(work, "rev-parse refs/remotes/origin/obsolete"));
+				Assert.Equal(index, GitOutput(work, "write-tree"));
+				Assert.EndsWith("stage\nuncommitted\n", File.ReadAllText(tracked));
+				Assert.Equal("saved\n", File.ReadAllText(fetchHead));
+			}
+			finally
+			{
+				Cleanup(Path.GetDirectoryName(work));
+				Cleanup(noRemote);
+			}
+		}
+
+		[Fact]
+		public async Task LinkedTrees_WithDifferentRemoteConfig_ReportIndependentOutcomes()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string root = CreateClean();
+			try
+			{
+				GitOutput(root, "worktree add --detach -q linked");
+				GitOutput(root, "config extensions.worktreeConfig true");
+				var linked = Path.Combine(root, "linked");
+				GitOutput(linked, "config --worktree remote.extra.url ../absent-origin.git");
+				GitOutput(linked, "config --worktree remote.extra.fetch +refs/heads/*:refs/remotes/extra/*");
+				var states = new ConcurrentDictionary<string, WorkspaceFetchState>();
+				await WorkspaceFetch.RunAsync(new[] { new WorkspaceEntry(root), new WorkspaceEntry(linked) },
+					(entry, state, _) => states[entry.Path] = state, default);
+				Assert.Equal(WorkspaceFetchState.NoRemotes, states[root]);
+				Assert.Equal(WorkspaceFetchState.Failed, states[linked]);
+			}
+			finally { Cleanup(root); }
+		}
+
+		[Theory]
+		[InlineData("fatal: Authentication failed for 'https://example.invalid/repo'", "Authentication")]
+		[InlineData("fatal: Could not resolve host", "Network")]
+		[InlineData("error: cannot lock ref", "Rejected")]
+		[InlineData("unknown diagnostic", "Failed")]
+		public void Failure_CategorizesWithoutDisplayingGitOutput(string stderr, string expected)
+		{
+			var state = WorkspaceFetch.Classify(stderr);
+			Assert.Equal(expected, state.ToString());
+			Assert.True(WorkspaceFetch.CanRetry(state));
+			Assert.False(WorkspaceFetch.CanRetry(WorkspaceFetchState.NoRemotes));
+			Assert.False(WorkspaceFetch.CanRetry(WorkspaceFetchState.Stopped));
+		}
+
+		[Fact]
+		public async Task CanceledBatch_DoesNotFetch()
+		{
+			string work = CreateAheadBehind();
+			try
+			{
+				string before = GitOutput(work, "rev-parse origin/main");
+				AdvanceRemote(work);
+				using var cancel = new CancellationTokenSource();
+				await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+					WorkspaceFetch.RunAsync(new[] { new WorkspaceEntry(work) }, (_, _, _) => cancel.Cancel(), cancel.Token));
+				Assert.Equal(before, GitOutput(work, "rev-parse origin/main"));
+			}
+			finally { Cleanup(Path.GetDirectoryName(work)); }
+		}
+
+		[Fact]
+		public void Overview_FetchesVisibleSelectionAndRetriesOnlyFailures()
+		{
+			string work = CreateAheadBehind();
+			string failing = CreateClean();
+			string skipped = CreateClean();
+			try
+			{
+				string expected = AdvanceRemote(work);
+				GitOutput(failing, "remote add origin ../missing-remote.git");
+				var entries = new[] { new WorkspaceEntry(work, "Client"), new WorkspaceEntry(failing, "Backend"),
+					new WorkspaceEntry(skipped, "Local"), new WorkspaceEntry(Path.Combine(work, "missing"), "Missing") };
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var dialog = new WorkspaceOverviewWindow(entries, work, null, false, (_, _) => true);
+					try
+					{
+						dialog.Show();
+						WorkspaceRow Row(string path) => dialog.Rows.Items.Cast<WorkspaceRow>().Single(r => r.Path == path);
+						Assert.True(UiClick.WaitFor(() => dialog.SelectVisible.IsEnabled && dialog.Rows.ItemCount == 4));
+						Assert.False(dialog.FetchButton.IsEnabled);
+						Assert.Equal(1, Row(work).Status.Behind);
+						dialog.SelectVisible.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						Assert.False(Row(entries[3].Path).Marked);
+						dialog.SearchBox.Text = "Backend";
+						Dispatcher.UIThread.RunJobs();
+						Assert.Single(dialog.Rows.Items);
+						dialog.SearchBox.Text = "";
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(Row(failing).Marked);
+						Assert.False(Row(work).Marked);
+						dialog.SelectVisible.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						dialog.FetchButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						Assert.True(UiClick.WaitFor(() => dialog.RetryButton.IsVisible && dialog.SelectVisible.IsEnabled));
+						Assert.Equal(WorkspaceFetchState.Fetched, Row(work).FetchState);
+						Assert.Equal(WorkspaceFetchState.NoRemotes, Row(skipped).FetchState);
+						Assert.True(Row(failing).Retryable);
+						Assert.Equal(2, Row(work).Status.Behind);
+						Assert.Equal(expected, GitOutput(work, "rev-parse origin/main"));
+						ScreenshotHelper.Snap(dialog, "02-fetch", "workspace-overview");
+						AdvanceRemote(work);
+						GitOutput(failing, "remote set-url origin \"" + Path.Combine(Path.GetDirectoryName(work), "remote.git") + "\"");
+						dialog.RetryButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						Assert.True(UiClick.WaitFor(() => dialog.SelectVisible.IsEnabled && !dialog.RetryButton.IsVisible));
+						Assert.Equal(WorkspaceFetchState.Fetched, Row(failing).FetchState);
+						Assert.Equal(expected, GitOutput(work, "rev-parse origin/main"));
+					}
+					finally { dialog.Close(); }
+				});
+			}
+			finally
+			{
+				Cleanup(Path.GetDirectoryName(work));
+				Cleanup(failing);
+				Cleanup(skipped);
+			}
+		}
+	}
+}

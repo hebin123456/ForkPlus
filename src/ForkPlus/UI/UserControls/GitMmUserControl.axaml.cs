@@ -242,6 +242,25 @@ namespace ForkPlus.UI.UserControls
 
 		internal string SelectedRepositoryPath => _workspace.SelectedSubrepo?.Path;
 
+		internal void InvalidateFetchedRepositories(HashSet<string> paths)
+		{
+			bool touched = false;
+			foreach (var item in _workspace.Subrepos)
+			{
+				var control = item.RepositoryControl as RepositoryUserControl;
+				if (!paths.Contains(item.Path) && !paths.Contains(control?.GitModule?.CommonGitDir))
+					continue;
+				touched = true;
+				item.RuntimeStateUpdatedAtUtc = null;
+				if (control == ActiveRepositoryUserControl)
+					control?.InvalidateAndRefresh(SubDomain.Revisions | SubDomain.References);
+				else
+					control?.Invalidate(SubDomain.Revisions | SubDomain.References);
+			}
+			if (touched && !_isBusy)
+				RefreshSubrepoRuntimeState(affected: _activeStatusRefreshJob == null ? paths : null);
+		}
+
 		internal bool SelectOverviewEntry(string path)
 		{
 			var entry = _workspace.Subrepos.FirstOrDefault(x => WorkspaceScanner.PathComparer.Equals(System.IO.Path.TrimEndingDirectorySeparator(x.Path), path));
@@ -2330,12 +2349,14 @@ namespace ForkPlus.UI.UserControls
 			RefreshSubrepoTabHeaders();
 		}
 
-		private void RefreshSubrepoRuntimeState(bool force = false)
+		private void RefreshSubrepoRuntimeState(bool force = false, HashSet<string> affected = null)
 		{
 			CancelStatusRefresh();
 			int requestId = ++_runtimeStateRequestId;
 			GitMmSubrepoItem selectedSubrepo = _workspace.SelectedSubrepo;
 			GitMmSubrepoItem[] subrepos = _workspace.Subrepos
+				.Where(item => affected == null || affected.Contains(item.Path) ||
+					affected.Contains((item.RepositoryControl as RepositoryUserControl)?.GitModule?.CommonGitDir))
 				.OrderBy((GitMmSubrepoItem subrepo) => selectedSubrepo == null || !IsSamePath(subrepo.Path, selectedSubrepo.Path))
 				.ThenBy((GitMmSubrepoItem subrepo) => subrepo.RepositoryControl == null)
 				.ThenBy((GitMmSubrepoItem subrepo) => !IsSubrepoVisible(subrepo))
