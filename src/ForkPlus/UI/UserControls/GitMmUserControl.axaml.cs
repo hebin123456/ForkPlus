@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using ForkPlus.UI.WpfCompat;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -38,10 +37,6 @@ namespace ForkPlus.UI.UserControls
 		private const double SubrepoTabMinWidth = 140.0;
 
 		private static readonly TimeSpan RuntimeStateCacheTtl = TimeSpan.FromSeconds(60.0);
-
-		private static readonly TimeSpan DefaultBranchCacheTtl = TimeSpan.FromMinutes(30.0);
-
-		private static readonly ConcurrentDictionary<string, Tuple<string, DateTime>> _defaultBranchCache = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
 		private readonly DelayedAction<object> _saveSettingsAction;
 
@@ -2448,10 +2443,10 @@ namespace ForkPlus.UI.UserControls
 			{
 				return state;
 			}
-			state.DefaultBranch = GetDefaultBranch(subrepo.Path, monitor);
+			state.DefaultBranch = GetDefaultBranch(subrepo, monitor);
 			state.IsNonDefaultBranch = !string.IsNullOrWhiteSpace(state.CurrentBranch)
 				&& !string.IsNullOrWhiteSpace(state.DefaultBranch)
-				&& !string.Equals(state.CurrentBranch, state.DefaultBranch, StringComparison.OrdinalIgnoreCase);
+				&& !string.Equals(state.CurrentBranch, state.DefaultBranch, StringComparison.Ordinal);
 			if (!summary.hasStaged || monitor.IsCanceled)
 			{
 				return state;
@@ -2541,35 +2536,48 @@ namespace ForkPlus.UI.UserControls
 			return monitor == null ? request.Execute(silent: true) : request.Execute(monitor, silent: true, appendOutput: false);
 		}
 
-		private static string GetDefaultBranch(string path, JobMonitor monitor = null)
+		private static string GetDefaultBranch(GitMmSubrepoItem subrepo, JobMonitor monitor)
 		{
-			string normalizedPath = NormalizePath(path);
-			if (normalizedPath != null && _defaultBranchCache.TryGetValue(normalizedPath, out Tuple<string, DateTime> cached))
+			var cached = subrepo.BranchCache;
+			if (cached != null && DateTime.UtcNow < cached.Item2)
+				return cached.Item1;
+
+			// Query only the default ref and conventional candidates in one process.
+			// Without origin/HEAD, avoid treating all main-only repositories as non-default.
+			var result = RunGit(subrepo.Path, new GitCommand("for-each-ref", "--format=%(refname)%09%(symref)",
+				"refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master",
+				"refs/heads/main", "refs/heads/master"), monitor);
+			if (!result.Success || monitor.IsCanceled)
+				return "";
+
+			string branch = "";
+			bool remoteMain = false, remoteMaster = false, localMain = false, localMaster = false;
+			const string head = "refs/remotes/origin/HEAD\trefs/remotes/origin/";
+			foreach (var line in result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries))
 			{
-				if (DateTime.UtcNow - cached.Item2 < DefaultBranchCacheTtl)
+				if (line.StartsWith(head, StringComparison.Ordinal))
 				{
-					return cached.Item1;
+					branch = line.Substring(head.Length).TrimEnd();
+					break;
+				}
+				switch (line.TrimEnd())
+				{
+					case "refs/remotes/origin/main": remoteMain = true; break;
+					case "refs/remotes/origin/master": remoteMaster = true; break;
+					case "refs/heads/main": localMain = true; break;
+					case "refs/heads/master": localMaster = true; break;
 				}
 			}
-			GitRequestResult result = RunGit(path, new GitCommand("symbolic-ref", "--short", "refs/remotes/origin/HEAD"), monitor);
-			if (result.Success)
+			bool explicitHead = branch.Length != 0;
+			if (!explicitHead)
 			{
-				string value = result.Stdout.Trim();
-				const string originPrefix = "origin/";
-				if (value.StartsWith(originPrefix, StringComparison.OrdinalIgnoreCase))
-				{
-					value = value.Substring(originPrefix.Length);
-				}
-				if (!string.IsNullOrWhiteSpace(value))
-				{
-					if (normalizedPath != null)
-					{
-						_defaultBranchCache[normalizedPath] = Tuple.Create(value, DateTime.UtcNow);
-					}
-					return value;
-				}
+				if (remoteMain != remoteMaster)
+					branch = remoteMain ? "main" : "master";
+				else if (!remoteMain && localMain != localMaster)
+					branch = localMain ? "main" : "master";
 			}
-			return "master";
+			subrepo.BranchCache = Tuple.Create(branch, DateTime.UtcNow.AddMinutes(explicitHead ? 30 : 3));
+			return branch;
 		}
 
 		[Null]
@@ -2725,6 +2733,7 @@ namespace ForkPlus.UI.UserControls
 				n.IsNonDefaultBranch = old.IsNonDefaultBranch;
 				n.CurrentBranch = old.CurrentBranch;
 				n.DefaultBranch = old.DefaultBranch;
+				n.BranchCache = old.BranchCache;
 				n.AheadCount = old.AheadCount;
 				n.BehindCount = old.BehindCount;
 				n.StagedAdded = old.StagedAdded;
@@ -3119,6 +3128,8 @@ namespace ForkPlus.UI.UserControls
 		public string Path { get; }
 
 		internal string NormalizedPath { get; }
+
+		internal volatile Tuple<string, DateTime> BranchCache;
 
 		public string Name { get; }
 

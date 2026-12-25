@@ -72,6 +72,41 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void MainWithoutOriginHeadIsNotFlaggedAsFeatureBranch()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string root = TestRepoFactory.CreateBasic();
+			try
+			{
+				var item = new GitMmSubrepoItem(root, root, true);
+				var state = GitMmUserControl.GetSubrepoRuntimeState(item, new JobMonitor());
+				Assert.Equal("main", state.DefaultBranch);
+				Assert.False(state.IsNonDefaultBranch);
+				TestRepoFactory.GitOutput(root, "checkout -qb feature");
+				state = GitMmUserControl.GetSubrepoRuntimeState(item, new JobMonitor());
+				Assert.True(state.IsNonDefaultBranch);
+			}
+			finally { TestRepoFactory.Cleanup(root); }
+		}
+
+		[Fact]
+		public void ExplicitOriginHeadTakesPriorityAndBranchNamesAreCaseSensitive()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string root = TestRepoFactory.CreateBasic();
+			try
+			{
+				TestRepoFactory.GitOutput(root, "update-ref refs/remotes/origin/Main HEAD");
+				TestRepoFactory.GitOutput(root, "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/Main");
+				var item = new GitMmSubrepoItem(root, root, true);
+				var state = GitMmUserControl.GetSubrepoRuntimeState(item, new JobMonitor());
+				Assert.Equal("Main", state.DefaultBranch);
+				Assert.True(state.IsNonDefaultBranch);
+			}
+			finally { TestRepoFactory.Cleanup(root); }
+		}
+
+		[Fact]
 		public void NumStatIgnoresBinaryAndAcceptsMixedLineEndings()
 		{
 			var result = new GitRequestResult(0, "2\t3\tfile\r\n-\t-\tbinary\n1\t0\tfrom => to\r4\t1\tlast", "");
