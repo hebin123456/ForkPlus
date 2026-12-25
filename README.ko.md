@@ -66,7 +66,7 @@ ForkPlus/
 - Windows 10 이상 / Linux / macOS(크로스 플랫폼 지원)
 - .NET 10 SDK
 - IDE(선택): Visual Studio 2026(Windows. 저장소 루트의 `OpenForkPlusInVS2026.cmd`로 한 번에 솔루션을 열 수 있습니다), Rider 또는 VS Code
-- Git 2.40 이상(권장. 권장 버전 미만이면 시작 시 경고가 표시되며 일부 기능이 정상 동작하지 않을 수 있습니다. 앱은 내장 git 2.50.1을 우선 사용하며 없으면 시스템 git으로 대체합니다)
+- Git 2.40 이상(권장. 권장 버전 미만이면 시작 시 경고가 표시되며 일부 기능이 정상 동작하지 않을 수 있습니다. 앱은 내장 git 2.56.1을 우선 사용하며 없으면 시스템 git으로 대체합니다)
 - git-mm 3.0 이상(git mm 워크플로 사용 시 필수. 미지원 버전이나 미설치 시 시작 시 경고 표시, 환경설정에서 git-mm 경로 구성 가능)
 
 ### 빌드 단계
@@ -188,12 +188,12 @@ biturbo native(Rust)는 저장소 트리맵 레이아웃, 커밋 그래프 캐�
 
 ## Git / Git-AI 클라이언트
 
-ForkPlus의 저장소 작업은 시스템 환경의 `git`에, AI 관련 기능은 `git-ai`에 의존합니다. 다음 저장소에서 공개되는 클라이언트 사용을 권장합니다:
+모든 배포 패키지에 Git 2.56.1이 포함됩니다. 환경 변수 `forkgitinstance`와 유효한 사용자 지정 경로가 우선합니다. 내장 버전을 사용하려면 설정에서 **ForkPlus Git**을 선택하세요.
 
 - **Git**: [hebin123456/git-release](https://github.com/hebin123456/git-release/releases)(권장 Git 클라이언트. Windows / Linux / macOS 각 플랫폼용 빌드 제공)
 - **Git-AI**: [hebin123456/git-ai-release](https://github.com/hebin123456/git-ai-release/releases)(권장 Git-AI 클라이언트. 전체 플랫폼·전체 아키텍처용 빌드 제공)
 
-다운로드한 `git`·`git-ai`를 System PATH에 배치하거나, ForkPlus 설정의 Git 인스턴스 선택 기능으로 경로를 직접 지정하세요. Git이 2.40 미만이면 시작 시 경고가 표시되고 일부 기능이 비정상 동작할 수 있습니다(앱 내장 git은 2.50.1, 없을 때 시스템 git으로 대체).
+Git MM 또는 AI 기능을 사용하려면 `git-mm` 또는 `git-ai`를 별도로 설치하고 설정에서 경로를 지정하세요.
 
 ## 개발 규칙
 

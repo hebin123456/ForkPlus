@@ -66,7 +66,7 @@ ForkPlus/
 - Windows 10 ou version ultérieure / Linux / macOS (multiplateforme)
 - .NET 10 SDK
 - IDE (facultatif) : Visual Studio 2026 (Windows ; ouvrez la solution en un clic via `OpenForkPlusInVS2026.cmd` à la racine du dépôt), Rider ou VS Code
-- Git 2.40 ou version ultérieure (recommandé ; les versions antérieures déclenchent un avertissement au démarrage et certaines fonctionnalités peuvent dysfonctionner. L'application préfère son instance git intégrée 2.50.1 et revient au git système si absente)
+- Git 2.40 ou version ultérieure (recommandé ; les versions antérieures déclenchent un avertissement au démarrage et certaines fonctionnalités peuvent dysfonctionner. L'application préfère son instance git intégrée 2.56.1 et revient au git système si absente)
 - git-mm 3.0 ou ultérieur (requis pour le workflow git mm ; un avertissement s'affiche au démarrage si la version est inférieure ; sans lui, les fonctions d'espace de travail git mm sont indisponibles ; chemin git-mm configurable dans les Préférences)
 
 ### Étapes de compilation
@@ -189,12 +189,12 @@ La base de code utilise les API suivantes pour l'internationalisation :
 
 ## Clients Git / Git-AI
 
-Les opérations de dépôt de ForkPlus dépendent du `git` de l'environnement système, et les fonctions IA dépendent de `git-ai`. Nous recommandons les clients publiés dans les dépôts suivants :
+Les six paquets incluent Git 2.56.1. La variable `forkgitinstance` et un chemin personnalisé valide sont prioritaires. Sélectionnez **ForkPlus Git** dans les préférences pour utiliser la version intégrée.
 
 - **Git** : [hebin123456/git-release](https://github.com/hebin123456/git-release/releases) (client Git recommandé ; builds pour Windows / Linux / macOS)
 - **Git-AI** : [hebin123456/git-ai-release](https://github.com/hebin123456/git-ai-release/releases) (client Git-AI recommandé ; builds pour toutes les plateformes et architectures)
 
-Placez les `git` et `git-ai` téléchargés dans le PATH système, ou indiquez leur chemin via la sélection d'instance Git des préférences ForkPlus. En dessous de Git 2.40, un avertissement s'affiche au démarrage et certaines fonctions peuvent dysfonctionner (git intégré à l'application : 2.50.1 ; repli sur le git système en son absence).
+Pour Git MM ou les fonctions IA, installez séparément `git-mm` ou `git-ai` et indiquez leur chemin dans les préférences.
 
 ## Conventions de développement
 

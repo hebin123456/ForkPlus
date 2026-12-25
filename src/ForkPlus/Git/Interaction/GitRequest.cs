@@ -84,7 +84,7 @@ namespace ForkPlus.Git.Interaction
 				string path = GitExecutableResolver.Resolve(_path ?? App.GitPath);
 				string currentDir = _currentDir;
 				string[] args = _command?.ToArray() ?? new string[0];
-				string[] env = CreateDefaultEnv(currentDir, _env);
+				string[] env = CreateDefaultEnv(path, currentDir, _env);
 				Result<(int, string, string), GitCommandError> result = ChildProcess.Execute(path, currentDir, args, env, _stdin, DecodeString, DecodeString);
 				if (!result.IsOk)
 				{
@@ -154,7 +154,7 @@ namespace ForkPlus.Git.Interaction
 					string path = GitExecutableResolver.Resolve(_path ?? App.GitPath);
 					string currentDir = _currentDir;
 					string[] args = _command?.ToArray() ?? new string[0];
-					string[] env = CreateDefaultEnv(currentDir, _env);
+					string[] env = CreateDefaultEnv(path, currentDir, _env);
 					Result<int, ISpawnError> result = ChildProcess.SpawnWithCallback(path, currentDir, args, env, _stdin, stdoutPipeHandler, stderrPipeHandler, monitor);
 					if (!result.IsOk)
 					{
@@ -675,14 +675,12 @@ namespace ForkPlus.Git.Interaction
 			// 子进程 PATH。幂等（目录已在 PATH 则不注入）；自带 exec-path 优先级更高，既有命令不受影响。
 			string pathWithGitMm = App.PrependGitMmDirectoryToPath(
 				processStartInfo.EnvironmentVariables.ContainsKey("PATH") ? processStartInfo.EnvironmentVariables["PATH"] : null);
-			if (pathWithGitMm != null)
-			{
-				processStartInfo.EnvironmentVariables["PATH"] = pathWithGitMm;
-			}
+			BundledGit.Configure(processStartInfo.FileName, pathWithGitMm,
+				(key, value) => processStartInfo.EnvironmentVariables[key] = value);
 			return processStartInfo;
 		}
 
-		private static string[] CreateDefaultEnv([Null] string currentDir, [Null] (string, string)[] additionalEnv)
+		private static string[] CreateDefaultEnv(string executable, [Null] string currentDir, [Null] (string, string)[] additionalEnv)
 		{
 			// 容量基数 11 = SSH_ASKPASS_REQUIRE/SSH_ASKPASS/FORK_PLUS_PROCESS_ID/FORK_REPOSITORY_PATH
 			// 4 项 + Layer B 凭据收编 7 项（GitCredentialEnv.BuildAllPairs 对数）。
@@ -738,11 +736,11 @@ namespace ForkPlus.Git.Interaction
 			// git-mm 子命令可见性（同 CreateGitProcessStartInfo 处注释）：Bt 路径的 env 数组是
 			// 叠加在继承环境之上的增量覆盖集——这里写入"git-mm 目录 + 本进程 PATH"的完整合并值。
 			string pathWithGitMm = App.PrependGitMmDirectoryToPath(Environment.GetEnvironmentVariable("PATH"));
-			if (pathWithGitMm != null)
+			BundledGit.Configure(executable, pathWithGitMm, (key, value) =>
 			{
-				list.Add("PATH");
-				list.Add(pathWithGitMm);
-			}
+				list.Add(key);
+				list.Add(value);
+			});
 			return list.ToArray();
 		}
 

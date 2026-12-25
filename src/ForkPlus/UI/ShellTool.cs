@@ -104,7 +104,7 @@ namespace ForkPlus.UI
 						Log.Error("Cannot find git directory '" + directoryName + "'");
 						return null;
 					}
-					return Path.Combine(directoryName, Consts.ForkPlus.BashFilename);
+					return App.BashPath;
 				}
 			}
 		}

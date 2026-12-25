@@ -66,7 +66,7 @@ ForkPlus/
 - Windows 10 oder höher / Linux / macOS (plattformübergreifend)
 - .NET 10 SDK
 - IDE (optional): Visual Studio 2026 (Windows; die Lösung lässt sich per `OpenForkPlusInVS2026.cmd` im Repository-Stammverzeichnis mit einem Klick öffnen), Rider oder VS Code
-- Git 2.40 oder höher (empfohlen; ältere Versionen lösen beim Start eine Warnung aus und einige Funktionen funktionieren möglicherweise nicht. Die App bevorzugt die mitgelieferte Git-Instanz 2.50.1 und fällt bei fehlender Instanz auf das System-Git zurück)
+- Git 2.40 oder höher (empfohlen; ältere Versionen lösen beim Start eine Warnung aus und einige Funktionen funktionieren möglicherweise nicht. Die App bevorzugt die mitgelieferte Git-Instanz 2.56.1 und fällt bei fehlender Instanz auf das System-Git zurück)
 - git-mm 3.0 oder höher (erforderlich für den git mm-Workflow; Warnung beim Start bei älterer Version; ohne ihn sind die git-mm-Workspace-Funktionen nicht verfügbar; git-mm-Pfad in den Einstellungen konfigurierbar)
 
 ### Kompilierungsschritte
@@ -187,12 +187,12 @@ Die Codebasis verwendet die folgenden APIs für die Internationalisierung:
 
 ## Git-/Git-AI-Clients
 
-Die Repository-Operationen von ForkPlus hängen vom `git` der Systemumgebung ab, die KI-Funktionen von `git-ai`. Wir empfehlen die in folgenden Repositories veröffentlichten Clients:
+Alle sechs Pakete enthalten Git 2.56.1. Die Umgebungsvariable `forkgitinstance` und ein gültiger eigener Pfad haben Vorrang. In den Einstellungen lässt sich **ForkPlus Git** auswählen.
 
 - **Git**: [hebin123456/git-release](https://github.com/hebin123456/git-release/releases) (empfohlener Git-Client; Builds für Windows / Linux / macOS)
 - **Git-AI**: [hebin123456/git-ai-release](https://github.com/hebin123456/git-ai-release/releases) (empfohlener Git-AI-Client; Builds für alle Plattformen und Architekturen)
 
-Legen Sie die heruntergeladenen `git`- und `git-ai`-Programme in den System-PATH oder geben Sie den Pfad über die Git-Instanzauswahl der ForkPlus-Einstellungen an. Unter Git 2.40 erscheint beim Start eine Warnung, und einige Funktionen können fehlerhaft sein (in der App integriertes Git: 2.50.1; Rückfall auf das System-Git, wenn es fehlt).
+Für Git MM oder KI-Funktionen installieren Sie `git-mm` oder `git-ai` separat und geben den Pfad in den Einstellungen an.
 
 ## Entwicklungskonventionen
 

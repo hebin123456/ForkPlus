@@ -66,7 +66,7 @@ ForkPlus/
 - Windows 10 以降 / Linux / macOS（クロスプラットフォーム対応）
 - .NET 10 SDK
 - IDE（任意）：Visual Studio 2026（Windows。リポジトリ直下の `OpenForkPlusInVS2026.cmd` でワンクリックでソリューションを開けます）、Rider、または VS Code
-- Git 2.40 以上（推奨。推奨未満の場合は起動時に警告が表示され、一部機能が正常に動作しない可能性があります。アプリは内蔵 git 2.50.1 を優先使用し、欠損時はシステム git にフォールバックします）
+- Git 2.40 以上（推奨。推奨未満の場合は起動時に警告が表示され、一部機能が正常に動作しない可能性があります。アプリは内蔵 git 2.56.1 を優先使用し、欠損時はシステム git にフォールバックします）
 - git-mm 3.0 以上（git mm ワークフロー使用時に必須。未対応バージョンや未インストール時は起動時に警告、環境設定で git-mm パスを構成可能）
 
 ### ビルド手順
@@ -188,12 +188,12 @@ biturbo native（Rust 製）はリポジトリツリーマップのレイアウ�
 
 ## Git / Git-AI クライアント
 
-ForkPlus のリポジトリ操作はシステム環境の `git` に、AI 関連機能は `git-ai` に依存します。以下のリポジトリで公開されているクライアントの利用を推奨します：
+全 6 種類の配布パッケージに Git 2.56.1 が含まれます。環境変数 `forkgitinstance` と有効なカスタムパスが優先されます。内蔵版を使うには設定で **ForkPlus Git** を選択してください。
 
 - **Git**：[hebin123456/git-release](https://github.com/hebin123456/git-release/releases)（推奨 Git クライアント。Windows / Linux / macOS 各プラットフォーム向けビルドあり）
 - **Git-AI**：[hebin123456/git-ai-release](https://github.com/hebin123456/git-ai-release/releases)（推奨 Git-AI クライアント。全プラットフォーム・全アーキテクチャ向けビルドあり）
 
-ダウンロードした `git`・`git-ai` を System PATH に配置するか、ForkPlus 設定の Git インスタンス選択機能でパスを手動指定してください。Git が 2.40 未満の場合は起動時に警告が出て一部機能が異常になることがあります（アプリ内蔵 git は 2.50.1、不在時はシステム git にフォールバック）。
+Git MM や AI 機能を使う場合は `git-mm` または `git-ai` を別途インストールし、設定でパスを指定してください。
 
 ## 開発規約
 

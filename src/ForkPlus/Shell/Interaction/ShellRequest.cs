@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
+using ForkPlus.Git;
 using ForkPlus.Git.Interaction;
 using ForkPlus.Settings;
 
@@ -236,6 +237,9 @@ namespace ForkPlus.Shell.Interaction
 			// FilePath 可能是 git 可执行文件（上方 IsGitExecutable 分支已拼 Layer A 的 -c 覆盖链），
 			// env 形式随进程树传播，git-mm / submodule 等内部再拉起的 git 子进程继承同一收编语义。
 			GitCredentialEnv.ApplyToProcessStartInfo(processStartInfo);
+			// Explicit version probes for other Git installations keep their own helpers.
+			string git = SystemEnvironment.IsGitExecutable(FilePath) ? FilePath : App.GitPath;
+			BundledGit.Configure(git, null, (key, value) => processStartInfo.EnvironmentVariables[key] = value);
 			return processStartInfo;
 		}
 	}

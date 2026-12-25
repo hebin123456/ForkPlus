@@ -81,7 +81,10 @@ namespace ForkPlus
 
 		public static readonly string EnvironmentGitInstancePath;
 
-		public static readonly string ForkGitInstancePath;
+		private static readonly Lazy<string> SystemGit = new(FindSystemGit);
+		public static string SystemGitInstancePath => SystemGit.Value;
+		public static string ForkGitInstancePath => BundledGit.PathToGit ?? _legacyGit;
+		private static readonly string _legacyGit;
 
 		public static readonly string AppName;
 
@@ -128,7 +131,7 @@ namespace ForkPlus
 		/// </summary>
 		public static string[] OverrideCredentialHelper => _overrideCredentialHelper;
 
-		public static string GitPath => EnvironmentGitInstancePath ?? ForkPlusSettings.Default.GitInstancePath ?? ForkGitInstancePath;
+		public static string GitPath => EnvironmentGitInstancePath ?? ForkPlusSettings.Default.AvailableGitInstancePath ?? ForkGitInstancePath ?? SystemGitInstancePath;
 
 		/// <summary>
 		/// sh 路径（运行钩子/自定义命令 ${sh} 用）。Windows：Git for Windows 与 git.exe 同目录
@@ -143,8 +146,8 @@ namespace ForkPlus
 		public static string BashPath => ResolveGitShellExecutable("bash");
 
 		/// <summary>
-		/// 解析 git 附带的 shell 可执行文件路径。Windows 保持原版（git 同目录 name.exe，
-		/// 不做存在性回退以免改变既有语义）；Unix 上 name 与 name.exe 都可能不在 git 目录旁，
+		/// 解析 git 附带的 shell 可执行文件路径。Windows 优先同目录，其次查找 MinGit 的 usr/bin/sh.exe。
+		/// Unix 上 name 与 name.exe 都可能不在 git 目录旁，
 		/// 同目录命中失败后回退 PATH 查找，再不行返回同目录拼接值（调用方报错可诊断）。
 		/// </summary>
 		private static string ResolveGitShellExecutable(string name)
@@ -152,7 +155,12 @@ namespace ForkPlus
 			string gitDirectory = Path.GetDirectoryName(GitPath);
 			if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
 			{
-				return (gitDirectory != null) ? Path.Combine(gitDirectory, name + ".exe") : (name + ".exe");
+				string sibling = gitDirectory == null ? name + ".exe" : Path.Combine(gitDirectory, name + ".exe");
+				if (File.Exists(sibling) || Path.GetDirectoryName(gitDirectory) is not string root)
+					return sibling;
+				// MinGit ships usr/bin/sh.exe instead of the full Git Bash distribution.
+				string shell = Path.Combine(root, "usr", "bin", "sh.exe");
+				return File.Exists(shell) ? shell : sibling;
 			}
 			if (gitDirectory != null)
 			{
@@ -247,7 +255,7 @@ namespace ForkPlus
 		///
 		/// 背景（2026-09-07 用户报告"命令行可以运行 git mm sync，GUI 报 git: 'mm' is not a git
 		/// command"，沙盒实证复现）：git 查找自定义子命令沿"自身 exec-path + 进程 PATH"，而 GUI 与
-		/// 命令行在两处都可能不同——① GUI 用自带 git 实例（gitInstance/2.50.1），exec-path 与系统
+		/// 命令行在两处都可能不同——① GUI 用自带 Git 实例，exec-path 与系统
 		/// git 不同：企业 git-mm 装在系统 git 的 git-core 目录时只有系统 git 找得到；② 桌面启动的
 		/// GUI 进程 PATH 可能缺 ~/.local/bin 等用户 bin（只进 shell）；③ 首轮修复后用户实测仍复现
 		/// ——git-mm 装在 nvm（~/.nvm/versions/node/*/bin）或 .bashrc 里 export 进 PATH 的 /opt
@@ -934,7 +942,7 @@ namespace ForkPlus
 
 		static App()
 		{
-			string localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+			string localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create);
 			LegacyForkDirectoryPath = Path.Combine(localApplicationData, "Fork");
 			LegacyForkDataDirectoryPath = Path.Combine(localApplicationData, "ForkData");
 			ForkDirectoryPath = Path.Combine(localApplicationData, "ForkPlus");
@@ -962,7 +970,8 @@ namespace ForkPlus
 				"credential.helper=" + PathHelper.NormalizeUnix(ForkCredentialHelperPath).EscapeSpaces()
 			};
 			EnvironmentGitInstancePath = GetEnvironmentGitInstancePath();
-			ForkGitInstancePath = GetForkGitInstancePath();
+			string legacyGit = Path.Combine(ForkDirectoryPath, "gitInstance", "2.50.1", "bin", SystemEnvironment.GitExecutableName);
+			_legacyGit = File.Exists(legacyGit) ? legacyGit : null;
 			AppName = Assembly.GetExecutingAssembly().GetName().Name;
 			OSVersion = Environment.OSVersion.Version;
 			CliArguments = new CliArguments();
@@ -1738,10 +1747,13 @@ namespace ForkPlus
 			return null;
 		}
 
-		private static string GetForkGitInstancePath()
+		private static string FindSystemGit()
 		{
-			// Migration note：git 二进制名跨平台。
-			return Path.Combine(ForkDirectoryPath, "gitInstance", "2.50.1", "bin", SystemEnvironment.GitExecutableName);
+			var candidates = OperatingSystem.IsWindows()
+				? new[] { @"%ProgramW6432%\Git\bin\git.exe", @"%ProgramFiles%\Git\bin\git.exe", @"%ProgramFiles(x86)%\Git\bin\git.exe" }
+				: SystemEnvironment.GetUnixCommonGitPaths();
+			return FindGitExecutablesInPath().Concat(candidates.Select(Environment.ExpandEnvironmentVariables))
+				.FirstOrDefault(File.Exists);
 		}
 
 		private static void MigrateLegacyAppData()

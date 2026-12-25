@@ -1,0 +1,14 @@
+<Project>
+  <!-- Pinned upstream assets. Embedded in ForkPlus.dll for first-run verification. -->
+  <PropertyGroup>
+    <GitBundleRelease>v2.56.1-1</GitBundleRelease>
+  </PropertyGroup>
+  <ItemGroup>
+    <GitBundle Include="osx-arm64" Archive="dugite-native-v2.56.1-43cd244-macOS-arm64.tar.gz" Sha256="50d3cc0c2370304a137f52083912607b458fd05b2e1fed323379a8d264b5582a" />
+    <GitBundle Include="osx-x64" Archive="dugite-native-v2.56.1-43cd244-macOS-x64.tar.gz" Sha256="4522e2bdcc52c8f205f5fe561d337a24fa0a16d190ac47eb85fcc09a5fdb9da4" />
+    <GitBundle Include="linux-arm64" Archive="dugite-native-v2.56.1-43cd244-ubuntu-arm64.tar.gz" Sha256="6b6ee4dd181bc513d4a5b63be9ddfd11c629c870a6bcd4fa5485ab9348f6e8be" />
+    <GitBundle Include="linux-x64" Archive="dugite-native-v2.56.1-43cd244-ubuntu-x64.tar.gz" Sha256="ec5d29407d0cf0a0cbd00bbd89b79a91a8213c03581893fcc5e3709387c9ca19" />
+    <GitBundle Include="win-arm64" Archive="dugite-native-v2.56.1-43cd244-windows-arm64.tar.gz" Sha256="81ca7b488dd09fa1a6d034130ed567f9ab59f3bfbf3006a0f383f43d37641a09" />
+    <GitBundle Include="win-x64" Archive="dugite-native-v2.56.1-43cd244-windows-x64.tar.gz" Sha256="1f5d4b9bea63233fdf76edd66b5b9555da12e5ca6769fc5bed2937a7d9bd4725" />
+  </ItemGroup>
+</Project>

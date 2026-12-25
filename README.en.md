@@ -66,7 +66,7 @@ ForkPlus/
 - Windows 10 or later / Linux / macOS (cross-platform)
 - .NET 10 SDK
 - IDE (optional): Visual Studio 2026 (Windows; open the solution with one click via `OpenForkPlusInVS2026.cmd` in the repo root), Rider, or VS Code
-- Git 2.40 or later (recommended; older versions trigger a startup warning and some features may misbehave. The app prefers its bundled git 2.50.1 and falls back to the system git when missing)
+- Git 2.40 or later (recommended; older versions trigger a startup warning and some features may misbehave. The app prefers its bundled git 2.56.1 and falls back to the system git when missing)
 - git-mm 3.0 or later (required for the git mm workflow; a warning is shown on startup if older; without it the git mm workspace features are unavailable; configure the git-mm path in Preferences)
 
 ### Build Steps
@@ -188,12 +188,12 @@ The codebase uses the following APIs for internationalization:
 
 ## Git / Git-AI Clients
 
-ForkPlus relies on the system `git` for repository operations and on `git-ai` for AI features. The clients published by the following repositories are recommended:
+All six release packages include Git 2.56.1. ForkPlus extracts it offline on first use. The `forkgitinstance` environment variable and a valid custom path take precedence. Select **ForkPlus Git** in Preferences to switch back.
 
 - **Git**: [hebin123456/git-release](https://github.com/hebin123456/git-release/releases) (recommended Git client, with builds for Windows / Linux / macOS)
 - **Git-AI**: [hebin123456/git-ai-release](https://github.com/hebin123456/git-ai-release/releases) (recommended Git-AI client, with builds for all platforms and architectures)
 
-Put the downloaded `git` and `git-ai` on your System PATH, or point to them manually via the Git instance picker in ForkPlus settings. A Git version below 2.40 triggers a warning at startup and some features may misbehave (the app ships a built-in git 2.50.1 and falls back to the system git when it is missing).
+Install `git-mm` or `git-ai` separately for Git MM or AI features. Add them to PATH or set their paths in Preferences.
 
 ## Development Conventions
 

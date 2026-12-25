@@ -315,4 +315,27 @@
     <PackageReference Include="System.CodeDom" Version="10.0.0" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.0" />
   </ItemGroup>
+  <Import Project="Git/BundledGit.props" />
+  <ItemGroup>
+    <EmbeddedResource Include="Git/BundledGit.props" LogicalName="ForkPlus.BundledGit.props" />
+  </ItemGroup>
+  <!-- Keep the original tarball intact. Release ZIPs and the updater do not preserve Unix symlinks or modes. -->
+  <Target Name="PublishBundledGit" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' != '' and '$(BundleGit)' != 'false'">
+    <ItemGroup>
+      <_GitPackage Include="@(GitBundle)" Condition="'%(GitBundle.Identity)' == '$(RuntimeIdentifier)'" />
+    </ItemGroup>
+    <Error Condition="'@(_GitPackage)' == ''" Text="No bundled Git for $(RuntimeIdentifier). Use -p:BundleGit=false for a system Git build." />
+    <PropertyGroup>
+      <_GitArchive>@(_GitPackage->'%(Archive)')</_GitArchive>
+      <_GitHash>@(_GitPackage->'%(Sha256)')</_GitHash>
+      <GitBundleCache Condition="'$(GitBundleCache)' == ''">$(IntermediateOutputPath)git-bundle</GitBundleCache>
+    </PropertyGroup>
+    <DownloadFile SourceUrl="https://github.com/desktop/dugite-native/releases/download/$(GitBundleRelease)/$(_GitArchive)"
+                  DestinationFolder="$(GitBundleCache)" DestinationFileName="$(_GitArchive)" Retries="3"
+                  Condition="!Exists('$(GitBundleCache)/$(_GitArchive)')" />
+    <VerifyFileHash File="$(GitBundleCache)/$(_GitArchive)" Hash="$(_GitHash)" Algorithm="SHA256" />
+    <Copy SourceFiles="$(GitBundleCache)/$(_GitArchive)" DestinationFiles="$(PublishDir)/git.tar.gz" />
+    <Copy SourceFiles="../../third_party/git/Git-COPYING.txt;../../third_party/git/Git-LFS-LICENSE.txt;../../third_party/git/NOTICE.md"
+          DestinationFolder="$(PublishDir)/Docs/Git" />
+  </Target>
 </Project>

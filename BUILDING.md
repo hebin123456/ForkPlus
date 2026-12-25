@@ -7,7 +7,7 @@
 | 依赖 | 版本 | 用途 | 缺失时的影响 |
 |------|------|------|-------------|
 | .NET 10 SDK | 10.0.x | 编译 / 测试 / 发布 | 无法构建 |
-| Git | ≥ 2.44（推荐） | 应用内 git 操作 + 测试 | 低于推荐版本启动时弹警告；应用优先使用内置 git 实例（2.50.1），缺失时回退系统 git。v4.0.5 起老版本 git 自动降级（`--update-refs` 需 2.38+，缺失时变基不带该选项并隐藏开关；变基预检 `git replay` 需 2.44+，缺失时降级为旧式三参数 merge-tree 预演）——E2E 变基模块用例在 git 2.34 上亦可全绿 |
+| Git | ≥ 2.44（推荐） | 应用内 git 操作 + 测试 | 低于推荐版本启动时弹警告；应用优先使用内置 git 实例（2.56.1），缺失时回退系统 git。v4.0.5 起老版本 git 自动降级（`--update-refs` 需 2.38+，缺失时变基不带该选项并隐藏开关；变基预检 `git replay` 需 2.44+，缺失时降级为旧式三参数 merge-tree 预演）——E2E 变基模块用例在 git 2.34 上亦可全绿 |
 | git-mm | ≥ 3.0 | git mm 工作流 | 该功能不可用（可在偏好设置中配置路径），启动时版本过低会警告 |
 | gitflow-avh | 任意近期版本 | 仅测试需要（E2E GitFlow 模块） | 对应测试失败，不影响构建与运行 |
 | git-lfs | 任意近期版本 | 仅测试需要（E2E LFS 模块） | 对应测试失败，不影响构建与运行 |
@@ -107,10 +107,25 @@ done
 三方件从 GitHub Release 拉取，需网络可达 GitHub。检查代理设置；重试即可（已下载的文件有 Exists 守卫不会重复拉）。也可手动下载放入 `third_party/` 对应位置（文件名见 README「编译」一节的表格）。
 
 **Q：构建通过但启动弹"Git 版本过旧"？**
-系统 git 低于 2.40。安装新版 git，或让应用使用内置 git 实例（`~/.local/share/ForkPlus/gitInstance/2.50.1/bin/git`）。
+系统 git 低于 2.40。安装新版 git，或让应用使用内置 git 实例（偏好设置中的 **ForkPlus Git**）。
 
 **Q：测试里 GitFlow / LFS 相关用例失败？**
 对应 gitflow-avh / git-lfs 未安装或不在 PATH。见上文「安装测试专用依赖」。跑测试的 shell 必须保证安装目录在 PATH 里（git 经 PATH 查找子命令）。
 
 **Q：Linux 上跑测试需要桌面环境吗？**
 不需要。UI 测试基于 Avalonia.Headless + Skia 软件渲染，无显示服务器依赖。
+
+## 内置 Git 的打包与验证
+
+带目标平台的 `dotnet publish` 会通过 `PublishBundledGit` 下载 [dugite-native v2.56.1-1](https://github.com/desktop/dugite-native/releases/tag/v2.56.1-1) 对应的原始压缩包，并按 `src/ForkPlus/Git/BundledGit.props` 校验 SHA-256。普通的 `dotnet build` 不下载 Git。离线发布可用 `-p:GitBundleCache=/path/to/cache` 指定存放上游原名压缩包的目录。只使用系统 Git 的构建可在空输出目录下传入 `-p:BundleGit=false`。
+
+发布目录包含 `git.tar.gz` 和 `Docs/Git/` 下的许可及源码信息。保留原始归档可避免 ZIP 打包和自动更新丢失 Unix 符号链接或执行权限。首次使用时，客户端按照程序集内的清单再次校验，在用户数据目录 `ForkPlus/gitInstance/` 下解压并启动探测，通过后按平台和校验值缓存。新版本使用独立目录，避免覆盖正在运行的 Git。不会写入系统 PATH 或全局 Git 配置。
+
+选择顺序为 `forkgitinstance`、偏好设置中有效的 Git 路径、随包 Git、已有 2.50.1 实例、系统 Git。单独安装的 Git MM 和 Git AI 仍可在偏好设置中配置。Linux 需要兼容的 glibc 和 libcurl，Unix 上的 SSH 以及依赖 Perl 等工具的脚本仍需系统提供。
+
+升级时核对上游发布说明和六个归档的摘要，更新清单、版本断言、文档和第三方许可。发布前应核对各平台的对应源码及再分发要求。可在目标系统上执行以下验证，示例使用 Linux x64。
+
+```bash
+dotnet publish src/ForkPlus/ForkPlus.csproj -c Release -r linux-x64 --self-contained true -o publish/linux-x64
+FORKPLUS_TEST_GIT_ARCHIVE="$PWD/publish/linux-x64/git.tar.gz" dotnet test src/ForkPlus.Tests -c Release --filter BundledGitTests
+```

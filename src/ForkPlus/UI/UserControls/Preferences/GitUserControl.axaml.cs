@@ -47,7 +47,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 				string text = GitVersion(App.ForkGitInstancePath);
 				if (text != null)
 				{
-					return new GitInstanceItem(text + " - Fork git instance", App.ForkGitInstancePath, GitInstanceType.Local);
+					return new GitInstanceItem(text + " - ForkPlus Git", App.ForkGitInstancePath, GitInstanceType.Local);
 				}
 				return null;
 			}
@@ -67,7 +67,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 			public static GitInstanceItem CreateSystemGitInstance()
 			{
-				string text = TryFindExistingInstance(new string[3] { "%programfiles(x86)%\\Git\\bin\\git.exe", "%programfiles%\\Git\\bin\\git.exe", "%ProgramW6432%\\Git\\bin\\git.exe" });
+				string text = App.SystemGitInstancePath;
 				if (text != null)
 				{
 					string text2 = GitVersion(text);
@@ -110,26 +110,6 @@ namespace ForkPlus.UI.UserControls.Preferences
 		{
 			return GitUserControl.GetOrProbeVersionText("git", path);
 		}
-
-			private static string TryFindExistingInstance(string[] possiblePaths)
-			{
-				foreach (string text in possiblePaths)
-				{
-					try
-					{
-						string text2 = Environment.ExpandEnvironmentVariables(text);
-						if (File.Exists(text2))
-						{
-							return text2;
-						}
-					}
-					catch (Exception ex)
-					{
-						Log.Error("Failed to check '" + text + "' existence", ex);
-					}
-				}
-				return null;
-			}
 
 			private static bool ValidatePath(string gitExecutablePath)
 		{
@@ -360,21 +340,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 					// git 实例
 					BeginProbe("git", App.EnvironmentGitInstancePath);
 					BeginProbe("git", App.ForkGitInstancePath);
-					string[] array = new string[3] { "%programfiles(x86)%\\Git\\bin\\git.exe", "%programfiles%\\Git\\bin\\git.exe", "%ProgramW6432%\\Git\\bin\\git.exe" };
-					foreach (string text in array)
-					{
-						try
-						{
-							string expanded = Environment.ExpandEnvironmentVariables(text);
-							if (File.Exists(expanded))
-							{
-								BeginProbe("git", expanded);
-							}
-						}
-						catch
-						{
-						}
-					}
+					BeginProbe("git", App.SystemGitInstancePath);
 					string savedGit = ForkPlusSettings.Default.GitInstancePath;
 					if (!string.IsNullOrWhiteSpace(savedGit) && File.Exists(savedGit))
 					{
@@ -618,7 +584,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			{
 				list.Add(gitInstanceItem3);
 			}
-			string currentGitInstancePath = ForkPlusSettings.Default.GitInstancePath;
+			string currentGitInstancePath = ForkPlusSettings.Default.AvailableGitInstancePath;
 			GitInstanceItem gitInstanceItem4 = null;
 			if (currentGitInstancePath != null && !list.ContainsItem((GitInstanceItem x) => x.GitPath == currentGitInstancePath))
 			{
@@ -639,7 +605,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			}
 			else if (currentGitInstancePath == null)
 			{
-				GitInstanceComboBox.SelectedItem = gitInstanceItem2;
+				GitInstanceComboBox.SelectedItem = gitInstanceItem2 ?? gitInstanceItem3;
 			}
 			else if (gitInstanceItem3 != null && currentGitInstancePath == gitInstanceItem3.GitPath)
 			{

@@ -416,7 +416,8 @@ namespace ForkPlus.Tests
 			try
 			{
 				string envVariable = global::ForkPlus.Consts.ForkPlus.GitInstanceEnvVariable;
-				if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(envVariable)))
+				if (File.Exists(Path.Combine(AppContext.BaseDirectory, "git.tar.gz")) ||
+					!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(envVariable)))
 				{
 					return;
 				}

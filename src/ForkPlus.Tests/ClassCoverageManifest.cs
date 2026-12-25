@@ -199,6 +199,7 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/Git/BinaryFileType.cs", "enum", "BinaryFileType", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/BisectMark.cs", "class", "BisectMark", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Branch.cs", "class", "Branch", "UNIT-SOURCE-COVERAGE-001"),
+				new ClassCoverageEntry("src/ForkPlus/Git/BundledGit.cs", "class", "BundledGit", "BundledGitTests.ReleaseTargetsHaveSeparatePinnedArchives", "BundledGitTests.MissingOrDamagedArchiveIsNeverExtracted"),
 				new ClassCoverageEntry("src/ForkPlus/Git/ChangedFile.cs", "class", "ChangedFile", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/ChangedFile.cs", "class", "ChangedFileComparer", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/ChangeType.cs", "enum", "ChangeType", "UNIT-SOURCE-COVERAGE-001"),

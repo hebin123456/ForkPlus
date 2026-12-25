@@ -2669,6 +2669,9 @@ namespace ForkPlus.Settings
 			}
 		}
 
+		// Retain the saved preference even when an external drive is unavailable.
+		internal string AvailableGitInstancePath { get; private set; }
+
 		public string GitInstancePath
 		{
 			get
@@ -2678,6 +2681,7 @@ namespace ForkPlus.Settings
 			set
 			{
 				_gitInstancePath = value;
+				AvailableGitInstancePath = File.Exists(value) ? value : null;
 			}
 		}
 

@@ -66,7 +66,7 @@ ForkPlus/
 - Windows 10 或更高版本 / Linux / macOS（跨平台支持）
 - .NET 10 SDK
 - IDE（可选）：Visual Studio 2026（Windows，可用仓库根目录的 `OpenForkPlusInVS2026.cmd` 一键打开解决方案）、Rider 或 VS Code
-- Git 2.40 或更高版本（推荐；低于推荐版本启动时会警告，部分功能可能异常。应用优先使用的内置 git 实例版本为 2.50.1，缺失时回退系统 git）
+- Git 2.40 或更高版本（推荐；低于推荐版本启动时会警告，部分功能可能异常。应用优先使用的内置 git 实例版本为 2.56.1，缺失时回退系统 git）
 - git-mm 3.0 或更高版本（使用 git mm 工作流时必需，低于此版本启动时会警告；未安装时 git mm 工作区功能不可用，可在偏好设置中配置 git-mm 路径）
 
 ### 编译步骤
@@ -186,12 +186,12 @@ biturbo native 三方件（Rust）提供仓库树图布局、提交图缓存、r
 
 ## Git / Git-AI 客户端
 
-ForkPlus 的仓库操作依赖系统环境中的 `git`，AI 相关功能依赖 `git-ai`。推荐使用以下两个仓库发布的客户端版本：
+六个平台的发布包都自带 Git 2.56.1。首次使用时在本机解压，无需联网。已有的 `forkgitinstance` 环境变量和有效的自定义路径优先。要切换到内置版本，在偏好设置的 Git 实例中选择 **ForkPlus Git**。内置实例不可用时会查找已安装的 Git。
 
 - **Git**：[hebin123456/git-release](https://github.com/hebin123456/git-release/releases)（推荐的 Git 客户端，含 Windows / Linux / macOS 各平台产物）
 - **Git-AI**：[hebin123456/git-ai-release](https://github.com/hebin123456/git-ai-release/releases)（推荐的 Git-AI 客户端，含各平台与架构产物）
 
-请将下载后的 `git`、`git-ai` 放入 System PATH，或使用 ForkPlus 设置中的 Git 实例选择功能手动指定其路径。Git 版本低于 2.40 时启动会警告，部分功能可能异常（应用内置 git 实例版本为 2.50.1，缺失时回退系统 git）。
+使用 Git MM 或 AI 功能时，请另行安装 `git-mm` 或 `git-ai`，并加入 PATH 或在偏好设置中指定路径。
 
 ## 开发约定
 

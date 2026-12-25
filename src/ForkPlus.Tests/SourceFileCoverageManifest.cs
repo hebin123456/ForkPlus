@@ -133,6 +133,7 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/Git/BinaryFileType.cs",
 				"src/ForkPlus/Git/BisectMark.cs",
 				"src/ForkPlus/Git/Branch.cs",
+				"src/ForkPlus/Git/BundledGit.cs",
 				"src/ForkPlus/Git/ChangedFile.cs",
 				"src/ForkPlus/Git/ChangeType.cs",
 				"src/ForkPlus/Git/ChangeTypeExtensions.cs",
