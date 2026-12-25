@@ -75,6 +75,9 @@ namespace ForkPlus.UI.UserControls
 
 		private ChangedFile[] _rawChangedFiles;
 
+		// 后台构建完成前，增量更新必须与当前显示的树比较。
+		private ChangedFile[] _displayedFiles;
+
 		public static readonly global::Avalonia.StyledProperty<bool> EnableMultiSelectionProperty =
     global::Avalonia.AvaloniaProperty.Register<FileListUserControl, bool>("EnableMultiSelection");
 
@@ -297,20 +300,28 @@ namespace ForkPlus.UI.UserControls
 			ItemsDrop?.Invoke(this, e);
 		}
 
+		private bool TryGetChanges(ChangedFile[] source, bool forceRefresh, out ChangedFile[] removed, out ChangedFile[] added)
+		{
+			if (forceRefresh)
+			{
+				removed = added = Array.Empty<ChangedFile>();
+				return false;
+			}
+			(removed, added) = ArrayDiff.Diff(_displayedFiles, source, ChangedFile.Comparer);
+			return removed.Length + added.Length <= BulkRebuildChangeThreshold;
+		}
+
 		public void SetItemSource(ChangedFile[] source, bool forceRefresh, bool restoreSelection)
 		{
 			using (TreeView.LockUpdates())
 			{
-				FileListItem[] selectedItemsToRestore = TreeView.SelectedItems.CompactMap((object x) => x as FileListItem);
-				(ChangedFile[], ChangedFile[]) tuple = ArrayDiff.Diff(_rawChangedFiles, source, ChangedFile.Comparer);
-				ChangedFile[] item = tuple.Item1;
-				ChangedFile[] item2 = tuple.Item2;
+				_rebuildVersion++;
 				_rawChangedFiles = source;
-				bool shouldRebuild = forceRefresh || item.Length + item2.Length > BulkRebuildChangeThreshold;
-				if (!shouldRebuild)
+				FileListItem[] selectedItemsToRestore = restoreSelection ? TreeView.SelectedItems.CompactMap((object x) => x as FileListItem) : null;
+				if (TryGetChanges(source, forceRefresh, out var removed, out var added))
 				{
-					ApplyAddedEntries(Mode, item2);
-					ApplyRemovedEntries(Mode, item);
+					ApplyAddedEntries(Mode, added);
+					ApplyRemovedEntries(Mode, removed);
 				}
 				else
 				{
@@ -321,6 +332,7 @@ namespace ForkPlus.UI.UserControls
 					RebuildItems(source);
 					_stopSelectionChangedEvents = false;
 				}
+				_displayedFiles = source;
 				if (restoreSelection)
 				{
 					Select(selectedItemsToRestore);
@@ -331,18 +343,16 @@ namespace ForkPlus.UI.UserControls
 
 		public async Task SetItemSourceAsync(ChangedFile[] source, bool forceRefresh, bool restoreSelection)
 		{
-			FileListItem[] selectedItemsToRestore = TreeView.SelectedItems.CompactMap((object x) => x as FileListItem);
-			(ChangedFile[], ChangedFile[]) tuple = ArrayDiff.Diff(_rawChangedFiles, source, ChangedFile.Comparer);
-			ChangedFile[] item = tuple.Item1;
-			ChangedFile[] item2 = tuple.Item2;
+			int buildVersion = ++_rebuildVersion;
 			_rawChangedFiles = source;
-			bool shouldRebuild = forceRefresh || item.Length + item2.Length > BulkRebuildChangeThreshold;
-			if (!shouldRebuild)
+			FileListItem[] selectedItemsToRestore = restoreSelection ? TreeView.SelectedItems.CompactMap((object x) => x as FileListItem) : null;
+			if (TryGetChanges(source, forceRefresh, out var removed, out var added))
 			{
 				using (TreeView.LockUpdates())
 				{
-					ApplyAddedEntries(Mode, item2);
-					ApplyRemovedEntries(Mode, item);
+					ApplyAddedEntries(Mode, added);
+					ApplyRemovedEntries(Mode, removed);
+					_displayedFiles = source;
 					if (restoreSelection)
 					{
 						Select(selectedItemsToRestore);
@@ -355,9 +365,10 @@ namespace ForkPlus.UI.UserControls
 			// 必须把 FolderIcon 一并传入，否则后台构建出的文件夹节点图标为 null，
 			// 表现为"文件多的时候文件夹图标没绘制出来"。
 			// 版本号守卫：并发重建时旧请求后完成则直接丢弃，不覆盖新树。
-			int buildVersion = ++_rebuildVersion;
-			Dictionary<string, global::Avalonia.Media.IImage> fileIcons = CreateFileIconCache(source);
-			FileListItem rootItem = await Task.Run(() => BuildRootItem(source, Mode, fileIcons, FolderIcon));
+			var fileIcons = new Dictionary<string, global::Avalonia.Media.IImage>(CreateFileIconCache(source), _fileIconCache.Comparer);
+			var mode = Mode;
+			var folderIcon = FolderIcon;
+			FileListItem rootItem = await Task.Run(() => BuildRootItem(source, mode, fileIcons, folderIcon));
 			if (buildVersion != _rebuildVersion)
 			{
 				return;
@@ -369,6 +380,7 @@ namespace ForkPlus.UI.UserControls
 					_stopSelectionChangedEvents = true;
 				}
 				TreeView.RootItem = rootItem;
+				_displayedFiles = source;
 				_stopSelectionChangedEvents = false;
 				if (restoreSelection)
 				{
@@ -681,6 +693,10 @@ namespace ForkPlus.UI.UserControls
 
 		private static void ApplyAddedEntries(FileListItem fileListItem, FileListMode mode, ChangedFile[] addedEntries, Dictionary<string, global::Avalonia.Media.IImage> fileIcons, global::Avalonia.Media.IImage folderIcon = null)
 		{
+			// 全量构建按父节点和目录名索引，增量更新仍复用树上已有的目录。
+			var folders = mode == FileListMode.Tree && fileListItem.Children.Count == 0
+				? new Dictionary<(FileListItem parent, string name), FileListItem>()
+				: null;
 			foreach (ChangedFile changedFile in addedEntries)
 			{
 				FileListItem parent = fileListItem;
@@ -695,7 +711,20 @@ namespace ForkPlus.UI.UserControls
 					{
 						for (int j = 0; j < array.Length - 1; j++)
 						{
-							parent = FindOrCreateFolder(parent, array[j], changedFile.Staged, folderIcon);
+							string folder = array[j];
+							if (folders == null)
+							{
+								parent = FindFolder(parent, folder) ?? CreateFolder(parent, folder, changedFile.Staged, folderIcon);
+							}
+							else
+							{
+								if (!folders.TryGetValue((parent, folder), out var child))
+								{
+									child = CreateFolder(parent, folder, changedFile.Staged, folderIcon);
+									folders.Add((parent, folder), child);
+								}
+								parent = child;
+							}
 						}
 					}
 					name = array[num];
@@ -772,7 +801,7 @@ namespace ForkPlus.UI.UserControls
 		{
 			foreach (MultiselectionTreeViewItem child in parent.Children)
 			{
-				if (child.Title == name)
+				if (child.Title == name && child is FileListItem { IsDirectory: true })
 				{
 					return child as FileListItem;
 				}
@@ -786,12 +815,8 @@ namespace ForkPlus.UI.UserControls
 			parent.Children.Insert(index, newItem);
 		}
 
-		private static FileListItem FindOrCreateFolder(FileListItem parent, string name, bool staged, global::Avalonia.Media.IImage folderIcon)
+		private static FileListItem CreateFolder(FileListItem parent, string name, bool staged, global::Avalonia.Media.IImage folderIcon)
 		{
-			if (parent.Children.FirstOrDefault((MultiselectionTreeViewItem x) => x.Title == name && (x as FileListItem).IsDirectory) is FileListItem result)
-			{
-				return result;
-			}
 			FileListItem fileListItem = new FileListItem(new ChangedFile(Path.Combine(parent.ChangedFile.Path, name), staged), name, folderIcon);
 			int index = BinarySearch(parent.Children, fileListItem);
 			parent.Children.Insert(index, fileListItem);

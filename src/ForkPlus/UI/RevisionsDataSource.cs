@@ -31,7 +31,7 @@ namespace ForkPlus.UI
 			}
 		}
 
-		private struct Page
+		internal readonly struct Page
 		{
 			public static readonly int PageSize = 100;
 
@@ -41,13 +41,11 @@ namespace ForkPlus.UI
 			{
 				get
 				{
-					int num = Index + 1;
-					int num2 = TotalRows / PageSize + 1;
-					if (num >= num2)
+					if (Rows.End >= TotalRows)
 					{
 						return null;
 					}
-					return FromPage(num, TotalRows);
+					return FromPage(Index + 1, TotalRows);
 				}
 			}
 
@@ -81,8 +79,8 @@ namespace ForkPlus.UI
 				if (nextPage.HasValue)
 				{
 					Page valueOrDefault = nextPage.GetValueOrDefault();
-					int num = decoratedRevisions.Count / PageSize - 1;
-					if (valueOrDefault.Index > num || !decoratedRevisions[valueOrDefault.Rows.Start].IsRevisionHeaderLoaded)
+					int firstRow = valueOrDefault.Rows.Start;
+					if (firstRow >= decoratedRevisions.Count || !decoratedRevisions[firstRow].IsRevisionHeaderLoaded)
 					{
 						return valueOrDefault;
 					}
@@ -138,7 +136,7 @@ namespace ForkPlus.UI
 
 		private LruCache<Sha, RevisionHeader> _headerCache = new LruCache<Sha, RevisionHeader>(Page.PageSize * 2);
 
-		private List<int> _activePageRequests = new List<int>();
+		private HashSet<int> _activePageRequests = new HashSet<int>();
 
 		private List<Line> _lines1 = new List<Line>(128);
 
@@ -246,7 +244,7 @@ namespace ForkPlus.UI
 			_userColors = userColors;
 			_gitModule = gitModule;
 			_visualGraph = RevisionVisualGraph.Create(revisionStorage, references, stashes, showStashesInRevisionList, reflog, collapseState);
-			_activePageRequests.Clear();
+			_activePageRequests = new HashSet<int>();
 			_localBranchLabels.Clear();
 			_decoratedRevisions = new List<DecoratedRevision>(Count);
 			_reachableChildren = null;
@@ -552,11 +550,10 @@ namespace ForkPlus.UI
 			{
 				DecorateRows(new Range(_decoratedRevisions.Count, requestedPage.Rows.End));
 			}
-			if ((row == 0 && _visualGraph.Count > 1) || _activePageRequests.Contains(requestedPage.Index))
+			if ((row == 0 && _visualGraph.Count > 1) || !_activePageRequests.Add(requestedPage.Index))
 			{
 				return;
 			}
-			_activePageRequests.Add(requestedPage.Index);
 			Range rows = requestedPage.Rows;
 			List<int> uncachedRows = new List<int>();
 			List<Sha> uncachedShas = new List<Sha>();
@@ -583,19 +580,21 @@ namespace ForkPlus.UI
 				_activePageRequests.Remove(requestedPage.Index);
 				return;
 			}
-			RevisionVisualGraph revisionVisualGraph = _visualGraph;
+			// Reload 替换请求集合。旧回调只可释放自己的页，Extend 追加行时仍可回填已有行。
+			var requests = _activePageRequests;
+			var module = _gitModule;
 			_jobQueue.Add(PreferencesLocalization.Current("Load revision headers"), delegate
 			{
-				GitCommandResult<RevisionHeader[]> gitCommandResult = new GetRevisionHeadersGitCommand().Execute(_gitModule, uncachedShas.ToArray());
+				GitCommandResult<RevisionHeader[]> gitCommandResult = new GetRevisionHeadersGitCommand().Execute(module, uncachedShas.ToArray());
 				if (!gitCommandResult.Succeeded)
 				{
 					Log.Error(gitCommandResult.Error.FriendlyDescription);
 					// 失败同样必须解除本页占用——旧代码只在成功分支移除，失败页会永久滞留
-					// _activePageRequests，被上方 Contains 守卫挡死，该页 headers 从此不再
+					// _activePageRequests，被上方 Add 守卫挡死，该页 headers 从此不再
 					// 加载（用户感知：某些行的作者/日期列一直空白，且不再自愈）。
 					global::Avalonia.Threading.Dispatcher.UIThread.Post(delegate
 					{
-						_activePageRequests.Remove(requestedPage.Index);
+						requests.Remove(requestedPage.Index);
 					});
 				}
 				else
@@ -603,9 +602,9 @@ namespace ForkPlus.UI
 					RevisionHeader[] revisionHeaders = gitCommandResult.Result;
 					global::Avalonia.Threading.Dispatcher.UIThread.Post(delegate
 					{
-						if (revisionVisualGraph != _visualGraph)
+						if (requests != _activePageRequests)
 						{
-							_activePageRequests.Remove(requestedPage.Index);
+							requests.Remove(requestedPage.Index);
 						}
 						else
 						{
@@ -617,7 +616,7 @@ namespace ForkPlus.UI
 								_headerCache.Put(key, revisionHeader);
 								_decoratedRevisions[uncachedRows[j]].SetRevisionHeader(revisionHeader, colorId2);
 							}
-							_activePageRequests.Remove(requestedPage.Index);
+							requests.Remove(requestedPage.Index);
 						}
 					});
 				}

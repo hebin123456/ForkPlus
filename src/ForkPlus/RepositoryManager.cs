@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using ForkPlus.Biturbo;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
@@ -201,18 +202,48 @@ namespace ForkPlus
 			}
 		}
 
+		// 成批刷新子仓标签时复用路径索引。增删仓库会替换数组，改名和换色则原位更新。
+		private readonly ConditionalWeakTable<Repository[], Dictionary<string, int>> _indices = new();
+
+		internal Repository? FindRepository(string path)
+		{
+			var repositories = Repositories;
+			var indices = _indices.GetValue(repositories, static items =>
+			{
+				var index = new Dictionary<string, int>(items.Length, StringComparer.Ordinal);
+				for (int i = 0; i < items.Length; i++)
+				{
+					if (items[i].Path != null)
+					{
+						index.TryAdd(items[i].Path, i);
+					}
+				}
+				return index;
+			});
+			return indices.TryGetValue(PathHelper.Normalize(path), out int position) ? repositories[position] : null;
+		}
+
 		public void AddRepositories(IReadOnlyList<string> paths)
 		{
-			List<Repository> list = new List<Repository>(Repositories);
+			if (paths.Count == 0)
+			{
+				return;
+			}
+			var known = new HashSet<string>(Repositories.Select(repo => repo.Path), StringComparer.Ordinal);
+			List<Repository> updated = null;
 			foreach (string path in paths)
 			{
 				string normalizedPath = PathHelper.Normalize(path);
-				if (!list.ContainsItem((Repository x) => x.Path == normalizedPath))
+				if (known.Add(normalizedPath))
 				{
-					list.Add(new Repository(normalizedPath, null, null, RepositoryColor.None));
+					updated ??= new List<Repository>(Repositories);
+					updated.Add(new Repository(normalizedPath, null, null, RepositoryColor.None));
 				}
 			}
-			Repositories = list.ToArray();
+			if (updated != null)
+			{
+				Repositories = updated.ToArray();
+			}
 		}
 
 		public Repository AddOrUpdateLastOpened(GitModule gitModule)

@@ -520,7 +520,7 @@ namespace ForkPlus.UI.UserControls
 		/// stick-to-bottom：更新前视口已在底部附近（或初次显示/刚从其他视图切回）→ 更新后
 		/// 滚到底跟随最新输出；用户上翻查看历史时不打断，滚回底部后恢复跟随。
 		/// </summary>
-		private bool _gitMmOutputWasEmpty = true;
+		private string _lastGitMmOutput;
 
 		private bool IsOutputEditorNearBottom()
 		{
@@ -543,21 +543,25 @@ namespace ForkPlus.UI.UserControls
 			// 隐藏作业列表与空态占位（git-mm 视图不走作业列表）
 			JobListBox.IsVisible = false;
 			JobListFallBack.IsVisible = false;
+			_selectedOutputLength = -1;
 			JobDetailsNameTextBlock.Text = Translate("git-mm");
 			JobDetailsFinishTimeTextBlock.Text = string.Empty;
 			if (gitMm == null || !gitMm.HasOutput)
 			{
 				JobDetailsFallBack.IsVisible = true;
-				JobDetailsOutputEditor.Text = string.Empty;
-				_gitMmOutputWasEmpty = true;
+				if (JobDetailsOutputEditor.Document.TextLength != 0)
+				{
+					JobDetailsOutputEditor.Text = string.Empty;
+				}
+				_lastGitMmOutput = null;
 				return;
 			}
 			JobDetailsFallBack.IsVisible = false;
 			string output = gitMm.GetOutputText();
 			// 仅在内容变化时赋值，避免每次 tick 重置光标/滚动位置
-			if (JobDetailsOutputEditor.Text != output)
+			if (_lastGitMmOutput != output)
 			{
-				bool stickToBottom = _gitMmOutputWasEmpty || IsOutputEditorNearBottom();
+				bool stickToBottom = _lastGitMmOutput == null || IsOutputEditorNearBottom();
 				JobDetailsOutputEditor.Text = output;
 				if (stickToBottom)
 				{
@@ -568,7 +572,7 @@ namespace ForkPlus.UI.UserControls
 						JobDetailsOutputEditor.SetScrollPosition(double.MaxValue);
 					}, DispatcherPriority.Render);
 				}
-				_gitMmOutputWasEmpty = false;
+				_lastGitMmOutput = output;
 			}
 		}
 
@@ -613,7 +617,7 @@ namespace ForkPlus.UI.UserControls
 				JobDetailsOutputEditor.Text = output;
 				// 普通作业视图占用了输出编辑器：下次 git-mm 视图刷新视为初次 → 滚到底
 				//（用户切回 git-mm 视图时直接看到最新输出，而不是普通视图残留的滚动位置）。
-				_gitMmOutputWasEmpty = true;
+				_lastGitMmOutput = null;
 			}
 			_selectedOutputLength = outputLength;
 		}

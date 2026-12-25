@@ -276,6 +276,10 @@ namespace ForkPlus.Tests
 				var dialog = new InitGitMmRepositoryWindow();
 				dialog.Show();
 				RunJobs();
+				// 预览默认命令，隔离此前 init 保存的自定义参数。
+				dialog.ManifestFileComboBox.Text = string.Empty;
+				dialog.ManifestBranchComboBox.Text = string.Empty;
+				dialog.ManifestGroupComboBox.Text = string.Empty;
 				dialog.ManifestUrlTextBox.Text = "http://example.com/manifest.git";
 				dialog.ParentDirectoryTextBox.Text = "/tmp/fpe2e_gitmm_dest";
 				dialog.RepositoryNameTextBox.Text = "ws1";

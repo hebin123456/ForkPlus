@@ -1643,30 +1643,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				return null;
 			}
-			int added = 0;
-			int deleted = 0;
-			string[] lines = result.Stdout.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-			foreach (string line in lines)
-			{
-				if (string.IsNullOrWhiteSpace(line))
-				{
-					continue;
-				}
-				string[] parts = line.Split('\t');
-				if (parts.Length < 2)
-				{
-					continue;
-				}
-				if (int.TryParse(parts[0], out int fileAdded))
-				{
-					added += fileAdded;
-				}
-				if (int.TryParse(parts[1], out int fileDeleted))
-				{
-					deleted += fileDeleted;
-				}
-			}
-			return (added, deleted);
+			return result.ParseNumStat();
 		}
 
 		private void StageFileUserControl_ShowDiffPopupChanged(object sender, EventArgs e)

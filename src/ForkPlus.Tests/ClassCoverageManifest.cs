@@ -1707,7 +1707,6 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/UI/UserControls/GitMmUserControl.axaml.cs", "class", "GitMmUserControl", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/UserControls/GitMmUserControl.axaml.cs", "class", "GitMmWorkspaceItem", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/UserControls/GitMmUserControl.Output.cs", "class", "GitMmUserControl", "UNIT-SOURCE-COVERAGE-001"),
-				new ClassCoverageEntry("src/ForkPlus/UI/UserControls/GitMmUserControl.Output.cs", "class", "OutputSegment", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/UserControls/IconTools.cs", "class", "IconTools", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/UserControls/IconTools.cs", "class", "NativeMethods", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/UserControls/IconTools.cs", "struct", "SHFILEINFO", "UNIT-SOURCE-COVERAGE-001"),

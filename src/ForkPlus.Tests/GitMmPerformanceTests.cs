@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ForkPlus.Git;
+using ForkPlus.Git.Interaction;
+using ForkPlus.Jobs;
+using ForkPlus.Settings;
+using ForkPlus.UI;
+using ForkPlus.UI.UserControls;
+using Xunit;
+
+namespace ForkPlus.Tests
+{
+	[Collection("HeadlessAvalonia")]
+	public class GitMmPerformanceTests
+	{
+		[Theory]
+		[InlineData("", 0, 0, false)]
+		[InlineData(" M file\0?? untracked\0 D gone\0", 3, 0, false)]
+		[InlineData(" A intent-to-add\0 R new\0UU old\0", 2, 0, false)]
+		[InlineData("R  new\0AA old\0C  copy\0UU src\0 M changed\nname\0", 3, 0, true)]
+		[InlineData("DD a\0AU b\0UD c\0UA d\0DU e\0AA f\0UU g\0", 7, 7, true)]
+		[InlineData("MM both\0AD added then deleted\0", 2, 0, true)]
+		public void StatusCountsPathsOnce(string body, int changed, int conflicts, bool staged)
+		{
+			Assert.Equal((changed, conflicts, staged), GitMmUserControl.SummarizeStatus(body));
+		}
+
+		[Fact]
+		public void ScannerFindsNestedWorktreesAndSkipsMetadata()
+		{
+			string root = Directory.CreateTempSubdirectory().FullName;
+			try
+			{
+				Directory.CreateDirectory(Path.Combine(root, ".git"));
+				Directory.CreateDirectory(Path.Combine(root, ".git", "hidden", ".git"));
+				string nested = Directory.CreateDirectory(Path.Combine(root, "team", "nested")).FullName;
+				File.WriteAllText(Path.Combine(nested, ".git"), "gitdir: /example");
+				Directory.CreateDirectory(Path.Combine(root, "node_modules", "ignored", ".git"));
+				Assert.Equal(2, GitMmUserControl.CountSubrepos(root));
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(root);
+			}
+		}
+
+		[Fact]
+		public void RealSubrepoTracksStagedStatsAndRename()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string root = TestRepoFactory.CreateGitMmWorkspace();
+			try
+			{
+				string path = Path.Combine(root, "repoA");
+				var item = new GitMmSubrepoItem(path, root, false);
+				File.AppendAllText(Path.Combine(path, "a.txt"), "more\n");
+				var state = GitMmUserControl.GetSubrepoRuntimeState(item, new JobMonitor());
+				Assert.Equal((1, 0, 0), (state.ChangedFilesCount, state.StagedAdded, state.StagedDeleted));
+				TestRepoFactory.GitOutput(path, "add a.txt");
+				TestRepoFactory.GitOutput(path, "mv a2.txt renamed.txt");
+				state = GitMmUserControl.GetSubrepoRuntimeState(item, new JobMonitor());
+				Assert.Equal((2, 1, 0), (state.ChangedFilesCount, state.StagedAdded, state.StagedDeleted));
+				Assert.False(state.HasConflicts);
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(root);
+			}
+		}
+
+		[Fact]
+		public void NumStatIgnoresBinaryAndAcceptsMixedLineEndings()
+		{
+			var result = new GitRequestResult(0, "2\t3\tfile\r\n-\t-\tbinary\n1\t0\tfrom => to\r4\t1\tlast", "");
+			Assert.Equal((7, 4), result.ParseNumStat());
+		}
+
+		[Fact]
+		public void SavedOrderKeepsRootFirstAndNewEntriesInScanOrder()
+		{
+			var paths = new[] { "ws/c", "ws/b", "ws", "ws/a" };
+			var saved = new[] { "ws/b/", "ws/removed", "ws/b", "ws" };
+			Assert.Equal(new[] { "ws", "ws/b", "ws/c", "ws/a" }, GitMmUserControl.OrderSubrepos(paths, "ws", saved));
+		}
+
+		[Fact]
+		public void BatchedRegistrationTracksRenamesAndRemoval()
+		{
+			var manager = new RepositoryManager(Array.Empty<string>(), 4, Array.Empty<string>(), Array.Empty<RepositoryManager.Repository>());
+			string a = Path.GetFullPath("repoA"), b = Path.GetFullPath("repoB");
+			manager.AddRepositories(new[] { a, b, a });
+			var original = manager.Repositories;
+			Assert.Equal(2, original.Length);
+			Assert.NotNull(manager.FindRepository(a));
+			manager.RenameRepository(a, "alias");
+			manager.AddRepositories(new[] { b, a });
+			Assert.Same(original, manager.Repositories);
+			Assert.Equal("alias", manager.FindRepository(a)?.Alias);
+			manager.DeleteRepositories(new[] { original[0].Path }, addToIgnore: false);
+			Assert.Null(manager.FindRepository(a));
+			Assert.NotNull(manager.FindRepository(b));
+		}
+
+		[Fact]
+		public void OutputRetainsLatestLinesAndReusesCleanSnapshot()
+		{
+			string root = Directory.CreateTempSubdirectory().FullName;
+			try
+			{
+				HeadlessAppBootstrap.ExpectErrorDialogs();
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var mm = new GitMmUserControl(root);
+					Assert.True(UiClick.WaitFor(() => !mm.IsGitMmBusy));
+					mm.ClearOutput();
+					for (int i = 0; i < 4100; i++)
+					{
+						mm.AppendOutput($"\u001b[32m{i}\u001b[0m");
+					}
+					string output = mm.GetOutputText();
+					Assert.Equal(string.Join("\n", Enumerable.Range(100, 4000)), output);
+					Assert.Same(output, mm.GetOutputText());
+					mm.AppendOutput("done");
+					Assert.EndsWith("\ndone", mm.GetOutputText());
+					mm.ClearOutput();
+					Assert.False(mm.HasOutput);
+					Assert.Empty(mm.GetOutputText());
+				});
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(root);
+			}
+		}
+	}
+
+	[Collection("HeadlessAvalonia")]
+	public class FileListAndPagingTests
+	{
+		[Fact]
+		public void IncrementalRefreshWinsOverPendingRebuild()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var list = new FileListUserControl { Mode = FileListMode.Tree };
+				var a = new ChangedFile("a/src/file.txt", StatusType.Modified);
+				var b = new ChangedFile("b/src/file.txt", StatusType.Modified);
+				var c = new ChangedFile("a/src/other.txt", StatusType.Modified);
+				list.SetItemSource(new[] { a, b }, forceRefresh: true, restoreSelection: false);
+				var pending = list.SetItemSourceAsync(new[] { b }, forceRefresh: true, restoreSelection: false);
+				list.SetItemSource(new[] { a, c }, forceRefresh: false, restoreSelection: false);
+				Assert.True(UiClick.WaitFor(() => pending.IsCompleted));
+				pending.GetAwaiter().GetResult();
+				Assert.Equal(new[] { a.Path, c.Path }, list.ExpandedItems.Select(file => file.Path));
+				Assert.Single(list.TreeView.RootItem.Children);
+			});
+		}
+
+		[Fact]
+		public void PrefetchSkipsEmptyAndAlreadyLoadedPartialPages()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				Assert.Null(RevisionsDataSource.Page.FromRow(199, 200).NextPage);
+				var first = RevisionsDataSource.Page.FromRow(99, 101);
+				var rows = new List<DecoratedRevision>();
+				Assert.Equal(1, first.RevisionHeadersPreloadPossible(99, rows)?.Index);
+				var last = new DecoratedRevision(100, null, false, null, false, default, default, false, null, null);
+				rows.AddRange(Enumerable.Repeat(last, 101));
+				Assert.NotNull(first.RevisionHeadersPreloadPossible(99, rows));
+				last.SetRevisionHeader(default, 0);
+				Assert.Null(first.RevisionHeadersPreloadPossible(99, rows));
+			});
+		}
+	}
+}

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using ForkPlus.UI.WpfCompat;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -40,7 +41,7 @@ namespace ForkPlus.UI.UserControls
 
 		private static readonly TimeSpan DefaultBranchCacheTtl = TimeSpan.FromMinutes(30.0);
 
-		private static readonly Dictionary<string, Tuple<string, DateTime>> _defaultBranchCache = new Dictionary<string, Tuple<string, DateTime>>(StringComparer.OrdinalIgnoreCase);
+		private static readonly ConcurrentDictionary<string, Tuple<string, DateTime>> _defaultBranchCache = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
 		private readonly DelayedAction<object> _saveSettingsAction;
 
@@ -535,7 +536,6 @@ namespace ForkPlus.UI.UserControls
 
 		private void RefreshSubrepos()
 		{
-			string selectedSubrepoPath = GetPreferredSubrepoPath();
 			RunBackground("git mm scan repositories", delegate(JobMonitor monitor)
 			{
 				List<string> paths = ScanSubrepos(_workspace.Path, SubrepoScanDepth, out var submodulePaths);
@@ -550,7 +550,7 @@ namespace ForkPlus.UI.UserControls
 						return;
 					}
 					_submoduleSubrepoPaths = submodulePaths;
-					_workspace.PreferredSubrepoPath = selectedSubrepoPath;
+					_workspace.PreferredSubrepoPath = GetPreferredSubrepoPath();
 					List<GitMmSubrepoItem> oldSubrepos = _workspace.Subrepos;
 					_workspace.Subrepos = CreateSubrepoItems(paths, _workspace.Path);
 					MigrateRuntimeState(oldSubrepos, _workspace.Subrepos);
@@ -739,10 +739,8 @@ namespace ForkPlus.UI.UserControls
 		private void ClearSubrepoFilter()
 		{
 			EnsureVisibleSubrepos();
-			foreach (GitMmSubrepoItem subrepo in _workspace.Subrepos)
-			{
-				SetSubrepoVisible(subrepo, isVisible: true);
-			}
+			_visibleSubrepoPaths.UnionWith(_knownSubrepoPaths);
+			_hasPersistedVisibleSubrepoFilter = true;
 			_filterNonDefaultBranchOnly = false;
 			_filterFailedOnly = false;
 			_activeSummaryFilterMode = null;
@@ -873,7 +871,7 @@ namespace ForkPlus.UI.UserControls
 							// v4.0.12：sync 重扫后子仓列表已变（0→N 或增减）——立即重算命令按钮三态
 							// （空状态隐藏、Start 解禁；Sync/Upload 待状态刷新带出 CurrentBranch）。
 							RefreshCommandButtonStates();
-							RefreshSubrepoRuntimeState();
+							RefreshSubrepoRuntimeState(force: true);
 							SaveSettings();
 						});
 					}
@@ -1010,8 +1008,8 @@ namespace ForkPlus.UI.UserControls
 						if (_activeJob == job)
 						{
 							_activeJob = null;
+							SetBusy(isBusy: false);
 						}
-						SetBusy(isBusy: false);
 					});
 				}
 			});
@@ -1475,9 +1473,11 @@ namespace ForkPlus.UI.UserControls
 			}
 		}
 
+		private bool _rebuildingSubrepoTabs;
+
 		private void SubreposTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
 		{
-			if (_isBusy)
+			if (_rebuildingSubrepoTabs || e.Source != SubreposTabControl)
 			{
 				return;
 			}
@@ -1507,10 +1507,31 @@ namespace ForkPlus.UI.UserControls
 
 		private void RebuildSubrepoTabs()
 		{
+			_rebuildingSubrepoTabs = true;
+			try
+			{
+				BuildVisibleTabs(GetPreferredSubrepoPath());
+			}
+			finally
+			{
+				_rebuildingSubrepoTabs = false;
+			}
+			RefreshCommandButtonStates();
+		}
+
+		private void BuildVisibleTabs(string preferredSubrepoPath)
+		{
 			SubreposTabControl.Items.Clear();
 			TabItem tabToSelect = null;
-			string preferredSubrepoPath = GetPreferredSubrepoPath();
-			foreach (GitMmSubrepoItem subrepo in _workspace.Subrepos.Where(IsSubrepoVisible))
+			var visible = _workspace.Subrepos.Where(IsSubrepoVisible).ToArray();
+			var manager = RepositoryManager.Instance;
+			var previous = manager.Repositories;
+			manager.AddRepositories(visible.Select(item => item.Path).ToArray());
+			if (manager.Repositories != previous)
+			{
+				manager.Save();
+			}
+			foreach (GitMmSubrepoItem subrepo in visible)
 			{
 				TabItem tabItem = global::ForkPlus.UI.WpfCompat.ToolTipCompat.WithTip(new TabItem
 			{
@@ -1705,10 +1726,8 @@ namespace ForkPlus.UI.UserControls
 			{
 				_activeSummaryFilterMode = null;
 				EnsureVisibleSubrepos();
-				foreach (GitMmSubrepoItem subrepo in _workspace.Subrepos)
-				{
-					SetSubrepoVisible(subrepo, isVisible: true);
-				}
+				_visibleSubrepoPaths.UnionWith(_knownSubrepoPaths);
+				_hasPersistedVisibleSubrepoFilter = true;
 				RebuildSubrepoTabs();
 				RefreshSubreposTitle();
 				SaveSettings();
@@ -1719,10 +1738,8 @@ namespace ForkPlus.UI.UserControls
 			{
 				_activeSummaryFilterMode = null;
 				EnsureVisibleSubrepos();
-				foreach (GitMmSubrepoItem subrepo in _workspace.Subrepos)
-				{
-					SetSubrepoVisible(subrepo, !IsSubrepoVisible(subrepo));
-				}
+				_visibleSubrepoPaths.SymmetricExceptWith(_knownSubrepoPaths);
+				_hasPersistedVisibleSubrepoFilter = true;
 				RebuildSubrepoTabs();
 				RefreshSubreposTitle();
 				SaveSettings();
@@ -1944,8 +1961,8 @@ namespace ForkPlus.UI.UserControls
 		[Null]
 		private string GetPreferredSubrepoPath()
 		{
-			return ForkPlusSettings.Default.GitMm.GetActiveSubrepo(_workspace.Path)
-				?? _workspace.SelectedSubrepo?.Path
+			return _workspace.SelectedSubrepo?.Path
+				?? ForkPlusSettings.Default.GitMm.GetActiveSubrepo(_workspace.Path)
 				?? _workspace.PreferredSubrepoPath;
 		}
 
@@ -2136,7 +2153,6 @@ namespace ForkPlus.UI.UserControls
 			panel.Children.Add(statusPanel);
 			panel.Children.Add(new EditableTextBlock
 			{
-				Value = subrepo.DisplayName,
 				Height = 22.0,
 				Padding = new Thickness(0.0, 2.0, 0.0, 2.0),
 				HorizontalAlignment = HorizontalAlignment.Left,
@@ -2296,24 +2312,39 @@ namespace ForkPlus.UI.UserControls
 					{
 						int completed = 0;
 						object progressLock = new object();
-						// 并行查询各 subrepo 运行状态，最多 4 路并发，避免 50+ 仓库串行等待。
-						Parallel.For(0, total, new ParallelOptions { MaxDegreeOfParallelism = Math.Min(4, total) }, (int i) =>
+						// 每个 GitRequest 都会覆盖监视器的取消回调。每路单独持有，取消时通知所有在途进程。
+						var workers = Enumerable.Range(0, Math.Min(4, total)).Select(_ => new JobMonitor()).ToArray();
+						int next = -1;
+						monitor.SetCancellationAction(() => Array.ForEach(workers, worker => worker.Cancel()));
+						try
 						{
-							if (monitor.IsCanceled)
+							Parallel.ForEach(workers, worker =>
 							{
-								return;
-							}
-							if (!force && subrepos[i].RuntimeStateUpdatedAtUtc.HasValue && DateTime.UtcNow - subrepos[i].RuntimeStateUpdatedAtUtc.Value < RuntimeStateCacheTtl)
-							{
-								return;
-							}
-							states[i] = GetSubrepoRuntimeState(subrepos[i], monitor);
-							lock (progressLock)
-							{
-								completed++;
-								monitor.Update(completed * 100.0 / total, PreferencesLocalization.FormatCurrent("Refreshing {0}", subrepos[i].DisplayName));
-							}
-						});
+								while (!monitor.IsCanceled)
+								{
+									int i = System.Threading.Interlocked.Increment(ref next);
+									if (i >= total)
+									{
+										break;
+									}
+									if (!force && subrepos[i].RuntimeStateUpdatedAtUtc is DateTime updated
+										&& DateTime.UtcNow - updated < RuntimeStateCacheTtl)
+									{
+										continue;
+									}
+									states[i] = GetSubrepoRuntimeState(subrepos[i], worker);
+									lock (progressLock)
+									{
+										completed++;
+										monitor.Update(completed * 100.0 / total, PreferencesLocalization.FormatCurrent("Refreshing {0}", subrepos[i].DisplayName));
+									}
+								}
+							});
+						}
+						finally
+						{
+							monitor.SetCancellationAction(null);
+						}
 					}
 				}
 				finally
@@ -2371,7 +2402,7 @@ namespace ForkPlus.UI.UserControls
 			_activeStatusRefreshJob = job;
 		}
 
-		private static GitMmSubrepoRuntimeState GetSubrepoRuntimeState(GitMmSubrepoItem subrepo, JobMonitor monitor)
+		internal static GitMmSubrepoRuntimeState GetSubrepoRuntimeState(GitMmSubrepoItem subrepo, JobMonitor monitor)
 		{
 			GitMmSubrepoRuntimeState state = new GitMmSubrepoRuntimeState();
 			// 单次 `git status -b --porcelain` 同时获取 porcelain 文件状态、当前分支、ahead/behind，
@@ -2391,13 +2422,14 @@ namespace ForkPlus.UI.UserControls
 				Log.Warn($"git mm subrepo status failed: path={subrepo.Path}, exitCode={statusResult.ExitCode}, stderr={statusResult.Stderr}");
 				return null;
 			}
-			ParseBranchHeader(statusResult.Stdout, out string currentBranch, out int ahead, out int behind, out string porcelainBody);
+			ParseBranchHeader(statusResult.Stdout, out string currentBranch, out int ahead, out int behind, out ReadOnlySpan<char> porcelainBody);
 			state.CurrentBranch = currentBranch;
 			state.AheadCount = ahead;
 			state.BehindCount = behind;
-			state.ConflictFilesCount = CountConflicts(porcelainBody);
+			var summary = SummarizeStatus(porcelainBody);
+			state.ConflictFilesCount = summary.conflicts;
 			state.HasConflicts = state.ConflictFilesCount > 0;
-			state.ChangedFilesCount = CountVisibleLocalChanges(subrepo.Path, porcelainBody, monitor);
+			state.ChangedFilesCount = summary.changed;
 			state.HasLocalChanges = state.ChangedFilesCount > 0;
 			if (monitor.IsCanceled)
 			{
@@ -2407,6 +2439,10 @@ namespace ForkPlus.UI.UserControls
 			state.IsNonDefaultBranch = !string.IsNullOrWhiteSpace(state.CurrentBranch)
 				&& !string.IsNullOrWhiteSpace(state.DefaultBranch)
 				&& !string.Equals(state.CurrentBranch, state.DefaultBranch, StringComparison.OrdinalIgnoreCase);
+			if (!summary.hasStaged || monitor.IsCanceled)
+			{
+				return state;
+			}
 			(int added, int deleted)? stagedStats = GetStagedDiffStats(subrepo.Path, monitor);
 			if (stagedStats.HasValue)
 			{
@@ -2420,7 +2456,7 @@ namespace ForkPlus.UI.UserControls
 		/// 解析 `git status -b --porcelain -z` 输出：第一段（NUL 之前）`## ` 头部包含分支名与 ahead/behind，
 		/// 其余 NUL 分隔的段是 porcelain 文件状态，拆分后分别供分支信息和冲突/改动计数使用。
 		/// </summary>
-		private static void ParseBranchHeader(string statusOutput, out string currentBranch, out int ahead, out int behind, out string porcelainBody)
+		private static void ParseBranchHeader(string statusOutput, out string currentBranch, out int ahead, out int behind, out ReadOnlySpan<char> porcelainBody)
 		{
 			currentBranch = "";
 			ahead = 0;
@@ -2432,7 +2468,7 @@ namespace ForkPlus.UI.UserControls
 			}
 			int firstNul = statusOutput.IndexOf('\0');
 			string header = firstNul < 0 ? statusOutput : statusOutput.Substring(0, firstNul);
-			porcelainBody = firstNul < 0 ? "" : statusOutput.Substring(firstNul + 1);
+			porcelainBody = firstNul < 0 ? default : statusOutput.AsSpan(firstNul + 1);
 			if (!header.StartsWith("## "))
 			{
 				return;
@@ -2484,44 +2520,35 @@ namespace ForkPlus.UI.UserControls
 			}
 		}
 
-		// 子仓本质上是普通单仓，按单仓对待：直接用 porcelain 输出计数当前仓的变更文件数，
-		// 不递归展开嵌套子模块的内部变更（与单仓 GetChangedFilesGitCommand 行为一致——
-		// 单仓视图中子模块只算一个变更条目，不展开其内部文件）。
-		private static int CountVisibleLocalChanges(string path, string porcelainStatus, JobMonitor monitor)
+		internal static (int changed, int conflicts, bool hasStaged) SummarizeStatus(ReadOnlySpan<char> status)
 		{
-			return CountPorcelainChangedFiles(porcelainStatus);
-		}
-
-		private static int CountPorcelainChangedFiles(string porcelainStatus)
-		{
-			int count = 0;
-			// -z 输出以 NUL 分隔每条 porcelain 记录（含分支头之后的文件状态段）。
-			foreach (string entry in porcelainStatus.Split('\0'))
+			int changed = 0;
+			int conflicts = 0;
+			bool hasStaged = false;
+			bool skipSource = false;
+			foreach (var range in status.Split('\0'))
 			{
-				if (entry.Length >= 3)
+				ReadOnlySpan<char> entry = status[range];
+				// porcelain v1 -z 的重命名和复制在目标路径之后还带一个不含状态码的源路径。
+				if (skipSource)
 				{
-					count++;
+					skipSource = false;
+					continue;
 				}
-			}
-			return count;
-		}
-
-		private static int CountConflicts(string porcelainStatus)
-		{
-			int count = 0;
-			foreach (string entry in porcelainStatus.Split('\0'))
-			{
-				if (entry.Length < 2)
+				if (entry.Length < 3)
 				{
 					continue;
 				}
-				string code = entry.Substring(0, 2);
-				if (code.IndexOf('U') >= 0 || code == "AA" || code == "DD")
+				char x = entry[0], y = entry[1];
+				skipSource = x is 'R' or 'C' || y is 'R' or 'C';
+				changed++;
+				if (x == 'U' || y == 'U' || (x == y && x is 'A' or 'D'))
 				{
-					count++;
+					conflicts++;
 				}
+				hasStaged |= x is not (' ' or '?' or '!');
 			}
-			return count;
+			return (changed, conflicts, hasStaged);
 		}
 
 		private static GitRequestResult RunGit(string path, GitCommand command, JobMonitor monitor = null)
@@ -2541,7 +2568,6 @@ namespace ForkPlus.UI.UserControls
 				{
 					return cached.Item1;
 				}
-				_defaultBranchCache.Remove(normalizedPath);
 			}
 			GitRequestResult result = RunGit(path, new GitCommand("symbolic-ref", "--short", "refs/remotes/origin/HEAD"), monitor);
 			if (result.Success)
@@ -2573,29 +2599,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				return null;
 			}
-			int added = 0;
-			int deleted = 0;
-			foreach (string line in result.Stdout.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n'))
-			{
-				if (string.IsNullOrWhiteSpace(line))
-				{
-					continue;
-				}
-				string[] parts = line.Split('\t');
-				if (parts.Length < 2)
-				{
-					continue;
-				}
-				if (int.TryParse(parts[0], out int fileAdded))
-				{
-					added += fileAdded;
-				}
-				if (int.TryParse(parts[1], out int fileDeleted))
-				{
-					deleted += fileDeleted;
-				}
-			}
-			return (added, deleted);
+			return result.ParseNumStat();
 		}
 
 		private static void RefreshSubrepoStatusIcons(StackPanel statusPanel, GitMmSubrepoItem subrepo)
@@ -2684,13 +2688,12 @@ namespace ForkPlus.UI.UserControls
 
 		private static RepositoryManager.Repository EnsureRepositoryManagerEntry(string repositoryPath)
 		{
-			string normalizedPath = PathHelper.Normalize(repositoryPath);
-			RepositoryManager.Repository? repository = RepositoryManager.Instance.Repositories.FirstItemStruct((RepositoryManager.Repository x) => x.Path == normalizedPath);
+			RepositoryManager.Repository? repository = RepositoryManager.Instance.FindRepository(repositoryPath);
 			if (!repository.HasValue)
 			{
-				RepositoryManager.Instance.AddRepositories(new string[1] { normalizedPath });
+				RepositoryManager.Instance.AddRepositories(new[] { repositoryPath });
 				RepositoryManager.Instance.Save();
-				repository = RepositoryManager.Instance.Repositories.FirstItemStruct((RepositoryManager.Repository x) => x.Path == normalizedPath);
+				repository = RepositoryManager.Instance.FindRepository(repositoryPath);
 			}
 			return repository.GetValueOrDefault();
 		}
@@ -2750,30 +2753,30 @@ namespace ForkPlus.UI.UserControls
 
 		private List<string> ApplySavedSubrepoOrder(IEnumerable<string> paths, string workspacePath)
 		{
-			List<string> remainingPaths = (paths ?? new string[0]).ToList();
-			List<string> orderedPaths = new List<string>();
-			int rootIndex = remainingPaths.FindIndex((string path) => IsSamePath(path, workspacePath));
-			if (rootIndex >= 0)
+			return OrderSubrepos(paths, workspacePath, ForkPlusSettings.Default.GitMm.GetSubrepoOrder(workspacePath));
+		}
+
+		internal static List<string> OrderSubrepos(IEnumerable<string> paths, string workspacePath, IEnumerable<string> savedOrder)
+		{
+			var remaining = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+			foreach (string path in paths ?? Array.Empty<string>())
 			{
-				orderedPaths.Add(remainingPaths[rootIndex]);
-				remainingPaths.RemoveAt(rootIndex);
-			}
-			string[] savedOrder = ForkPlusSettings.Default.GitMm.GetSubrepoOrder(workspacePath);
-			foreach (string savedPath in savedOrder)
-			{
-				if (IsSamePath(savedPath, workspacePath))
+				if (NormalizePath(path) is string key)
 				{
-					continue;
-				}
-				int index = remainingPaths.FindIndex((string path) => IsSamePath(path, savedPath));
-				if (index >= 0)
-				{
-					orderedPaths.Add(remainingPaths[index]);
-					remainingPaths.RemoveAt(index);
+					remaining.TryAdd(key, path);
 				}
 			}
-			orderedPaths.AddRange(remainingPaths);
-			return orderedPaths;
+
+			var ordered = new List<string>(remaining.Count);
+			foreach (string path in savedOrder.Prepend(workspacePath))
+			{
+				if (NormalizePath(path) is string key && remaining.Remove(key, out string original))
+				{
+					ordered.Add(original);
+				}
+			}
+			ordered.AddRange(remaining.Values);
+			return ordered;
 		}
 
 		private global::Avalonia.Controls.Control CreateRepositoryContent(string path)
@@ -2828,19 +2831,22 @@ namespace ForkPlus.UI.UserControls
 			List<string> result = new List<string>();
 			HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 			HashSet<string> discoveredSubmodulePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-			Dictionary<string, Submodule[]> submodulesByRepositoryPath = new Dictionary<string, Submodule[]>(StringComparer.OrdinalIgnoreCase);
-			Dictionary<string, string> worktreeByGitDirectory = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 			if (string.IsNullOrWhiteSpace(rootPath) || !Directory.Exists(rootPath))
 			{
 				submodulePaths = discoveredSubmodulePaths;
 				return result;
 			}
-			void AddIfGitWorkTree(string path, int depth, bool isSubmodule)
+			bool AddIfGitWorkTree(string path, int depth, bool isSubmodule)
 			{
-				string normalizedPath = NormalizePath(path);
-				if (normalizedPath == null || !IsGitWorkTree(normalizedPath) || !seen.Add(normalizedPath))
+				// .git 既可能是目录，也可能是 worktree 的指针文件。
+				if (!System.IO.Path.Exists(System.IO.Path.Combine(path, ".git")))
 				{
-					return;
+					return false;
+				}
+				string normalizedPath = NormalizePath(path);
+				if (normalizedPath == null || !seen.Add(normalizedPath))
+				{
+					return true;
 				}
 				result.Add(normalizedPath);
 				if (isSubmodule)
@@ -2848,6 +2854,7 @@ namespace ForkPlus.UI.UserControls
 					discoveredSubmodulePaths.Add(normalizedPath);
 				}
 				AddSubmodules(normalizedPath, depth + 1);
+				return true;
 			}
 			void AddSubmodules(string repositoryPath, int depth)
 			{
@@ -2855,28 +2862,20 @@ namespace ForkPlus.UI.UserControls
 				{
 					return;
 				}
-				string normalizedRepositoryPath = NormalizePath(repositoryPath);
-				if (normalizedRepositoryPath == null)
+				// seen 已保证每个仓库只解析一次 .gitmodules。
+				var result = new GetSubmodulesGitCommand().Execute(System.IO.Path.Combine(repositoryPath, ".gitmodules"));
+				if (!result.Succeeded)
 				{
 					return;
 				}
-				if (!submodulesByRepositoryPath.TryGetValue(normalizedRepositoryPath, out Submodule[] submodules))
-				{
-					GitCommandResult<Submodule[]> submodulesResult = new GetSubmodulesGitCommand().Execute(System.IO.Path.Combine(repositoryPath, ".gitmodules"));
-					submodules = submodulesResult.Succeeded ? submodulesResult.Result : new Submodule[0];
-					submodulesByRepositoryPath[normalizedRepositoryPath] = submodules;
-				}
-				foreach (Submodule submodule in submodules)
+				foreach (Submodule submodule in result.Result)
 				{
 					if (!submodule.IsActive || string.IsNullOrWhiteSpace(submodule.Path))
 					{
 						continue;
 					}
 					string submodulePath = System.IO.Path.Combine(repositoryPath, submodule.Path);
-					if (IsGitWorkTree(submodulePath))
-					{
-						AddIfGitWorkTree(submodulePath, depth, isSubmodule: true);
-					}
+					AddIfGitWorkTree(submodulePath, depth, isSubmodule: true);
 				}
 			}
 			void Walk(string directory, int depth)
@@ -2901,12 +2900,7 @@ namespace ForkPlus.UI.UserControls
 						continue;
 					}
 					string fullName = child.FullName;
-					if (IsGitWorkTree(fullName))
-					{
-						AddIfGitWorkTree(fullName, depth, isSubmodule: false);
-						Walk(fullName, depth + 1);
-						continue;
-					}
+					AddIfGitWorkTree(fullName, depth, isSubmodule: false);
 					Walk(fullName, depth + 1);
 				}
 			}
@@ -2932,21 +2926,10 @@ namespace ForkPlus.UI.UserControls
 						continue;
 					}
 					string fullName = child.FullName;
-					if (IsGitWorkTree(fullName))
+					if (!AddIfGitWorkTree(fullName, depth, isSubmodule: true)
+						&& ResolveWorktreePathFromGitDirectory(fullName) is string worktreePath)
 					{
-						AddIfGitWorkTree(fullName, depth, isSubmodule: true);
-					}
-					else
-					{
-						if (!worktreeByGitDirectory.TryGetValue(fullName, out string worktreePath))
-						{
-							worktreePath = ResolveWorktreePathFromGitDirectory(fullName);
-							worktreeByGitDirectory[fullName] = worktreePath;
-						}
-						if (worktreePath != null && IsGitWorkTree(worktreePath))
-						{
-							AddIfGitWorkTree(worktreePath, depth, isSubmodule: true);
-						}
+						AddIfGitWorkTree(worktreePath, depth, isSubmodule: true);
 					}
 					WalkMmProjects(fullName, depth + 1);
 				}
@@ -2955,7 +2938,8 @@ namespace ForkPlus.UI.UserControls
 			Walk(rootPath, 0);
 			WalkMmProjects(System.IO.Path.Combine(rootPath, ".mm", "projects"), 0);
 			result.Sort(StringComparer.OrdinalIgnoreCase);
-			int rootIndex = result.FindIndex((string path) => IsSamePath(path, rootPath));
+			string normalizedRoot = NormalizePath(rootPath);
+			int rootIndex = result.FindIndex(path => string.Equals(path, normalizedRoot, StringComparison.OrdinalIgnoreCase));
 			if (rootIndex > 0)
 			{
 				string root = result[rootIndex];
@@ -2964,11 +2948,6 @@ namespace ForkPlus.UI.UserControls
 			}
 			submodulePaths = discoveredSubmodulePaths;
 			return result;
-		}
-
-		private static bool IsGitWorkTree(string path)
-		{
-			return Directory.Exists(System.IO.Path.Combine(path, ".git")) || File.Exists(System.IO.Path.Combine(path, ".git"));
 		}
 
 		[Null]
@@ -3188,9 +3167,7 @@ namespace ForkPlus.UI.UserControls
 		[Null]
 		private static string FindRepositoryAlias(string path)
 		{
-			string normalizedPath = PathHelper.Normalize(path);
-			RepositoryManager.Repository? repository = RepositoryManager.Instance.Repositories.FirstItemStruct((RepositoryManager.Repository item) => item.Path == normalizedPath);
-			return repository?.Alias;
+			return RepositoryManager.Instance.FindRepository(path)?.Alias;
 		}
 
 		private static string CreateName(string path, string rootPath)
