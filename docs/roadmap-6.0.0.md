@@ -85,7 +85,7 @@ P0 为发布阻断项。若工期紧，先推迟二分结束偏好和自定义�
 | 5.10 的使用限制 | 6.0 工作台的验收目标 |
 | --- | --- |
 | [保存会话](../src/ForkPlus/TabManager.cs)把当前标签列表写回工作区。恢复时逐个打开 | 工作区长期保存成员。标签只记录正在编辑的内容。恢复时优先打开活动仓库 |
-| [总览入口](../src/ForkPlus/UI/Commands/ShowWorkspaceOverviewCommand.cs)打开模态窗口。[关闭窗口](../src/ForkPlus/UI/Dialogs/WorkspaceOverviewWindow.axaml.cs)会取消 Fetch，获取期间也不能从列表进入仓库 | 用可隐藏的常驻标签承载工作台。切换到仓库或其他工作区，进度仍在活动管理器中可见 |
+| [总览入口](../src/ForkPlus/UI/Commands/ShowWorkspaceOverviewCommand.cs)打开模态窗口。[关闭窗口](https://github.com/hebin123456/ForkPlus/blob/v5.10.0/src/ForkPlus/UI/Dialogs/WorkspaceOverviewWindow.axaml.cs)会取消 Fetch，获取期间也不能从列表进入仓库 | 用可隐藏的常驻标签承载工作台。切换到仓库或其他工作区，进度仍在活动管理器中可见 |
 | [工作区总览](../src/ForkPlus/Git/Commands/WorkspaceScanner.cs)和 [Git MM](../src/ForkPlus/UI/UserControls/GitMmUserControl.axaml.cs)分别解析两种 Git 状态格式 | 同一工作树同一轮只查询一次。两处对改动、冲突、分支和上游差异的解释一致 |
 
 ### 用一次发版前检查验收

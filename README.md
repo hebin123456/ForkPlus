@@ -27,7 +27,7 @@
 - **代码统计**：集成 tokei（Rust 编写，支持 200+ 语言），按语言统计代码行数、文件数、注释行、空白行，饼图可视化，支持 Workspace/分支/tag 切换 ref
 - **插件化对比视图**：文件对比视图可插拔，内置图片与二进制 / Hex 两个插件；每个插件独占 `plugins/<AssemblyName>/` 目录（含 `plugin.json` 清单）以隔离依赖，宿主按插件声明的最低支持主程序版本校验兼容性，支持卸载（含内置插件）。第三方插件见 [ForkPlus-Plugins 仓库](https://github.com/hebin123456/ForkPlus-Plugins)
 
-[6.0.0 规划草案与验收目标](docs/roadmap-6.0.0.md)
+[6.0.0 规划草案与验收目标](docs/roadmap-6.0.0.md) · [开发版试用入口与轨道图性能对照](docs/performance-6.0.0.md)
 
 ## 项目结构
 
