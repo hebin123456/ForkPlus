@@ -62,7 +62,7 @@ namespace ForkPlus.Git.Commands
 				"-c", "core.fsmonitor=false",
 				"-c", "core.untrackedCache=false",
 				"-c", "core.checkStat=default",
-				"--no-optional-locks");
+				"--no-optional-locks", "--literal-pathspecs");
 			command.AddRange(args);
 			return command;
 		}

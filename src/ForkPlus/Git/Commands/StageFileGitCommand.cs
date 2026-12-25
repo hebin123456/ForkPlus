@@ -15,9 +15,15 @@ namespace ForkPlus.Git.Commands
 			{
 				return GitCommandResult.Success();
 			}
-			string[] array = files.Map((ChangedFile x) => x.Path);
-			byte[] bytes = Encoding.UTF8.GetBytes(string.Join("\0", array));
-			HashSet<string> files2 = array.Map((string x) => PathHelper.NormalizeUnix(x)).ToHashSet();
+			var paths = new List<string>(files.Length);
+			foreach (var file in files)
+			{
+				paths.Add(file.Path);
+				if (file.WorkingDirectoryStatus == StatusType.Renamed && file.OldPath != null)
+					paths.Add(file.OldPath);
+			}
+			byte[] bytes = Encoding.UTF8.GetBytes(string.Join("\0", paths));
+			HashSet<string> files2 = paths.Select(x => PathHelper.NormalizeUnix(x)).ToHashSet();
 			StageProcessOutputHandler stageProcessOutputHandler = new StageProcessOutputHandler(monitor, files2);
 			// 问题6：写入侧四件套对齐——裸 git add 会信 fsmonitor daemon 的"无变更"结论
 			// 跳过 stat（daemon 漏报时 add 静默空操作，文件弹回未暂存），见 ReliableGitFlags。
@@ -26,7 +32,7 @@ namespace ForkPlus.Git.Commands
 			string[] configParameters = (bypassSafecrlf
 				? ReliableGitFlags.Prefix.Append("-c").Append("core.safecrlf=false").ToArray()
 				: ReliableGitFlags.Prefix);
-			GitCommand stageCommand = new GitCommand(configParameters, "add", "--force", "--verbose", "--pathspec-from-file=-", "--pathspec-file-nul", "--");
+			GitCommand stageCommand = new GitCommand(configParameters, "--literal-pathspecs", "add", "--force", "--verbose", "--pathspec-from-file=-", "--pathspec-file-nul", "--");
 			ExecuteWithCallbackResponse executeWithCallbackResponse = new GitRequest(gitModule).Command(stageCommand).Stdin(bytes).ExecuteWithCallbackBt(stageProcessOutputHandler.StdoutHandler, stageProcessOutputHandler.StderrHandler, retryIfLocked: true, monitor);
 			if (monitor.IsCanceled)
 			{

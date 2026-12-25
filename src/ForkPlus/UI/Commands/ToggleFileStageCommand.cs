@@ -115,7 +115,7 @@ namespace ForkPlus.UI.Commands
 					}
 				});
 			}
-			else if (ExceedLength(changedFiles) || changedFiles.ContainsItem((ChangedFile x) => x.ChangeType == ChangeType.Added || x.ChangeType == ChangeType.Deleted || x.ChangeType == ChangeType.Unmerged))
+			else if (ExceedLength(changedFiles) || changedFiles.ContainsItem((ChangedFile x) => x.ChangeType == ChangeType.Added || x.ChangeType == ChangeType.Deleted || x.ChangeType == ChangeType.Renamed || x.ChangeType == ChangeType.Unmerged))
 			{
 				commitUserControl.Dispatcher.Post(delegate
 				{

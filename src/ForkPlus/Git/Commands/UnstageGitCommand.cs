@@ -60,7 +60,7 @@ namespace ForkPlus.Git.Commands
 			{
 				byte[] bytes2 = Encoding.UTF8.GetBytes(string.Join("\0", list2));
 				// 问题6：写入侧四件套对齐（见 ReliableGitFlags）。
-				GitCommand resetCommand = new GitCommand(ReliableGitFlags.Prefix, "reset", "HEAD", "--pathspec-from-file=-", "--pathspec-file-nul", "--");
+				GitCommand resetCommand = new GitCommand(ReliableGitFlags.Prefix, "--literal-pathspecs", "reset", "HEAD", "--pathspec-from-file=-", "--pathspec-file-nul", "--");
 				ExecuteWithCallbackResponse executeWithCallbackResponse2 = new GitRequest(gitModule).Command(resetCommand).Stdin(bytes2).ExecuteWithCallbackBt(processOutputHandler.StdoutHandler, processOutputHandler.StderrHandler, retryIfLocked: true, monitor);
 				if (monitor.IsCanceled)
 				{

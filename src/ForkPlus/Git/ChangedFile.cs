@@ -196,6 +196,10 @@ namespace ForkPlus.Git
 			}
 			switch (workingDirectoryStatus)
 			{
+			case StatusType.Renamed:
+				return ChangeType.Renamed;
+			case StatusType.Copied:
+				return ChangeType.Copied;
 			case StatusType.Modified:
 				return ChangeType.Modified;
 			case StatusType.Added:
