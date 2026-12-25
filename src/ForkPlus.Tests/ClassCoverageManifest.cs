@@ -1634,6 +1634,8 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/UI/RepositoryStatusManager.cs", "class", "RepositoryStatusManager", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/RevisionContextSearch.cs", "struct", "RevisionContextSearch", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/RevisionListOrientation.cs", "enum", "RevisionListOrientation", "UNIT-SOURCE-COVERAGE-001"),
+				new ClassCoverageEntry("src/ForkPlus/UI/RevisionsDataSource.cs", "class", "PageState", "GraphRecoveryTests"),
+				new ClassCoverageEntry("src/ForkPlus/UI/RevisionsDataSource.cs", "class", "AddedRows", "GraphRecoveryTests"),
 				new ClassCoverageEntry("src/ForkPlus/UI/RevisionsDataSource.cs", "struct", "Line", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/RevisionsDataSource.cs", "struct", "Page", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/RevisionsDataSource.cs", "class", "RevisionsDataSource", "UNIT-SOURCE-COVERAGE-001"),

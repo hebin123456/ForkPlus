@@ -581,6 +581,8 @@
         <ContextMenu />
       </controls:DragAndDropListView.ContextMenu>
     </controls:DragAndDropListView>
+    <Button Grid.Row="1" x:Name="RetryHeadersButton" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+            Margin="16,12" Padding="10,5" IsVisible="False" />
     <usercontrols:RevisionSearchPanelUserControl Grid.RowSpan="2" x:Name="RevisionSearchPanelUserControl">
       <usercontrols:RevisionSearchPanelUserControl.SearchPanelPlaceholder>
         <Binding ElementName="SearchPanelPlaceholder" />

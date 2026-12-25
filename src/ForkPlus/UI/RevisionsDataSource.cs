@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Linq;
 using Avalonia;
 using Avalonia.Media;
 using ForkPlus.Git;
@@ -80,7 +81,7 @@ namespace ForkPlus.UI
 				{
 					Page valueOrDefault = nextPage.GetValueOrDefault();
 					int firstRow = valueOrDefault.Rows.Start;
-					if (firstRow >= decoratedRevisions.Count || !decoratedRevisions[firstRow].IsRevisionHeaderLoaded)
+					if (firstRow >= decoratedRevisions.Count || decoratedRevisions[firstRow]?.IsRevisionHeaderLoaded != true)
 					{
 						return valueOrDefault;
 					}
@@ -136,7 +137,23 @@ namespace ForkPlus.UI
 
 		private LruCache<Sha, RevisionHeader> _headerCache = new LruCache<Sha, RevisionHeader>(Page.PageSize * 2);
 
-		private HashSet<int> _activePageRequests = new HashSet<int>();
+		private volatile HashSet<int> _activePageRequests = new HashSet<int>();
+
+		// Only store the incoming layout at page boundaries. Seeking over a page
+		// advances lanes and reachability without creating its row view models.
+		private sealed class PageState
+		{
+			internal Line[] Lines;
+			internal Sha[] Reachable;
+			internal Sha[] Ahead;
+			internal Sha[] Behind;
+		}
+
+		private readonly List<PageState> _pageStates = new();
+		private int _nextRow;
+		internal Func<GitModule, Sha[], RevisionHeader[]> HeaderReader { get; set; }
+		private readonly HashSet<int> _failedPages = new();
+		internal event Action<int> HeaderFailuresChanged;
 
 		private List<Line> _lines1 = new List<Line>(128);
 
@@ -245,6 +262,10 @@ namespace ForkPlus.UI
 			_gitModule = gitModule;
 			_visualGraph = RevisionVisualGraph.Create(revisionStorage, references, stashes, showStashesInRevisionList, reflog, collapseState);
 			_activePageRequests = new HashSet<int>();
+			_pageStates.Clear();
+			_nextRow = 0;
+			_failedPages.Clear();
+			HeaderFailuresChanged?.Invoke(0);
 			_localBranchLabels.Clear();
 			_decoratedRevisions = new List<DecoratedRevision>(Count);
 			_reachableChildren = null;
@@ -287,7 +308,7 @@ namespace ForkPlus.UI
 		public void Extend(RevisionStorage newRevisionStorage, RevisionContextSearch? contextSearch = null)
 		{
 			RevisionVisualGraph revisionVisualGraph = RevisionVisualGraph.Create(newRevisionStorage, _references, _stashes, _showStashesInRevisionList, _reflog, _visualGraph.CollapseState);
-			if (_visualGraph.RevisionStorage.Count != revisionVisualGraph.RevisionStorage.Count)
+			if (_visualGraph.RevisionStorage != newRevisionStorage)
 			{
 				int count = _visualGraph.Count;
 				_visualGraph = revisionVisualGraph;
@@ -295,19 +316,50 @@ namespace ForkPlus.UI
 				int newCount = _visualGraph.Count;
 				if (newCount > count)
 				{
-					// 性能修复（大仓库分页加载卡顿/崩溃）：原实现对每个新增行单独触发一次
-					// CollectionChanged(Add) —— 一页 10000 条提交就是 10000 次 UI 通知，
-					// 每次通知都会穿透 ItemsSourceView/SelectionModel/虚拟化面板，极易卡死或崩溃。
-					// 改为：按行序批量物化新增行（图轨道计算必须按行序，无法省略），
-					// 然后只发一次批量 Add 通知。
-					// 注意：_decoratedRevisions 是惰性物化的，其 Count 可能小于 count，
-					// DecorateRows 采用追加语义，必须从 _decoratedRevisions.Count 开始补齐，
-					// 否则列表索引与行号错位（IndexOf 依赖 Row == 列表索引）。
-					DecorateRows(new Range(_decoratedRevisions.Count, newCount));
-					List<DecoratedRevision> added = _decoratedRevisions.GetRange(count, newCount - count);
+					// Avalonia needs one range event. Do not allocate or decorate the
+					// entire prefix just to supply NewItems.Count.
+					var added = new AddedRows(this, count, newCount - count);
 					this.CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Add, added, count));
 				}
 			}
+		}
+
+		private sealed class AddedRows(RevisionsDataSource owner, int start, int length) : IList
+		{
+			public int Count => length;
+			public bool IsFixedSize => true;
+			public bool IsReadOnly => true;
+			public bool IsSynchronized => false;
+			public object SyncRoot => this;
+			public object this[int index]
+			{
+				get
+				{
+					if ((uint)index >= (uint)length) throw new ArgumentOutOfRangeException(nameof(index));
+					owner.EnsureDecorated(Page.FromRow(start + index, owner.Count));
+					return owner._decoratedRevisions[start + index];
+				}
+				set => throw new NotSupportedException();
+			}
+			public IEnumerator GetEnumerator()
+			{
+				for (int i = 0; i < length; i++) yield return this[i];
+			}
+			public int IndexOf(object value)
+			{
+				int i = ((IList)owner).IndexOf(value) - start;
+				return (uint)i < (uint)length ? i : -1;
+			}
+			public bool Contains(object value) => IndexOf(value) >= 0;
+			public void CopyTo(Array array, int index)
+			{
+				foreach (object row in this) array.SetValue(row, index++);
+			}
+			public int Add(object value) => throw new NotSupportedException();
+			public void Clear() => throw new NotSupportedException();
+			public void Insert(int index, object value) => throw new NotSupportedException();
+			public void Remove(object value) => throw new NotSupportedException();
+			public void RemoveAt(int index) => throw new NotSupportedException();
 		}
 
 		public (IReadOnlyList<int>, HashSet<Sha>) FindRowsBySha(IReadOnlyList<Sha> shas)
@@ -350,6 +402,7 @@ namespace ForkPlus.UI
 			List<int> list = new List<int>();
 			for (int i = 0; i < _decoratedRevisions.Count; i++)
 			{
+				if (_decoratedRevisions[i] == null) continue;
 				Sha shaAtRow = _visualGraph.GetShaAtRow(i);
 				if (flag)
 				{
@@ -387,6 +440,7 @@ namespace ForkPlus.UI
 		private void RefreshSearchHighlighting(int row)
 		{
 			DecoratedRevision decoratedRevision = _decoratedRevisions[row];
+			if (decoratedRevision == null) return;
 			RevisionContextSearch? contextSearch = _contextSearch;
 			if (contextSearch.HasValue)
 			{
@@ -514,7 +568,7 @@ namespace ForkPlus.UI
 				return;
 			}
 			int num = _sidebarSearch.AddSearchMatch(sha);
-			if (num >= 0 && num < _decoratedRevisions.Count)
+			if (num >= 0 && num < _decoratedRevisions.Count && _decoratedRevisions[num] != null)
 			{
 				_decoratedRevisions[num].IsSearchMatch = true;
 				if (_sidebarSearch.Query.Type == RevisionSearchType.Message)
@@ -535,104 +589,148 @@ namespace ForkPlus.UI
 		private void EnsureRevisionLoaded(int row)
 		{
 			FetchRevisionsIfNeeded(row);
-			Page requestedPage = Page.FromRow(row, _visualGraph.Count);
-			if (row < _decoratedRevisions.Count && _decoratedRevisions[row].IsRevisionHeaderLoaded)
+			var page = Page.FromRow(row, Count);
+			if (row < _decoratedRevisions.Count && _decoratedRevisions[row]?.IsRevisionHeaderLoaded == true)
 			{
-				Page? page = requestedPage.RevisionHeadersPreloadPossible(row, _decoratedRevisions);
-				if (!page.HasValue)
-				{
-					return;
-				}
-				Page valueOrDefault = page.GetValueOrDefault();
-				requestedPage = valueOrDefault;
+				var next = page.RevisionHeadersPreloadPossible(row, _decoratedRevisions);
+				if (!next.HasValue) return;
+				page = next.Value;
 			}
-			if (requestedPage.Rows.End > _decoratedRevisions.Count)
-			{
-				DecorateRows(new Range(_decoratedRevisions.Count, requestedPage.Rows.End));
-			}
-			if ((row == 0 && _visualGraph.Count > 1) || !_activePageRequests.Add(requestedPage.Index))
-			{
-				return;
-			}
-			Range rows = requestedPage.Rows;
-			List<int> uncachedRows = new List<int>();
-			List<Sha> uncachedShas = new List<Sha>();
-			for (int i = rows.Start; i < rows.End; i++)
-			{
-				Sha shaAtRow = _visualGraph.GetShaAtRow(i);
-				if (_headerCache.TryGet(shaAtRow, out var value))
-				{
-					byte colorId = _userColors.GetColorId(value.Author.Email);
-					_decoratedRevisions[i].SetRevisionHeader(value, colorId);
-				}
-				else
-				{
-					uncachedRows.Add(i);
-					uncachedShas.Add(shaAtRow);
-				}
-			}
-			// 全部命中缓存的页（预加载路径常见）：无需任何 bt 调用。必须在此短路——
-			// 空 oid 数组会被 bt_get_revision_headers 以 "invalid input" 拒绝（2026-10
-			// "轨道图好卡"审计：用户日志 3 分钟 291 次该错误，即此路径每次刷新白付一次
-			// 失败的 native 调用 + Error 日志）。
-			if (uncachedShas.Count == 0)
-			{
-				_activePageRequests.Remove(requestedPage.Index);
-				return;
-			}
-			// Reload 替换请求集合。旧回调只可释放自己的页，Extend 追加行时仍可回填已有行。
-			var requests = _activePageRequests;
+			EnsureDecorated(page);
+			LoadHeaders(page);
+		}
+
+		internal void RetryHeaders()
+		{
+			int[] pages = _failedPages.ToArray();
+			_failedPages.Clear();
+			HeaderFailuresChanged?.Invoke(0);
+			foreach (int index in pages)
+				LoadHeaders(Page.FromPage(index, Count));
+		}
+
+		private void LoadHeaders(Page page)
+		{
 			var module = _gitModule;
-			_jobQueue.Add(PreferencesLocalization.Current("Load revision headers"), delegate
+			var reader = HeaderReader;
+			var requests = _activePageRequests;
+			if ((module == null && reader == null) || _failedPages.Contains(page.Index) || !requests.Add(page.Index)) return;
+
+			var rows = new List<DecoratedRevision>();
+			for (int i = page.Rows.Start; i < page.Rows.End; i++)
 			{
-				GitCommandResult<RevisionHeader[]> gitCommandResult = new GetRevisionHeadersGitCommand().Execute(module, uncachedShas.ToArray());
-				if (!gitCommandResult.Succeeded)
-				{
-					Log.Error(gitCommandResult.Error.FriendlyDescription);
-					// 失败同样必须解除本页占用——旧代码只在成功分支移除，失败页会永久滞留
-					// _activePageRequests，被上方 Add 守卫挡死，该页 headers 从此不再
-					// 加载（用户感知：某些行的作者/日期列一直空白，且不再自愈）。
-					global::Avalonia.Threading.Dispatcher.UIThread.Post(delegate
-					{
-						requests.Remove(requestedPage.Index);
-					});
-				}
+				var row = _decoratedRevisions[i];
+				if (row == null || row.IsRevisionHeaderLoaded) continue;
+				if (_headerCache.TryGet(row.Sha, out var header))
+					row.SetRevisionHeader(header, _userColors.GetColorId(header.Author.Email));
 				else
+					rows.Add(row);
+			}
+			if (rows.Count == 0)
+			{
+				requests.Remove(page.Index);
+				return;
+			}
+
+			var shas = rows.Select(x => x.Sha).ToArray();
+			_jobQueue.Add(PreferencesLocalization.Current("Load revision headers"), monitor =>
+			{
+				RevisionHeader[] headers = null;
+				try
 				{
-					RevisionHeader[] revisionHeaders = gitCommandResult.Result;
-					global::Avalonia.Threading.Dispatcher.UIThread.Post(delegate
+					// Retry a transient native failure once, never distribute a short
+					// response by index. An old generation cannot release a new page.
+					for (int attempt = 0; attempt < 2 && !monitor.IsCanceled; attempt++)
 					{
-						if (requests != _activePageRequests)
+						if (requests != _activePageRequests) return;
+						try
 						{
-							requests.Remove(requestedPage.Index);
-						}
-						else
-						{
-							for (int j = 0; j < uncachedRows.Count; j++)
+							if (reader != null) headers = reader(module, shas);
+							else
 							{
-								Sha key = uncachedShas[j];
-								RevisionHeader revisionHeader = revisionHeaders[j];
-								byte colorId2 = _userColors.GetColorId(revisionHeader.Author.Email);
-								_headerCache.Put(key, revisionHeader);
-								_decoratedRevisions[uncachedRows[j]].SetRevisionHeader(revisionHeader, colorId2);
+								var response = new GetRevisionHeadersGitCommand().Execute(module, shas);
+								if (response.Succeeded) headers = response.Result;
+								else Log.Warn(response.Error.FriendlyDescription);
 							}
-							requests.Remove(requestedPage.Index);
+							if (headers?.Length == rows.Count && Array.TrueForAll(headers, h => h.Author != null))
+								break;
+							headers = null;
 						}
+						catch (Exception ex)
+						{
+							headers = null;
+							Log.Warn("Revision headers: " + ex.Message);
+						}
+						if (attempt == 0 && !monitor.IsCanceled) System.Threading.Thread.Sleep(80);
+					}
+				}
+				finally
+				{
+					Dispatcher.UIThread.Post(() =>
+					{
+						requests.Remove(page.Index);
+						if (requests != _activePageRequests) return;
+						if (headers == null || monitor.IsCanceled)
+						{
+							_failedPages.Add(page.Index);
+							HeaderFailuresChanged?.Invoke(_failedPages.Count);
+							return;
+						}
+						for (int j = 0; j < rows.Count; j++)
+						{
+							if (requests != _activePageRequests) return;
+							var header = headers[j];
+							_headerCache.Put(shas[j], header);
+							rows[j].SetRevisionHeader(header, _userColors.GetColorId(header.Author.Email));
+						}
+						// Extend may have filled the tail of a previously partial page.
+						if (requests != _activePageRequests) return;
+						var current = Page.FromPage(page.Index, Count);
+						if (current.Rows.End > page.Rows.End && _decoratedRevisions.Count >= current.Rows.End)
+							LoadHeaders(current);
 					});
 				}
 			}, JobFlags.Hidden);
 		}
 
-		private void DecorateRows(Range rowRange)
+		private void EnsureDecorated(Page page)
 		{
-			for (int i = rowRange.Start; i < rowRange.End; i++)
+			var range = page.Rows;
+			if (_decoratedRevisions.Count >= range.End && _decoratedRevisions[range.End - 1] != null) return;
+			if (_decoratedRevisions.Count < range.End)
+				System.Runtime.InteropServices.CollectionsMarshal.SetCount(_decoratedRevisions, range.End);
+
+			// Rewind to the nearest previously visited boundary. PageSize is even:
+			// the incoming lines at every boundary are in _lines1.
+			if (_nextRow > range.Start || _nextRow / Page.PageSize < Math.Min(page.Index, _pageStates.Count - 1))
 			{
-				DecoratedRevision item = DecorateRevision(i);
-				_decoratedRevisions.Add(item);
+				int index = Math.Min(page.Index, _pageStates.Count - 1);
+				var saved = _pageStates[index];
+				_lines1.Clear();
+				_lines1.AddRange(saved.Lines);
+				_reachableChildren = saved.Reachable == null ? null : new HashSet<Sha>(saved.Reachable);
+				_aheadChildren = new HashSet<Sha>(saved.Ahead);
+				_behindChildren = new HashSet<Sha>(saved.Behind);
+				_nextRow = index * Page.PageSize;
+			}
+			while (_nextRow < range.End)
+			{
+				if (_nextRow == _pageStates.Count * Page.PageSize)
+					_pageStates.Add(new PageState
+					{
+						Lines = _lines1.ToArray(),
+						Reachable = _reachableChildren?.ToArray(),
+						Ahead = _aheadChildren.ToArray(),
+						Behind = _behindChildren.ToArray()
+					});
+				bool create = _nextRow >= range.Start && _decoratedRevisions[_nextRow] == null;
+				var item = DecorateRevision(_nextRow, create);
+				if (create) _decoratedRevisions[_nextRow] = item;
+				_nextRow++;
 			}
 		}
 
-		private DecoratedRevision DecorateRevision(int row)
+		private DecoratedRevision DecorateRevision(int row, bool create)
 		{
 			Sha shaAtRow = _visualGraph.GetShaAtRow(row);
 			Sha value = shaAtRow;
@@ -668,7 +766,37 @@ namespace ForkPlus.UI
 				isReachable = true;
 			}
 			ShaBufferIterator visualParentsAtRow3 = _visualGraph.GetVisualParentsAtRow(row);
-			GraphInfo graphInfo = ((row % 2 == 0) ? CreateGraph(_lines1, _lines2, visualParentsAtRow3, shaAtRow) : CreateGraph(_lines2, _lines1, visualParentsAtRow3, shaAtRow));
+			GraphInfo graphInfo = ((row % 2 == 0) ? CreateGraph(_lines1, _lines2, visualParentsAtRow3, shaAtRow, create) : CreateGraph(_lines2, _lines1, visualParentsAtRow3, shaAtRow, create));
+			ActiveBranchCommitStatus upstreamStatus = ActiveBranchCommitStatus.None;
+			if (_aheadChildren.Count > 0 && _behindChildren.Count > 0)
+			{
+				bool flag2 = _aheadChildren.Remove(shaAtRow);
+				bool flag3 = _behindChildren.Remove(shaAtRow);
+				if (!(flag2 && flag3))
+				{
+					if (flag2)
+					{
+						upstreamStatus = ActiveBranchCommitStatus.Ahead;
+						ShaBufferIterator.Enumerator enumerator = visualParentsAtRow3.GetEnumerator();
+						while (enumerator.MoveNext())
+						{
+							Sha current = enumerator.Current;
+							_aheadChildren.Add(current);
+						}
+					}
+					else if (flag3)
+					{
+						upstreamStatus = ActiveBranchCommitStatus.Behind;
+						ShaBufferIterator.Enumerator enumerator = visualParentsAtRow3.GetEnumerator();
+						while (enumerator.MoveNext())
+						{
+							Sha current2 = enumerator.Current;
+							_behindChildren.Add(current2);
+						}
+					}
+				}
+			}
+			if (!create) return null;
 			string subjectSearchString = null;
 			string searchString = null;
 			bool searchMatch = false;
@@ -700,35 +828,6 @@ namespace ForkPlus.UI
 			else
 			{
 				references = CreateReferenceViewModels(shaAtRow, graphInfo.CurrentCommitColumn, _references, _remotes, _worktrees);
-			}
-			ActiveBranchCommitStatus upstreamStatus = ActiveBranchCommitStatus.None;
-			if (_aheadChildren.Count > 0 && _behindChildren.Count > 0)
-			{
-				bool flag2 = _aheadChildren.Remove(shaAtRow);
-				bool flag3 = _behindChildren.Remove(shaAtRow);
-				if (!(flag2 && flag3))
-				{
-					if (flag2)
-					{
-						upstreamStatus = ActiveBranchCommitStatus.Ahead;
-						ShaBufferIterator.Enumerator enumerator = visualParentsAtRow3.GetEnumerator();
-						while (enumerator.MoveNext())
-						{
-							Sha current = enumerator.Current;
-							_aheadChildren.Add(current);
-						}
-					}
-					else if (flag3)
-					{
-						upstreamStatus = ActiveBranchCommitStatus.Behind;
-						ShaBufferIterator.Enumerator enumerator = visualParentsAtRow3.GetEnumerator();
-						while (enumerator.MoveNext())
-						{
-							Sha current2 = enumerator.Current;
-							_behindChildren.Add(current2);
-						}
-					}
-				}
 			}
 			return new DecoratedRevision(row, _visualGraph, flag, references, isReachable, upstreamStatus, graphInfo, searchMatch, subjectSearchString, searchString);
 		}
@@ -816,12 +915,12 @@ namespace ForkPlus.UI
 			}
 		}
 
-		private static GraphInfo CreateGraph(List<Line> previousLines, List<Line> currentLines, ShaBufferIterator parents, Sha sha)
+		private static GraphInfo CreateGraph(List<Line> previousLines, List<Line> currentLines, ShaBufferIterator parents, Sha sha, bool create)
 		{
 			byte b = byte.MaxValue;
 			byte laneIndex = byte.MaxValue;
 			bool flag = false;
-			List<GraphLine> list = new List<GraphLine>();
+			List<GraphLine> list = create ? new List<GraphLine>(previousLines.Count + 1) : null;
 			currentLines.Clear();
 			ShaBufferIterator.Enumerator enumerator = parents.GetEnumerator();
 			Sha? sha2 = ((!enumerator.MoveNext()) ? null : new Sha?(enumerator.Current));
@@ -830,7 +929,7 @@ namespace ForkPlus.UI
 				Line item = previousLines[i];
 				if (item.NextSha != sha)
 				{
-					list.Add(new GraphLine(item.Id, (byte)i, (byte)currentLines.Count, (byte)currentLines.Count));
+					list?.Add(new GraphLine(item.Id, (byte)i, (byte)currentLines.Count, (byte)currentLines.Count));
 					currentLines.Add(item);
 				}
 				else if (!flag)
@@ -840,15 +939,15 @@ namespace ForkPlus.UI
 					laneIndex = item.Id;
 					if (!sha2.HasValue)
 					{
-						list.Add(new GraphLine(item.Id, (byte)i, b, byte.MaxValue));
+						list?.Add(new GraphLine(item.Id, (byte)i, b, byte.MaxValue));
 						continue;
 					}
 					currentLines.Add(new Line(sha2.Value, item.Id));
-					list.Add(new GraphLine(item.Id, (byte)i, b, b));
+					list?.Add(new GraphLine(item.Id, (byte)i, b, b));
 				}
 				else
 				{
-					list.Add(new GraphLine(item.Id, (byte)i, b, byte.MaxValue));
+					list?.Add(new GraphLine(item.Id, (byte)i, b, byte.MaxValue));
 				}
 			}
 			if (currentLines.Count < _maxLineCount)
@@ -859,7 +958,7 @@ namespace ForkPlus.UI
 					Line item2 = new Line(sha2.Value, b);
 					currentLines.Add(item2);
 					laneIndex = item2.Id;
-					list.Add(new GraphLine(item2.Id, byte.MaxValue, b, b));
+					list?.Add(new GraphLine(item2.Id, byte.MaxValue, b, b));
 				}
 				Sha[] items = parents.Items;
 				for (int j = parents.Start + 1; j < parents.End; j++)
@@ -871,7 +970,7 @@ namespace ForkPlus.UI
 					{
 						if (currentLine.NextSha == sha3)
 						{
-							list.Add(new GraphLine(currentLine.Id, byte.MaxValue, b, b2));
+							list?.Add(new GraphLine(currentLine.Id, byte.MaxValue, b, b2));
 							flag2 = true;
 							break;
 						}
@@ -880,12 +979,12 @@ namespace ForkPlus.UI
 					if (!flag2)
 					{
 						Line item3 = new Line(sha3, (byte)currentLines.Count);
-						list.Add(new GraphLine(item3.Id, byte.MaxValue, b, (byte)currentLines.Count));
+						list?.Add(new GraphLine(item3.Id, byte.MaxValue, b, (byte)currentLines.Count));
 						currentLines.Add(item3);
 					}
 				}
 			}
-			return new GraphInfo(list.ToArray(), b, laneIndex);
+			return create ? new GraphInfo(list.ToArray(), b, laneIndex) : null;
 		}
 
 		int IList.Add(object value)
@@ -914,7 +1013,7 @@ namespace ForkPlus.UI
 			// container.IsSelected=true）再叠加一次 → 同一项在 SelectedItems 里出现两次 →
 			// 被误判为双选（Range）→ 底部"提交/文件树"tab 变灰、右键菜单变成多选菜单，
 			// 直到用户手动点击其他行再点回才恢复。
-			// DecoratedRevision.Row 与本数据源索引 1:1（DecorateRows 按 row 递增 Add），
+			// DecoratedRevision.Row 与本数据源索引 1:1（未访问的页保留空位），
 			// 用 Row + 引用校验做 O(1) 精确解析；非当前实例（如 Reload 后的旧实例）返回 -1。
 			if (value is DecoratedRevision decoratedRevision)
 			{

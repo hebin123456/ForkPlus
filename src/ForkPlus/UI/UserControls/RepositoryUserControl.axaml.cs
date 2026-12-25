@@ -558,72 +558,54 @@ namespace ForkPlus.UI.UserControls
 			{
 				return;
 			}
-			RevisionContextSearch? oldContextSearch = Content.RevisionListViewUserControl.RevisionsDataSource.ContextSearch;
-			_activeFetchRevisionsNextPageJob = JobQueue.Add(PreferencesLocalization.Current("fetch next page"), delegate(JobMonitor monitor)
+			var list = Content.RevisionListViewUserControl;
+			var oldSearch = list.RevisionsDataSource.ContextSearch;
+			_activeFetchRevisionsNextPageJob = JobQueue.Add(PreferencesLocalization.Current("fetch next page"), monitor =>
 			{
-				if (!monitor.IsCanceled)
+				RevisionStorage storage = null;
+				RevisionContextSearch? search = null;
+				GitCommandError error = null;
+				try
 				{
-					GitCommandResult<RevisionStorage> response = new GetRevisionStorageGitCommand().FetchNextPage(gitModule, repositoryData.RevisionStorage, repositoryData.References.ReferenceStorage, repositoryData.SortOrder == RevisionSortOrder.Topo, repositoryData.Reflog, commitGraphCache, monitor);
-					if (!monitor.IsCanceled)
+					if (monitor.IsCanceled) return;
+					var response = new GetRevisionStorageGitCommand().FetchNextPage(gitModule, repositoryData.RevisionStorage,
+						repositoryData.References.ReferenceStorage, repositoryData.SortOrder == RevisionSortOrder.Topo,
+						repositoryData.Reflog, commitGraphCache, monitor);
+					if (!response.Succeeded) { error = response.Error; return; }
+					if (monitor.IsCanceled) return;
+					storage = response.Result;
+					var expanded = ExpandContextSearch(gitModule, oldSearch, repositoryData.RevisionStorage, storage, repositoryData.References, monitor);
+					if (expanded.Succeeded) search = expanded.Result;
+					else error = expanded.Error;
+				}
+				catch (Exception ex)
+				{
+					error = new GitCommandError.UnknownException(ex);
+				}
+				finally
+				{
+					Dispatcher.Post(() =>
 					{
-						if (!response.Succeeded)
+						// A cancelled job must never release its successor's slot.
+						if (_activeFetchRevisionsNextPageJob?.Monitor != monitor) return;
+						_activeFetchRevisionsNextPageJob = null;
+						if (monitor.IsCanceled || GitModule != gitModule || RepositoryData == null) return;
+						if (RepositoryData != repositoryData || list.RevisionsDataSource.ContextSearch?.SearchString != oldSearch?.SearchString)
 						{
-							base.Dispatcher.Post(delegate
-							{
-								if (!monitor.IsCanceled)
-								{
-									_activeFetchRevisionsNextPageJob = null;
-									new ErrorWindow(this, response.Error).ShowDialog();
-								}
-							});
+							// Scrolling may have stopped while this page was in flight.
+							// Re-evaluate the current viewport rather than waiting for more input.
+							if (list.IsVisible && list.RevisionListView.GetRealizedContainers().Any(item =>
+								item.DataContext is DecoratedRevision row && list.RevisionsDataSource.Count - row.Row <= 5000))
+								FetchNextRevisionPage();
+							return;
 						}
-						else
+						if (error != null)
 						{
-							RevisionStorage newRevisionStorage = response.Result;
-							if (!monitor.IsCanceled)
-							{
-								GitCommandResult<RevisionContextSearch?> newContextSearchResponse = ExpandContextSearch(gitModule, oldContextSearch, repositoryData.RevisionStorage, newRevisionStorage, repositoryData.References, monitor);
-								if (!monitor.IsCanceled)
-								{
-									if (!newContextSearchResponse.Succeeded)
-									{
-										base.Dispatcher.Post(delegate
-										{
-											if (!monitor.IsCanceled)
-											{
-												_activeFetchRevisionsNextPageJob = null;
-												new ErrorWindow(this, newContextSearchResponse.Error).ShowDialog();
-											}
-										});
-									}
-									else
-									{
-										RevisionContextSearch? newContextSearch = newContextSearchResponse.Result;
-										base.Dispatcher.Post(delegate
-										{
-											if (!monitor.IsCanceled)
-											{
-												if (repositoryData != RepositoryData)
-												{
-													_activeFetchRevisionsNextPageJob = null;
-												}
-												else if (Content.RevisionListViewUserControl.RevisionsDataSource.ContextSearch?.SearchString != oldContextSearch?.SearchString)
-												{
-													_activeFetchRevisionsNextPageJob = null;
-												}
-												else
-												{
-													RepositoryData repositoryData2 = repositoryData.With(newRevisionStorage);
-													UpdateRepositoryData(repositoryData2, newContextSearch, null);
-													_activeFetchRevisionsNextPageJob = null;
-												}
-											}
-										});
-									}
-								}
-							}
+							new ErrorWindow(this, error).ShowDialog();
+							return;
 						}
-					}
+						UpdateRepositoryData(repositoryData.With(storage), search, null);
+					});
 				}
 			}, JobFlags.Hidden, showMessageWhenDone: false);
 		}

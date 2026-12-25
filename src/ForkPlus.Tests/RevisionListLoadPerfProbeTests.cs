@@ -23,7 +23,7 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class RevisionListLoadPerfTests
 	{
-		private static RevisionsDataSource CreateLinearSource(int n)
+		internal static RevisionsDataSource CreateLinearSource(int n)
 		{
 			var shas = new Sha[n];
 			for (int i = 0; i < n; i++)

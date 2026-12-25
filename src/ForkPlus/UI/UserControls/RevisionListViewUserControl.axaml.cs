@@ -119,6 +119,13 @@ namespace ForkPlus.UI.UserControls
 			};
 			RevisionSearchPanelUserControl.Closed += RevisionSearchPanelUserControl_Closed;
 			RevisionListView.ItemsSource = RevisionsDataSource;
+			RevisionsDataSource.HeaderFailuresChanged += count =>
+			{
+				RetryHeadersButton.IsVisible = count > 0;
+				RetryHeadersButton.Content = Preferences.PreferencesLocalization.Current("Load revision headers") + " · "
+					+ Preferences.PreferencesLocalization.FormatCurrent("Retry failed ({0})", count);
+			};
+			RetryHeadersButton.Click += (_, _) => RevisionsDataSource.RetryHeaders();
 			DragAndDropListView revisionListView = RevisionListView;
 			revisionListView.ItemDrag = (EventHandler<EventArgs>)Delegate.Combine(revisionListView.ItemDrag, new EventHandler<EventArgs>(ValidateDrag));
 			RevisionListView.AddHandler(DragDrop.DropEvent, RevisionListView_Drop);
