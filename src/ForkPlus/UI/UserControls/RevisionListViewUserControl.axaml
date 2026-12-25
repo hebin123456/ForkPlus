@@ -575,7 +575,8 @@
     <!-- Bug 修复（轨道图宽度 100%）：HorizontalScrollBarVisibility=Disabled 对齐 WPF 原版
          UpdateResizableColumnWidth(0) 的列宽钳制语义——行宽恒等于视口宽（100% 填充），
          多 lane 轨道图/超长 refs 徽章超宽时裁剪显示，横向滚动条永不出现。 -->
-    <controls:DragAndDropListView SizeChanged="RevisionListView_SizeChanged" SelectionChanged="RevisionListView_SelectionChanged" ContextRequested="RevisionListView_ContextMenuOpening" Grid.Row="1" BorderThickness="0" SelectionMode="Multiple" Margin="0,0,0,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="RevisionListView" DoubleTapped="RevisionListView_MouseDoubleClick" Theme="{DynamicResource ListViewWithGridViewStyle}" ItemContainerTheme="{DynamicResource ItemContainerStyle}" ItemTemplate="{StaticResource SingleRowRevisionTemplate}">
+    <!-- 后台刷新恢复选中项时保留视口，主动导航由 SelectOptions.ScrollIntoView 负责。 -->
+    <controls:DragAndDropListView AutoScrollToSelectedItem="False" SizeChanged="RevisionListView_SizeChanged" SelectionChanged="RevisionListView_SelectionChanged" ContextRequested="RevisionListView_ContextMenuOpening" Grid.Row="1" BorderThickness="0" SelectionMode="Multiple" Margin="0,0,0,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="RevisionListView" DoubleTapped="RevisionListView_MouseDoubleClick" Theme="{DynamicResource ListViewWithGridViewStyle}" ItemContainerTheme="{DynamicResource ItemContainerStyle}" ItemTemplate="{StaticResource SingleRowRevisionTemplate}">
       <controls:DragAndDropListView.ContextMenu>
         <ContextMenu />
       </controls:DragAndDropListView.ContextMenu>

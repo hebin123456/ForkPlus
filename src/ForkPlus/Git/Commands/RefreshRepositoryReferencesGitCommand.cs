@@ -42,7 +42,6 @@ namespace ForkPlus.Git.Commands
 			string[] filterReferences = gitModule.Settings.FilterReferences;
 			string[] hiddenReferences = gitModule.Settings.HiddenReferences;
 			string[] pinnedReferences = gitModule.Settings.PinnedReferences;
-			RepositoryReferences repositoryReferences = RepositoryReferences.New(result, filterReferences, hiddenReferences, pinnedReferences, hideTags);
 			if (oldRepositoryReferences != null && result == oldRepositoryReferences.ReferenceStorage && Equals(oldRepositoryReferences.FilterReferences, filterReferences) && Equals(oldRepositoryReferences.HiddenReferences, hiddenReferences) && Equals(oldRepositoryReferences.PinnedReferences, pinnedReferences))
 			{
 				return GitCommandResult<RepositoryReferences>.Success(oldRepositoryReferences);
@@ -51,6 +50,7 @@ namespace ForkPlus.Git.Commands
 			{
 				subdomainsToReload.SubDomain |= SubDomain.Revisions;
 			}
+			RepositoryReferences repositoryReferences = RepositoryReferences.New(result, filterReferences, hiddenReferences, pinnedReferences, hideTags);
 			return GitCommandResult<RepositoryReferences>.Success(repositoryReferences);
 		}
 
@@ -196,87 +196,50 @@ namespace ForkPlus.Git.Commands
 			string[] symrefTargets;
 			string[] symrefs2;
 			DateTime[] committerDates;
-			if (oldReferences != null)
+			ulong hash = out_result.hash;
+			try
 			{
-				// worktree 快路径（2026-10 修订，"轨道图好卡"审计）：此前对 worktree 一刀切
-				// 禁用 RefsHash 相等快路径——refs 从 common dir 枚举（见 GitModule.ReferencesGitDir），
-				// bt 的 hash 只覆盖 common refs + **主 worktree** 的 HEAD symref，不含本链接
-				// worktree 的 HEAD，在 worktree 里切换分支后 hash 不变，直接返回旧引用会让
-				// ActiveBranch 停留旧值。但一刀切禁用的代价远超预期：worktree 每次刷新都新建
-				// ReferenceStorage，下游 RefreshRepositoryDataGitCommand 的"数据未变"短路
-				//（引用相等比较）永不命中 → 每次刷新都判定"数据已变" → 全量重建轨道图 +
-				// 重置选中项 + git show 重启（用户日志实测：worktree 仓库 3 分钟 293 次全量
-				// 刷新，普通仓库同期仅 2-5 次；普通仓库正是靠这条快路径把刷新降级为 no-op）。
-				// 正确做法是把本 worktree 自身的 HEAD 原文纳入比较键：HEAD 未变（含 detached
-				// sha 场景，比较的是 HEAD 文件全文）且 hash/上游未变 → 安全复用旧引用；
-				// HEAD 变了 → 走下面的部分复用路径，ResolveRepositoryHead 按新 HEAD 修正。
-				if (oldReferences.RefsHash == out_result.hash && oldReferences.UpstreamsHash == hashCode
-					&& (!isWorktree || WorktreeHeadUnchanged(gitModule, oldReferences.HeadSnapshot)))
+				// bt 的 hash 只覆盖公共引用和主工作树 HEAD，链接工作树还要核对自己的 HEAD。
+				if (oldReferences != null && oldReferences.RefsHash == hash)
 				{
-					return GitCommandResult<ReferenceStorage>.Success(oldReferences);
-				}
-				if (oldReferences.RefsHash == out_result.hash)
-				{
+					if (oldReferences.UpstreamsHash == hashCode
+						&& (!isWorktree || WorktreeHeadUnchanged(gitModule, oldReferences.HeadSnapshot)))
+					{
+						return GitCommandResult<ReferenceStorage>.Success(oldReferences);
+					}
 					refs = oldReferences.Refs;
 					shas = oldReferences.Shas;
-					string[] symrefs = oldReferences.Symrefs;
+					symrefs2 = oldReferences.Symrefs;
 					symrefTargets = oldReferences.SymrefTargets;
-					symrefs2 = symrefs;
 					committerDates = oldReferences.CommitterDates;
 				}
 				else
 				{
-					GitCommandResult<(string[], Sha[])> refs2 = out_result.GetRefs();
-					if (!refs2.Succeeded)
+					var references = out_result.GetRefs();
+					if (!references.Succeeded)
 					{
-						return GitCommandResult<ReferenceStorage>.Failure(refs2.Error);
+						return GitCommandResult<ReferenceStorage>.Failure(references.Error);
 					}
-					(string[], Sha[]) result = refs2.Result;
-					refs = result.Item1;
-					shas = result.Item2;
-					GitCommandResult<(string[], string[])> symrefs3 = out_result.GetSymrefs();
-					if (!symrefs3.Succeeded)
+					(refs, shas) = references.Result;
+					var symrefs = out_result.GetSymrefs();
+					if (!symrefs.Succeeded)
 					{
-						return GitCommandResult<ReferenceStorage>.Failure(symrefs3.Error);
+						return GitCommandResult<ReferenceStorage>.Failure(symrefs.Error);
 					}
-					(string[], string[]) result2 = symrefs3.Result;
-					symrefs2 = result2.Item1;
-					symrefTargets = result2.Item2;
-					GitCommandResult<DateTime[]> committerDates2 = GetCommitterDates(gitModule, shas, commitGraphCache);
-					if (!committerDates2.Succeeded)
+					(symrefs2, symrefTargets) = symrefs.Result;
+					var dates = GetCommitterDates(gitModule, shas, commitGraphCache);
+					if (!dates.Succeeded)
 					{
-						return GitCommandResult<ReferenceStorage>.Failure(committerDates2.Error);
+						return GitCommandResult<ReferenceStorage>.Failure(dates.Error);
 					}
-					committerDates = committerDates2.Result;
+					committerDates = dates.Result;
 				}
 			}
-			else
+			finally
 			{
-				GitCommandResult<(string[], Sha[])> refs3 = out_result.GetRefs();
-				if (!refs3.Succeeded)
-				{
-					return GitCommandResult<ReferenceStorage>.Failure(refs3.Error);
-				}
-				(string[], Sha[]) result3 = refs3.Result;
-				refs = result3.Item1;
-				shas = result3.Item2;
-				GitCommandResult<(string[], string[])> symrefs4 = out_result.GetSymrefs();
-				if (!symrefs4.Succeeded)
-				{
-					return GitCommandResult<ReferenceStorage>.Failure(symrefs4.Error);
-				}
-				(string[], string[]) result4 = symrefs4.Result;
-				symrefs2 = result4.Item1;
-				symrefTargets = result4.Item2;
-				GitCommandResult<DateTime[]> committerDates3 = GetCommitterDates(gitModule, shas, commitGraphCache);
-				if (!committerDates3.Succeeded)
-				{
-					return GitCommandResult<ReferenceStorage>.Failure(committerDates3.Error);
-				}
-				committerDates = committerDates3.Result;
+				// 即使命中缓存直接返回，也要释放本次 bt_get_references 分配的缓冲区。
+				Bt.bt_release_references(ref out_result);
 			}
-			ulong hash = out_result.hash;
-			Bt.bt_release_references(ref out_result);
 			// Migration note：把 symrefs 里的 HEAD 条目对齐到本模块自己的 HEAD。
 			// ① Linux 上 bt_get_references 不返回 "HEAD" symref（实测仅返回 refs/remotes/origin/HEAD；
 			// Windows 原版返回 HEAD），缺失导致 ReferenceStorage.New 里 ActiveBranchIndex=null →

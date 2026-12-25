@@ -253,12 +253,19 @@ namespace ForkPlus.UI.UserControls
 			{
 				return null;
 			}
-			int num = (int)(scrollViewer.Offset.Y + scrollViewer.Viewport.Height) - 1;
-			if (num < 0 || num >= RevisionsDataSource.Count)
+			// Avalonia 的偏移量以像素计，不能当成行号。只检查已实化的行，
+			// 排除虚拟化预加载区，确保刷新大仓库时仍包含当前视口底部的提交。
+			DecoratedRevision bottom = null;
+			foreach (var item in RevisionListView.GetRealizedContainers())
 			{
-				return null;
+				if (item.DataContext is DecoratedRevision revision && (bottom == null || revision.Row > bottom.Row)
+					&& item.TranslatePoint(default, scrollViewer) is Point position
+					&& position.Y < scrollViewer.Viewport.Height && position.Y + item.Bounds.Height > 0)
+				{
+					bottom = revision;
+				}
 			}
-			return RevisionsDataSource.ShaAtRow(num);
+			return bottom?.Sha;
 		}
 
 		public Sha? GetBottomShaInSelection()

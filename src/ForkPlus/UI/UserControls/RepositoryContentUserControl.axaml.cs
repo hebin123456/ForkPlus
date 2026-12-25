@@ -94,6 +94,21 @@ namespace ForkPlus.UI.UserControls
 			{
 				return;
 			}
+			// 仅工作树占用状态变化不影响提交拓扑。保留虚拟化容器、选中项和正在加载的提交信息。
+			if (select == null && oldRepositoryData != null
+				&& oldRepositoryData.Worktrees != repositoryData.Worktrees
+				&& oldRepositoryData.RevisionStorage == repositoryData.RevisionStorage
+				&& oldRepositoryData.References == repositoryData.References
+				&& oldRepositoryData.Stashes == repositoryData.Stashes
+				&& oldRepositoryData.Remotes == repositoryData.Remotes
+				&& oldRepositoryData.CollapseState == repositoryData.CollapseState
+				&& oldRepositoryData.ShowStashesInRevisionList == repositoryData.ShowStashesInRevisionList
+				&& oldRepositoryData.Reflog == repositoryData.Reflog
+				&& UserColors.AreEqual(oldRepositoryData.UserColors, repositoryData.UserColors))
+			{
+				RevisionListViewUserControl.RevisionsDataSource.UpdateWorktrees(repositoryData.Worktrees);
+				return;
+			}
 			if (flag)
 			{
 				RevisionListViewUserControl.RevisionsDataSource.Extend(repositoryData.RevisionStorage, contextSearch);

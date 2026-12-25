@@ -2,6 +2,7 @@ using System;
 using ForkPlus.UI.WpfCompat;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Markup;
@@ -352,6 +353,13 @@ namespace ForkPlus.UI
 			}
 		}
 
+		// 贴边滚动条会与 6px 缩放区重叠。窗口在隧道阶段先收到事件，
+		// 命中滑块、轨道或箭头时应把按下和光标都交给滚动条。
+		private static bool IsScrollBarHit(PointerEventArgs e)
+		{
+			return e.Source is Visual source && source.FindAncestorOfType<ScrollBar>(includeSelf: true) != null;
+		}
+
 		// 与 TryBeginResizeDrag 同口径的 6px 边缘握把厚度。
 		private const double ResizeGripThickness = 6.0;
 
@@ -373,6 +381,12 @@ namespace ForkPlus.UI
 			bool right = point.X >= width - ResizeGripThickness;
 			bool top = point.Y <= ResizeGripThickness;
 			bool bottom = point.Y >= height - ResizeGripThickness;
+
+			if ((left || right || top || bottom) && IsScrollBarHit(e))
+			{
+				ResetResizeCursor();
+				return;
+			}
 
 			// 优先角，再边：角命中时用对角光标，边命中时用单轴光标。
 			// Avalonia StandardCursorType 用 TopLeftCorner/TopRightCorner/BottomLeftCorner/BottomRightCorner
@@ -443,7 +457,7 @@ namespace ForkPlus.UI
 			bool right = point.X >= width - ResizeGripThickness;
 			bool top = point.Y <= ResizeGripThickness;
 			bool bottom = point.Y >= height - ResizeGripThickness;
-			if (!left && !right && !top && !bottom)
+			if ((!left && !right && !top && !bottom) || IsScrollBarHit(e))
 			{
 				return false;
 			}

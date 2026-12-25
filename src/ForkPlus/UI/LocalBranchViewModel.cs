@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using ForkPlus.Git;
 
 namespace ForkPlus.UI
@@ -6,7 +7,7 @@ namespace ForkPlus.UI
 	{
 		private readonly LocalBranch _localBranch;
 
-		private readonly bool _isWorktree;
+		private static readonly PropertyChangedEventArgs IsWorktreeChanged = new(nameof(IsWorktree));
 
 		public override Reference Reference => _localBranch;
 
@@ -14,13 +15,23 @@ namespace ForkPlus.UI
 
 		public bool IsActive => _localBranch.IsActive;
 
-		public bool IsWorktree => _isWorktree;
+		public bool IsWorktree { get; private set; }
+
+		internal void UpdateWorktree(RepositoryWorktrees worktrees)
+		{
+			bool isWorktree = worktrees.WorktreesByFullReference.ContainsKey(_localBranch.FullReference);
+			if (IsWorktree != isWorktree)
+			{
+				IsWorktree = isWorktree;
+				RaisePropertyChanged(IsWorktreeChanged);
+			}
+		}
 
 		public LocalBranchViewModel(int graphColumn, LocalBranch localBranch, bool isWorktree)
 			: base(graphColumn)
 		{
 			_localBranch = localBranch;
-			_isWorktree = isWorktree;
+			IsWorktree = isWorktree;
 		}
 	}
 }

@@ -126,6 +126,8 @@ namespace ForkPlus.UI
 
 		private List<DecoratedRevision> _decoratedRevisions = new List<DecoratedRevision>();
 
+		private readonly List<LocalBranchViewModel> _localBranchLabels = new();
+
 		private bool _filterBranchesContainsActiveBranch;
 
 		private HashSet<Sha> _reachableChildren;
@@ -245,6 +247,7 @@ namespace ForkPlus.UI
 			_gitModule = gitModule;
 			_visualGraph = RevisionVisualGraph.Create(revisionStorage, references, stashes, showStashesInRevisionList, reflog, collapseState);
 			_activePageRequests.Clear();
+			_localBranchLabels.Clear();
 			_decoratedRevisions = new List<DecoratedRevision>(Count);
 			_reachableChildren = null;
 			_aheadChildren = new HashSet<Sha>();
@@ -271,6 +274,16 @@ namespace ForkPlus.UI
 				_filterBranchesContainsActiveBranch = false;
 			}
 			this.CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+		}
+
+		// 其他工作树切换分支时，只更新已创建的分支图标。后续滚入的行读取新快照。
+		internal void UpdateWorktrees(RepositoryWorktrees worktrees)
+		{
+			_worktrees = worktrees;
+			foreach (var label in _localBranchLabels)
+			{
+				label.UpdateWorktree(worktrees);
+			}
 		}
 
 		public void Extend(RevisionStorage newRevisionStorage, RevisionContextSearch? contextSearch = null)
@@ -722,7 +735,7 @@ namespace ForkPlus.UI
 		}
 
 		[Null]
-		private static ReferenceViewModel[] CreateReferenceViewModels(Sha sha, int graphColumn, RepositoryReferences repositoryReferences, RepositoryRemotes remotes, RepositoryWorktrees worktrees)
+		private ReferenceViewModel[] CreateReferenceViewModels(Sha sha, int graphColumn, RepositoryReferences repositoryReferences, RepositoryRemotes remotes, RepositoryWorktrees worktrees)
 		{
 			if (!repositoryReferences.ReferencesBySha.TryGetValue(sha, out var value))
 			{
@@ -763,7 +776,9 @@ namespace ForkPlus.UI
 				else
 				{
 					bool isWorktree = worktrees.WorktreesByFullReference.ContainsKey(localBranch.FullReference);
-					list.Add(new LocalBranchViewModel(graphColumn, localBranch, isWorktree));
+					var label = new LocalBranchViewModel(graphColumn, localBranch, isWorktree);
+					_localBranchLabels.Add(label);
+					list.Add(label);
 				}
 			}
 			ReferenceViewModel[] array = list.ToArray();
