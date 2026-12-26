@@ -76,7 +76,7 @@
     <figcaption>图 1-5　仓库管理器空态回退视图：克隆 / 新建 / 添加仓库入口</figcaption>
   </figure>
 
-  <h2 id="scan">从目录查找仓库（开发版）</h2>
+  <h2 id="scan">从目录查找仓库（v6.4.0 起）</h2>
   <p>通过“打开仓库”选择一个普通目录，也可以把目录拖到主窗口。点击“扫描目录”后，ForkPlus 会递归查找 Git 仓库和关联工作树。遇到 Git MM 工作区只列出根目录，跳过它的所有子仓库。扫描不跟随子目录中的符号链接。</p>
   <figure><img loading="lazy" src="screenshots/current/prompt.png" alt="选择扫描目录、取消或在当前目录初始化 Git 仓库"><figcaption>确认后才会扫描子目录</figcaption></figure>
   <p>点击结果可选择或取消选择，也可以全选。点击“打开”会为选中的仓库打开标签页。若想在当前目录新建仓库，请选择初始化操作。取消扫描不会初始化仓库。</p>
