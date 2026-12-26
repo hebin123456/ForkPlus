@@ -15,6 +15,8 @@
 
 ### 复测
 
+上表的数据来自 [v6.0.0 标签下的工具](https://github.com/hebin123456/ForkPlus/blob/v6.0.0/tools/graph-benchmark.cs)。当前工具增加了样本数和搜索场景，见[发布后的同机复测](performance-after-6.0.0.md)。
+
 使用同一 .NET 10 SDK，在目标版本的源码目录先执行 `dotnet build src/ForkPlus.Tests -c Release`。按 [构建说明](../BUILDING.md)准备依赖。然后从包含[基准工具](../tools/graph-benchmark.cs)的目录根部执行以下命令，将最后一个参数替换为目标版本的源码根目录。
 
 ```sh
