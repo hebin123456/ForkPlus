@@ -134,6 +134,46 @@ namespace ForkPlus.Tests
 			finally { Cleanup(root); }
 		}
 
+		[Fact]
+		public async Task LinkedTrees_SameRelativeUrlCanPointToDifferentRemotes()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string work = CreateAheadBehind();
+			try
+			{
+				GitOutput(work, "remote set-url origin ../remote.git");
+				GitOutput(work, "worktree add --detach -q linked");
+				var linked = Path.Combine(work, "linked");
+				var states = new ConcurrentDictionary<string, WorkspaceFetchState>();
+				await WorkspaceFetch.RunAsync(new[] { new WorkspaceEntry(work), new WorkspaceEntry(linked) },
+					(entry, state, _) => states[entry.Path] = state, default);
+				Assert.Equal(WorkspaceFetchState.Fetched, states[work]);
+				Assert.Equal(WorkspaceFetchState.Failed, states[linked]);
+			}
+			finally { Cleanup(Path.GetDirectoryName(work)); }
+		}
+
+		[Fact]
+		public async Task LinkedTrees_WorktreeUrlRewriteCanChangeFetchOutcome()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string work = CreateAheadBehind();
+			try
+			{
+				GitOutput(work, "worktree add --detach -q linked");
+				GitOutput(work, "config extensions.worktreeConfig true");
+				string linked = Path.Combine(work, "linked");
+				string url = GitOutput(work, "remote get-url origin").TrimEnd();
+				GitOutput(linked, $"config --worktree url.missing.git.insteadOf \"{url}\"");
+				var states = new ConcurrentDictionary<string, WorkspaceFetchState>();
+				await WorkspaceFetch.RunAsync(new[] { new WorkspaceEntry(work), new WorkspaceEntry(linked) },
+					(entry, state, _) => states[entry.Path] = state, default);
+				Assert.Equal(WorkspaceFetchState.Fetched, states[work]);
+				Assert.Equal(WorkspaceFetchState.Failed, states[linked]);
+			}
+			finally { Cleanup(Path.GetDirectoryName(work)); }
+		}
+
 		[Theory]
 		[InlineData("fatal: Authentication failed for 'https://example.invalid/repo'", "Authentication")]
 		[InlineData("fatal: Could not resolve host", "Network")]
@@ -179,7 +219,9 @@ namespace ForkPlus.Tests
 				HeadlessAppBootstrap.Run(() =>
 				{
 					var host = new Window { Width = 1080, Height = 678 };
-					var dialog = new WorkspaceOverviewControl(() => entries, work, null, false, (_, _) => true, null, host.Close);
+					WorkspaceStatus published = null;
+					var dialog = new WorkspaceOverviewControl(() => entries, work, null, false, (_, _) => true,
+						(_, statuses) => statuses.TryGetValue(work, out published), host.Close);
 					host.Content = dialog;
 					try
 					{
@@ -204,6 +246,7 @@ namespace ForkPlus.Tests
 						Assert.Equal(WorkspaceFetchState.NoRemotes, Row(skipped).FetchState);
 						Assert.True(Row(failing).Retryable);
 						Assert.Equal(2, Row(work).Status.Behind);
+						Assert.Same(Row(work).Status, published);
 						Assert.Equal(expected, GitOutput(work, "rev-parse origin/main"));
 						ScreenshotHelper.Snap(host, "02-fetch", "workspace-overview");
 						AdvanceRemote(work);

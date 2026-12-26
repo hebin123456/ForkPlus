@@ -131,7 +131,7 @@ namespace ForkPlus.UI.Dialogs
 		private readonly HashSet<string> _dirty = new(WorkspaceScanner.PathComparer);
 
 		internal WorkspaceOverviewControl(Func<WorkspaceEntry[]> open, string active, WorkspaceEntry[] mm,
-			bool worktrees, Func<string, bool, bool> openEntry, Action<HashSet<string>> invalidate, Action close,
+			bool worktrees, Func<string, bool, bool> openEntry, Action<HashSet<string>, IReadOnlyDictionary<string, WorkspaceStatus>> invalidate, Action close,
 			Workspace workspace = null, JobQueue jobs = null)
 		{
 			InitializeComponent();
@@ -414,7 +414,7 @@ namespace ForkPlus.UI.Dialogs
 			CopyButton.Content = Current("Copy Path");
 		}
 
-		private readonly Action<HashSet<string>> _invalidate;
+		private readonly Action<HashSet<string>, IReadOnlyDictionary<string, WorkspaceStatus>> _invalidate;
 		private readonly Dictionary<string, WorkspaceFetchState> _fetchHistory = new(WorkspaceScanner.PathComparer);
 		private WorkspaceRow[] _visible = Array.Empty<WorkspaceRow>();
 		private CancellationTokenSource _fetch;
@@ -538,7 +538,7 @@ namespace ForkPlus.UI.Dialogs
 			if (changed.Count > 0)
 			{
 				foreach (var path in refreshed.Keys) changed.Add(path);
-				_invalidate?.Invoke(changed);
+				_invalidate?.Invoke(changed, refreshed);
 			}
 			int fetched = 0, skipped = 0, failed = 0, stopped = 0;
 			foreach (var row in targets.Values)

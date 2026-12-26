@@ -242,7 +242,7 @@ namespace ForkPlus.UI.UserControls
 
 		internal string SelectedRepositoryPath => _workspace.SelectedSubrepo?.Path;
 
-		internal void InvalidateFetchedRepositories(HashSet<string> paths)
+		internal void InvalidateFetchedRepositories(HashSet<string> paths, IReadOnlyDictionary<string, WorkspaceStatus> refreshed)
 		{
 			bool touched = false;
 			foreach (var item in _workspace.Subrepos)
@@ -251,14 +251,14 @@ namespace ForkPlus.UI.UserControls
 				if (!paths.Contains(item.Path) && !paths.Contains(control?.GitModule?.CommonGitDir ?? item.CommonDirectory))
 					continue;
 				touched = true;
-				item.RuntimeStateUpdatedAtUtc = null;
+				item.InvalidateReferences();
 				if (control == ActiveRepositoryUserControl)
 					control?.InvalidateAndRefresh(SubDomain.Revisions | SubDomain.References);
 				else
 					control?.Invalidate(SubDomain.Revisions | SubDomain.References);
 			}
 			if (touched && !_isBusy)
-				RefreshSubrepoRuntimeState(affected: _activeStatusRefreshJob == null ? paths : null);
+				RefreshSubrepoRuntimeState(affected: _activeStatusRefreshJob == null ? paths : null, refreshed: refreshed);
 		}
 
 		internal bool SelectOverviewEntry(string path)
@@ -2349,18 +2349,25 @@ namespace ForkPlus.UI.UserControls
 			RefreshSubrepoTabHeaders();
 		}
 
-		private void RefreshSubrepoRuntimeState(bool force = false, HashSet<string> affected = null)
+		private void RefreshSubrepoRuntimeState(bool force = false, HashSet<string> affected = null,
+			IReadOnlyDictionary<string, WorkspaceStatus> refreshed = null)
 		{
 			CancelStatusRefresh();
 			int requestId = ++_runtimeStateRequestId;
 			GitMmSubrepoItem selectedSubrepo = _workspace.SelectedSubrepo;
+			var cutoff = DateTime.UtcNow - RuntimeStateCacheTtl;
 			GitMmSubrepoItem[] subrepos = _workspace.Subrepos
+				.Where(item => force || item.RuntimeStateUpdatedAtUtc is not DateTime updated || updated <= cutoff)
 				.Where(item => affected == null || affected.Contains(item.Path) ||
 					affected.Contains((item.RepositoryControl as RepositoryUserControl)?.GitModule?.CommonGitDir ?? item.CommonDirectory))
-				.OrderBy((GitMmSubrepoItem subrepo) => selectedSubrepo == null || !IsSamePath(subrepo.Path, selectedSubrepo.Path))
+				.OrderBy(subrepo => subrepo != selectedSubrepo)
 				.ThenBy((GitMmSubrepoItem subrepo) => subrepo.RepositoryControl == null)
 				.ThenBy((GitMmSubrepoItem subrepo) => !IsSubrepoVisible(subrepo))
 				.ToArray();
+			if (subrepos.Length == 0) return;
+			// Keep forced work eligible if a fetch interrupts this refresh.
+			if (force)
+				foreach (var item in subrepos) item.RuntimeStateUpdatedAtUtc = null;
 			Job job = null;
 			job = _jobQueue.Add("git mm status refresh", delegate(JobMonitor monitor)
 			{
@@ -2388,12 +2395,9 @@ namespace ForkPlus.UI.UserControls
 									{
 										break;
 									}
-									if (!force && subrepos[i].RuntimeStateUpdatedAtUtc is DateTime updated
-										&& DateTime.UtcNow - updated < RuntimeStateCacheTtl)
-									{
-										continue;
-									}
-									states[i] = GetSubrepoRuntimeState(subrepos[i], worker);
+									var item = subrepos[i];
+									var snapshot = refreshed?.GetValueOrDefault(item.Path);
+									states[i] = GetSubrepoRuntimeState(item, worker, snapshot);
 									lock (progressLock)
 									{
 										completed++;
@@ -2464,20 +2468,26 @@ namespace ForkPlus.UI.UserControls
 			_activeStatusRefreshJob = job;
 		}
 
-		internal static GitMmSubrepoRuntimeState GetSubrepoRuntimeState(GitMmSubrepoItem subrepo, JobMonitor monitor)
+		internal static GitMmSubrepoRuntimeState GetSubrepoRuntimeState(GitMmSubrepoItem subrepo, JobMonitor monitor,
+			WorkspaceStatus status = null)
 		{
-			GitMmSubrepoRuntimeState state = new GitMmSubrepoRuntimeState();
-			using var cancellation = new System.Threading.CancellationTokenSource();
-			monitor.SetCancellationAction(cancellation.Cancel);
-			WorkspaceStatus status;
-			try
+			if (monitor.IsCanceled) return null;
+			// The overview just scanned affected worktrees after fetch. Reuse that
+			// snapshot only for its own path, as sibling trees have different HEADs.
+			if (status?.CanFetch != true || !WorkspaceScanner.PathComparer.Equals(status.Entry.Path, subrepo.Path))
 			{
-				if (monitor.IsCanceled) return null;
-				status = WorkspaceScanner.InspectAsync(new WorkspaceEntry(subrepo.Path), cancellation.Token).GetAwaiter().GetResult();
+				using var cancellation = new System.Threading.CancellationTokenSource();
+				monitor.SetCancellationAction(cancellation.Cancel);
+				try
+				{
+					if (monitor.IsCanceled) return null;
+					status = WorkspaceScanner.InspectAsync(new WorkspaceEntry(subrepo.Path), cancellation.Token).GetAwaiter().GetResult();
+				}
+				catch (OperationCanceledException) { return null; }
+				finally { monitor.SetCancellationAction(null); }
 			}
-			catch (OperationCanceledException) { return null; }
-			finally { monitor.SetCancellationAction(null); }
 			if (!status.CanFetch || monitor.IsCanceled) return null;
+			var state = new GitMmSubrepoRuntimeState();
 			state.CommonDirectory = status.CommonDirectory;
 			state.CurrentBranch = status.Branch == "(detached)" ? "" : status.Branch;
 			state.AheadCount = status.Ahead;
@@ -2712,7 +2722,8 @@ namespace ForkPlus.UI.UserControls
 				n.IsNonDefaultBranch = old.IsNonDefaultBranch;
 				n.CurrentBranch = old.CurrentBranch;
 				n.DefaultBranch = old.DefaultBranch;
-				n.BranchCache = old.BranchCache;
+				// A rescan after sync can change origin/HEAD. Keep the display
+				// value until refresh completes, but query the ref again.
 				n.AheadCount = old.AheadCount;
 				n.BehindCount = old.BehindCount;
 				n.StagedAdded = old.StagedAdded;
@@ -3110,6 +3121,12 @@ namespace ForkPlus.UI.UserControls
 		internal string NormalizedPath { get; }
 
 		internal volatile Tuple<string, DateTime> BranchCache;
+
+		internal void InvalidateReferences()
+		{
+			BranchCache = null;
+			RuntimeStateUpdatedAtUtc = null;
+		}
 
 		public string Name { get; }
 

@@ -84,12 +84,12 @@ namespace ForkPlus
 			return entries.ToArray();
 		}
 
-		internal void InvalidateFetchedRepositories(HashSet<string> paths)
+		internal void InvalidateFetchedRepositories(HashSet<string> paths, IReadOnlyDictionary<string, WorkspaceStatus> refreshed)
 		{
 			foreach (ClosableTabItem tab in _tabControl.Items)
 			{
 				if (tab.GitMmUserControl != null)
-					tab.GitMmUserControl.InvalidateFetchedRepositories(paths);
+					tab.GitMmUserControl.InvalidateFetchedRepositories(paths, refreshed);
 				var control = tab.RepositoryUserControl;
 				var module = control?.GitModule;
 				if (module == null || (!paths.Contains(module.Path) && !paths.Contains(module.CommonGitDir)))

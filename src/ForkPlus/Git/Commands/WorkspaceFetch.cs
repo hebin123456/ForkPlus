@@ -135,12 +135,17 @@ namespace ForkPlus.Git.Commands
 			// effective configuration only inside this group, never log or display it.
 			// A truncated capture is not sufficient to prove two targets equivalent.
 			var remotes = await GitAsync(path, completed == null ? new GitCommand("remote")
-				: new GitCommand("config", "--null", "--get-regexp", "^remote[.]"), token);
+				: new GitCommand("config", "--null", "--get-regexp", "^(remote[.].+[.].+|url[.].+[.]insteadof)$"), token);
 			if (completed != null && remotes.ExitCode == 1) return WorkspaceFetchState.NoRemotes;
 			if (remotes.ExitCode != 0) return WorkspaceFetchState.Unavailable;
 			if (string.IsNullOrWhiteSpace(remotes.Output)) return WorkspaceFetchState.NoRemotes;
 			bool cacheable = completed != null && remotes.Output.Length < OutputLimit;
-			if (cacheable && completed.TryGetValue(remotes.Output, out var previous)) return previous;
+			if (cacheable)
+			{
+				cacheable = CanShareFetch(remotes.Output, out bool hasRemotes);
+				if (!hasRemotes) return WorkspaceFetchState.NoRemotes;
+				if (cacheable && completed.TryGetValue(remotes.Output, out var previous)) return previous;
+			}
 
 			// Do not prune stale refs, overwrite FETCH_HEAD, or reach unselected submodules.
 			var command = new GitCommand(App.OverrideCredentialHelper, "fetch", "--all", "--quiet",
@@ -149,6 +154,38 @@ namespace ForkPlus.Git.Commands
 			var result = fetch.ExitCode == 0 ? WorkspaceFetchState.Fetched : Classify(fetch.Error);
 			if (cacheable) completed[remotes.Output] = result;
 			return result;
+		}
+
+		// git config -z emits key LF value NUL. Identical relative URLs resolve
+		// from different working directories. URL rewrites can do the same.
+		private static bool CanShareFetch(string config, out bool hasRemotes)
+		{
+			hasRemotes = false;
+			bool share = true, hasUrl = false;
+			foreach (var entry in config.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+			{
+				int separator = entry.IndexOf('\n');
+				var key = separator < 0 ? entry : entry[..separator];
+				if (!key.StartsWith("remote.", StringComparison.OrdinalIgnoreCase))
+				{
+					share = false;
+					continue;
+				}
+				hasRemotes = true;
+				if (!key.EndsWith(".url", StringComparison.OrdinalIgnoreCase)) continue;
+				hasUrl = true;
+				var url = separator < 0 ? "" : entry[(separator + 1)..];
+				int colon = url.IndexOf(':');
+				bool scpStyle = colon > 1 && url.AsSpan(0, colon).Contains('@') && !url.AsSpan(0, colon).ContainsAny('/', '\\') &&
+					colon + 1 < url.Length && url[colon + 1] != ':';
+				if (!Path.IsPathFullyQualified(url) && !scpStyle && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+					&& !url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+					&& !url.StartsWith("git://", StringComparison.OrdinalIgnoreCase)
+					&& !url.StartsWith("ssh://", StringComparison.OrdinalIgnoreCase)
+					&& !url.StartsWith("file:///", StringComparison.OrdinalIgnoreCase))
+					share = false;
+			}
+			return share && hasUrl;
 		}
 
 		private static async Task<(int ExitCode, string Output, string Error)> GitAsync(

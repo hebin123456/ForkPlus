@@ -107,6 +107,36 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void PostFetchStatus_ReusesOnlyMatchingSnapshotAndRechecksDefaultBranch()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string root = TestRepoFactory.CreateBasic();
+			try
+			{
+				var item = new GitMmSubrepoItem(root, root, false);
+				Assert.Equal("main", GitMmUserControl.GetSubrepoRuntimeState(item, new JobMonitor()).DefaultBranch);
+				TestRepoFactory.GitOutput(root, "update-ref refs/remotes/origin/trunk HEAD");
+				TestRepoFactory.GitOutput(root, "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/trunk");
+				item.RuntimeStateUpdatedAtUtc = DateTime.UtcNow;
+				item.InvalidateReferences();
+				Assert.Null(item.RuntimeStateUpdatedAtUtc);
+
+				var refreshed = new WorkspaceStatus(new WorkspaceEntry(root));
+				refreshed.Accept("# branch.head main");
+				refreshed.Accept("# branch.ab +4 -2");
+				var state = GitMmUserControl.GetSubrepoRuntimeState(item, new JobMonitor(), refreshed);
+				Assert.Equal("trunk", state.DefaultBranch);
+				Assert.True(state.IsNonDefaultBranch);
+				Assert.Equal((4, 2), (state.AheadCount, state.BehindCount));
+
+				var sibling = refreshed.ForEntry(new WorkspaceEntry(Path.Combine(root, "linked")));
+				state = GitMmUserControl.GetSubrepoRuntimeState(item, new JobMonitor(), sibling);
+				Assert.Equal((0, 0), (state.AheadCount, state.BehindCount));
+			}
+			finally { TestRepoFactory.Cleanup(root); }
+		}
+
+		[Fact]
 		public void NumStatIgnoresBinaryAndAcceptsMixedLineEndings()
 		{
 			var result = new GitRequestResult(0, "2\t3\tfile\r\n-\t-\tbinary\n1\t0\tfrom => to\r4\t1\tlast", "");
