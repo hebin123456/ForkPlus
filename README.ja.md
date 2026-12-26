@@ -5,7 +5,9 @@
 [![Release](https://img.shields.io/github/v/release/hebin123456/ForkPlus)](https://github.com/hebin123456/ForkPlus/releases)
 [![Pages](https://img.shields.io/badge/docs-GitHub%20Pages-blue?logo=githubpages&logoColor=white)](https://hebin123456.github.io/ForkPlus/)
 
-クロスプラットフォーム Git クライアント：UI 層は .NET 10 + Avalonia 12 で構築され、単一コードベースで Windows / Linux / macOS 上で動作します。基盤の Rust エンジン（biturbo native）、AI 支援開発、8 言語、22 種類のテーマスキン、git mm ワークフロー、コントリビューションヒートマップやリポジトリツリーマップなどの可視化機能を利用できます。
+ForkPlus は .NET 10、Avalonia 12、Rust で開発した Windows、Linux、macOS 向け Git クライアントです。コミットグラフの表示、ファイルの比較、ワークツリーの管理、複数リポジトリの一括フェッチができます。同じウィンドウで変更の一部をステージし、差分の確認、競合の解決、操作の取り消しができます。
+
+**[ダウンロード](https://github.com/hebin123456/ForkPlus/releases/latest)** · [リリースノート](RELEASE_NOTE.md) · [ForkPlus-Plugins](https://github.com/hebin123456/ForkPlus-Plugins/releases/latest)
 
 > ビルド環境とコンパイル手順は [BUILDING.md](BUILDING.md) を参照してください。
 
@@ -16,16 +18,31 @@
 - **クロスプラットフォーム**: Avalonia 12 ベースのクロスプラットフォーム UI 層。CI では Windows x64 / Windows ARM64 / Linux x64 / Linux ARM64 / macOS arm64 / macOS x64 の 6 プラットフォーム分を並行ビルドし、自己完結型（self-contained、.NET ランタイムのインストール不要）で公開
 - **多言語サポート**: 英語、簡体字中国語、繁体字中国語、日本語、한국어、Français、Deutsch、Español の 8 言語を内蔵し、JSON ファイルによる追加言語の拡張も可能
 - **マルチテーマスキン**: 22 種類の内蔵プリセットスキン（Light/Dark、Solarized、GitHub、Dracula、Monokai、および赤/橙/黄/緑/青/藍/紫の各色にライトとダークの 2 種）に加え、ユーザーカスタムカラーの上書きが即時反映
+- **[ワークスペースの概要](docs/evidence/e2e/workspace-overview/01-workspace.png)** リポジトリ、リンクされたワークツリー、Git MM の子リポジトリの変更、競合、上流との差分を確認できます。タブを閉じても登録は維持されます。
 - **一括フェッチ** では、ワークスペースの概要で選択したリポジトリのリモート情報をマージせずに更新し、途中停止や失敗した項目のみの再試行ができます。
-- **ワークスペースの概要** で、開いているリポジトリ、リンクされた作業ツリー、Git MM サブリポジトリの変更、競合、上流との差分を確認できます。ダブルクリックで切り替えます。
-- **git mm ワークフロー**: `git mm` サブコマンドを内蔵し、リーンブランチング（Lean Branching）ワークフローで複数サブリポジトリの変更と同期を一元管理
-- **AI 支援開発**: AI コードレビュー、コミットメッセージ自動生成、AI 支援によるコード変更を統合
+- **Git 2.56+** マージ済みのローカルブランチやワークツリーごとの専用・共有ディレクトリを確認できます。選択したファイルのうち競合を解決したものだけをステージできます。
 - **コントリビューションヒートマップ**: GitHub 風の 53 週 × 7 日コミットヒートマップ。カラースケール凡例と統計サマリー（総コミット数 / 最長連続コミット日数 / 最もアクティブな日）を表示し、ホバーでその日のコミット数と Top 3 作成者を表示
-- **リポジトリツリーマップ**: biturbo native の treemap アルゴリズムによるリポジトリのファイルサイズ可視化。クリックでドリルダウン可能
 - **リモートブランチ追跡**: 右クリックの「追跡」をリモート別にグループ化した 2 段階メニューに変更。メニュー内に固定検索ボックスを内蔵し、多数のリモートブランチから高速に検索
-- **パフォーマンス最適化**: 大規模リポジトリのリフレッシュ、diff レンダリング、サブモジュール管理に対する専用最適化
-- **コード統計**: tokei（Rust、200+ 言語対応）を統合し、言語別のコード行数・ファイル数・コメント行・空白行を集計、円グラフで可視化、Workspace/ブランチ/tag の ref 切替に対応
-- **プラグイン化された差分ビュー**: ファイルの差分ビューはプラグイン化可能で、画像とバイナリ / Hex の 2 つの組み込みプラグインを備えます。各プラグインは `plugins/<AssemblyName>/` ディレクトリ（`plugin.json` マニフェストを含む）を占有して依存関係を分離し、ホストはプラグインが宣言する最低対応メインプログラムバージョンで互換性を検証し、アンインストール（組み込みプラグインを含む）にも対応します。サードパーティ製プラグインは [ForkPlus-Plugins リポジトリ](https://github.com/hebin123456/ForkPlus-Plugins) を参照してください
+- AI による変更の帰属と統計には `git-ai` を使用します。コードレビュー、コミットメッセージ生成、開発支援には環境設定で指定したモデルサービスを使用します。
+
+## ツールとインストール
+
+| ツール | 入手方法 | 用途 |
+| --- | --- | --- |
+| Git 2.56.1 | 同梱 | コミット、フェッチ、プル、プッシュ、ワークツリーの操作を実行します。 |
+| Git LFS | 内蔵 Git に同梱 | 大容量ファイルを追跡します。システムの Git を使う場合は `git lfs version` が動作することを確認してください。 |
+| [Biturbo](https://github.com/hebin123456/Biturbo) | 同梱 | コミットと参照の読み取り、コミットグラフのキャッシュ、ツリーマップの配置、一部の Git 子プロセスの実行を担当します。 |
+| [tokei](https://github.com/hebin123456/tokei) | 同梱 | 作業ツリー、ブランチ、タグのコード行、コメント行、空行を言語別に集計します。Apple シリコンではこのツールに Rosetta 2 が必要です。 |
+| [gitflow-avh](https://github.com/petervanderdoes/gitflow-avh) | 別途インストール | Git Flow ブランチの開始と終了には `git flow` を呼び出します。 |
+| [`git-mm` 3.0+](gitmm/README.ja.md) | 別途インストール | マニフェストからワークスペースを初期化し、複数のリポジトリを同期します。 |
+| [`git-ai`](https://github.com/hebin123456/git-ai-release/releases) | 別途インストール | コミットや変更箇所ごとに AI による変更と統計を表示します。 |
+| [ForkPlus-Plugins](https://github.com/hebin123456/ForkPlus-Plugins/releases/latest) | 別途インストール | ファイル比較を拡張します。画像と Hex 表示は同梱されています。追加プラグインは環境に合うものを選んでください。 |
+
+### Git の選択と認証情報
+
+全 6 種類の配布パッケージに Git 2.56.1 が含まれます。環境変数 `forkgitinstance` と有効なカスタムパスが優先されます。内蔵版を使うには設定で **ForkPlus Git** を選択してください。
+
+HTTP(S) アカウントは **設定 → 認証情報** で管理します。必要に応じて `git.example.com:8443` のようにポートを指定してください。Git MM の初期化と同期では ForkPlus.AskPass を使用します。再確認を有効にすると保存済みパスワードが削除され、ユーザー名は残ります。ホストのない入力はセッション内でのみ再利用します。保存したパスワードは `credentials.json` に平文で記録されるため、ファイルを保護してください。
 
 ## プロジェクト構成
 
@@ -68,17 +85,17 @@ ForkPlus/
 - Windows 10 以降 / Linux / macOS（クロスプラットフォーム対応）
 - .NET 10 SDK
 - IDE（任意）：Visual Studio 2026（Windows。リポジトリ直下の `OpenForkPlusInVS2026.cmd` でワンクリックでソリューションを開けます）、Rider、または VS Code
-- Git 2.40 以上（推奨。推奨未満の場合は起動時に警告が表示され、一部機能が正常に動作しない可能性があります。アプリは内蔵 git 2.56.1 を優先使用し、欠損時はシステム git にフォールバックします）
-- git-mm 3.0 以上（git mm ワークフロー使用時に必須。未対応バージョンや未インストール時は起動時に警告、環境設定で git-mm パスを構成可能）
+- [Git](https://github.com/hebin123456/git-release/releases) を使用する場合は 2.31 以上が必要です。推奨は 2.40 以上です。Git MM には別途 `git-mm` 3.0 以上をインストールし、環境設定でパスを指定できます。
 
 ### ビルド手順
 
+初回ビルドには NuGet と GitHub への接続が必要です。リポジトリのルートで実行してください。
+
 ```bash
-# ビルド（リポジトリ直下で実行）。サードパーティ成果物（OxyPlot.Avalonia、biturbo、tokei）は
-# ビルド時に各リポジトリの最新 Release から自動取得されます（下記の各「入手元」節を参照）。
-# GitHub へのネットワークアクセスのみが必要です：
 dotnet build ForkPlus.sln -c Release
 ```
+
+配布時に対象の Git を [desktop/dugite-native](https://github.com/desktop/dugite-native/releases) から取得し、[BundledGit.props](src/ForkPlus/Git/BundledGit.props) にある SHA-256 と照合します。通常の `dotnet build` では Git は同梱されません。
 
 Visual Studio 2026 でリポジトリ直下の `ForkPlus.sln` を直接開いてビルドすることもできます。
 
@@ -89,9 +106,11 @@ biturbo native（Rust 製）はリポジトリツリーマップのレイアウ�
 | プラットフォーム | ファイル |
 |------|------|
 | Windows x64 | `third_party/biturbo.dll` |
+| Windows ARM64 | `biturbo-arm64.dll` → `third_party/biturbo.dll` |
 | Linux x64 | `third_party/libbiturbo.so` |
 | Linux arm64 | `third_party/libbiturbo.so`（Biturbo release の `libbiturbo-arm64.so` アセットをダウンロード後リネーム） |
 | macOS arm64 | `third_party/libbiturbo.dylib` |
+| macOS x64 | `libbiturbo-x64.dylib` → `third_party/libbiturbo.dylib` |
 
 具体的な仕組み（[ForkPlus.csproj](src/ForkPlus/ForkPlus.csproj) 参照）：
 
@@ -105,7 +124,7 @@ biturbo native（Rust 製）はリポジトリツリーマップのレイアウ�
 
 [tokei](https://github.com/XAMPPRocky/tokei)（MIT ライセンス）は統計パネルの「コード行数」機能に使用されます。ビルド時に [hebin123456/tokei](https://github.com/hebin123456/tokei) リポジトリの最新 Release から**プリコンパイル済みバイナリ**を取得するため、ローカルの Rust ツールチェーンは不要です：
 
-- Windows x64 → 単体 exe、`third_party/tokei.exe` として保存
+- Windows x64 / ARM64 → 単体 exe、`third_party/tokei.exe` として保存
 - Linux x64 / Linux arm64 / macOS → tar.gz（単体の `tokei` バイナリを含む）、解凍して `third_party/tokei` として保存
 - Linux arm64 は `tokei-aarch64-unknown-linux-gnu.tar.gz` アセットを使用。macOS 用アセットは x86_64 で、Apple Silicon では Rosetta 2 経由で実行
 
@@ -122,7 +141,7 @@ biturbo native（Rust 製）はリポジトリツリーマップのレイアウ�
 
 ### 継続的インテグレーション
 
-プロジェクトには GitHub Actions（[`.github/workflows/build.yml`](.github/workflows/build.yml)）が設定されています。`v*` タグの push、または手動トリガー時に、6 プラットフォームで並列ビルドして成果物をアップロードし、Linux ランナー上で単体 + E2E テストスイート全量を実行します。すべて合格すると Release（6 プラットフォームの zip 添付）を自動公開します：
+[GitHub Actions](.github/workflows/build.yml) · 既定では 6 環境のビルドと Linux でのテストを実行します。`v*` タグをプッシュし、ビルドとテストが成功するとリリースを公開します。手動実行ではテストのみも選択できます。
 
 | マトリクス | Runner | RID |
 |------|--------|-----|
@@ -133,12 +152,11 @@ biturbo native（Rust 製）はリポジトリツリーマップのレイアウ�
 | macos-arm64 | macos-latest | osx-arm64 |
 | macos-x64 | macos-latest（Apple Silicon 上でクロス publish） | osx-x64 |
 
-成果物は**自己完結型（self-contained）パブリッシュ**（.NET 10 ランタイムを同梱、ターゲットマシンへのインストールは一切不要）で、メインアプリ、AskPass/RI ヘルパー（これらも自己完結型のため、ランタイムのない環境でも git 認証情報入力とインタラクティブ rebase のフローが動作します）、各プラットフォームの biturbo native ライブラリ、tokei、言語ファイルを含みます（linux-x64 で約 125MB）。リリース版の zip 添付は [Releases ページ](https://github.com/hebin123456/ForkPlus/releases)から、タグなしの手動ビルド成果物はリポジトリの [Actions](https://github.com/hebin123456/ForkPlus/actions) ページの該当実行からダウンロードできます（Artifacts、14 日間保持）。
+配布物には .NET 10 ランタイム、Git、AskPass、RI、更新ツール、Biturbo、tokei、言語ファイル、画像と Hex のプラグインが含まれます。 [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
 
 ## テスト
 
 - 単体テスト: `dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj`（クロスプラットフォーム対応の Avalonia.Headless UI スモーク・E2E テストを含み、単体テストと一緒に実行されます）
-- 全 4400+ ケース。主要な修正にはすべて回帰防止テストが付いています（失敗すればテストが赤になります）
 - CI ではタグビルドと手動トリガー時に ubuntu ランナーでフルテストスイート（AskPass / RI ヘルパーのテストを含む）を実行します。gitflow-avh と git-lfs に依存します（workflow のコメントを参照）
 
 ## 多言語サポート
@@ -188,19 +206,10 @@ biturbo native（Rust 製）はリポジトリツリーマップのレイアウ�
 - 正式リリース: [Releases ページ](https://github.com/hebin123456/ForkPlus/releases)（自己完結型、.NET 10 ランタイム同梱、インストール不要、6 プラットフォームの zip）
 - 各バージョンの変更内容は [Release Notes](RELEASE_NOTE.md) を参照してください（元 WPF 版の履歴を含む）
 
-## Git / Git-AI クライアント
-
-全 6 種類の配布パッケージに Git 2.56.1 が含まれます。環境変数 `forkgitinstance` と有効なカスタムパスが優先されます。内蔵版を使うには設定で **ForkPlus Git** を選択してください。
-
-- **Git**：[hebin123456/git-release](https://github.com/hebin123456/git-release/releases)（推奨 Git クライアント。Windows / Linux / macOS 各プラットフォーム向けビルドあり）
-- **Git-AI**：[hebin123456/git-ai-release](https://github.com/hebin123456/git-ai-release/releases)（推奨 Git-AI クライアント。全プラットフォーム・全アーキテクチャ向けビルドあり）
-
-Git MM や AI 機能を使う場合は `git-mm` または `git-ai` を別途インストールし、設定でパスを指定してください。
-
 ## 開発規約
 
 - アプリケーション自体を変更する場合は `src/ForkPlus` ディレクトリ内にとどまってください。`third_party/` 配下のランタイムバイナリ（biturbo native ライブラリ、tokei）はビルド時に自動取得されるため、バイナリを手動でコミットしないでください
-- biturbo / tokei をアップグレードする場合は、該当リポジトリで新しい Release を公開するだけで、本リポジトリの次回ビルドが自動的に取得します
+- ビルドでは `third_party/` の既存ファイルを再利用します。Biturbo や tokei を更新する際は対象のバイナリを移動してから再ビルドしてください。
 - OxyPlot.Avalonia は [hebin123456/oxyplot-avalonia](https://github.com/hebin123456/oxyplot-avalonia) フォークのプリビルド nupkg として利用されます（Avalonia 12.1.1 対応でコンパイル済み。公式パッケージは Avalonia 11 で止まっており、その XAML IL は 12 のランタイムで MissingMethodException をスローします）。ビルド時にこのフォークの最新 Release から自動取得されます
 
 ## ライセンス

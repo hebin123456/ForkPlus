@@ -5,7 +5,9 @@
 [![Release](https://img.shields.io/github/v/release/hebin123456/ForkPlus)](https://github.com/hebin123456/ForkPlus/releases)
 [![Pages](https://img.shields.io/badge/docs-GitHub%20Pages-blue?logo=githubpages&logoColor=white)](https://hebin123456.github.io/ForkPlus/)
 
-A cross-platform Git client: the UI layer is built on .NET 10 + Avalonia 12, and a single codebase runs on Windows / Linux / macOS. The underlying Rust engine (biturbo native), AI-assisted development, 8 languages, 22 theme skins, the git mm workflow, and visualizations such as contribution heatmaps and repository treemaps work out of the box.
+ForkPlus is a desktop Git client for Windows, Linux and macOS built with .NET 10, Avalonia 12 and Rust. Explore the commit graph, compare files, manage linked worktrees and fetch updates across repositories in one window. Stage selected changes, review diffs, resolve conflicts and undo operations in the same window.
+
+**[Download](https://github.com/hebin123456/ForkPlus/releases/latest)** · [Release notes](RELEASE_NOTE.md) · [ForkPlus-Plugins](https://github.com/hebin123456/ForkPlus-Plugins/releases/latest)
 
 > For the build environment and compile steps, see [BUILDING.md](BUILDING.md).
 
@@ -16,16 +18,31 @@ A cross-platform Git client: the UI layer is built on .NET 10 + Avalonia 12, and
 - **Cross-platform**: Avalonia 12 based cross-platform UI layer; CI produces Windows x64 / Windows ARM64 / Linux x64 / Linux ARM64 / macOS arm64 / macOS x64 builds in parallel, published self-contained (no .NET runtime installation needed)
 - **Multi-language support**: Built-in English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German, Spanish, extensible with more languages via JSON files
 - **Multiple themes**: 22 built-in preset skins (Light/Dark, Solarized, GitHub, Dracula, Monokai, and red/orange/yellow/green/cyan/blue/purple each with both a light and a dark variant) plus user-customizable color overrides applied instantly
-- **Batch fetch** updates remotes for checked repositories in Workspace Overview without merging. Stop the batch or retry just the failed rows.
-- **Workspace Overview** shows local changes, conflicts and upstream differences across open repositories, linked worktrees and Git MM subrepositories. Double-click a row to switch to it.
-- **git mm workflow**: Bundled `git mm` subcommand providing Lean Branching workflows that manage changes and sync across multiple sub-repositories
-- **AI-assisted development**: Integrated AI code review, automatic commit message generation, and AI-assisted code modification
+- **[Workspace Overview](docs/evidence/e2e/workspace-overview/01-workspace.png)** Compare changes, conflicts and upstream differences across repositories, linked worktrees and Git MM subrepositories. Workspace membership persists when you close a tab.
+- **Batch fetch** fetches updates for selected repositories in Workspace Overview without merging. Stop the batch or retry just the failed rows.
+- **Git 2.56+** Preview merged local branches, locate shared and worktree-specific directories, or stage only selected files with resolved conflicts.
 - **Contribution heatmap**: GitHub-style 53-week × 7-day commit heatmap with color-scale legend and statistics summary (total commits / longest streak / most active day); hovering shows the commit count and Top 3 authors of that day
-- **Repository treemap**: File-size visualization powered by the biturbo native treemap algorithm, with click-to-drill-down
 - **Remote branch tracking**: The right-click "Track" action is a two-level menu grouped by remote with a pinned search box, for quickly locating branches among many remotes
-- **Performance optimizations**: Targeted improvements for large repository refresh, diff rendering, and submodule management
-- **Code statistics**: Integrates tokei (Rust, 200+ languages) for per-language line counts (files, code, comments, blanks) with pie-chart visualization, supporting Workspace/branch/tag ref switching
-- **Pluggable diff views**: The file diff view is pluggable, with two built-in plugins for images and binary / Hex; each plugin occupies its own `plugins/<AssemblyName>/` directory (containing a `plugin.json` manifest) to isolate dependencies, the host validates compatibility against the minimum supported main-app version declared by the plugin, and uninstalling (including built-in plugins) is supported. Third-party plugins are in the [ForkPlus-Plugins repository](https://github.com/hebin123456/ForkPlus-Plugins)
+- Install `git-ai` for AI attribution and statistics. Code review, commit messages and assisted development use the model service configured in Preferences.
+
+## Tools and installation
+
+| Tool | Availability | Purpose |
+| --- | --- | --- |
+| Git 2.56.1 | Included | Runs commits, fetches, pulls, pushes and worktree operations. |
+| Git LFS | With bundled Git | Tracks large files. If using system Git, check that `git lfs version` works. |
+| [Biturbo](https://github.com/hebin123456/Biturbo) | Included | Reads commits and refs, caches the commit graph, lays out treemaps and runs selected Git subprocesses. |
+| [tokei](https://github.com/hebin123456/tokei) | Included | Counts code, comments and blank lines by language for the working tree, a branch or a tag. On Apple silicon this tool requires Rosetta 2. |
+| [gitflow-avh](https://github.com/petervanderdoes/gitflow-avh) | Optional install | ForkPlus runs `git flow` to start and finish Git Flow branches. |
+| [`git-mm` 3.0+](gitmm/README.en.md) | Optional install | Initializes a workspace from a manifest and synchronizes its repositories. |
+| [`git-ai`](https://github.com/hebin123456/git-ai-release/releases) | Optional install | Shows AI attribution and statistics for commits and individual changes. |
+| [ForkPlus-Plugins](https://github.com/hebin123456/ForkPlus-Plugins/releases/latest) | Optional install | Adds file comparisons. Image and Hex views ship with ForkPlus. Choose a matching platform for additional plugins. |
+
+### Git selection and credentials
+
+All six release packages include Git 2.56.1. ForkPlus extracts it offline on first use. The `forkgitinstance` environment variable and a valid custom path take precedence. Select **ForkPlus Git** in Preferences to switch back.
+
+Manage HTTP(S) accounts under **Preferences → Credentials**. Include the port when needed, as in `git.example.com:8443`. Git MM initialization and sync use ForkPlus.AskPass. Turning off “Never ask” clears the password saved by ForkPlus and keeps the user name. Git MM answers without a host stay in the current session. Protect `credentials.json`, which stores remembered passwords in plain text.
 
 ## Repository Layout
 
@@ -68,17 +85,17 @@ ForkPlus/
 - Windows 10 or later / Linux / macOS (cross-platform)
 - .NET 10 SDK
 - IDE (optional): Visual Studio 2026 (Windows; open the solution with one click via `OpenForkPlusInVS2026.cmd` in the repo root), Rider, or VS Code
-- Git 2.40 or later (recommended; older versions trigger a startup warning and some features may misbehave. The app prefers its bundled git 2.56.1 and falls back to the system git when missing)
-- git-mm 3.0 or later (required for the git mm workflow; a warning is shown on startup if older; without it the git mm workspace features are unavailable; configure the git-mm path in Preferences)
+- If you choose a separate [Git](https://github.com/hebin123456/git-release/releases) installation, use 2.31 or later. We recommend 2.40 or later. Git MM requires a separate `git-mm` 3.0+ installation. Set its path in Preferences.
 
 ### Build Steps
 
+The first build needs access to NuGet and GitHub. Run this command at the repository root.
+
 ```bash
-# Build (from the repo root). Third-party artifacts (OxyPlot.Avalonia, biturbo, tokei)
-# are fetched automatically at build time from the latest releases of their repos
-# (see the "third-party sources" sections below); only GitHub network access is needed:
 dotnet build ForkPlus.sln -c Release
 ```
+
+Publishing downloads the Git archive for the target platform from [desktop/dugite-native](https://github.com/desktop/dugite-native/releases) and checks its SHA-256 against [BundledGit.props](src/ForkPlus/Git/BundledGit.props). A regular `dotnet build` does not bundle Git.
 
 Alternatively, open `ForkPlus.sln` in the repo root directly with Visual Studio 2026.
 
@@ -89,9 +106,11 @@ The biturbo native add-on (Rust) provides repository treemap layout, commit-grap
 | Platform | File |
 |----------|------|
 | Windows x64 | `third_party/biturbo.dll` |
+| Windows ARM64 | `biturbo-arm64.dll` → `third_party/biturbo.dll` |
 | Linux x64 | `third_party/libbiturbo.so` |
 | Linux arm64 | `third_party/libbiturbo.so` (download the `libbiturbo-arm64.so` asset from the Biturbo release and rename it) |
 | macOS arm64 | `third_party/libbiturbo.dylib` |
+| macOS x64 | `libbiturbo-x64.dylib` → `third_party/libbiturbo.dylib` |
 
 Mechanics (see [ForkPlus.csproj](src/ForkPlus/ForkPlus.csproj)):
 
@@ -105,7 +124,7 @@ Therefore the first build requires network access to GitHub; on CI the workflow 
 
 [tokei](https://github.com/XAMPPRocky/tokei) (MIT licensed) powers the "lines of code" panel. At build time the **prebuilt binary** is fetched from the latest release of the [hebin123456/tokei](https://github.com/hebin123456/tokei) repository, so no local Rust toolchain is needed:
 
-- Windows x64 → bare exe, saved as `third_party/tokei.exe`
+- Windows x64 / ARM64 → bare exe, saved as `third_party/tokei.exe`
 - Linux x64 / Linux arm64 / macOS → tar.gz (containing a bare `tokei` binary), extracted to `third_party/tokei`
 - Linux arm64 uses the `tokei-aarch64-unknown-linux-gnu.tar.gz` asset; the macOS asset is x86_64 and runs on Apple Silicon via Rosetta 2
 
@@ -122,7 +141,7 @@ The charting library [OxyPlot.Avalonia](https://github.com/oxyplot/oxyplot-avalo
 
 ### Continuous Integration
 
-The project is configured with GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)): on pushing a `v*` tag or manual dispatch, it builds in parallel on six platforms, uploads the artifacts, and runs the full unit + E2E test suite on a Linux runner; once everything passes, it automatically publishes a Release (six-platform zip attachments):
+[GitHub Actions](.github/workflows/build.yml) · The default workflow builds six targets and runs tests on Linux. A push of a `v*` tag publishes a release after the builds and tests pass. Manual runs also support a tests-only option.
 
 | Matrix | Runner | RID |
 |--------|--------|-----|
@@ -133,12 +152,11 @@ The project is configured with GitHub Actions ([`.github/workflows/build.yml`](.
 | macos-arm64 | macos-latest | osx-arm64 |
 | macos-x64 | macos-latest (cross-publish on Apple Silicon) | osx-x64 |
 
-The artifacts are **self-contained publishes** (bundling the .NET 10 runtime; nothing needs to be installed on the target machine), containing the main app, the AskPass/RI helpers (also self-contained, so the git credential and interactive-rebase flows work without a runtime), the platform's biturbo native library, tokei, and language files (~125MB for linux-x64). The zip attachments of released versions are on the [Releases page](https://github.com/hebin123456/ForkPlus/releases); artifacts of manual (untagged) builds can be downloaded from the corresponding run on the [Actions](https://github.com/hebin123456/ForkPlus/actions) page (Artifacts, retained for 14 days).
+Packages include the .NET 10 runtime, Git, AskPass, RI, the updater, Biturbo, tokei, language files and the Image and Hex plugins. [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
 
 ## Tests
 
 - Unit tests: `dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj` (incl. Avalonia.Headless UI smoke and end-to-end tests, cross-platform, run together with unit tests)
-- 4400+ cases in total; every key fix has a regression guard (a failing guard turns the tests red)
 - CI runs the full suite (incl. AskPass / RI helper tests) on an ubuntu runner on tag builds and manual dispatch; it depends on gitflow-avh and git-lfs (see the workflow comments)
 
 ## Multi-language Support
@@ -185,22 +203,13 @@ The codebase uses the following APIs for internationalization:
 ## Download
 
 - CI build artifacts (manual, untagged runs): [Actions](https://github.com/hebin123456/ForkPlus/actions) page → the corresponding build run → Artifacts (self-contained, bundling the .NET 10 runtime; nothing to install)
-- Official releases: [Releases page](https://github.com/hebin123456/ForkPlus/releases) (self-contained, bundling the .NET 10 runtime; nothing to install, four-platform zips)
+- Official releases: [Releases page](https://github.com/hebin123456/ForkPlus/releases) (self-contained, bundling the .NET 10 runtime; nothing to install, ZIP files for six platforms)
 - For changes in each version, see the [Release Notes](RELEASE_NOTE.md) (including the WPF edition history)
-
-## Git / Git-AI Clients
-
-All six release packages include Git 2.56.1. ForkPlus extracts it offline on first use. The `forkgitinstance` environment variable and a valid custom path take precedence. Select **ForkPlus Git** in Preferences to switch back.
-
-- **Git**: [hebin123456/git-release](https://github.com/hebin123456/git-release/releases) (recommended Git client, with builds for Windows / Linux / macOS)
-- **Git-AI**: [hebin123456/git-ai-release](https://github.com/hebin123456/git-ai-release/releases) (recommended Git-AI client, with builds for all platforms and architectures)
-
-Install `git-mm` or `git-ai` separately for Git MM or AI features. Add them to PATH or set their paths in Preferences.
 
 ## Development Conventions
 
 - When modifying the application itself, stay within `src/ForkPlus`; runtime binaries under `third_party/` (the biturbo native library, tokei) are fetched automatically at build time—do not commit binaries manually
-- To upgrade biturbo / tokei, publish a new release in the corresponding repository; the next build of this repo picks it up automatically
+- Builds reuse existing files in `third_party/`. To update Biturbo or tokei, move the old platform binary aside before rebuilding.
 - OxyPlot.Avalonia is consumed as a prebuilt nupkg from the [hebin123456/oxyplot-avalonia](https://github.com/hebin123456/oxyplot-avalonia) fork (compiled against Avalonia 12.1.1; the official package is stuck on Avalonia 11 and its XAML IL throws MissingMethodException on 12 at runtime), fetched at build time from that fork's latest release
 
 ## License

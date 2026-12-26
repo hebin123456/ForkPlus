@@ -5,7 +5,9 @@
 [![Release](https://img.shields.io/github/v/release/hebin123456/ForkPlus)](https://github.com/hebin123456/ForkPlus/releases)
 [![Pages](https://img.shields.io/badge/docs-GitHub%20Pages-blue?logo=githubpages&logoColor=white)](https://hebin123456.github.io/ForkPlus/)
 
-크로스 플랫폼 Git 클라이언트: UI 레이어는 .NET 10 + Avalonia 12 기반으로 구축되어 단일 코드베이스가 Windows / Linux / macOS에서 실행됩니다. 기반 Rust 엔진(biturbo native), AI 지원 개발, 8개 언어, 22종 테마 스킨, git mm 워크플로우, 기여 히트맵·저장소 트리맵 등 시각화 기능을 바로 사용할 수 있습니다.
+ForkPlus는 .NET 10, Avalonia 12, Rust로 개발한 Windows, Linux, macOS용 Git 클라이언트입니다. 한 창에서 커밋 그래프 조회, 파일 비교, 워크트리 관리 및 여러 저장소의 일괄 가져오기가 가능합니다. 같은 창에서 변경 사항을 선택해 스테이징하고 차이점을 검토하며 충돌을 해결하거나 작업을 되돌릴 수 있습니다.
+
+**[다운로드](https://github.com/hebin123456/ForkPlus/releases/latest)** · [릴리스 노트](RELEASE_NOTE.md) · [ForkPlus-Plugins](https://github.com/hebin123456/ForkPlus-Plugins/releases/latest)
 
 > 빌드 환경과 컴파일 단계는 [BUILDING.md](BUILDING.md)를 참조하세요.
 
@@ -16,16 +18,31 @@
 - **크로스 플랫폼**: Avalonia 12 기반 크로스 플랫폼 UI 레이어. CI에서 Windows x64 / Windows ARM64 / Linux x64 / Linux ARM64 / macOS arm64 / macOS x64 6개 플랫폼 빌드를 병렬 생성하고, 자체 포함(self-contained) 방식으로 게시(.NET 런타임 설치 불필요)
 - **다국어 지원**: 영어, 간체 중국어, 번체 중국어, 일본어, 한국어, 프랑스어, 독일어, 스페인어 8개 언어 내장, JSON 파일로 추가 언어 확장 지원
 - **다중 테마 스킨**: 22개 내장 스킨(Light/Dark, Solarized, GitHub, Dracula, Monokai, 빨강/주황/노랑/초록/청록/파랑/보라 7색 각각 라이트·다크 두 가지)과 사용자 정의 색상 덮어쓰기를 즉시 적용
+- **[작업 공간 개요](docs/evidence/e2e/workspace-overview/01-workspace.png)** 저장소, 연결된 워크트리 및 Git MM 하위 저장소의 변경 사항, 충돌, 업스트림 차이를 비교할 수 있습니다. 탭을 닫아도 작업 공간에 남습니다.
 - **일괄 가져오기** 기능으로 작업 공간 개요에서 선택한 저장소의 원격 정보를 병합 없이 업데이트합니다. 작업을 중지하거나 실패한 항목만 재시도할 수 있습니다.
-- **작업 공간 개요** 에서 열린 저장소, 연결된 작업 트리, Git MM 하위 저장소의 변경 사항, 충돌 및 업스트림과의 차이를 확인할 수 있습니다. 행을 두 번 클릭하면 해당 저장소로 전환합니다.
-- **git mm 워크플로우**: `git mm` 하위 명령을 내장하여 린 브랜칭(Lean Branching) 워크플로우로 여러 서브 저장소의 변경과 동기를 통합 관리
-- **AI 보조 개발**: AI 코드 리뷰, 자동 커밋 메시지 생성, AI 보조 코드 수정 통합
+- **Git 2.56+** 병합된 로컬 브랜치와 워크트리별 전용 및 공유 디렉터리를 확인하고, 선택한 파일 중 충돌이 해결된 파일만 스테이징할 수 있습니다.
 - **기여 히트맵**: GitHub 스타일 53주 × 7일 커밋 히트맵. 색상 범례와 통계 요약(총 커밋 수 / 최장 연속 커밋 일수 / 가장 활발한 날) 표시, 마우스 호버 시 해당 일의 커밋 수와 Top 3 작성자 표시
-- **저장소 트리맵**: biturbo native treemap 알고리즘 기반 저장소 파일 크기 시각화, 클릭으로 단계별 드릴다운 지원
 - **원격 브랜치 추적**: 우클릭 "추적"을 원격별로 그룹화한 2단계 메뉴로 변경. 메뉴 내 상단 고정 검색 상자로 수많은 원격 브랜치를 빠르게 검색
-- **성능 최적화**: 대형 저장소의 새로고침, diff 렌더링, 서브모듈 관리에 대한 맞춤형 최적화
-- **코드 통계**: tokei(Rust, 200+ 언어 지원) 통합으로 언어별 코드 라인 수·파일 수·주석 행·빈 행을 집계하고 파이 차트로 시각화, Workspace/브랜치/tag ref 전환 지원
-- **플러그인형 비교 뷰**: 파일 비교 뷰를 플러그인으로 교체할 수 있으며 이미지와 바이너리 / Hex 두 개의 플러그인을 내장합니다. 각 플러그인은 `plugins/<AssemblyName>/` 디렉터리(`plugin.json` 매니페스트 포함)를 단독으로 사용해 의존성을 격리하고, 호스트는 플러그인이 선언한 최소 지원 메인 프로그램 버전으로 호환성을 검증하며, 제거(내장 플러그인 포함)를 지원합니다. 서드파티 플러그인은 [ForkPlus-Plugins 저장소](https://github.com/hebin123456/ForkPlus-Plugins)를 참조하세요
+- AI 코드 기여도와 통계에는 `git-ai`를 사용합니다. 코드 리뷰, 커밋 메시지 생성 및 개발 지원에는 환경 설정에 지정한 모델 서비스를 사용합니다.
+
+## 도구 및 설치
+
+| 도구 | 설치 방식 | 용도 |
+| --- | --- | --- |
+| Git 2.56.1 | 기본 제공 | 커밋, 가져오기, 풀, 푸시 및 작업 트리 작업을 실행합니다. |
+| Git LFS | 내장 Git에 포함 | 대용량 파일을 추적합니다. 시스템 Git을 사용할 때는 `git lfs version`이 실행되는지 확인하세요. |
+| [Biturbo](https://github.com/hebin123456/Biturbo) | 기본 제공 | 커밋과 참조를 읽고 커밋 그래프를 캐시하며 트리맵 배치와 일부 Git 하위 프로세스 실행을 담당합니다. |
+| [tokei](https://github.com/hebin123456/tokei) | 기본 제공 | 작업 트리, 브랜치 또는 태그의 코드, 주석, 빈 줄을 언어별로 집계합니다. Apple Silicon에서는 이 도구에 Rosetta 2가 필요합니다. |
+| [gitflow-avh](https://github.com/petervanderdoes/gitflow-avh) | 별도 설치 | Git Flow 브랜치를 시작하고 완료할 때 `git flow`를 호출합니다. |
+| [`git-mm` 3.0+](gitmm/README.ko.md) | 별도 설치 | 매니페스트로 작업 공간을 초기화하고 여러 저장소를 동기화합니다. |
+| [`git-ai`](https://github.com/hebin123456/git-ai-release/releases) | 별도 설치 | 커밋과 개별 변경 사항에 대한 AI 기여도와 통계를 표시합니다. |
+| [ForkPlus-Plugins](https://github.com/hebin123456/ForkPlus-Plugins/releases/latest) | 별도 설치 | 파일 비교 기능을 확장합니다. 이미지 및 Hex 보기는 기본 제공되며 추가 플러그인은 플랫폼에 맞게 선택하세요. |
+
+### Git 선택 및 자격 증명
+
+모든 배포 패키지에 Git 2.56.1이 포함됩니다. 환경 변수 `forkgitinstance`와 유효한 사용자 지정 경로가 우선합니다. 내장 버전을 사용하려면 설정에서 **ForkPlus Git**을 선택하세요.
+
+**환경설정 → 자격 증명**에서 HTTP(S) 계정을 관리합니다. 필요한 경우 `git.example.com:8443`처럼 포트도 지정하세요. Git MM 초기화 및 동기화는 ForkPlus.AskPass를 사용합니다. 다시 묻도록 설정하면 저장한 비밀번호가 지워지고 사용자 이름은 유지됩니다. 호스트가 없는 응답은 현재 세션에서만 재사용합니다. 저장된 비밀번호가 평문으로 기록되는 `credentials.json` 파일을 보호하세요.
 
 ## 프로젝트 구조
 
@@ -68,17 +85,17 @@ ForkPlus/
 - Windows 10 이상 / Linux / macOS(크로스 플랫폼 지원)
 - .NET 10 SDK
 - IDE(선택): Visual Studio 2026(Windows. 저장소 루트의 `OpenForkPlusInVS2026.cmd`로 한 번에 솔루션을 열 수 있습니다), Rider 또는 VS Code
-- Git 2.40 이상(권장. 권장 버전 미만이면 시작 시 경고가 표시되며 일부 기능이 정상 동작하지 않을 수 있습니다. 앱은 내장 git 2.56.1을 우선 사용하며 없으면 시스템 git으로 대체합니다)
-- git-mm 3.0 이상(git mm 워크플로 사용 시 필수. 미지원 버전이나 미설치 시 시작 시 경고 표시, 환경설정에서 git-mm 경로 구성 가능)
+- 별도로 설치한 [Git](https://github.com/hebin123456/git-release/releases)은 2.31 이상이어야 하며 2.40 이상을 권장합니다. Git MM은 별도 설치한 `git-mm` 3.0 이상이 필요하며 환경설정에서 경로를 지정할 수 있습니다.
 
 ### 빌드 단계
 
+첫 빌드에는 NuGet 및 GitHub 연결이 필요합니다. 저장소 루트에서 실행하세요.
+
 ```bash
-# 빌드(저장소 루트에서). 서드파티 산출물(OxyPlot.Avalonia, biturbo, tokei)은
-# 빌드 시 각 저장소의 latest Release에서 자동으로 가져옵니다(아래 "서드파티 소스"
-# 참조). GitHub 네트워크 접근만 필요합니다:
 dotnet build ForkPlus.sln -c Release
 ```
+
+배포 시 [desktop/dugite-native](https://github.com/desktop/dugite-native/releases)에서 플랫폼별 Git 압축 파일을 받아 [BundledGit.props](src/ForkPlus/Git/BundledGit.props)의 SHA-256 값과 대조합니다. 일반 `dotnet build`에는 Git이 포함되지 않습니다.
 
 저장소 루트의 `ForkPlus.sln`을 Visual Studio 2026으로 직접 열어 빌드할 수도 있습니다.
 
@@ -89,9 +106,11 @@ biturbo native(Rust)는 저장소 트리맵 레이아웃, 커밋 그래프 캐�
 | 플랫폼 | 파일 |
 |------|------|
 | Windows x64 | `third_party/biturbo.dll` |
+| Windows ARM64 | `biturbo-arm64.dll` → `third_party/biturbo.dll` |
 | Linux x64 | `third_party/libbiturbo.so` |
 | Linux arm64 | `third_party/libbiturbo.so`(Biturbo release의 `libbiturbo-arm64.so` 에셋을 다운로드한 뒤 이름 변경) |
 | macOS arm64 | `third_party/libbiturbo.dylib` |
+| macOS x64 | `libbiturbo-x64.dylib` → `third_party/libbiturbo.dylib` |
 
 구체적인 메커니즘([ForkPlus.csproj](src/ForkPlus/ForkPlus.csproj) 참조):
 
@@ -105,7 +124,7 @@ biturbo native(Rust)는 저장소 트리맵 레이아웃, 커밋 그래프 캐�
 
 [tokei](https://github.com/XAMPPRocky/tokei)(MIT 라이선스)는 통계 패널의 "코드 라인 수" 기능에 사용됩니다. 빌드 시 [hebin123456/tokei](https://github.com/hebin123456/tokei) 저장소의 최신 Release에서 **사전 컴파일된 바이너리**를 가져오므로 로컬 Rust 툴체인이 필요 없습니다:
 
-- Windows x64 → 단일 exe, `third_party/tokei.exe`로 저장
+- Windows x64 / ARM64 → 단일 exe, `third_party/tokei.exe`로 저장
 - Linux x64 / Linux arm64 / macOS → tar.gz(단일 `tokei` 바이너리 포함), 압축 해제 후 `third_party/tokei`로 저장
 - Linux arm64는 `tokei-aarch64-unknown-linux-gnu.tar.gz` 에셋 사용. macOS 에셋은 x86_64이며 Apple Silicon에서는 Rosetta 2를 통해 실행
 
@@ -122,7 +141,7 @@ biturbo native(Rust)는 저장소 트리맵 레이아웃, 커밋 그래프 캐�
 
 ### 지속적 통합
 
-프로젝트는 GitHub Actions([`.github/workflows/build.yml`](.github/workflows/build.yml))로 구성되어 있습니다. `v*` 태그를 push하거나 수동 트리거하면 6개 플랫폼에서 병렬 빌드 후 산출물을 업로드하고, Linux 러너에서 단위 + E2E 테스트 스위트 전체를 실행하며, 모두 통과하면 Release(6개 플랫폼 zip 첨부)를 자동 게시합니다:
+[GitHub Actions](.github/workflows/build.yml) · 기본 워크플로는 6개 대상 빌드와 Linux 테스트를 실행합니다. `v*` 태그를 푸시하고 빌드와 테스트가 통과하면 릴리스를 게시합니다. 수동 실행에서는 테스트만 선택할 수 있습니다.
 
 | 매트릭스 | Runner | RID |
 |------|--------|-----|
@@ -133,12 +152,11 @@ biturbo native(Rust)는 저장소 트리맵 레이아웃, 커밋 그래프 캐�
 | macos-arm64 | macos-latest | osx-arm64 |
 | macos-x64 | macos-latest(Apple Silicon에서 크로스 publish) | osx-x64 |
 
-산출물은 **자체 포함(self-contained) 게시**(.NET 10 런타임 동봉, 대상 머신에는 아무것도 설치할 필요 없음)로, 메인 앱, AskPass/RI 도우미(역시 자체 포함이라 런타임 없는 환경에서도 git 자격 증명 입력과 인터랙티브 rebase 흐름이 동작합니다), 해당 플랫폼의 biturbo native 라이브러리, tokei, 언어 파일을 포함합니다(linux-x64 기준 약 125MB). 릴리스 버전의 zip 첨부는 [Releases 페이지](https://github.com/hebin123456/ForkPlus/releases)에서, 태그 없는 수동 빌드 산출물은 저장소의 [Actions](https://github.com/hebin123456/ForkPlus/actions) 페이지에서 해당 실행의 Artifacts(14일 보관)로 다운로드할 수 있습니다.
+배포 패키지에는 .NET 10 런타임, Git, AskPass, RI, 업데이트 도구, Biturbo, tokei, 언어 파일, 이미지 및 Hex 플러그인이 포함됩니다. [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
 
 ## 테스트
 
 - 단위 테스트: `dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj`(크로스 플랫폼 Avalonia.Headless UI 스모크·E2E 테스트 포함, 단위 테스트와 함께 실행)
-- 전체 4400+ 케이스. 주요 수정에는 모두 회귀 방어 테스트가 있습니다(실패하면 테스트가 빨간불이 됩니다)
 - CI는 태그 빌드와 수동 트리거 시 ubuntu 러너에서 전체 스위트(AskPass / RI 도우미 테스트 포함)를 실행합니다. gitflow-avh와 git-lfs에 의존합니다(workflow 주석 참조)
 
 ## 다국어 지원
@@ -188,19 +206,10 @@ biturbo native(Rust)는 저장소 트리맵 레이아웃, 커밋 그래프 캐�
 - 정식 릴리스: [Releases 페이지](https://github.com/hebin123456/ForkPlus/releases)(자체 포함 방식, .NET 10 런타임 동봉, 설치 불필요, 6개 플랫폼 zip)
 - 각 버전의 변경 사항은 [Release Notes](RELEASE_NOTE.md)를 참조하세요(원본 WPF 버전의 역사 포함)
 
-## Git / Git-AI 클라이언트
-
-모든 배포 패키지에 Git 2.56.1이 포함됩니다. 환경 변수 `forkgitinstance`와 유효한 사용자 지정 경로가 우선합니다. 내장 버전을 사용하려면 설정에서 **ForkPlus Git**을 선택하세요.
-
-- **Git**: [hebin123456/git-release](https://github.com/hebin123456/git-release/releases)(권장 Git 클라이언트. Windows / Linux / macOS 각 플랫폼용 빌드 제공)
-- **Git-AI**: [hebin123456/git-ai-release](https://github.com/hebin123456/git-ai-release/releases)(권장 Git-AI 클라이언트. 전체 플랫폼·전체 아키텍처용 빌드 제공)
-
-Git MM 또는 AI 기능을 사용하려면 `git-mm` 또는 `git-ai`를 별도로 설치하고 설정에서 경로를 지정하세요.
-
 ## 개발 규칙
 
 - 애플리케이션 자체를 수정할 때는 `src/ForkPlus` 디렉터리 내에 머무르세요. `third_party/`의 런타임 바이너리(biturbo native 라이브러리, tokei)는 빌드 시 자동으로 가져오므로 바이너리를 수동으로 커밋하지 마세요
-- biturbo / tokei 버전을 업그레이드하려면 해당 저장소에 새 Release를 게시하면 이 저장소의 다음 빌드가 자동으로 가져옵니다
+- 빌드에서는 `third_party/`의 기존 파일을 재사용합니다. Biturbo 또는 tokei를 업데이트하려면 대상 바이너리를 다른 곳으로 옮긴 뒤 다시 빌드하세요.
 - 차트 라이브러리 OxyPlot.Avalonia는 [hebin123456/oxyplot-avalonia](https://github.com/hebin123456/oxyplot-avalonia) fork의 사전 컴파일된 nupkg를 소비합니다(Avalonia 12.1.1 기준으로 컴파일; 공식 패키지는 Avalonia 11에 머물러 있으며 그 XAML IL은 12 런타임에서 MissingMethodException을 발생시킵니다). 빌드 시 해당 fork의 latest Release에서 가져옵니다
 
 ## 라이선스

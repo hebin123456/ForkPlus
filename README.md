@@ -5,7 +5,9 @@
 [![Release](https://img.shields.io/github/v/release/hebin123456/ForkPlus)](https://github.com/hebin123456/ForkPlus/releases)
 [![Pages](https://img.shields.io/badge/docs-GitHub%20Pages-blue?logo=githubpages&logoColor=white)](https://hebin123456.github.io/ForkPlus/)
 
-跨平台 Git 客户端：UI 层基于 .NET 10 + Avalonia 12 构建，一套代码运行于 Windows / Linux / macOS。底层 Rust 引擎（biturbo native）、AI 辅助开发、8 种语言、22 套主题皮肤、git mm 工作流，以及贡献热力图、仓库树图等可视化能力开箱即用。
+ForkPlus 是一款跨平台 Git 桌面客户端。你可以沿提交轨道图追踪分支，逐行比较和暂存改动，解决冲突，或在同一工作区里管理多个仓库和关联工作树。
+
+**[下载](https://github.com/hebin123456/ForkPlus/releases/latest)** · [用户手册](https://hebin123456.github.io/ForkPlus/) · [版本记录](RELEASE_NOTE.md) · [ForkPlus-Plugins](https://github.com/hebin123456/ForkPlus-Plugins/releases/latest)
 
 > 构建环境与编译步骤详见 [BUILDING.md](BUILDING.md)。
 
@@ -13,21 +15,36 @@
 
 ## 主要特性
 
-- **跨平台**：基于 Avalonia 12 的跨平台 UI 层，CI 同时产出 Windows x64 / Windows ARM64 / Linux x64 / Linux ARM64 / macOS arm64 / macOS x64 六平台构建，产物为自包含（self-contained）发布，无需安装 .NET 运行时
-- **多语言支持**：内置英语、简体中文、繁體中文、日本語、한국어、Français、Deutsch、Español 8 种语言，并支持通过 JSON 文件扩展更多语言
-- **多主题皮肤**：内置 22 套预设皮肤（Light/Dark、Solarized、GitHub、Dracula、Monokai，以及红/橙/黄/绿/青/蓝/紫各含浅色与深色两套），并支持用户自定义颜色覆盖，即时生效
-- **[批量获取](docs/evidence/e2e/workspace-overview/02-fetch.png)** 在工作区总览勾选仓库获取远端更新，可停止或只重试失败项。获取不合并代码。
-- **[工作区总览](docs/evidence/e2e/workspace-overview/01-workspace.png)** 通过「窗口 → 工作区总览」跨仓库查看改动、冲突及上游差异，支持关联工作树和 Git MM 子仓库，双击即可切换。
-- **git mm 工作流**：内置 `git mm` 子命令，提供精益分支（Lean Branching）工作流，统一管理多子仓的变更与同步
-- **AI 辅助开发**：集成 AI 代码审查、自动生成提交信息、AI 辅助修改代码
-- **贡献热力图**：GitHub 风格 53 周 × 7 天提交热力图，附带色阶图例和统计摘要（总提交数 / 最长连续提交天数 / 最活跃日期），鼠标悬停显示当日提交数和 Top 3 作者
-- **仓库树图**：基于 biturbo native treemap 算法的仓库文件大小可视化，支持逐级钻取点击
-- **远端分支跟踪**：右键"跟踪"改为按远端分组的二级菜单，菜单内嵌置顶搜索框，支持大量远端分支快速检索
-- **性能优化**：针对大型仓库的刷新、diff 渲染、子模块管理做了专项优化
-- **代码统计**：集成 tokei（Rust 编写，支持 200+ 语言），按语言统计代码行数、文件数、注释行、空白行，饼图可视化，支持 Workspace/分支/tag 切换 ref
-- **插件化对比视图**：文件对比视图可插拔，内置图片与二进制 / Hex 两个插件；每个插件独占 `plugins/<AssemblyName>/` 目录（含 `plugin.json` 清单）以隔离依赖，宿主按插件声明的最低支持主程序版本校验兼容性，支持卸载（含内置插件）。第三方插件见 [ForkPlus-Plugins 仓库](https://github.com/hebin123456/ForkPlus-Plugins)
+- **提交与历史**　查看提交轨道图、文件历史和差异，按行或按块暂存，交互式变基，撤销支持的本地操作。
+- **[工作区总览](docs/evidence/e2e/workspace-overview/01-workspace.png)**　对照仓库、关联工作树和 Git MM 子仓库的改动、冲突及上游差异。关闭标签页后仓库仍保留在工作区内。
+- **[批量获取](docs/evidence/e2e/workspace-overview/02-fetch.png)**　勾选多个仓库获取远端更新，可中途停止或只重试失败项。获取不会合并代码。
+- **Git 2.56 功能**　预览已合并的本地分支，查看工作树专属目录和共享目录，或仅暂存选中且已解决的冲突文件。
+- **AI 辅助**　在偏好设置中配置模型服务后，可审查改动、生成提交信息和辅助修改代码。另装 `git-ai` 可查看 AI 代码归属与统计。
+- **仓库统计**　用热力图查看提交活动，用树图查找占用空间较大的文件，按工作区、分支或标签统计各语言的代码行数。
+- **平台与界面**　支持 Windows、Linux、macOS 的 x64 和 ARM64 版本。发布包自带 .NET 10 运行时，界面基于 Avalonia 12，内置 8 种语言和 22 套主题。
 
-[6.0.0 规划草案与验收目标](docs/roadmap-6.0.0.md) · [开发版试用入口与轨道图性能对照](docs/performance-6.0.0.md)
+[轨道图性能测试](docs/performance-6.0.0.md) · [Git 凭据与弹窗](docs/credential-popup-unification.md)
+
+## 工具与安装
+
+| 工具 | 如何获取 | 用途 |
+| --- | --- | --- |
+| Git 2.56.1 | 随包提供 | 执行提交、获取、拉取、推送和工作树操作。 |
+| Git LFS | 随内置 Git 提供 | 跟踪大文件。使用系统 Git 时，确认 `git lfs version` 可以运行。 |
+| [Biturbo](https://github.com/hebin123456/Biturbo) | 随包提供 | 读取提交和引用、缓存提交图、计算仓库树图布局并运行部分 Git 子进程。 |
+| [tokei](https://github.com/hebin123456/tokei) | 随包提供 | 按语言统计工作区、分支或标签中的代码、注释与空行。在搭载 Apple 芯片的 Mac 上，运行此工具需要 Rosetta 2。 |
+| [gitflow-avh](https://github.com/petervanderdoes/gitflow-avh) | 按需安装 | 从界面启动或完成 Git Flow 分支时会调用 `git flow`。 |
+| [`git-mm` 3.0+](gitmm/README.md) | 按需安装 | 根据清单初始化工作区并同步多个子仓库。 |
+| [`git-ai`](https://github.com/hebin123456/git-ai-release/releases) | 按需安装 | 查看提交和代码片段的 AI 归属与统计。 |
+| [ForkPlus-Plugins](https://github.com/hebin123456/ForkPlus-Plugins/releases/latest) | 按需安装 | 扩展文件对比视图。图片与二进制（Hex）对比已内置，其他插件请按平台下载。 |
+
+### Git 实例与凭据
+
+内置 Git 在首次使用时离线解压。ForkPlus 优先使用环境变量 `forkgitinstance` 指向的程序，其次是偏好设置中选定的有效路径。要使用内置版本，请确认没有设置该变量，再到 **偏好设置 → Git** 选择 **ForkPlus Git**。
+
+在 **偏好设置 → 凭据** 管理 HTTP(S) 账号，主机名可带端口，例如 `git.example.com:8443`。Git MM 初始化与同步使用 ForkPlus.AskPass。已记住的密码可自动填入，关闭“不再询问”会清除 ForkPlus 保存的密码并保留用户名。无主机名的 Git MM 提示只在当前会话复用。
+
+> **密码存储**　勾选记住密码后，ForkPlus 会将密码以明文写入本机的 `credentials.json`。请限制该文件的访问权限，不要将它附在问题报告中。
 
 ## 项目结构
 
@@ -58,7 +75,7 @@ ForkPlus/
 │   ├── ForkPlus.RI.Tests/     # RI 辅助程序单元测试
 │   ├── ForkPlus.AutoUpdaterTests/ # 自动更新辅助程序单元测试
 │   └── ForkPlus.Plugins.Tests/# 插件契约与内置插件单元测试
-├── third_party/               # 构建期拉取的原生二进制（见下文「biturbo native 库来源」）
+├── third_party/               # 构建期拉取的原生二进制（见下文「Biturbo 原生库来源」）
 ├── gitmm/                     # git mm 工作流参考文档
 └── .github/workflows/         # GitHub Actions CI 配置
 ```
@@ -70,29 +87,32 @@ ForkPlus/
 - Windows 10 或更高版本 / Linux / macOS（跨平台支持）
 - .NET 10 SDK
 - IDE（可选）：Visual Studio 2026（Windows，可用仓库根目录的 `OpenForkPlusInVS2026.cmd` 一键打开解决方案）、Rider 或 VS Code
-- Git 2.40 或更高版本（推荐；低于推荐版本启动时会警告，部分功能可能异常。应用优先使用的内置 git 实例版本为 2.56.1，缺失时回退系统 git）
-- git-mm 3.0 或更高版本（使用 git mm 工作流时必需，低于此版本启动时会警告；未安装时 git mm 工作区功能不可用，可在偏好设置中配置 git-mm 路径）
+- 自行选择 [Git](https://github.com/hebin123456/git-release/releases) 时最低需要 2.31，建议 2.40 或更高版本。Git MM 工作流另需 `git-mm` 3.0 或更高版本，可在偏好设置中指定路径。
 
 ### 编译步骤
 
+首次构建需要访问 NuGet 和 GitHub。请在仓库根目录执行以下命令。
+
 ```bash
-# 编译（仓库根目录）。图表库 OxyPlot.Avalonia 与 biturbo / tokei 三方产物均无需手动准备，
-# 构建期自动从对应仓库的 latest Release 拉取（见下方"三方件来源"各节），仅需网络可达 GitHub：
 dotnet build ForkPlus.sln -c Release
 ```
 
+发布时从 [desktop/dugite-native](https://github.com/desktop/dugite-native/releases) 下载对应平台的 Git 压缩包，按 [BundledGit.props](src/ForkPlus/Git/BundledGit.props) 校验 SHA-256。普通 `dotnet build` 不打包 Git。
+
 也可用 Visual Studio 2026 直接打开仓库根目录的 `ForkPlus.sln` 编译。
 
-### biturbo native 库来源
+### Biturbo 原生库来源
 
-biturbo native 三方件（Rust）提供仓库树图布局、提交图缓存、revision header 解析等能力。**该文件不以二进制形式提交到本仓库**，而是在构建期自动从 [Biturbo 仓库](https://github.com/hebin123456/Biturbo) 的最新 Release 拉取，按平台选择文件：
+[Biturbo](https://github.com/hebin123456/Biturbo) 是用 Rust 编写的原生库。构建时会按目标平台从该仓库的最新 Release 获取对应文件。
 
 | 平台 | 文件 |
 |------|------|
 | Windows x64 | `third_party/biturbo.dll` |
+| Windows ARM64 | `biturbo-arm64.dll` → `third_party/biturbo.dll` |
 | Linux x64 | `third_party/libbiturbo.so` |
 | Linux arm64 | `third_party/libbiturbo.so`（下载 Biturbo release 的 `libbiturbo-arm64.so` 资产后重命名） |
 | macOS arm64 | `third_party/libbiturbo.dylib` |
+| macOS x64 | `libbiturbo-x64.dylib` → `third_party/libbiturbo.dylib` |
 
 具体机制（见 [ForkPlus.csproj](src/ForkPlus/ForkPlus.csproj)）：
 
@@ -106,7 +126,7 @@ biturbo native 三方件（Rust）提供仓库树图布局、提交图缓存、r
 
 [tokei](https://github.com/XAMPPRocky/tokei)（MIT 协议）用于统计面板的"代码行数"功能。构建期从 [hebin123456/tokei](https://github.com/hebin123456/tokei) 仓库的最新 Release 拉取**预编译二进制**，不再需要本地 Rust 工具链：
 
-- Windows x64 → 裸 exe，存为 `third_party/tokei.exe`
+- Windows x64 / ARM64 → 裸 exe，存为 `third_party/tokei.exe`
 - Linux x64 / Linux arm64 / macOS → tar.gz（内含裸 `tokei` 二进制），解压存为 `third_party/tokei`
 - Linux arm64 使用 `tokei-aarch64-unknown-linux-gnu.tar.gz` 资产；macOS 资产为 x86_64，Apple Silicon 经 Rosetta 2 运行
 
@@ -123,7 +143,7 @@ biturbo native 三方件（Rust）提供仓库树图布局、提交图缓存、r
 
 ### 持续集成
 
-项目配置了 GitHub Actions（[`.github/workflows/build.yml`](.github/workflows/build.yml)）：推送 `v*` 标签或手动触发时，在六平台并行构建并上传产物，同时在 Linux runner 上运行全量单元与 E2E 测试，全部通过后自动发布 Release（六平台 zip 附件）：
+[GitHub Actions](.github/workflows/build.yml) · 默认运行六个平台的构建和 Linux 测试。推送 `v*` 标签并通过构建和测试后才会自动发布。手动运行可选择仅测试。
 
 | 矩阵 | Runner | RID |
 |------|--------|-----|
@@ -134,12 +154,11 @@ biturbo native 三方件（Rust）提供仓库树图布局、提交图缓存、r
 | macos-arm64 | macos-latest | osx-arm64 |
 | macos-x64 | macos-latest（Apple Silicon 上交叉 publish，v5.2.1 起） | osx-x64 |
 
-产物为 **self-contained publish**（自带 .NET 10 运行时，目标机无需安装任何框架），包含主程序、AskPass/RI 子进程（同样自包含，git 凭证输入与交互式变基链路在无运行时环境可用）、对应平台的 biturbo native 库、tokei 与语言文件（linux-x64 约 125MB）。发布版本的 zip 附件见 [Releases 页面](https://github.com/hebin123456/ForkPlus/releases)；未打 tag 的手动构建产物可在仓库 [Actions](https://github.com/hebin123456/ForkPlus/actions) 页面的对应运行中下载（Artifacts，保留 14 天）。
+发布包包含 .NET 10 运行时、Git、AskPass、RI、自动更新程序、Biturbo、tokei、语言文件及图片和 Hex 插件。 [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
 
 ## 测试
 
 - 单元测试：`dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj`（含 Avalonia.Headless UI 冒烟与端到端测试，跨平台，随单测一起运行）
-- 全量 4400+ 用例；关键修复均配有回归防线（失败即测试红灯）
 - CI 在 tag 构建与手动触发时于 ubuntu runner 上运行全量测试（含 AskPass / RI 辅助程序测试），环境依赖 gitflow-avh 与 git-lfs（见 workflow 注释）
 
 ## 多语言支持
@@ -185,22 +204,13 @@ biturbo native 三方件（Rust）提供仓库树图布局、提交图缓存、r
 
 ## 下载
 
-- 正式发布版本：[Releases 页面](https://github.com/hebin123456/ForkPlus/releases)（自包含式，自带 .NET 10 运行时，无需安装任何框架，六平台 zip）
+- 正式发布版本：[Releases 页面](https://github.com/hebin123456/ForkPlus/releases)（六个平台分别提供自带 .NET 10 运行时的 ZIP 包）
 - 各版本变更详情请查阅 [Release Notes](RELEASE_NOTE.md)（含 WPF 版历史）
-
-## Git / Git-AI 客户端
-
-六个平台的发布包都自带 Git 2.56.1。首次使用时在本机解压，无需联网。已有的 `forkgitinstance` 环境变量和有效的自定义路径优先。要切换到内置版本，在偏好设置的 Git 实例中选择 **ForkPlus Git**。内置实例不可用时会查找已安装的 Git。
-
-- **Git**：[hebin123456/git-release](https://github.com/hebin123456/git-release/releases)（推荐的 Git 客户端，含 Windows / Linux / macOS 各平台产物）
-- **Git-AI**：[hebin123456/git-ai-release](https://github.com/hebin123456/git-ai-release/releases)（推荐的 Git-AI 客户端，含各平台与架构产物）
-
-使用 Git MM 或 AI 功能时，请另行安装 `git-mm` 或 `git-ai`，并加入 PATH 或在偏好设置中指定路径。
 
 ## 开发约定
 
 - 修改应用程序本身时，保持在 `src/ForkPlus` 目录内；`third_party/` 下的运行时二进制（biturbo native 库、tokei）由构建期自动拉取，不要手动提交二进制文件
-- 如需升级 biturbo / tokei 版本，在对应仓库发布新 Release 即可，本仓库下次构建会自动拉取
+- 构建时会复用 `third_party/` 中已有的文件。升级 Biturbo 或 tokei 时，请先移走对应平台的旧文件再重新构建。
 - 图表库 OxyPlot.Avalonia 消费 [hebin123456/oxyplot-avalonia](https://github.com/hebin123456/oxyplot-avalonia) fork 的预编译 nupkg（按 Avalonia 12.1.1 编译；官方包停留在 Avalonia 11，其 XAML IL 在 12 运行时会 MissingMethodException），构建期从该 fork 的 latest Release 拉取
 
 ## 许可证
