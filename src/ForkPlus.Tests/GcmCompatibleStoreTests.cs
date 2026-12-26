@@ -85,15 +85,15 @@ namespace ForkPlus.Tests
 		{
 			// 具体到宽泛：path 级（GCM usehttppath 存储粒度）→ user@host 级 → host 级。
 			string[] names = GcmCompatibleStore.BuildQueryTargetNames(
-				"https", "codehub-git-codeartsx.rnd.yinwang.com", "h00003968",
-				"innersource/T4VB_G/TNC/build/manifest.git");
+				"https", "git-mm-test.example.invalid", "test-user",
+				"demo/projects/sample/manifests/default.git");
 
 			Assert.Equal(new[]
 			{
-				"git:https://codehub-git-codeartsx.rnd.yinwang.com/innersource/T4VB_G/TNC/build/manifest.git",
-				"git:https://h00003968@codehub-git-codeartsx.rnd.yinwang.com/innersource/T4VB_G/TNC/build/manifest.git",
-				"git:https://h00003968@codehub-git-codeartsx.rnd.yinwang.com",
-				"git:https://codehub-git-codeartsx.rnd.yinwang.com"
+				"git:https://git-mm-test.example.invalid/demo/projects/sample/manifests/default.git",
+				"git:https://test-user@git-mm-test.example.invalid/demo/projects/sample/manifests/default.git",
+				"git:https://test-user@git-mm-test.example.invalid",
+				"git:https://git-mm-test.example.invalid"
 			}, names);
 		}
 
@@ -102,13 +102,13 @@ namespace ForkPlus.Tests
 		{
 			// get 首次询问通常无 username（URL 未内嵌）：path 级 + host 级。
 			string[] names = GcmCompatibleStore.BuildQueryTargetNames(
-				"https", "codehub-git-codeartsx.rnd.yinwang.com", null,
-				"innersource/T4VB_G/TNC/build/manifest.git");
+				"https", "git-mm-test.example.invalid", null,
+				"demo/projects/sample/manifests/default.git");
 
 			Assert.Equal(new[]
 			{
-				"git:https://codehub-git-codeartsx.rnd.yinwang.com/innersource/T4VB_G/TNC/build/manifest.git",
-				"git:https://codehub-git-codeartsx.rnd.yinwang.com"
+				"git:https://git-mm-test.example.invalid/demo/projects/sample/manifests/default.git",
+				"git:https://git-mm-test.example.invalid"
 			}, names);
 		}
 
@@ -126,10 +126,10 @@ namespace ForkPlus.Tests
 		{
 			// GCM usehttppath 规则：键含路径、不含 username（username 记在条目上）。
 			Assert.Equal(
-				"git:https://codehub-git-codeartsx.rnd.yinwang.com/innersource/T4VB_G/TNC/build/manifest.git",
+				"git:https://git-mm-test.example.invalid/demo/projects/sample/manifests/default.git",
 				GcmCompatibleStore.BuildStoreTargetName(
-					"https", "codehub-git-codeartsx.rnd.yinwang.com", "h00003968",
-					"innersource/T4VB_G/TNC/build/manifest.git"));
+					"https", "git-mm-test.example.invalid", "test-user",
+					"demo/projects/sample/manifests/default.git"));
 		}
 
 		[Fact]

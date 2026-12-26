@@ -295,19 +295,19 @@ namespace ForkPlus.Tests
 					Assert.False(window.RememberPasswordCheckBox.IsVisible);
 					Assert.False(window.NeverAskCheckBox.IsVisible);
 
-					window.InputTextBox.Text = "h00003968";
+					window.InputTextBox.Text = "test-user";
 					RunJobs();
 					UiClick.Click(FindButton(window, Tr("OK")));
 					RunJobs();
 
 					// 提交取明文框内容（修复前误取密码框 → 回传空/错值）
-					Assert.Equal("h00003968", window.Result);
+					Assert.Equal("test-user", window.Result);
 				});
 				// 提示无 URL：不关联 host，不写入凭据记忆；但写会话缓存
 				// （同会话后续单词 username 静默复用，见 ShowAskPassWindowCommand）
 				Assert.Empty(store.GetAll());
 				Assert.True(SavedCredentialStore.TryGetSessionBareUsername(out string sessionUsername));
-				Assert.Equal("h00003968", sessionUsername);
+				Assert.Equal("test-user", sessionUsername);
 			}
 			finally
 			{
@@ -369,9 +369,9 @@ namespace ForkPlus.Tests
 			SavedCredentialStore store = CreateIsolatedStore(out previous);
 			try
 			{
-				string host = "codehub-git-codeartsx.rnd.yinwang.com";
-				string manifestPath = "innersource/T4VB_G/TNC/build/manifest.git";
-				store.RememberUsername(host, "h00003968");
+				string host = "git-mm-test.example.invalid";
+				string manifestPath = "demo/projects/sample/manifests/default.git";
+				store.RememberUsername(host, "test-user");
 				HeadlessAppBootstrap.Run(delegate
 				{
 					// git-mm "username for https://..."（无引号）
@@ -380,12 +380,12 @@ namespace ForkPlus.Tests
 					RunJobs();
 					Assert.True(userWin.InputTextBox.IsVisible, "git-mm username 提示应显示明文用户名框");
 					Assert.False(userWin.InputPasswordBox.IsVisible, "git-mm username 提示不应显示密码框");
-					Assert.Equal("h00003968", userWin.InputTextBox.Text);
-					userWin.InputTextBox.Text = "h00003968";
+					Assert.Equal("test-user", userWin.InputTextBox.Text);
+					userWin.InputTextBox.Text = "test-user";
 					RunJobs();
 					UiClick.Click(FindButton(userWin, Tr("OK")));
 					RunJobs();
-					Assert.Equal("h00003968", userWin.Result);
+					Assert.Equal("test-user", userWin.Result);
 
 					// git-mm "password for https://@..."（空 userinfo）
 					var passWin = new global::ForkPlus.UI.Dialogs.AskPassWindow("password for https://@" + host + "/" + manifestPath, "");
@@ -395,17 +395,17 @@ namespace ForkPlus.Tests
 					Assert.False(passWin.InputTextBox.IsVisible);
 					Assert.True(passWin.RememberPasswordCheckBox.IsVisible, "git-mm password 提示应有记住密码勾选（修复前落兜底分支无勾选）");
 					passWin.RememberPasswordCheckBox.IsChecked = true;
-					passWin.InputPasswordBox.Text = "!a654190921a";
+					passWin.InputPasswordBox.Text = "!test-token-123";
 					RunJobs();
 					UiClick.Click(FindButton(passWin, Tr("OK")));
 					RunJobs();
-					Assert.Equal("!a654190921a", passWin.Result);
+					Assert.Equal("!test-token-123", passWin.Result);
 				});
 				// 密码已落盘 → 同 host 后续全链路静默（反复弹窗根因修复）
 				SavedCredentialStore.SavedCredential entry = store.FindEntry(host);
 				Assert.NotNull(entry);
-				Assert.Equal("h00003968", entry.Username);
-				Assert.Equal("!a654190921a", entry.Password);
+				Assert.Equal("test-user", entry.Username);
+				Assert.Equal("!test-token-123", entry.Password);
 				Assert.True(store.TryGetSilentCredential(host, out _, out _));
 			}
 			finally

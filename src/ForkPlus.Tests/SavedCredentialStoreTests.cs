@@ -49,8 +49,8 @@ namespace ForkPlus.Tests
 		[InlineData("username for 'https://example.com':", "example.com", null)]
 		// 修复（2026-09-15，生产日志实锤的 git-mm 变体）：小写 + URL 不带引号；
 		// password 变体 userinfo 为空（https://@host/path）
-		[InlineData("username for https://codehub-git-codeartsx.rnd.yinwang.com/innersource/T4VB_G/TNC/build/manifest.git", "codehub-git-codeartsx.rnd.yinwang.com", null)]
-		[InlineData("password for https://@codehub-git-codeartsx.rnd.yinwang.com/innersource/T4VB_G/TNC/build/manifest.git", "codehub-git-codeartsx.rnd.yinwang.com", "")]
+		[InlineData("username for https://git-mm-test.example.invalid/demo/projects/sample/manifests/default.git", "git-mm-test.example.invalid", null)]
+		[InlineData("password for https://@git-mm-test.example.invalid/demo/projects/sample/manifests/default.git", "git-mm-test.example.invalid", "")]
 		[InlineData("password for https://octocat@example.com/path/repo.git", "example.com", "octocat")]
 		[InlineData("Password for 'https://octocat@example.com':", "example.com", "octocat")]
 		[InlineData("password for 'https://octocat@example.com':", "example.com", "octocat")]
@@ -396,11 +396,11 @@ namespace ForkPlus.Tests
 			Assert.False(SavedCredentialStore.TryGetSessionBareUsername(out _));
 			Assert.False(SavedCredentialStore.TryGetSessionBarePassword(out _));
 
-			SavedCredentialStore.RememberSessionBareUsername("h00003968");
+			SavedCredentialStore.RememberSessionBareUsername("test-user");
 			SavedCredentialStore.RememberSessionBarePassword("secret-token");
 
 			Assert.True(SavedCredentialStore.TryGetSessionBareUsername(out string username));
-			Assert.Equal("h00003968", username);
+			Assert.Equal("test-user", username);
 			Assert.True(SavedCredentialStore.TryGetSessionBarePassword(out string password));
 			Assert.Equal("secret-token", password);
 
@@ -427,11 +427,11 @@ namespace ForkPlus.Tests
 				command.Execute("password", noPrompt: true, "", out string firstPassword);
 				Assert.Equal("", firstPassword);
 
-				SavedCredentialStore.RememberSessionBareUsername("h00003968");
+				SavedCredentialStore.RememberSessionBareUsername("test-user");
 				SavedCredentialStore.RememberSessionBarePassword("secret-token");
 
 				command.Execute("username", noPrompt: false, "", out string cachedUsername);
-				Assert.Equal("h00003968", cachedUsername);
+				Assert.Equal("test-user", cachedUsername);
 				command.Execute("password", noPrompt: false, "", out string cachedPassword);
 				Assert.Equal("secret-token", cachedPassword);
 				// noPrompt（后台周期）同样吃会话缓存（用户本会话已答过）
@@ -528,30 +528,30 @@ namespace ForkPlus.Tests
 			SavedCredentialStore previous = SavedCredentialStore.SwapForTests(_store);
 			try
 			{
-				string host = "codehub-git-codeartsx.rnd.yinwang.com";
-				string manifestPath = "innersource/T4VB_G/TNC/build/manifest.git";
-				_store.RememberPassword(host, "h00003968", "!a654190921a");
+				string host = "git-mm-test.example.invalid";
+				string manifestPath = "demo/projects/sample/manifests/default.git";
+				_store.RememberPassword(host, "test-user", "!test-token-123");
 				_store.SetNeverAsk(host, enabled: true);
 				var command = new ShowAskPassWindowCommand();
 
 				// 08:46:48 git 标准格式（带引号 + 尾随空格）
 				command.Execute("Username for 'https://" + host + "/" + manifestPath + "': ", noPrompt: false, "/repo", out string gitUsername);
-				Assert.Equal("h00003968", gitUsername);
+				Assert.Equal("test-user", gitUsername);
 				// 08:46:49 git 标准格式（URL 带 userinfo）
-				command.Execute("Password for 'https://h00003968@" + host + "/" + manifestPath + "': ", noPrompt: false, "/repo", out string gitPassword);
-				Assert.Equal("!a654190921a", gitPassword);
+				command.Execute("Password for 'https://test-user@" + host + "/" + manifestPath + "': ", noPrompt: false, "/repo", out string gitPassword);
+				Assert.Equal("!test-token-123", gitPassword);
 				// 08:47:05 git-mm 自有格式（小写、URL 无引号）——修复前落兜底弹窗
 				command.Execute("username for https://" + host + "/" + manifestPath, noPrompt: false, "/repo", out string mmUsername);
-				Assert.Equal("h00003968", mmUsername);
+				Assert.Equal("test-user", mmUsername);
 				// 08:47:13 git-mm 自有格式（空 userinfo https://@）——修复前无"记住密码"
 				// 勾选、不落盘 → 反复弹
 				command.Execute("password for https://@" + host + "/" + manifestPath, noPrompt: false, "/repo", out string mmPassword);
-				Assert.Equal("!a654190921a", mmPassword);
+				Assert.Equal("!test-token-123", mmPassword);
 				// 08:47:16 / 08:51:25 的重复询问同样静默（修复前反复弹窗的根因）
 				command.Execute("username for https://" + host + "/" + manifestPath, noPrompt: false, "/repo", out string mmUsernameRepeat);
-				Assert.Equal("h00003968", mmUsernameRepeat);
+				Assert.Equal("test-user", mmUsernameRepeat);
 				command.Execute("password for https://@" + host + "/" + manifestPath, noPrompt: true, "/repo", out string mmPasswordRepeat);
-				Assert.Equal("!a654190921a", mmPasswordRepeat);
+				Assert.Equal("!test-token-123", mmPasswordRepeat);
 			}
 			finally
 			{

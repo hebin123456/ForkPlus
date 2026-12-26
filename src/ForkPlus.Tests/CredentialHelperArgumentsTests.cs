@@ -126,10 +126,10 @@ namespace ForkPlus.Tests
 		public void Parse_InputWithPath_CapturesPath()
 		{
 			CredentialHelperArguments arguments = CredentialHelperArguments.Parse(
-				"protocol=https\nhost=codehub-git-codeartsx.rnd.yinwang.com\npath=innersource/T4VB_G/TNC/build/manifest.git\n");
+				"protocol=https\nhost=git-mm-test.example.invalid\npath=demo/projects/sample/manifests/default.git\n");
 
 			Assert.NotNull(arguments);
-			Assert.Equal("innersource/T4VB_G/TNC/build/manifest.git", arguments.Path);
+			Assert.Equal("demo/projects/sample/manifests/default.git", arguments.Path);
 		}
 
 		[Fact]
@@ -137,11 +137,11 @@ namespace ForkPlus.Tests
 		{
 			// git 认证成功后 store 的完整输入：path 与 username/password 并存。
 			CredentialHelperArguments arguments = CredentialHelperArguments.Parse(
-				"protocol=https\nhost=codehub-git-codeartsx.rnd.yinwang.com\npath=innersource/T4VB_G/TNC/build/manifest.git\nusername=h00003968\npassword=secret\n");
+				"protocol=https\nhost=git-mm-test.example.invalid\npath=demo/projects/sample/manifests/default.git\nusername=test-user\npassword=secret\n");
 
 			Assert.NotNull(arguments);
-			Assert.Equal("innersource/T4VB_G/TNC/build/manifest.git", arguments.Path);
-			Assert.Equal("h00003968", arguments.Username);
+			Assert.Equal("demo/projects/sample/manifests/default.git", arguments.Path);
+			Assert.Equal("test-user", arguments.Username);
 			Assert.Equal("secret", arguments.Password);
 		}
 
