@@ -52,19 +52,19 @@ namespace ForkPlus.Tests
 					Dispatcher.UIThread.RunJobs();
 					control.InvalidateAndRefresh(SubDomain.All);
 					var revList = control.Content.RevisionListViewUserControl;
-					Assert.True(UiClick.WaitFor(delegate { return revList.RevisionsDataSource.Count > 0; }), "修订列表未加载");
-
-					// ===== 1) 选中非 HEAD 提交 c5 on feature/two =====
+					// 初始行数可能先于提交主题就绪，等到能选中目标行再继续。
 					int c5Row = -1;
-					for (int row = 0; row < revList.RevisionsDataSource.Count; row++)
+					Assert.True(UiClick.WaitFor(delegate
 					{
-						if (revList.RevisionsDataSource.GetDecoratedRevisionAtRow(row)?.Subject == "c5 on feature/two")
+						for (int row = 0; row < revList.RevisionsDataSource.Count; row++)
 						{
+							if (revList.RevisionsDataSource.GetDecoratedRevisionAtRow(row)?.Subject != "c5 on feature/two")
+								continue;
 							c5Row = row;
-							break;
+							return true;
 						}
-					}
-					Assert.True(c5Row >= 0, "应能定位 c5 on feature/two 行");
+						return false;
+					}), "应能定位 c5 on feature/two 行");
 					revList.Select(new int[1] { c5Row });
 					var details = control.Content.RevisionDetails;
 					Assert.True(UiClick.WaitFor(delegate
