@@ -124,7 +124,13 @@ namespace ForkPlus.Tests
 					Assert.Equal(text, input.Text);
 					Assert.Equal(text.Length, input.CaretIndex);
 					Assert.DoesNotContain(input.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "描述" && t.IsVisible);
-					Assert.Equal(expected, CountMarkers(layer));
+					foreach (double size in new[] { 13.0, 14.0, 15.0, 16.0 })
+					{
+						input.FontSize = size;
+						window.UpdateLayout();
+						int actual = CountMarkers(layer);
+						Assert.True(expected == actual, $"Font {size}: expected {expected} markers, got {actual}");
+					}
 					presenter.PreeditText = "pin";
 					Assert.Equal(0, CountMarkers(layer));
 					presenter.PreeditText = null;
@@ -138,7 +144,8 @@ namespace ForkPlus.Tests
 			});
 		}
 
-		// Count the opaque centers, ignoring faint antialiased edges between dots.
+		// CJK and Latin spaces have different advances and dot radii. Project every
+		// pixel row of each text line onto the x axis before counting the dots.
 		private static int CountMarkers(Control layer)
 		{
 			using var bitmap = new RenderTargetBitmap(new PixelSize(340, 120));
@@ -149,18 +156,27 @@ namespace ForkPlus.Tests
 			byte[] pixels = new byte[fb.RowBytes * fb.Size.Height];
 			System.Runtime.InteropServices.Marshal.Copy(fb.Address, pixels, 0, pixels.Length);
 			int count = 0;
-			bool previousRow = false;
-			for (int y = 0; y < fb.Size.Height; y++)
+			bool[] columns = new bool[fb.Size.Width];
+			bool inLine = false;
+			for (int y = 0; y <= fb.Size.Height; y++)
 			{
-				bool ink = false, row = false;
-				for (int x = 0; x < fb.Size.Width; x++)
+				bool any = false;
+				if (y < fb.Size.Height)
 				{
-					bool next = pixels[y * fb.RowBytes + x * 4 + 3] > 32;
-					if (!previousRow && next && !ink) count++;
-					row |= next;
-					ink = next;
+					for (int x = 0; x < columns.Length; x++)
+					{
+						if (pixels[y * fb.RowBytes + x * 4 + 3] <= 32) continue;
+						columns[x] = true;
+						any = true;
+					}
 				}
-				previousRow = row;
+				if (inLine && !any)
+				{
+					for (int x = 0; x < columns.Length; x++)
+						if (columns[x] && (x == 0 || !columns[x - 1])) count++;
+					Array.Clear(columns);
+				}
+				inLine = any;
 			}
 			return count;
 		}
