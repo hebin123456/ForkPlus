@@ -13,18 +13,7 @@
 // - PushTagWindow / PushMultipleTagsWindow 是"入队即关"（JobQueue.Add 后同步 Close()）——
 //   终态断言必须轮询 ls-remote --tags 等后台推送完成，不可弹窗关闭即查。
 //
-// TagDetailsWindow 语义判定（探针实证 2026-09-05，非迁移回归，按原版语义断言）：
-//   bt_get_tag_details 只接受 tag 对象 oid（传剥壳 commit sha 报 NotFound——探针三种输入
-//   直测：tag对象sha=成功返回结构化 tagger；剥壳sha/轻量sha=失败）。而侧栏/提交列表的 Tag
-//   由 RepositoryReferences.New 装配，其 dereferencedShaString 参数恒传同一个（剥壳）sha
-//   （Reference.Create 语义：targetObjectSha=ref直接指向对象、sha=剥壳对象——但两仓的
-//   RepositoryReferences.cs 逐字节一致，都传同 sha → TargetObjectSha 永远=剥壳 sha），
-//   → bt_get_tag_details 必失败 → 走 for-each-ref 回退：tagger 三字段空、消息区=
-//   "%(taggername) %(taggeremail) %(taggerdate)\n\n%(contents)" 全文（附注）或提交消息（轻量）。
-//   WPF 原仓 C# 链路逐字节一致（TagDetailsWindow/GetTagMessageGitCommand/RepositoryReferences/
-//   Reference 全 diff 实证），且 Windows 原版 bt_get_references 也必须返回剥壳 sha（否则
-//   ReferencesBySha 键不上 commit sha，附注标签永远挂不到提交图节点——Fork 核心功能不可
-//   能坏），故该回退行为是两仓一致的原始行为，if 分支在侧栏链路两仓都不可达。
+// Resolve annotated tag metadata from the tag ref. The sidebar stores the peeled commit ID.
 using System;
 using System.Linq;
 using Avalonia.Controls;
@@ -462,21 +451,15 @@ namespace ForkPlus.Tests
 						Tag ann = TagNamed(references, "ann-1.0");
 						Tag light = TagNamed(references, "light-2.0");
 
-						// 附注标签：两仓一致走 for-each-ref 回退（见文件头语义判定）——
-						// tagger 三字段空；消息=tagger 行+空行+tag 消息全文。
-						// 期望值用与生产完全相同的 for-each-ref 命令计算（GitPsi 与 GitRequest
-						// 同为单 Arguments 串 → 同一 .NET 解析 → 同一 argv，输出逐字节一致）
 						var annDetails = new TagDetailsWindow(repoControl.GitModule, ann);
 						annDetails.Show();
 						Dispatcher.UIThread.RunJobs();
 
 						Assert.Same(ann, annDetails.GitPointView.Value);
-						Assert.Equal("", annDetails.TaggerTextBlock.Text);
-						Assert.Equal("", annDetails.TaggerEmailTextBlock.Text);
-						Assert.Equal("", annDetails.TaggerDateTextBlock.Text);
-						string expectedAnn = TestRepoFactory.GitOutput(repo,
-							"for-each-ref --format=\"%(taggername) %(taggeremail) %(taggerdate)%0a%0a%(contents)\" refs/tags/ann-1.0").Trim();
-						Assert.Equal(expectedAnn, annDetails.TagDetailsTextBox.Text);
+						Assert.Equal("Test", annDetails.TaggerTextBlock.Text);
+						Assert.Equal("test@example.com", annDetails.TaggerEmailTextBlock.Text);
+						Assert.False(string.IsNullOrWhiteSpace(annDetails.TaggerDateTextBlock.Text));
+						Assert.Equal("annotated release one", annDetails.TagDetailsTextBox.Text);
 						ScreenshotHelper.Snap(annDetails, "09-tag-details-annotated", ModuleDir);
 
 						// 轻量标签：无 tagger → 消息= %(contents) = 提交消息（Trim 后）

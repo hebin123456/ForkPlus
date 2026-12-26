@@ -1,6 +1,6 @@
 // E2E 模块19（2026-09-06）：补丁与快照 3 窗口 + 4 命令链（7 用例）。
 // 覆盖：SaveAsPatchWindow（单修订 Revision:/范围 Revisions: 标签 + revisions 列表装配
-// （GetRevisionsInRangeGitCommand 真实执行）+ 命令预览三态（无目录/裸目录/含空格目录引号）
+// （GetRevisionsInRangeGitCommand 真实执行）+ 预览与实际导出参数保持一致
 // + OnSubmit 系统保存对话框取消降级路径）/ApplyPatchWindow（文件路径构造器：预填 +
 // 非 From 头 CreateCommitsCheckBox 折叠 + `git apply <path>` 预览（空格路径加引号）+
 // 不存在路径提交禁用 + apply --check 冲突检测双态（Success/Warning 状态条）+ 真实 apply：
@@ -8,7 +8,7 @@
 // CreateCommitsCheckBox 显示 + `git am`↔`git apply` 预览切换 + 真实 am：补丁提交入历史）/
 // SaveSnapshotWindow（预览三态 + 真实快照：stash create + store 入栈且**工作区完整保留**
 // （快照与模块14 SaveStash 清空工作区的语义分野）+ stageNewFiles 先暂存新文件再入栈）/
-// ExportPatchGitCommand（生产命令对象直测：单修订 --max-count=1 单 patch / 范围 src~..dst
+// ExportPatchGitCommand（生产命令对象直测：单修订 ^! 单 patch / 范围 src~..dst
 // 双 patch 序号）/SnapshotGitCommand + RestoreSnapshotGitCommand（UndoEntry 生命周期：
 // 抓快照（headSha/branch/stashSha 三字段）→ 切分支 + reset --hard + 删文件破坏现场 →
 // checkout + reset --hard + stash apply --index 全恢复）。
@@ -26,14 +26,9 @@
 //    导出链走生产同一命令对象 ExportPatchGitCommand 直测（窗口 OnSubmit 内部调用的就是
 //    它）；取消降级路径本身作为用例断言（弹窗仍可见 + 零文件 + RecentPatchDirectory
 //    不被改写）。
-// ② git stash create [<message>] 的 --include-untracked 会被当 message 吞掉（stash create
-//    子命令不支持该选项，只有 push/save 支持）——subject 变 "On main: --include-untracked"
-//    且 untracked 文件不入快照。WPF 原仓 SnapshotGitCommand 逐字节同款（原始行为非迁移
-//    回归，按原版语义断言并注明）；SaveWorkingDirectoryAsStashGitCommand 的 stash create
-//    <msg> 恒加 "On main: " 前缀（与 push 相同），stash store 保持 subject。
-// ③ SaveAsPatchWindow 预览的 range 方向是 `_src.._dst`（新..旧），而实际执行 ExportPatch
-//    用 `dst~..src`（旧父之后到新）——预览是展示语义且与 WPF 原仓逐字节一致（原版行为，
-//    按原版语义断言）。
+// ② stash create 只接受备注。Undo 快照单独保存未跟踪文件，SaveWorkingDirectoryAsStashGitCommand
+//    使用 stash create <msg> 的 "On main: " 前缀，stash store 保持 subject。
+// ③ 预览须与实际 format-patch 选择相同的提交，范围包含最早的提交。
 // ④ git format-patch 范围输出的序号按旧→新排（与 log 逆序相反）：f2~..f3 → [PATCH 1/2]=f2、
 //    [PATCH 2/2]=f3。
 // ⑤ git apply --3way 隐含 --index（git 文档原文 "--3way implies the --index option"）——
@@ -152,7 +147,7 @@ namespace ForkPlus.Tests
 						GitModule gitModule = repoControl.GitModule;
 						string f3 = GitOf(repo, "rev-parse HEAD"); // feature: f1→f2→f3
 
-						// —— 实例 A：无 RecentPatchDirectory 的裸预览 ——
+						// —— 实例 A：单个提交的预览 ——
 						var dialog = new SaveAsPatchWindow(repoControl, gitModule, RevisionOf(gitModule, f3), null);
 						dialog.Show();
 						WaitForRevisions(dialog, 1);
@@ -160,7 +155,7 @@ namespace ForkPlus.Tests
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 
 						Assert.Equal(E2eMainWindowHarness.Tr("Revision:"), dialog.RevisionsTextBlock.Text);
-						Assert.Equal("git format-patch " + f3.Substring(0, 7), CommandPreviewOf(dialog));
+						Assert.Equal("git format-patch --stdout --root " + f3.Substring(0, 7) + "^!", CommandPreviewOf(dialog));
 						ScreenshotHelper.Snap(dialog, "01-save-as-patch-single", ModuleDir);
 
 						// —— OnSubmit 降级路径：headless NoopStorageProvider = 用户在系统保存
@@ -172,14 +167,13 @@ namespace ForkPlus.Tests
 						Assert.Equal("", GitOf(repo, "status --porcelain"));
 						dialog.Close();
 
-						// —— 实例 B：RecentPatchDirectory 预置（含空格目录 → 引号；预览在
-						// OnInitialized 加载完成的 RefreshCommandPreview 读设置）——
+						// —— 实例 B：预设的保存目录不影响标准输出模式下的预览——
 						ForkPlusSettings.Default.RecentPatchDirectory = "/tmp/fpe2e out dir";
 						var dialogB = new SaveAsPatchWindow(repoControl, gitModule, RevisionOf(gitModule, f3), null);
 						dialogB.Show();
 						WaitForRevisions(dialogB, 1);
 						Dispatcher.UIThread.RunJobs();
-						Assert.Equal("git format-patch " + f3.Substring(0, 7) + " -o \"/tmp/fpe2e out dir\"",
+						Assert.Equal("git format-patch --stdout --root " + f3.Substring(0, 7) + "^!",
 							CommandPreviewOf(dialogB));
 						ScreenshotHelper.Snap(dialogB, "02-save-as-patch-output-dir", ModuleDir);
 						dialogB.Close();
@@ -231,8 +225,7 @@ namespace ForkPlus.Tests
 						Assert.Equal(new[] { "feat: three", "feat: two" },
 							revisions.Select(r => r.Message).ToArray());
 
-						// 预览方向 src..dst（新..旧）——与 WPF 原仓逐字节一致（探针③，原版行为）
-						Assert.Equal("git format-patch " + f3.Substring(0, 7) + ".." + f2.Substring(0, 7),
+						Assert.Equal("git format-patch --stdout " + f2.Substring(0, 7) + "~.." + f3.Substring(0, 7),
 							CommandPreviewOf(dialog));
 						ScreenshotHelper.Snap(dialog, "03-save-as-patch-range", ModuleDir);
 						dialog.Close();
@@ -254,6 +247,47 @@ namespace ForkPlus.Tests
 		// ============================ 3) ExportPatch 真实命令链 ============================
 
 		[Fact]
+		public void PatchRange_HandlesRootEitherDirectionAndReportsMissingCommits()
+		{
+			string repo = TestRepoFactory.CreateBasic();
+			try
+			{
+				var module = new GitModule(repo, Path.Combine(repo, ".git"), null, null);
+				TestRepoFactory.GitOutput(repo, "commit -qam \"keep F|!- marker\"");
+				var first = Sha.Parse(GitOf(repo, "rev-list --max-parents=0 HEAD")).Value;
+				var last = Sha.Parse(GitOf(repo, "rev-parse HEAD")).Value;
+				var command = new GetRevisionsInRangeGitCommand();
+				foreach (var pair in new[] { (first, last), (last, first) })
+				{
+					var result = command.Execute(module, pair.Item1, pair.Item2);
+					Assert.True(result.Succeeded, result.Error?.FriendlyDescription);
+					Assert.Equal(5, result.Result.Revisions.Length);
+					Assert.Equal("keep F|!- marker", result.Result.Revisions[0].Message);
+					Assert.Equal(first, result.Result.Revisions[^1].Sha);
+					Assert.Equal(last, result.Result.Src);
+					string output = Path.Combine(repo, "range.patch");
+					var export = new ExportPatchGitCommand().Execute(module, pair.Item1, pair.Item2, output);
+					Assert.True(export.Succeeded, export.Error?.FriendlyDescription);
+					Assert.Contains("initial commit", File.ReadAllText(output));
+					Assert.Contains("keep F|!- marker", File.ReadAllText(output));
+				}
+				Assert.False(command.Execute(module, Sha.Zero, null).Succeeded);
+				TestRepoFactory.GitOutput(repo, "checkout -qb side HEAD~1");
+				TestRepoFactory.GitOutput(repo, "commit -qm side --allow-empty");
+				var side = Sha.Parse(GitOf(repo, "rev-parse HEAD")).Value;
+				Assert.False(command.Execute(module, side, last).Succeeded);
+				TestRepoFactory.GitOutput(repo, "merge -q --no-ff " + last + " -m merge");
+				var merge = Sha.Parse(GitOf(repo, "rev-parse HEAD")).Value;
+				Assert.False(command.Execute(module, merge, null).Succeeded);
+				var existing = Path.Combine(repo, "range.patch");
+				string original = File.ReadAllText(existing);
+				Assert.False(new ExportPatchGitCommand().Execute(module, merge, null, existing).Succeeded);
+				Assert.Equal(original, File.ReadAllText(existing));
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
 		public void ExportPatch_SingleAndRangeRealCommand()
 		{
 			string repo = TestRepoFactory.CreateHistoryRewrite(checkoutFeature: true);
@@ -268,7 +302,7 @@ namespace ForkPlus.Tests
 				Assert.True(Sha.TryParse(f3, out Sha dst), "f3 sha 应可解析");
 				Assert.True(Sha.TryParse(f2, out Sha src), "f2 sha 应可解析");
 
-				// 单修订：format-patch --max-count=1 <sha> → 单 patch（From 头 + Subject + diff）
+				// 单修订：format-patch --root <sha>^! → 单 patch（From 头 + Subject + diff）
 				string singlePath = Path.Combine(outDir, "single.patch");
 				GitCommandResult single = new ExportPatchGitCommand().Execute(gitModule, dst, null, singlePath);
 				Assert.True(single.Succeeded, "单修订导出应成功: " + (single.Error?.FriendlyDescription ?? ""));
@@ -551,14 +585,15 @@ namespace ForkPlus.Tests
 				Assert.Equal(GitOf(repo, "rev-parse HEAD"), entry.HeadSha);
 				Assert.Equal("main", entry.CurrentBranchName);
 				Assert.NotNull(entry.PreOperationStashSha);
-				// 原版语义（探针②，WPF 原仓 SnapshotGitCommand 逐字节同款，非迁移回归）：
-				// stash create 不支持 --include-untracked（被吞为 message）——untracked 不入快照
+				// Git stash stores untracked files in its third parent, outside the tracked tree.
+				Assert.Equal("c.txt", GitOf(repo, "ls-tree --name-only " + entry.PreOperationStashSha + "^3"));
 				string snapshotFiles = GitOf(repo, "show --name-only --format= " + entry.PreOperationStashSha);
 				Assert.Contains("a.txt", snapshotFiles);
 				Assert.Contains("b.txt", snapshotFiles);
 				Assert.DoesNotContain("c.txt", snapshotFiles);
 
 				// —— 破坏现场：切新分支 + reset --hard 退一提交（b.txt 消失）+ 删 a.txt ——
+				File.Delete(Path.Combine(repo, "c.txt"));
 				TestRepoFactory.GitOutput(repo, "checkout -q -b wreck");
 				TestRepoFactory.GitOutput(repo, "reset -q --hard HEAD~1");
 				Assert.False(File.Exists(Path.Combine(repo, "b.txt")));
@@ -573,6 +608,8 @@ namespace ForkPlus.Tests
 				Assert.Equal(entry.HeadSha, GitOf(repo, "rev-parse HEAD"));
 				Assert.Equal("a modified\n", File.ReadAllText(Path.Combine(repo, "a.txt")).Replace("\r\n", "\n"));
 				Assert.Equal("b modified\n", File.ReadAllText(Path.Combine(repo, "b.txt")).Replace("\r\n", "\n"));
+				Assert.Equal("untracked", File.ReadAllText(Path.Combine(repo, "c.txt")).TrimEnd());
+				Assert.Equal("?? c.txt", GitOf(repo, "status --porcelain -- c.txt"));
 				// stash create 不入栈（悬空 commit），恢复后 stash list 仍空
 				Assert.Equal("", GitOf(repo, "stash list"));
 			}

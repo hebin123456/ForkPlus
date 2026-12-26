@@ -28,6 +28,11 @@ namespace ForkPlus.UI.Dialogs
 
 		private Sha? _dst;
 
+		private bool _startsAtRoot;
+		private bool _loaded;
+
+		protected override bool IsSubmitAllowed => _loaded && base.IsSubmitAllowed;
+
 		public SaveAsPatchWindow(RepositoryUserControl repositoryUserControl, GitModule gitModule, Revision revision, Sha? dst)
 		{
 			_repositoryUserControl = repositoryUserControl;
@@ -57,43 +62,39 @@ namespace ForkPlus.UI.Dialogs
 				GitCommandResult<GetRevisionsInRangeGitCommand.Result> gitCommandResult = await Task.Run(() => new GetRevisionsInRangeGitCommand().Execute(_gitModule, _src, _dst));
 				if (!gitCommandResult.Succeeded)
 				{
-					Close();
+					SetStatus(ForkPlusDialogStatus.Warning, gitCommandResult.Error.FriendlyDescription);
 					return;
 				}
-				SetStatus(ForkPlusDialogStatus.None, string.Empty);
 				GetRevisionsInRangeGitCommand.Result result = gitCommandResult.Result;
 				RevisionsItemsControl.ItemsSource = result.Revisions;
-			_src = result.Src;
-			_dst = result.Dst;
-			RefreshCommandPreview();
+				_src = result.Src;
+				_dst = result.Dst;
+				_startsAtRoot = result.StartsAtRoot;
+				_loaded = true;
+				SetStatus(ForkPlusDialogStatus.None, string.Empty);
+				UpdateSubmitButton();
+				RefreshCommandPreview();
 			}
 			catch (Exception ex)
 			{
 				Log.Error("SaveAsPatchWindow load revisions failed", ex);
+				SetStatus(ForkPlusDialogStatus.Warning, ex.Message);
 			}
 		}
 
 		protected override string GetCommandPreview()
-	{
-		if (_src == Sha.Zero)
 		{
-			return null;
+			if (!_loaded || _src == Sha.Zero) return null;
+			return "git format-patch --stdout " + string.Join(" ",
+				ExportPatchGitCommand.Arguments(_src, _dst, _startsAtRoot, preview: true));
 		}
-		string range = _dst.HasValue ? (_src.ToAbbreviatedString() + ".." + _dst.Value.ToAbbreviatedString()) : _src.ToAbbreviatedString();
-		string outputDir = ForkPlusSettings.Default.RecentPatchDirectory;
-		if (!string.IsNullOrEmpty(outputDir))
-		{
-			string quotedDir = outputDir.IndexOf(' ') >= 0 ? ("\"" + outputDir + "\"") : outputDir;
-			return "git format-patch " + range + " -o " + quotedDir;
-		}
-		return "git format-patch " + range;
-	}
 
 		// 修复（2026-09-14，"另存为补丁内容多时界面卡住"）：ExportPatchGitCommand 原在 UI 线程
 		// 同步执行，大范围补丁（多 commit/大改动）会冻结界面。改为后台执行 + 弹窗 InProgress
 		// 状态（footer spinner，提交按钮经 IsOperationInProgress 自动禁用，防重复提交）。
 		protected override async void OnSubmit()
 		{
+			if (!IsSubmitAllowed) return;
 			string initialDirectory = ForkPlusSettings.Default.RecentPatchDirectory ?? RepositoryManager.Instance.DefaultSourceDir();
 			string repositoryName = _gitModule.RepositoryName;
 			string text = (_dst.HasValue ? (repositoryName + "-" + _src.ToAbbreviatedString() + "-" + _dst.Value.ToAbbreviatedString() + Consts.Git.PatchFileExtension) : (repositoryName + "-" + _src.ToAbbreviatedString() + "-" + _revision.Message));

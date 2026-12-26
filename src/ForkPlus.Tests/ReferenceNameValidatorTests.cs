@@ -25,6 +25,29 @@ namespace ForkPlus.Tests
 			Assert.Equal(expected, ReferenceNameValidator.Validate(referenceName));
 		}
 
+		[Theory]
+		[InlineData("bad name")]
+		[InlineData("bad\tname")]
+		[InlineData("bad\u007fname")]
+		[InlineData("a.lock/feature")]
+		[InlineData("a.lock")]
+		[InlineData(".feature")]
+		[InlineData("feature/")]
+		[InlineData("-option")]
+		public void RejectInvalidNamesBeforeCallingGit(string name)
+		{
+			Assert.NotNull(ReferenceNameValidator.Validate(name));
+		}
+
+		[Fact]
+		public void BranchAndGitFlowPrefixesHaveDifferentRules()
+		{
+			Assert.Null(ReferenceNameValidator.Validate("feature/中文分支"));
+			Assert.Null(ReferenceNameValidator.ValidateGitFlow("feature/"));
+			Assert.Null(ReferenceNameValidator.ValidateGitFlow(""));
+			Assert.NotNull(ReferenceNameValidator.ValidateGitFlow("foo.lock/bar"));
+		}
+
 		[Fact]
 		public void ValidateGitFlow_RejectsLeadingDot()
 		{

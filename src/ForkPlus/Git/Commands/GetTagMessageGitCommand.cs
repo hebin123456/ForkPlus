@@ -1,37 +1,33 @@
 using System;
-using ForkPlus.Biturbo;
 using ForkPlus.Git.Interaction;
 
 namespace ForkPlus.Git.Commands
 {
 	internal sealed class GetTagMessageGitCommand
 	{
-		public GitCommandResult<string> Execute(GitModule gitModule, string tagName)
+		// The graph's peeled commit ID cannot identify which annotated tag was clicked.
+		// Read the tag object fields and message together from the exact ref.
+		public GitCommandResult<AnnotatedTagDetails> Execute(GitModule gitModule, string tagName)
 		{
-			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command("for-each-ref", "--format=\"%(taggername) %(taggeremail) %(taggerdate)%0a%0a%(contents)\"", "refs/tags/" + tagName).Execute(silent: true);
-			if (gitRequestResult.Success)
-			{
-				return GitCommandResult<string>.Success(gitRequestResult.Stdout.Trim());
-			}
-			return GitCommandResult<string>.Success("");
-		}
+			string reference = "refs/tags/" + tagName;
+			var result = new GitRequest(gitModule).Command("for-each-ref", "--count=1",
+				"--format=%(refname)%00%(objecttype)%00%(taggername)%00%(taggeremail:trim)%00%(taggerdate:unix)%00%(contents)",
+				reference.EscapeQuotes().Quotify()).Execute(silent: true);
+			if (!result.Success) return GitCommandResult<AnnotatedTagDetails>.Failure(result.ToGitCommandError());
+			var fields = result.Stdout.Split('\0', 6);
+			if (fields.Length != 6 || fields[0] != reference)
+				return GitCommandResult<AnnotatedTagDetails>.Failure(new GitCommandError.NotFound());
 
-		public GitCommandResult<AnnotatedTagDetails> Execute(GitModule gitModule, Sha tagSha)
-		{
-			BtTagDetails out_result = default(BtTagDetails);
-			BtResult btResult = Bt.bt_get_tag_details(gitModule.GitDir(), tagSha.ToBtOid(), ref out_result);
-			if (btResult != 0)
+			UserIdentity tagger = null;
+			DateTime date = default;
+			if (fields[1] == "tag")
 			{
-				return GitCommandResult<AnnotatedTagDetails>.Failure(btResult.ToGitCommandError());
+				tagger = new UserIdentity(fields[2], fields[3]);
+				if (long.TryParse(fields[4], out var seconds) &&
+					seconds >= DateTimeOffset.MinValue.ToUnixTimeSeconds() && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+					date = DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime;
 			}
-			string utf8String = out_result.name.GetUtf8String();
-			string utf8String2 = out_result.tagger_name.GetUtf8String();
-			string utf8String3 = out_result.tagger_email.GetUtf8String();
-			DateTime localDateTime = DateTimeOffset.FromUnixTimeSeconds(out_result.tagger_time).LocalDateTime;
-			string utf8String4 = out_result.message.GetUtf8String();
-			Bt.bt_release_tag_details(ref out_result);
-			UserIdentity tagger = new UserIdentity(utf8String2, utf8String3);
-			return GitCommandResult<AnnotatedTagDetails>.Success(new AnnotatedTagDetails(utf8String, tagger, localDateTime, utf8String4));
+			return GitCommandResult<AnnotatedTagDetails>.Success(new AnnotatedTagDetails(tagName, tagger, date, fields[5].TrimEnd('\r', '\n')));
 		}
 	}
 }

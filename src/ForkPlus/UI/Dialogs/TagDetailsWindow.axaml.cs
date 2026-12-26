@@ -24,25 +24,13 @@ namespace ForkPlus.UI.Dialogs
 			base.ShowSubmitButton = false;
 			base.CancelButtonTitle = PreferencesLocalization.Current("Close");
 			GitPointView.Value = tag;
-			GitCommandResult<AnnotatedTagDetails> gitCommandResult = new GetTagMessageGitCommand().Execute(gitModule, tag.TargetObjectSha.Value);
-			if (gitCommandResult.Succeeded)
-			{
-				AnnotatedTagDetails result = gitCommandResult.Result;
-				TaggerAvatarImage.UserIdentity = result.Tagger;
-				TaggerTextBlock.Text = result.Tagger.Name;
-				TaggerEmailTextBlock.Text = result.Tagger.Email;
-				TaggerDateTextBlock.Text = result.TaggerDate.ToString(Consts.FullDateTimeFormat);
-				TagDetailsTextBox.Text = result.Message;
-			}
-			else
-			{
-				TaggerAvatarImage.UserIdentity = null;
-				TaggerTextBlock.Text = "";
-				TaggerEmailTextBlock.Text = "";
-				TaggerDateTextBlock.Text = "";
-				TagDetailsTextBox.Text = new GetTagMessageGitCommand().Execute(gitModule, tag.Name).Result;
-			}
+			var result = new GetTagMessageGitCommand().Execute(gitModule, tag.Name);
+			var details = result.Succeeded ? result.Result : default;
+			TaggerAvatarImage.UserIdentity = details.Tagger;
+			TaggerTextBlock.Text = details.Tagger?.Name ?? "";
+			TaggerEmailTextBlock.Text = details.Tagger?.Email ?? "";
+			TaggerDateTextBlock.Text = details.TaggerDate == default ? "" : details.TaggerDate.ToString(Consts.FullDateTimeFormat);
+			TagDetailsTextBox.Text = result.Succeeded ? details.Message : result.Error.FriendlyDescription;
 		}
-
 	}
 }

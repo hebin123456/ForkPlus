@@ -5,128 +5,28 @@ namespace ForkPlus
 		[Null]
 		public static string Validate(string referenceName)
 		{
-			string text = EndsWithDot(referenceName);
-			if (text != null)
-			{
-				return text;
-			}
-			string text2 = HasTwoConsecutiveDots(referenceName);
-			if (text2 != null)
-			{
-				return text2;
-			}
-			string text3 = HasControlASCIICharacters(referenceName);
-			if (text3 != null)
-			{
-				return text3;
-			}
-			string text4 = HasIllegalCharacters(referenceName);
-			if (text4 != null)
-			{
-				return text4;
-			}
-			string text5 = HasIllegalSequence(referenceName);
-			if (text5 != null)
-			{
-				return text5;
-			}
-			string text6 = HasBackslash(referenceName);
-			if (text6 != null)
-			{
-				return text6;
-			}
-			string text7 = IsAtSymbol(referenceName);
-			if (text7 != null)
-			{
-				return text7;
-			}
-			string text8 = StartsWithSlash(referenceName);
-			if (text8 != null)
-			{
-				return text8;
-			}
-			string text9 = HasSlashAndDot(referenceName);
-			if (text9 != null)
-			{
-				return text9;
-			}
-			string text10 = HasSlashAndEndsWithDotLock(referenceName);
-			if (text10 != null)
-			{
-				return text10;
-			}
-			string text11 = HasTwoConsecutiveSlashes(referenceName);
-			if (text11 != null)
-			{
-				return text11;
-			}
-			return null;
+			if (string.IsNullOrEmpty(referenceName)) return "Name cannot be empty";
+			if (referenceName.EndsWith('/')) return "Name cannot end with '/'";
+			if (referenceName.StartsWith('-')) return "Name cannot begin with '-'";
+			return ValidateCommon(referenceName);
 		}
 
+		// Prefixes such as "feature/" and an empty version tag prefix are valid.
 		[Null]
-		public static string ValidateGitFlow(string referenceName)
+		public static string ValidateGitFlow(string referenceName) =>
+			string.IsNullOrEmpty(referenceName) ? null : ValidateCommon(referenceName);
+
+		[Null]
+		private static string ValidateCommon(string name)
 		{
-			string text = EndsWithDot(referenceName);
-			if (text != null)
-			{
-				return text;
-			}
-			string text2 = HasTwoConsecutiveDots(referenceName);
-			if (text2 != null)
-			{
-				return text2;
-			}
-			string text3 = HasControlASCIICharacters(referenceName);
-			if (text3 != null)
-			{
-				return text3;
-			}
-			string text4 = HasIllegalCharacters(referenceName);
-			if (text4 != null)
-			{
-				return text4;
-			}
-			string text5 = HasIllegalSequence(referenceName);
-			if (text5 != null)
-			{
-				return text5;
-			}
-			string text6 = HasBackslash(referenceName);
-			if (text6 != null)
-			{
-				return text6;
-			}
-			string text7 = IsAtSymbol(referenceName);
-			if (text7 != null)
-			{
-				return text7;
-			}
-			string text8 = StartsWithSlash(referenceName);
-			if (text8 != null)
-			{
-				return text8;
-			}
-			string text9 = HasSlashAndDot(referenceName);
-			if (text9 != null)
-			{
-				return text9;
-			}
-			string text10 = StartsWithDot(referenceName);
-			if (text10 != null)
-			{
-				return text10;
-			}
-			string text11 = EndsWithDotLock(referenceName);
-			if (text11 != null)
-			{
-				return text11;
-			}
-			string text12 = HasTwoConsecutiveSlashes(referenceName);
-			if (text12 != null)
-			{
-				return text12;
-			}
-			return null;
+			foreach (char c in name)
+				if (c <= ' ' || c == 127) return "Name cannot contain spaces or control characters";
+			if (name.Contains(".lock/", System.StringComparison.Ordinal))
+				return "Name components cannot end with '.lock'";
+			return EndsWithDot(name) ?? HasTwoConsecutiveDots(name) ?? HasControlASCIICharacters(name)
+				?? HasIllegalCharacters(name) ?? HasIllegalSequence(name) ?? HasBackslash(name)
+				?? IsAtSymbol(name) ?? StartsWithSlash(name) ?? HasSlashAndDot(name) ?? StartsWithDot(name)
+				?? HasSlashAndEndsWithDotLock(name) ?? EndsWithDotLock(name) ?? HasTwoConsecutiveSlashes(name);
 		}
 
 		[Null]

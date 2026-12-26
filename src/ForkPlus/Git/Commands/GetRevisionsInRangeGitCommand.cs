@@ -14,62 +14,38 @@ namespace ForkPlus.Git.Commands
 
 			public Sha? Dst { get; }
 
-			public Result(List<Revision> revisions, Sha src, Sha? dst)
+			internal bool StartsAtRoot { get; }
+
+			public Result(List<Revision> revisions, Sha src, Sha? dst, bool startsAtRoot = false)
 			{
 				Revisions = revisions.ToArray();
 				Src = src;
 				Dst = dst;
+				StartsAtRoot = startsAtRoot;
 			}
 		}
 
 		public GitCommandResult<Result> Execute(GitModule gitModule, Sha one, Sha? other)
 		{
-			GitCommandResult<Result> gitCommandResult = ExecuteInternal(gitModule, one, other);
-			if (gitCommandResult.Error is GitCommandError.NotFound && other.HasValue)
-			{
-				return ExecuteInternal(gitModule, other.Value, one);
-			}
-			return gitCommandResult;
-		}
+			var range = ExportPatchGitCommand.Resolve(gitModule, one, other);
+			if (!range.Succeeded) return GitCommandResult<Result>.Failure(range.Error);
+			var (tip, start, root) = range.Result;
+			var command = new GitCommand("log", "--no-show-signature", "--no-merges", "--format=%H%x00%s", "-z");
+			command.AddRange(ExportPatchGitCommand.Arguments(tip, start, root));
+			var output = new GitRequest(gitModule).Command(command).Execute();
+			if (!output.Success) return GitCommandResult<Result>.Failure(output.ToGitCommandError());
+			if (output.Stdout.Length == 0) return GitCommandResult<Result>.Failure(new GitCommandError.NotFound());
 
-		private static GitCommandResult<Result> ExecuteInternal(GitModule gitModule, Sha dst, Sha? src)
-		{
-			string text = "F|!-";
-			GitCommand gitCommand = new GitCommand("log", "--no-show-signature", "--pretty=format:%H" + text + "%s");
-			if (src.HasValue)
+			// Delimit with NUL so punctuation in the subject cannot drop a commit.
+			var fields = output.Stdout.Split('\0');
+			var revisions = new List<Revision>(fields.Length / 2);
+			for (int i = 0; i < fields.Length - 1; i += 2)
 			{
-				gitCommand.Add(src.Value.ToString() + "~.." + dst);
+				if (!Sha.TryParse(fields[i], out var sha))
+					return GitCommandResult<Result>.Failure(new GitCommandError.ParseError("Invalid patch commit ID"));
+				revisions.Add(new Revision(sha, new RevisionHeader(UserIdentity.Dummy, DateTime.Now, fields[i + 1], false)));
 			}
-			else
-			{
-				gitCommand.Add("--max-count=1");
-				gitCommand.Add(dst.ToString() ?? "");
-			}
-			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command(gitCommand).Execute();
-			if (gitRequestResult.Success && gitRequestResult.Stdout.Length == 0)
-			{
-				return GitCommandResult<Result>.Failure(new GitCommandError.NotFound());
-			}
-			List<Revision> list = new List<Revision>();
-			if (!gitRequestResult.Success)
-			{
-				return GitCommandResult<Result>.Success(new Result(list, dst, src));
-			}
-			string[] array = gitRequestResult.Stdout.Split(Consts.Chars.NewLine, StringSplitOptions.RemoveEmptyEntries);
-			for (int i = 0; i < array.Length; i++)
-			{
-				string[] array2 = array[i].Split(new string[1] { text }, StringSplitOptions.None);
-				if (array2.Length == 2)
-				{
-					if (!Sha.TryParse(array2[0], out var result))
-					{
-						return GitCommandResult<Result>.Failure(new GitCommandError.ParseError("Failed to parse SHA in '" + array2[0] + "'"));
-					}
-					string message = array2[1];
-					list.Add(new Revision(result, new RevisionHeader(UserIdentity.Dummy, DateTime.Now, message, hasBody: false)));
-				}
-			}
-			return GitCommandResult<Result>.Success(new Result(list, dst, src));
+			return GitCommandResult<Result>.Success(new Result(revisions, tip, start, root));
 		}
 	}
 }

@@ -143,14 +143,14 @@ namespace ForkPlus.Tests
 							footer.StatusMessageTextBlock.Text);
 						ScreenshotHelper.Snap(dialog, "02-create-branch-duplicate-warning", ModuleDir);
 
-						// 3) 非法名 → ReferenceNameValidator 警告 + 禁用。用 ':'（HasControlASCIICharacters 拦截）。
-					//    注：空格虽被 git 本体（check-ref-format）拒绝，但两仓 ReferenceNameValidator
-					//    规则集相同均不拦空格（WPF 原仓同款，原始行为非迁移回归，不修源码）——
-					//    即原版允许输入含空格分支名直到 git 命令失败，测试按原版语义避开空格用例。
-					dialog.BranchNameTextBox.Text = "bad:name";
-					Dispatcher.UIThread.RunJobs();
-					Assert.False(footer.SubmitButton.IsEnabled, "非法分支名应禁用提交");
-					Assert.True(footer.StatusMessageTextBlock.IsVisible, "非法名应有可见警告状态");
+						// Validate before dispatching Git, including invalid names missed by the old dialog.
+						foreach (var invalid in new[] { "bad:name", "bad name", "feature.lock/nested", "feature/", ".hidden" })
+						{
+							dialog.BranchNameTextBox.Text = invalid;
+							Dispatcher.UIThread.RunJobs();
+							Assert.False(footer.SubmitButton.IsEnabled, invalid);
+							Assert.True(footer.StatusMessageTextBlock.IsVisible, invalid);
+						}
 
 						// 4) 合法新名 → 启用；checkout 开关切换命令预览（branch ↔ checkout -b）
 						dialog.BranchNameTextBox.Text = "feature/three";
@@ -337,6 +337,7 @@ namespace ForkPlus.Tests
 						LocalBranch featureOne = references.LocalBranches.First(b => b.Name == "feature/one");
 						Assert.False(featureOne.IsActive, "前置：feature/one 非活跃分支（活跃分支不可删）");
 
+						string tip = TestRepoFactory.GitOutput(repo, "rev-parse feature/one").Trim();
 						var dialog = new RemoveLocalBranchWindow(repoControl, references,
 							new LocalBranch[] { featureOne }, repoControl.RepositoryData.Remotes);
 						dialog.Show();
@@ -351,6 +352,11 @@ namespace ForkPlus.Tests
 
 						SubmitAndWaitClose(dialog, "删除本地分支");
 						Assert.False(BranchExists(repo, "feature/one"), "feature/one 应被删除");
+						Assert.True(UiClick.WaitFor(() => repoControl.UndoRedoStack.CanUndo));
+						repoControl.Undo();
+						Assert.True(UiClick.WaitFor(() => !repoControl.UndoRedoStack.CanUndo));
+						Assert.True(BranchExists(repo, "feature/one"), "Ctrl+Z 应当重建被删除的分支");
+						Assert.Equal(tip, TestRepoFactory.GitOutput(repo, "rev-parse feature/one").Trim());
 						Assert.Equal("main", Head(repo));
 					}
 					finally
