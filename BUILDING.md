@@ -96,7 +96,9 @@ done
 )
 ```
 
-从 v6.4.1 起，CI 在 Ubuntu 上交叉发布 Intel Mac 包，Apple Silicon 包仍在 macOS 上构建。在 Linux 复现时先将 macOS 版 `tokei-x86_64-apple-darwin.tar.gz` 内的可执行文件放到独立工作目录的 `third_party/tokei`，把上述 RID 改为 `osx-x64`。发布后执行 `python3 tools/check-macos-x64.py publish/osx-x64` 检查架构、运行时目标和签名数据是否存在。实际启动和系统签名验证仍需在 macOS 完成。
+从 v6.4.3 起，CI 在 Ubuntu 上交叉发布两种 Mac 包。在 Linux 复现时先将 macOS 版 `tokei-x86_64-apple-darwin.tar.gz` 内的可执行文件放到独立工作目录的 `third_party/tokei`，把上述 RID 改为 `osx-x64` 或 `osx-arm64`。发布后执行 `python3 tools/check-macos.py "publish/$RID" "$RID"`（Python 3.11+），检查主程序及辅助程序的架构、签名数据、运行时目标、原生库和内置 Git 压缩包。代码统计工具 tokei 暂时只有 Intel 版本，Apple Silicon 需要 Rosetta 2 才能运行它。实际启动与系统签名验证仍需在 macOS 完成。
+
+内置图片、Hex 插件及两个共享组件都是纯托管 AnyCPU 程序集，共用不含 RID 的生成目录。主程序仍按目标架构编译。`tools/check-macos.py` 也会拒绝上次构建残留的特定架构插件。
 
 在发布目录检查主程序、AskPass、RI、自动更新程序、`git.tar.gz`、Biturbo、tokei 及图片和 Hex 插件。缺少自包含的辅助程序时，没有安装 .NET 运行时的设备可能无法输入凭据、进行交互式变基或更新客户端。
 

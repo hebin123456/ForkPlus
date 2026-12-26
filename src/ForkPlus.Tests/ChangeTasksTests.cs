@@ -61,6 +61,42 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void PreselectionBatchesRangesAndMovesOnlyEligiblePaths()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var tasks = new ChangeTasks();
+				var group = tasks.Create("Build");
+				tasks.Move("missing", group);
+				var files = Enumerable.Range(0, 10000).Select(i => FileChange($"src/{i}")).Append(FileChange("src/1")).ToArray();
+				var selection = files.Take(10000).Where((_, i) => i != 12 && i != 5099)
+					.Select(file => file.Path).Reverse().Concat(new[] { "src/1", "Src/12", "missing" });
+				var dialog = new ChangeTasksWindow(tasks, files, group, selection);
+				try
+				{
+					dialog.Show();
+					Dispatcher.UIThread.RunJobs();
+					Assert.Equal(9998, dialog.Files.SelectedItems.Count);
+					Assert.DoesNotContain("missing", dialog.Files.SelectedItems.Cast<string>());
+					Assert.True(dialog.Assign.IsEnabled);
+					UiClick.Click(dialog.Assign);
+					Assert.Null(dialog.Tasks.Owner("src/12"));
+					Assert.Null(dialog.Tasks.Owner("src/5099"));
+					Assert.Equal(9999, dialog.Tasks.Items.Single().Files.Count);
+					Assert.Equal(9998, dialog.Files.SelectedItems.Count);
+					dialog.Search.Text = "src/999";
+					Dispatcher.UIThread.RunJobs();
+					Assert.Equal(11, dialog.Files.SelectedItems.Count);
+					dialog.Search.Text = "";
+					Dispatcher.UIThread.RunJobs();
+					Assert.Equal(11, dialog.Files.SelectedItems.Count);
+					Assert.Single(group.Files);
+				}
+				finally { dialog.Close(); }
+			});
+		}
+
+		[Fact]
 		public void LargeSearchWidensAgainAndInvalidatesOnRenameAndMove()
 		{
 			HeadlessAppBootstrap.Run(() =>

@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PlatformTarget">
   <PropertyGroup>
     <!-- 对比视图共享组件工程（v5.0.0 插件化第二期）：宿主单文件视图
          （BinaryContentUserControl 的缩放/动图播放、FileContentControl 的 Hex 模式）
@@ -12,7 +12,8 @@
     <IsPackable>false</IsPackable>
     <Nullable>disable</Nullable>
     <LangVersion>latest</LangVersion>
-    <PlatformTarget>x64</PlatformTarget>
+    <!-- Project references share a RID-independent output directory. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>

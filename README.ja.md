@@ -143,7 +143,7 @@ Visual Studio 2026 でリポジトリ直下の `ForkPlus.sln` を直接開いて
 | windows-arm64 | windows-11-arm（ネイティブ ARM64 ランナー、公開リポジトリは無料） | win-arm64 |
 | linux-x64 | ubuntu-latest | linux-x64 |
 | linux-arm64 | ubuntu-22.04-arm（ネイティブ ARM64 ランナー、公開リポジトリは無料） | linux-arm64 |
-| macos-arm64 | macos-latest | osx-arm64 |
+| macos-arm64 | ubuntu-latest | osx-arm64 |
 | macos-x64 | ubuntu-latest | osx-x64 |
 
 配布物には .NET 10 ランタイム、Git、AskPass、RI、更新ツール、Biturbo、tokei、言語ファイル、画像と Hex のプラグインが含まれます。 [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
@@ -198,6 +198,7 @@ Visual Studio 2026 でリポジトリ直下の `ForkPlus.sln` を直接開いて
 
 - CI ビルド成果物（タグなしの手動実行）: [Actions](https://github.com/hebin123456/ForkPlus/actions) ページ → 該当する build 実行 → Artifacts（自己完結型、.NET 10 ランタイム同梱、インストール不要）
 - 正式リリース: [Releases ページ](https://github.com/hebin123456/ForkPlus/releases)（自己完結型、.NET 10 ランタイム同梱、インストール不要、6 プラットフォームの zip）
+- Windows ([Scoop](https://scoop.sh/)) · `scoop install https://github.com/hebin123456/ForkPlus/releases/latest/download/forkplus.json`
 - 各バージョンの変更内容は [Release Notes](RELEASE_NOTE.md) を参照してください（元 WPF 版の履歴を含む）
 
 ## 開発規約

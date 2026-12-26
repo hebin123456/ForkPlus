@@ -44,18 +44,12 @@ namespace ForkPlus.AutoUpdater
 			}
 			Directory.CreateDirectory(extractDir);
 			ZipFile.ExtractToDirectory(zipPath, extractDir);
-			string[] topEntries = Directory.GetFileSystemEntries(extractDir);
-			if (topEntries.Length == 1 && Directory.Exists(topEntries[0]))
-			{
-				string root = topEntries[0];
-				// zip 由 GitHub Actions（ubuntu zip -qr）打出，external attributes 带
-				// unix 权限位，.NET 解压会还原可执行位；对主程序 apphost 显式兜底
-				// chmod（防止 zip 工具差异导致丢失执行位）。
-				EnsureExecutable(Path.Combine(root, "ForkPlus"));
-				EnsureExecutable(Path.Combine(root, "ForkPlus.AutoUpdater"));
-				return root;
-			}
-			return extractDir;
+			var entries = Directory.EnumerateFileSystemEntries(extractDir).Take(2).ToArray();
+			string root = entries.Length == 1 && Directory.Exists(entries[0]) ? entries[0] : extractDir;
+			// Older ZIPs can lose the executable bits during artifact transport.
+			foreach (var name in new[] { "ForkPlus", "ForkPlus.AutoUpdater", "ForkPlus.AskPass", "ForkPlus.RI", "tokei" })
+				EnsureExecutable(Path.Combine(root, name));
+			return root;
 		}
 
 		/// <summary>等待主程序退出（轮询 pid，超时返回 false——调用方按失败处理）。</summary>

@@ -95,9 +95,36 @@ namespace ForkPlus.UI.Dialogs
 			Closed += (_, _) => _request?.Cancel();
 			RefreshTasks(InitialTask);
 			RebuildFiles();
-			foreach (var path in selected.Distinct().Where(_changes.ContainsKey)) Files.SelectedItems.Add(path);
-			if (Files.SelectedItems.Count > 0) Files.ScrollIntoView(Files.SelectedItems[0]);
+			SelectFiles(selected.Where(_changes.ContainsKey).ToHashSet(StringComparer.Ordinal));
+			if (Files.SelectedIndex >= 0) Files.ScrollIntoView(Files.SelectedIndex);
 			if (Tasks.Items.Count == 0) Notice.Text = T("Enter a task name, then select files to move into it.");
+		}
+
+		private void SelectFiles(HashSet<string> paths)
+		{
+			// Adding a path to SelectedItems performs a linear lookup per item.
+			// Map the selection to runs in display order and notify the UI once.
+			if (paths.Count == 0) return;
+			var selection = Files.Selection;
+			selection.BeginBatchUpdate();
+			try
+			{
+				int start = -1;
+				for (int i = 0; i < _visiblePaths.Length; i++)
+				{
+					if (paths.Contains(_visiblePaths[i]))
+					{
+						if (start < 0) start = i;
+					}
+					else if (start >= 0)
+					{
+						selection.SelectRange(start, i - 1);
+						start = -1;
+					}
+				}
+				if (start >= 0) selection.SelectRange(start, _visiblePaths.Length - 1);
+			}
+			finally { selection.EndBatchUpdate(); }
 		}
 
 		private void RefreshButtons()
@@ -148,7 +175,16 @@ namespace ForkPlus.UI.Dialogs
 						|| matchingTasks is { Count: > 0 } && matchingTasks.Contains(Tasks.Owner(path));
 				}).ToArray();
 			}
-			Files.ItemsSource = _visiblePaths;
+			// Avalonia normally restores each selected item with IndexOf on the new
+			// source. Keep the same intersection in one pass for multi-selection.
+			if (Files.SelectedItems.Count > 1)
+			{
+				var keep = Files.SelectedItems.Cast<string>().ToHashSet(StringComparer.Ordinal);
+				Files.SelectedItems.Clear();
+				Files.ItemsSource = _visiblePaths;
+				SelectFiles(keep);
+			}
+			else Files.ItemsSource = _visiblePaths;
 			RefreshButtons();
 		}
 

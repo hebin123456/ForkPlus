@@ -143,7 +143,7 @@ dotnet build ForkPlus.sln -c Release
 | windows-arm64 | windows-11-arm(네이티브 ARM64 러너, 공개 저장소 무료) | win-arm64 |
 | linux-x64 | ubuntu-latest | linux-x64 |
 | linux-arm64 | ubuntu-22.04-arm(네이티브 ARM64 러너, 공개 저장소 무료) | linux-arm64 |
-| macos-arm64 | macos-latest | osx-arm64 |
+| macos-arm64 | ubuntu-latest | osx-arm64 |
 | macos-x64 | ubuntu-latest | osx-x64 |
 
 배포 패키지에는 .NET 10 런타임, Git, AskPass, RI, 업데이트 도구, Biturbo, tokei, 언어 파일, 이미지 및 Hex 플러그인이 포함됩니다. [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
@@ -198,6 +198,7 @@ dotnet build ForkPlus.sln -c Release
 
 - CI 빌드 산출물(태그 없는 수동 실행): [Actions](https://github.com/hebin123456/ForkPlus/actions) 페이지 → 해당 build 실행 → Artifacts(자체 포함 방식, .NET 10 런타임 동봉, 설치 불필요)
 - 정식 릴리스: [Releases 페이지](https://github.com/hebin123456/ForkPlus/releases)(자체 포함 방식, .NET 10 런타임 동봉, 설치 불필요, 6개 플랫폼 zip)
+- Windows ([Scoop](https://scoop.sh/)) · `scoop install https://github.com/hebin123456/ForkPlus/releases/latest/download/forkplus.json`
 - 각 버전의 변경 사항은 [Release Notes](RELEASE_NOTE.md)를 참조하세요(원본 WPF 버전의 역사 포함)
 
 ## 개발 규칙

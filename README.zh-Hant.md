@@ -143,7 +143,7 @@ dotnet build ForkPlus.sln -c Release
 | windows-arm64 | windows-11-arm（原生 ARM64 runner，公開倉庫免費，v5.4.2 起） | win-arm64 |
 | linux-x64 | ubuntu-latest | linux-x64 |
 | linux-arm64 | ubuntu-22.04-arm（原生 ARM64 runner，公開倉庫免費） | linux-arm64 |
-| macos-arm64 | macos-latest | osx-arm64 |
+| macos-arm64 | ubuntu-latest | osx-arm64 |
 | macos-x64 | ubuntu-latest | osx-x64 |
 
 發行包包含 .NET 10 執行階段、Git、AskPass、RI、自動更新程式、Biturbo、tokei、語言檔及圖片與 Hex 外掛。 [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
@@ -198,6 +198,7 @@ dotnet build ForkPlus.sln -c Release
 
 - CI 建置產物（未打標籤的手動執行）：[Actions](https://github.com/hebin123456/ForkPlus/actions) 頁面 → 對應 build 執行 → Artifacts（自包含式，自帶 .NET 10 執行時，無需安裝任何框架）
 - 正式發布版本：[Releases 頁面](https://github.com/hebin123456/ForkPlus/releases)（自包含式，自帶 .NET 10 執行時，無需安裝任何框架，六平台 zip）
+- Windows ([Scoop](https://scoop.sh/)) · `scoop install https://github.com/hebin123456/ForkPlus/releases/latest/download/forkplus.json`
 - 各版本變更詳情請查閱 [Release Notes](RELEASE_NOTE.md)（含原 WPF 版歷史）
 
 ## 開發約定

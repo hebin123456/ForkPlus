@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PlatformTarget">
   <PropertyGroup>
     <!-- 内置图片对比插件（v5.0.0 插件化第二期：独立 DLL，动态加载）：
          图片/GIF/动图对比视图（并排/Swipe/洋葱皮/Hex + LFS smudge）。
@@ -12,7 +12,8 @@
     <IsPackable>false</IsPackable>
     <Nullable>disable</Nullable>
     <LangVersion>latest</LangVersion>
-    <PlatformTarget>x64</PlatformTarget>
+    <!-- Project references share a RID-independent output directory. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <!-- Avalonia 版本必须与主工程完全一致（12.1.1）：含 axaml 的插件若与宿主版本漂移，

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace ForkPlus.AutoUpdater
 {
@@ -39,90 +40,72 @@ namespace ForkPlus.AutoUpdater
 		/// </summary>
 		public bool Download(Action<long, long> onProgress, CancellationToken cancellation, int maxAttempts)
 		{
+			using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+			string partial = _destinationZipPath + "." + Guid.NewGuid().ToString("N") + ".part";
+			int attempts = Math.Max(1, maxAttempts);
 			Exception lastError = null;
-			for (int attempt = 1; attempt <= Math.Max(1, maxAttempts); attempt++)
+			for (int attempt = 1; attempt <= attempts; attempt++)
 			{
-				if (cancellation.IsCancellationRequested)
-				{
-					return false;
-				}
+				if (cancellation.IsCancellationRequested) return false;
 				try
 				{
-					if (TryDownloadOnce(onProgress, cancellation))
-					{
-						return true;
-					}
-					// onProgress 后被取消：不是失败，直接结束
-					return false;
-				}
-				catch (OperationCanceledException)
-				{
-					return false;
+					DownloadOnceAsync(client, partial, onProgress, cancellation).GetAwaiter().GetResult();
+					cancellation.ThrowIfCancellationRequested();
+					File.Move(partial, _destinationZipPath, overwrite: true);
+					return true;
 				}
 				catch (Exception ex)
 				{
+					if (cancellation.IsCancellationRequested) return false;
 					lastError = ex;
-					// 抖动退避后再试（500ms / 1000ms / ...），取消立即退出
-					if (cancellation.IsCancellationRequested)
-					{
-						return false;
-					}
-					Thread.Sleep(Math.Min(500 * attempt, 5000));
 				}
+				finally
+				{
+					try { File.Delete(partial); }
+					catch (IOException) { }
+					catch (UnauthorizedAccessException) { }
+				}
+				if (attempt < attempts && cancellation.WaitHandle.WaitOne(Math.Min(500 * attempt, 5000)))
+					return false;
 			}
-			throw new InvalidOperationException("Download failed after " + Math.Max(1, maxAttempts) + " attempts: " + lastError?.Message, lastError);
+			throw new InvalidOperationException("Download failed after " + attempts + " attempts: " + lastError?.Message, lastError);
 		}
 
-		private bool TryDownloadOnce(Action<long, long> onProgress, CancellationToken cancellation)
+		private async Task DownloadOnceAsync(HttpClient client, string partial, Action<long, long> onProgress, CancellationToken cancellation)
 		{
-			using (HttpClient client = new HttpClient())
+			using var response = await client.GetAsync(_url, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
+			response.EnsureSuccessStatusCode();
+			long total = response.Content.Headers.ContentLength ?? -1L;
+			if (total >= 0 && total < _minimumBytes)
+				throw new HttpRequestException("Downloaded payload too small (" + total + " bytes), expected at least " + _minimumBytes);
+			string directory = Path.GetDirectoryName(_destinationZipPath);
+			if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
+
+			// With ResponseHeadersRead, HttpClient.Timeout stops covering the request
+			// after the headers. Bound idle time while allowing long, active downloads.
+			using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+			using var source = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
+			using var target = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+			byte[] buffer = new byte[81920];
+			long received = 0;
+			DateTime nextReportAt = DateTime.UtcNow;
+			while (true)
 			{
-				client.Timeout = TimeSpan.FromMinutes(10);
-				using (HttpResponseMessage response = client.GetAsync(_url, HttpCompletionOption.ResponseHeadersRead, cancellation).GetAwaiter().GetResult())
+				idle.CancelAfter(TimeSpan.FromMinutes(2));
+				int read = await source.ReadAsync(buffer.AsMemory(), idle.Token).ConfigureAwait(false);
+				if (read == 0) break;
+				target.Write(buffer, 0, read);
+				received += read;
+				DateTime now = DateTime.UtcNow;
+				if (now >= nextReportAt)
 				{
-					if (!response.IsSuccessStatusCode)
-					{
-						throw new HttpRequestException("HTTP " + (int)response.StatusCode + " " + response.ReasonPhrase);
-					}
-					long total = response.Content.Headers.ContentLength ?? -1L;
-					if (total >= 0 && total < _minimumBytes)
-					{
-						// 门户劫持/错误页（几百字节 HTML）当 zip 下载会一路走到解压才失败，提前拦
-						throw new HttpRequestException("Downloaded payload too small (" + total + " bytes), expected at least " + _minimumBytes);
-					}
-					string directory = Path.GetDirectoryName(_destinationZipPath);
-					if (!string.IsNullOrEmpty(directory))
-					{
-						Directory.CreateDirectory(directory);
-					}
-					using (Stream source = response.Content.ReadAsStream(cancellation))
-					using (FileStream target = new FileStream(_destinationZipPath, FileMode.Create, FileAccess.Write, FileShare.None))
-					{
-						byte[] buffer = new byte[81920];
-						long received = 0L;
-						DateTime nextReportAt = DateTime.UtcNow; // 首块立即上报
-						int read;
-						while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
-						{
-							cancellation.ThrowIfCancellationRequested();
-							target.Write(buffer, 0, read);
-							received += read;
-							DateTime now = DateTime.UtcNow;
-							if (now >= nextReportAt)
-							{
-								nextReportAt = now + ProgressInterval;
-								onProgress?.Invoke(received, total);
-							}
-						}
-						onProgress?.Invoke(received, total);
-						if (received < _minimumBytes)
-						{
-							throw new HttpRequestException("Download incomplete (" + received + " bytes), expected at least " + _minimumBytes);
-						}
-						return true;
-					}
+					nextReportAt = now + ProgressInterval;
+					onProgress?.Invoke(received, total);
 				}
 			}
+			if (received < _minimumBytes || (total >= 0 && received != total))
+				throw new HttpRequestException("Download incomplete (" + received + " bytes)");
+			onProgress?.Invoke(received, total);
 		}
 	}
 }

@@ -29,7 +29,7 @@
 #   ubuntu-22.04-arm → arm64（libbiturbo-arm64.so = aarch64，GitHub 原生 ARM64 runner，
 #                      公开仓库免费；glibc 2.35 与 linux-x64 基线一致）
 #   ubuntu-latest    → macOS x64（交叉发布，osx-x64）
-#   macos-latest     → arm64（libbiturbo.dylib = arm64，Apple Silicon）
+#   ubuntu-latest    → macOS ARM64（交叉发布，osx-arm64）
 #
 # 注意：UI 冒烟测试已归一到 ForkPlus.Tests 的 Avalonia.Headless（跨平台，随单测一起跑），
 #       原 Windows-only FlaUI 套件 ForkPlus.AutomationTests 已删除（2026-09-02）。
@@ -103,12 +103,12 @@ jobs:
             name: linux-arm64
             rid: linux-arm64
             platformtarget: arm64
-          - os: macos-latest
+          # Both Mac targets are cross-published with .NET 10 on Ubuntu.
+          # Select Biturbo, Git and tokei by target, never by runner OS.
+          - os: ubuntu-latest
             name: macos-arm64
             rid: osx-arm64
             platformtarget: arm64
-          # .NET 10 cross-publishes the Intel Mac apphosts on Ubuntu.
-          # Select Biturbo, Git and tokei by target, never by runner OS.
           - os: ubuntu-latest
             name: macos-x64
             rid: osx-x64
@@ -275,9 +275,9 @@ jobs:
           if [ "$missing" -ne 0 ]; then exit 1; fi
           echo "All critical outputs present (native=$native, tokei=$tokei_file, self-contained runtime OK)."
 
-      - name: Verify Intel Mac binaries and runtime targets
-        if: matrix.rid == 'osx-x64'
-        run: python3 tools/check-macos-x64.py publish/osx-x64
+      - name: Verify Mac binaries, runtime targets and bundled Git
+        if: startsWith(matrix.rid, 'osx-')
+        run: python3 tools/check-macos.py publish/${{ matrix.rid }} ${{ matrix.rid }}
 
       # 直接上传产物目录内容，不先打 zip：
       # GitHub Actions 下载 artifact 时本身就会自动包一层 zip（无法关闭），
@@ -562,11 +562,16 @@ jobs:
           cd artifacts
           for name in ForkPlus-windows-x64 ForkPlus-windows-arm64 ForkPlus-linux-x64 ForkPlus-linux-arm64 ForkPlus-macos-arm64 ForkPlus-macos-x64; do
             [ -d "$name" ] || { echo "MISSING artifact: $name"; exit 1; }
-            zip -qr "ForkPlus-${tag}-${name#ForkPlus-}.zip" "$name"
+            # download-artifact normalizes files to 0644, including Unix apphosts.
+            case "$name" in
+              ForkPlus-linux-*|ForkPlus-macos-*)
+                chmod 755 "$name"/{ForkPlus,ForkPlus.AskPass,ForkPlus.RI,ForkPlus.AutoUpdater,tokei} ;;
+            esac
+            zip -qr -n .gz "ForkPlus-${tag}-${name#ForkPlus-}.zip" "$name"
             ls -la "ForkPlus-${tag}-${name#ForkPlus-}.zip"
           done
 
-      - name: Verify Biturbo inside each release ZIP
+      - name: Verify Biturbo and executable permissions inside each release ZIP
         shell: python
         run: |
           import hashlib, os, xml.etree.ElementTree as ET, zipfile
@@ -580,12 +585,20 @@ jobs:
               name = f"ForkPlus-{platform}/{entry.attrib['Library']}"
               with zipfile.ZipFile(f"artifacts/ForkPlus-{version}-{platform}.zip") as archive:
                   digest = hashlib.sha256(archive.read(name)).hexdigest()
+                  if system in ("linux", "osx"):
+                      for exe in ("ForkPlus", "ForkPlus.AskPass", "ForkPlus.RI", "ForkPlus.AutoUpdater", "tokei"):
+                          info = archive.getinfo(f"ForkPlus-{platform}/{exe}")
+                          if not (info.external_attr >> 16) & 0o100:
+                              raise SystemExit(f"Missing execute permission: {info.filename}")
               if digest != entry.attrib["Sha256"]:
                   raise SystemExit(f"Wrong Biturbo library in {platform}")
               print(name, digest)
               checked.add(platform)
           if len(checked) != 6:
               raise SystemExit("Expected all six Biturbo targets")
+
+      - name: Generate Scoop manifest from release ZIPs
+        run: python3 tools/scoop-manifest.py artifacts "$GITHUB_REF_NAME"
 
       # 提取 RELEASE_NOTE.md 中 "## v<版本>" 到下一个 "## v" 之间的正文；缺失时退化为占位。
       - name: Extract release notes for this tag
@@ -609,5 +622,7 @@ jobs:
           files: |
             artifacts/ForkPlus-*-x64.zip
             artifacts/ForkPlus-*-arm64.zip
+            artifacts/forkplus.json
+          fail_on_unmatched_files: true
           body_path: release-body.md
           generate_release_notes: true

@@ -28,14 +28,14 @@ namespace ForkPlus.AutoUpdaterTests
 
 			private volatile bool _running = true;
 
-			public StubServer(int statusCode, byte[] payload)
+			public StubServer(int statusCode, byte[] payload, int missingBytes = 0)
 			{
 				_listener = new TcpListener(IPAddress.Loopback, 0);
 				_listener.Start();
 				BaseUrl = "http://127.0.0.1:" + ((IPEndPoint)_listener.LocalEndpoint).Port + "/";
 				_thread = new Thread((ThreadStart)delegate
 				{
-					AcceptLoop(statusCode, payload);
+					AcceptLoop(statusCode, payload, missingBytes);
 				})
 				{
 					IsBackground = true,
@@ -46,7 +46,7 @@ namespace ForkPlus.AutoUpdaterTests
 
 			public string BaseUrl { get; }
 
-			private void AcceptLoop(int statusCode, byte[] payload)
+			private void AcceptLoop(int statusCode, byte[] payload, int missingBytes)
 			{
 				while (_running)
 				{
@@ -61,12 +61,12 @@ namespace ForkPlus.AutoUpdaterTests
 					}
 					ThreadPool.QueueUserWorkItem(delegate (object state)
 					{
-						Handle((TcpClient)state, statusCode, payload);
+						Handle((TcpClient)state, statusCode, payload, missingBytes);
 					}, client);
 				}
 			}
 
-			private static void Handle(TcpClient client, int statusCode, byte[] payload)
+			private static void Handle(TcpClient client, int statusCode, byte[] payload, int missingBytes)
 			{
 				try
 				{
@@ -79,7 +79,7 @@ namespace ForkPlus.AutoUpdaterTests
 						byte[] header = Encoding.ASCII.GetBytes(
 							"HTTP/1.1 " + statusCode + " " + reason + "\r\n"
 							+ "Content-Type: application/zip\r\n"
-							+ "Content-Length: " + body.Length + "\r\n"
+							+ "Content-Length: " + (body.Length + missingBytes) + "\r\n"
 							+ "Connection: close\r\n\r\n");
 						stream.Write(header, 0, header.Length);
 						stream.Write(body, 0, body.Length);
@@ -207,6 +207,28 @@ namespace ForkPlus.AutoUpdaterTests
 				Assert.Contains("2 attempts", ex.Message);
 				Assert.False(File.Exists(zipPath), "失败路径不应留下半截文件");
 			}
+		}
+
+		[Fact]
+		public void TruncatedBodyKeepsPreviousDownloadAndRemovesPartialFile()
+		{
+			using var server = new StubServer(200, MakePayload(8192), missingBytes: 100);
+			string zip = Path.Combine(_root, "keep.zip");
+			File.WriteAllText(zip, "previous");
+			var downloader = new UpdateDownloader(server.BaseUrl, zip, minimumBytes: 1);
+			Assert.Throws<InvalidOperationException>(() => downloader.Download(null, CancellationToken.None, 1));
+			Assert.Equal("previous", File.ReadAllText(zip));
+			Assert.Single(Directory.GetFiles(_root));
+		}
+
+		[Fact]
+		public void CancelFromProgressNeverPublishesIncompleteZip()
+		{
+			using var server = new StubServer(200, MakePayload(300000));
+			using var cts = new CancellationTokenSource();
+			var downloader = new UpdateDownloader(server.BaseUrl, Path.Combine(_root, "cancel.zip"), minimumBytes: 1);
+			Assert.False(downloader.Download((_, _) => cts.Cancel(), cts.Token, 2));
+			Assert.Empty(Directory.GetFiles(_root));
 		}
 
 		[Fact]

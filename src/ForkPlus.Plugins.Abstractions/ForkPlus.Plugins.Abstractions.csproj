@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PlatformTarget">
   <PropertyGroup>
     <!-- 对比视图插件契约工程（v5.0.0 插件化第二期：一个插件一个 DLL）：
          IDiffView* 契约 + PluginEnvironment 宿主能力桥 + PluginCompat/PluginLog 等
@@ -9,7 +9,8 @@
     <IsPackable>false</IsPackable>
     <Nullable>disable</Nullable>
     <LangVersion>latest</LangVersion>
-    <PlatformTarget>x64</PlatformTarget>
+    <!-- Project references share a RID-independent output directory. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <!-- Avalonia 版本必须与主工程完全一致（12.1.1）：契约含 Avalonia 类型（Control/IBrush），

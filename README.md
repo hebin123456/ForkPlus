@@ -145,7 +145,7 @@ dotnet build ForkPlus.sln -c Release
 | windows-arm64 | windows-11-arm（原生 ARM64 runner，公开仓库免费，v5.4.2 起） | win-arm64 |
 | linux-x64 | ubuntu-latest | linux-x64 |
 | linux-arm64 | ubuntu-22.04-arm（原生 ARM64 runner，公开仓库免费） | linux-arm64 |
-| macos-arm64 | macos-latest | osx-arm64 |
+| macos-arm64 | ubuntu-latest | osx-arm64 |
 | macos-x64 | ubuntu-latest | osx-x64 |
 
 发布包包含 .NET 10 运行时、Git、AskPass、RI、自动更新程序、Biturbo、tokei、语言文件及图片和 Hex 插件。 [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
@@ -199,6 +199,7 @@ dotnet build ForkPlus.sln -c Release
 ## 下载
 
 - 正式发布版本：[Releases 页面](https://github.com/hebin123456/ForkPlus/releases)（六个平台分别提供自带 .NET 10 运行时的 ZIP 包）
+- Windows ([Scoop](https://scoop.sh/)) · `scoop install https://github.com/hebin123456/ForkPlus/releases/latest/download/forkplus.json`
 - 各版本变更详情请查阅 [Release Notes](RELEASE_NOTE.md)（含 WPF 版历史）
 
 ## 开发约定

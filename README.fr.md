@@ -143,7 +143,7 @@ La bibliothèque de graphiques [OxyPlot.Avalonia](https://github.com/oxyplot/oxy
 | windows-arm64 | windows-11-arm (runner ARM64 natif, gratuit pour les dépôts publics) | win-arm64 |
 | linux-x64 | ubuntu-latest | linux-x64 |
 | linux-arm64 | ubuntu-22.04-arm (runner ARM64 natif, gratuit pour les dépôts publics) | linux-arm64 |
-| macos-arm64 | macos-latest | osx-arm64 |
+| macos-arm64 | ubuntu-latest | osx-arm64 |
 | macos-x64 | ubuntu-latest | osx-x64 |
 
 Les paquets incluent le runtime .NET 10, Git, AskPass, RI, le programme de mise à jour, Biturbo, tokei, les fichiers de langue et les extensions Image et Hex. [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
@@ -198,6 +198,7 @@ La base de code utilise les API suivantes pour l'internationalisation :
 
 - Artefacts de build CI (exécutions manuelles sans tag) : page [Actions](https://github.com/hebin123456/ForkPlus/actions) → l'exécution build correspondante → Artifacts (autonomes, runtime .NET 10 intégré, rien à installer)
 - Versions officielles : [page Releases](https://github.com/hebin123456/ForkPlus/releases) (autonomes, runtime .NET 10 intégré, rien à installer, zip des six plateformes)
+- Windows ([Scoop](https://scoop.sh/)) · `scoop install https://github.com/hebin123456/ForkPlus/releases/latest/download/forkplus.json`
 - Pour les modifications de chaque version, consultez les [Release Notes](RELEASE_NOTE.md) (y compris l'historique de l'édition WPF)
 
 ## Conventions de développement

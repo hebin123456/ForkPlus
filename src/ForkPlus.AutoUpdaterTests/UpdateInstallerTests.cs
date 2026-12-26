@@ -51,6 +51,22 @@ namespace ForkPlus.AutoUpdaterTests
 			return zipPath;
 		}
 
+		[Theory]
+		[InlineData("")]
+		[InlineData("ForkPlus-macos-arm64/")]
+		public void Extract_RestoresOnlyKnownUnixExecutables(string prefix)
+		{
+			if (OperatingSystem.IsWindows()) return;
+			string[] names = { "ForkPlus", "ForkPlus.AskPass", "ForkPlus.RI", "ForkPlus.AutoUpdater", "tokei" };
+			string zip = CreateZip("app.zip", prefix + names[0], prefix + names[1], prefix + names[2],
+				prefix + names[3], prefix + names[4], prefix + "settings.json");
+			var installer = new UpdateInstaller(Path.Combine(_root, "app"), "unused");
+			string root = installer.Extract(zip, Path.Combine(_root, "stage"));
+			foreach (string name in names)
+				Assert.True(File.GetUnixFileMode(Path.Combine(root, name)).HasFlag(UnixFileMode.UserExecute));
+			Assert.False(File.GetUnixFileMode(Path.Combine(root, "settings.json")).HasFlag(UnixFileMode.UserExecute));
+		}
+
 		[Fact]
 		public void Extract_SingleRootZip_ReturnsRootDirectory()
 		{
