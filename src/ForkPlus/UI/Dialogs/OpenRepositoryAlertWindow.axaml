@@ -1,14 +1,17 @@
-<dialogs:ForkPlusDialogWindow Width="620" SizeToContent="Height" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.OpenRepositoryAlertWindow" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Button Grid.Row="2" Grid.Column="1" Margin="0,14,4,4" HorizontalAlignment="Left" Click="FirstButton_Click" x:Name="FirstButton" />
+<dialogs:ForkPlusDialogWindow Width="670" SizeToContent="Height" CanResize="True" MinWidth="440"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.OpenRepositoryAlertWindow" xmlns="https://github.com/avaloniaui">
+  <Grid ColumnDefinitions="0,*" RowDefinitions="Auto,Auto,Auto">
+    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,14,0,0" Spacing="10">
+      <TextBlock x:Name="FolderPath" TextTrimming="CharacterEllipsis" />
+      <TextBlock x:Name="Notice" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryLabelBrush}" />
+      <Button x:Name="FirstButton" HorizontalAlignment="Left" />
+      <Grid x:Name="Actions" ColumnDefinitions="Auto,*,Auto" IsVisible="False">
+        <Button x:Name="ToggleAll" />
+        <TextBlock x:Name="SelectedCount" Grid.Column="2" VerticalAlignment="Center" />
+      </Grid>
+      <ListBox x:Name="Results" IsVisible="False" Height="280" SelectionMode="Multiple,Toggle"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" />
+    </StackPanel>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

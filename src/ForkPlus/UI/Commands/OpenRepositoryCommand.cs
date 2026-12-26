@@ -1,5 +1,4 @@
 using Avalonia.Input;
-using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.UI.Dialogs;
 
@@ -25,27 +24,30 @@ namespace ForkPlus.UI.Commands
 		public void Execute()
 		{
 			string initialDirectory = ForkPlus.RepositoryManager.Instance.DefaultSourceDir();
-			if (!OpenDialog.SelectDirectory(MainWindow.Instance, Title, initialDirectory, out var directoryPath) || MainWindow.Instance.TabManager.OpenRepository(directoryPath))
+			if (OpenDialog.SelectDirectory(MainWindow.Instance, Title, initialDirectory, out var directoryPath))
+				OpenDirectory(MainWindow.Instance.TabManager, directoryPath);
+		}
+
+		// Prompt only for an explicit user action, never on background/session restore.
+		internal static void OpenDirectory(TabManager tabs, string path)
+		{
+			if (tabs == null || !System.IO.Directory.Exists(path) || tabs.TryOpenRepository(path, out var error)) return;
+			if (error is not GitCommandError.NotFound)
 			{
+				new ErrorWindow(null, error).ShowDialog();
 				return;
 			}
-			GitCommandResult<GitModule> gitCommandResult = new OpenGitRepositoryGitCommand().Execute(directoryPath);
-			if (gitCommandResult.Error is GitCommandError.UnsafeRepository)
+
+			var dialog = new OpenRepositoryAlertWindow(path);
+			if (!dialog.ShowDialog().GetValueOrDefault()) return;
+			if (dialog.InitializeHere)
 			{
-				new ErrorWindow(null, gitCommandResult.Error).ShowDialog();
+				var result = new InitRepositoryGitCommand().Execute(path);
+				if (!result.Succeeded) new ErrorWindow(null, result.Error).ShowDialog();
+				else tabs.OpenRepository(path);
+				return;
 			}
-			else if (new OpenRepositoryAlertWindow(directoryPath).ShowDialog().GetValueOrDefault())
-			{
-				GitCommandResult gitCommandResult2 = new InitRepositoryGitCommand().Execute(directoryPath);
-				if (!gitCommandResult2.Succeeded)
-				{
-					new ErrorWindow(null, gitCommandResult2.Error).ShowDialog();
-				}
-				else
-				{
-					MainWindow.Instance.TabManager.OpenRepository(directoryPath);
-				}
-			}
+			if (dialog.SelectedPaths.Length > 0) tabs.OpenRepositories(dialog.SelectedPaths);
 		}
 	}
 }

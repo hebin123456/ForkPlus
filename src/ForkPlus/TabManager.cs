@@ -267,8 +267,12 @@ namespace ForkPlus
 			}
 		}
 
-		public bool OpenRepository(string path, GitModule nextTo = null)
+		public bool OpenRepository(string path, GitModule nextTo = null) =>
+			TryOpenRepository(path, out _, nextTo);
+
+		internal bool TryOpenRepository(string path, out GitCommandError error, GitModule nextTo = null)
 		{
+			error = null;
 			if (GitMmUserControl.IsGitMmWorkspace(path))
 			{
 				ClosableTabItem gitMmTab = FindTab(path) ?? CreateNewGitMmTab(path);
@@ -287,6 +291,7 @@ namespace ForkPlus
 			GitCommandResult<GitModule> gitCommandResult = new OpenGitRepositoryGitCommand().Execute(path);
 			if (!gitCommandResult.Succeeded)
 			{
+				error = gitCommandResult.Error;
 				return false;
 			}
 			GitModule result = gitCommandResult.Result;
@@ -347,6 +352,8 @@ namespace ForkPlus
 					{
 						GitModule result = gitCommandResult.Result;
 						closableTabItem = FindTab(result) ?? CreateNewTab(TabItemMode.Repository, result);
+						if (result.Type != ModuleType.Submodule && result.Type != ModuleType.Worktree)
+							RepositoryManager.Instance.AddOrUpdateLastOpened(result);
 					}
 				}
 			}

@@ -365,7 +365,7 @@ namespace ForkPlus.UI
 				string[] array2 = array;
 				foreach (string path in array2)
 				{
-					TabManager.OpenRepository(path);
+					global::ForkPlus.UI.Commands.OpenRepositoryCommand.OpenDirectory(TabManager, path);
 				}
 				e.Handled = true;
 			}

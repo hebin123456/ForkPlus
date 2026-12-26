@@ -41,7 +41,7 @@ namespace ForkPlus
 					path = Path.Combine(workingDirectory, _pathArgument);
 				}
 				path = Path.GetFullPath(path);
-				Application.Current.TabManager()?.OpenRepository(path);
+				UI.Commands.OpenRepositoryCommand.OpenDirectory(Application.Current.TabManager(), path);
 			}
 			catch (Exception arg)
 			{
