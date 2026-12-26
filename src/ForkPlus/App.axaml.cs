@@ -1881,7 +1881,7 @@ namespace ForkPlus
 				// 修复（2026-09-14，同 get 处注释）：候选键含 path 级，防失效密码残留在
 				// path 键上被反复静默回填。
 				CredentialHelperArguments credentialHelperArguments3 = CredentialHelperArguments.Parse(request);
-				if (credentialHelperArguments3 != null)
+				if (credentialHelperArguments3 != null && !string.IsNullOrEmpty(credentialHelperArguments3.Password))
 				{
 					GcmCompatibleStore.Erase(credentialHelperArguments3.Protocol, credentialHelperArguments3.Host,
 						credentialHelperArguments3.Username, credentialHelperArguments3.Path, credentialHelperArguments3.Password);

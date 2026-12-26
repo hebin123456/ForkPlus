@@ -27,9 +27,10 @@ namespace ForkPlus.Tests
 		// Run actual Git and ForkPlus.AskPass with a private pipe. The git-mm stand-in
 		// drops GIT_CONFIG_COUNT like a child that only forwards git's -c parameters.
 		[Theory]
-		[InlineData(false)]
-		[InlineData(true)]
-		public async Task GitDelegatesCredentialGetToForkPlus(bool nested)
+		[InlineData(false, false)]
+		[InlineData(true, false)]
+		[InlineData(true, true)]
+		public async Task GitDelegatesCredentialGetToForkPlus(bool nested, bool cancel)
 		{
 			var temp = Directory.CreateTempSubdirectory("forkplus-mm-");
 			string dir = temp.FullName;
@@ -46,7 +47,7 @@ namespace ForkPlus.Tests
 			start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
 			start.Environment["GIT_CONFIG_GLOBAL"] = config;
 			start.Environment["FORK_PLUS_PROCESS_ID"] = id;
-			start.Environment["NO_PROMPT"] = "1";
+			start.Environment["NO_PROMPT"] = cancel ? "0" : "1";
 			start.Environment.Remove("GIT_CONFIG_PARAMETERS");
 			if (nested)
 			{
@@ -70,13 +71,32 @@ namespace ForkPlus.Tests
 					Assert.Fail("Git exited before contacting the helper. " + await errors);
 				await connect;
 				var message = pipe.ReadString().Split('\0', 3);
-				pipe.WriteString("username=local\npassword=fixture\n\n");
-				Assert.Equal("3", message[0]); // helper get, not a fallback askpass prompt
-				await exit;
-				Assert.False(File.Exists(Path.Combine(dir, "invoked")));
+				pipe.WriteString(cancel ? "" : "username=local\npassword=fixture\n\n");
+				Assert.Equal(cancel ? "2" : "3", message[0]); // helper get
 				Assert.Equal(dir, message[1]);
 				Assert.Contains("host=example.invalid:8443", message[2]);
 				Assert.Contains("path=repo.git", message[2]);
+				if (cancel)
+				{
+					// Missing helper entry prompts for a username. Cancelling must
+					// stop Git before a second prompt or a blank credential pair.
+					if (OperatingSystem.IsWindows())
+						pipe.WaitForPipeDrain();
+					pipe.Disconnect();
+					await pipe.WaitForConnectionAsync(ct);
+					var prompt = pipe.ReadString().Split('\0', 3);
+					pipe.WriteString("");
+					Assert.Equal("0", prompt[0]);
+					Assert.Contains("example.invalid:8443", prompt[2]);
+				}
+				await exit;
+				Assert.False(File.Exists(Path.Combine(dir, "invoked")));
+				if (cancel)
+				{
+					Assert.NotEqual(0, git.ExitCode);
+					Assert.Empty(await output);
+					return;
+				}
 				Assert.True(git.ExitCode == 0, await errors);
 				Assert.Contains("username=local", await output);
 				Assert.Contains("password=fixture", await output);

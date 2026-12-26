@@ -5,9 +5,10 @@
 - 普通 Git、清单克隆和 Git MM 使用 ForkPlus.AskPass。Git 的 `credential.helper` 先用空值清空原列表，再用 `!'<可执行文件路径>'` 运行助手。Git 在解析 shell 引号前判断助手的类型，给路径直接套双引号会触发错误的 `git credential-...` 子命令。
 - Git 会把 `-c` 选项放入 `GIT_CONFIG_PARAMETERS` 传给子进程，该变量的优先级高于 `GIT_CONFIG_COUNT`。初始化和同步同时传递两种形式，子 Git 保留其中之一时仍能使用 ForkPlus。在子进程中设置 `GCM_INTERACTIVE=never` 和 `GCM_GUI_PROMPT=false`，不改用户全局配置。自行清空环境或直接调用其他登录程序的外部工具可能有不同表现。
 - HTTP(S) 查询先匹配已登录账号，再检查偏好设置中的主机、端口及指定账号，最后尝试 Windows 凭据存储。仅记住用户名的条目会继续走 ForkPlus 询问流程。手动关闭“不再询问”会清除该条目保存的密码。无主机的 Git MM 提示只复用会话内同类回答。
+- 凭据助手查询未命中时，空响应允许 Git 继续询问。用户取消输入时，AskPass 返回非零退出码，中止本次认证。收到 Git 的失效通知时跳过空密码，并核对账号和失效密码，防止旧请求清掉已更新的记录。
 - 本地 `credentials.json` 仍以明文保存用户选择记住的密码。请限制其访问权限，不要将此文件附在错误报告中。
 
-`GitCredentialEnvTests` 使用真实 Git、独立命名管道及模拟的 git-mm 子命令验证实际调用的助手。Windows 上可用私有测试仓库检查初始化、同步、取消、失效后重试以及路径中带空格的安装目录。
+`GitCredentialEnvTests` 使用真实 Git、独立命名管道及模拟的 git-mm 子命令验证实际调用的助手和取消行为。Windows 上可用私有测试仓库检查初始化、同步、取消、失效后重试以及路径中带空格的安装目录。
 
 ---
 

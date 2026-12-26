@@ -33,6 +33,10 @@ namespace ForkPlus.AskPass
 					pipe.Connect(30000);
 					WriteString(pipe, mode + "\0" + repositoryPath + "\0" + request);
 					string response = ReadString(pipe) ?? "";
+					// Empty helper output means "no match". An empty prompt response
+					// means cancel: success would make Git submit blank credentials.
+					if (!credentialHelperMode && response.Length == 0)
+						return 1;
 					if (!string.IsNullOrEmpty(response))
 					{
 						Console.Out.Write(response);
