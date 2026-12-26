@@ -11,6 +11,17 @@
 </head>
 
 <body class="changes"><main class="manual-main"><h1>更新日志</h1>
+<h2 id="v6.4.4">v6.4.4</h2>
+<h3>Windows 安装与更新</h3>
+<ul>
+<li>Scoop 清单支持检测 GitHub 最新正式版，分别读取 x64 和 ARM64 安装包的 SHA-256。安装后退出 ForkPlus，运行 <code>scoop update forkplus</code> 即可升级。</li>
+<li>通过 Scoop 安装时，ForkPlus 不再尝试自行覆盖安装目录。帮助菜单中的更新入口会显示 Scoop 升级命令，避免重置版本时破坏包管理信息。</li>
+<li>使用内置更新器时，在退出主程序前检查更新包的启动文件和运行配置。自动清理会保留替换失败后未恢复的备份。</li>
+</ul>
+<h3>改动分组</h3>
+<ul>
+<li>打开分组窗口时直接复制任务和草稿，省去路径排序和 JSON 转换。一次扫描即可识别暂存和未暂存状态，部分暂存的文件仍只显示一行。</li>
+</ul>
 <h2 id="v6.4.3">v6.4.3</h2>
 <h3>构建和安装</h3>
 <ul>

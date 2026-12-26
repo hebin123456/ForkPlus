@@ -2,6 +2,7 @@
   "code": "ko-KR",
   "name": "한국어",
   "translations": {
+    "Scoop manages this installation. Close ForkPlus and run the following command in PowerShell.": "Scoop에서 이 설치를 관리합니다. ForkPlus를 종료하고 PowerShell에서 다음 명령을 실행하세요.",
     "Dangerous operations": "위험한 작업",
     "Show Delete Repository in tab menus": "탭 메뉴에 ‘저장소 삭제’ 표시",
     "Moves the local folder to Trash. Git MM includes the entire workspace.": "로컬 폴더를 휴지통으로 이동합니다. Git MM은 전체 작업 공간이 대상입니다.",

@@ -13,6 +13,7 @@ def write_manifest(directory, tag):
     version = tag[1:]
     homepage = "https://github.com/hebin123456/ForkPlus"
     architectures = {}
+    updates = {}
     for platform, key in (("x64", "64bit"), ("arm64", "arm64")):
         filename = f"ForkPlus-{version}-windows-{platform}.zip"
         folder = f"ForkPlus-windows-{platform}"
@@ -28,14 +29,23 @@ def write_manifest(directory, tag):
             "hash": digest,
             "extract_dir": folder,
         }
+        updates[key] = {
+            "url": f"{homepage}/releases/download/v$version/ForkPlus-$version-windows-{platform}.zip",
+            "hash": {
+                "url": f"{homepage}/releases/download/v$version/forkplus.json",
+                "jsonpath": f"$.architecture['{key}'].hash",
+            },
+        }
     manifest = {
         "version": version,
-        "description": "Cross-platform desktop Git client",
+        "description": "Desktop Git client with a commit graph, diff viewer and multi-repository workspaces",
         "homepage": homepage,
         "license": "MIT",
         "architecture": architectures,
         "bin": "ForkPlus.exe",
         "shortcuts": [["ForkPlus.exe", "ForkPlus"]],
+        "checkver": "github",
+        "autoupdate": {"architecture": updates},
     }
     (directory / "forkplus.json").write_text(json.dumps(manifest, indent=4) + "\n", encoding="utf-8")
 

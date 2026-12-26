@@ -78,6 +78,25 @@ namespace ForkPlus.Git
 			return changed;
 		}
 
+		// The dialog edits a private snapshot. Only persistence needs sorted JSON.
+		internal ChangeTasks CopyForEditing()
+		{
+			var copy = new ChangeTasks();
+			copy._owners.EnsureCapacity(_owners.Count);
+			foreach (var item in Items)
+			{
+				var task = new ChangeTask { Name = item.Name, Draft = item.Draft };
+				copy.Items.Add(task);
+				task.Files.EnsureCapacity(item.Files.Count);
+				foreach (string path in item.Files)
+				{
+					task.Files.Add(path);
+					copy._owners.Add(path, task);
+				}
+			}
+			return copy;
+		}
+
 		internal JArray Encode() => new JArray(Items.Select(t => new JObject
 		{
 			["name"] = t.Name, ["draft"] = t.Draft, ["paths"] = new JArray(t.Files.Order(StringComparer.Ordinal))

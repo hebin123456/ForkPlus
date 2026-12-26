@@ -1,0 +1,67 @@
+name: Scoop smoke test
+
+# Run against the public release after GitHub has marked it latest.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ScoopInstaller/Scoop
+          ref: fdd8f6a77e42e9650a53b0a6f033b92f263e6dc5
+          path: scoop/apps/scoop/current
+          persist-credentials: false
+      - name: Install 6.4.3, update from the live manifest and uninstall
+        shell: pwsh
+        run: |
+          $env:SCOOP = Join-Path $PWD 'scoop'
+          $bin = "$env:SCOOP\apps\scoop\current\bin"
+          $root = "$env:SCOOP\apps\forkplus"
+          $dir = New-Item -ItemType Directory -Path "$PWD\manifests"
+          $path = Join-Path $dir.FullName 'forkplus.json'
+          $releases = 'https://github.com/hebin123456/ForkPlus/releases'
+          function Invoke-ScoopCommand {
+            pwsh -NoProfile -File "$bin\scoop.ps1" @args
+            if ($LASTEXITCODE) { throw "Scoop command failed: $args" }
+          }
+
+          # Simulate a bucket refresh with a local copy of the two real manifests.
+          $latest = Invoke-RestMethod "$releases/latest/download/forkplus.json"
+          $old = Invoke-RestMethod "$releases/download/v6.4.3/forkplus.json"
+          $old | Add-Member -NotePropertyName checkver -NotePropertyValue $latest.checkver
+          $old | Add-Member -NotePropertyName autoupdate -NotePropertyValue $latest.autoupdate
+          $old | ConvertTo-Json -Depth 12 | Set-Content $path
+          Invoke-ScoopCommand config last_update ([DateTime]::Now.ToString('o'))
+          Invoke-ScoopCommand install --no-update-scoop $path
+          if (!(Test-Path "$root\6.4.3\ForkPlus.exe")) { throw 'Initial install failed' }
+
+          pwsh -NoProfile -File "$bin\checkver.ps1" -App forkplus -Dir $dir.FullName -Update -ThrowError
+          if ($LASTEXITCODE) { throw 'checkver failed' }
+          $updated = Get-Content $path -Raw | ConvertFrom-Json
+          if ($updated.version -ne $latest.version) { throw 'No version bump' }
+          foreach ($arch in '64bit', 'arm64') {
+            foreach ($field in 'url', 'hash', 'extract_dir') {
+              if ($updated.architecture.$arch.$field -cne $latest.architecture.$arch.$field) {
+                throw "Mismatch for $arch $field"
+              }
+            }
+          }
+
+          Invoke-ScoopCommand update forkplus
+          $current = "$root\current"
+          foreach ($file in 'ForkPlus.exe', 'scoop-install.json', 'scoop-manifest.json') {
+            if (!(Test-Path "$current\$file")) { throw "Missing $file" }
+          }
+          $manifest = Get-Content "$current\scoop-manifest.json" -Raw | ConvertFrom-Json
+          if ($manifest.version -ne $latest.version) { throw 'Upgrade failed' }
+          if (!(Test-Path "$env:SCOOP\shims\ForkPlus.exe")) { throw 'Missing shim' }
+          Invoke-ScoopCommand uninstall forkplus
+          if ((Test-Path $root) -or (Test-Path "$env:SCOOP\shims\ForkPlus.exe")) {
+            throw 'Uninstall left the app or shim behind'
+          }

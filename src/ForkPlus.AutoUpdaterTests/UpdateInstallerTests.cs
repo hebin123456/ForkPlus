@@ -181,6 +181,55 @@ namespace ForkPlus.AutoUpdaterTests
 			Assert.False(installer.WaitForMainProcessExit(Environment.ProcessId, 600));
 		}
 
+		[Theory]
+		[InlineData("current", "scoop-")]
+		[InlineData("6.4.4", "scoop-")]
+		[InlineData("current", "")]
+		[InlineData("6.4.4", "")]
+		public void ScoopInstallCannotBeReplaced(string version, string prefix)
+		{
+			string dir = Directory.CreateDirectory(Path.Combine(_root, "apps", "ForkPlus", version)).FullName;
+			File.WriteAllText(Path.Combine(dir, prefix + "manifest.json"), "{}");
+			Assert.False(ScoopInstallation.IsManaged(dir));
+			File.WriteAllText(Path.Combine(dir, prefix + "install.json"), "{}");
+			Assert.True(ScoopInstallation.IsManaged(dir + Path.DirectorySeparatorChar));
+			string stage = Directory.CreateDirectory(Path.Combine(_root, "stage")).FullName;
+			string backup = Path.Combine(_root, "backup");
+			Assert.Throws<InvalidOperationException>(() => new UpdateInstaller(dir, "unused").Replace(stage, backup));
+			Assert.False(Directory.Exists(backup));
+			Assert.Equal(2, Directory.GetFiles(dir).Length);
+		}
+
+		[Fact]
+		public void ValidatePackageRequiresNonEmptyHostAndRuntimeMetadata()
+		{
+			string host = Path.Combine(_root, OperatingSystem.IsWindows() ? "ForkPlus.exe" : "ForkPlus");
+			foreach (string file in new[] { "ForkPlus.dll", "ForkPlus.runtimeconfig.json", "ForkPlus.deps.json" })
+				File.WriteAllText(Path.Combine(_root, file), "data");
+			Assert.Throws<InvalidDataException>(() => UpdateInstaller.ValidatePackage(_root));
+			File.WriteAllText(host, "");
+			Assert.Throws<InvalidDataException>(() => UpdateInstaller.ValidatePackage(_root));
+			File.WriteAllText(host, "app");
+			UpdateInstaller.ValidatePackage(_root);
+			File.Delete(Path.Combine(_root, "ForkPlus.dll"));
+			Assert.Throws<InvalidDataException>(() => UpdateInstaller.ValidatePackage(_root));
+		}
+
+		[Fact]
+		public void CleanupAndRetryPreserveUnrestoredBackup()
+		{
+			string session = Path.Combine(_root, "u-failed");
+			string backup = Directory.CreateDirectory(Path.Combine(session, "backup")).FullName;
+			string old = Path.Combine(backup, "old");
+			File.WriteAllText(old, "recover me");
+			Directory.SetLastWriteTimeUtc(session, DateTime.UtcNow.AddDays(-3));
+			UpdateInstaller.CleanupStaleWorkDirs(_root, TimeSpan.FromDays(1));
+			Assert.Equal("recover me", File.ReadAllText(old));
+			var installer = new UpdateInstaller(Path.Combine(_root, "install"), "unused");
+			Assert.Throws<IOException>(() => installer.Replace(Path.Combine(session, "stage"), backup));
+			Assert.Equal("recover me", File.ReadAllText(old));
+		}
+
 		[Fact]
 		public void CleanupStaleWorkDirs_RemovesOnlyOldDirectories()
 		{

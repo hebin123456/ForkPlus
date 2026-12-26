@@ -129,6 +129,7 @@
     <ProjectReference Include="..\ForkPlus.Plugins.Hex\ForkPlus.Plugins.Hex.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Include="..\ForkPlus.AskPass\ForkPlus.AskPass.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <ProjectReference Include="..\ForkPlus.RI\ForkPlus.RI.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <Compile Include="..\ForkPlus.AutoUpdater\ScoopInstallation.cs" Link="ScoopInstallation.cs" />
     <!-- AutoUpdater（自动更新子进程，v4.1.0 起）：与 AskPass/RI 同模式——ReferenceOutputAssembly=false
          不引用程序集，只为构建顺序（CollectHelperOutputs 从其 bin 拷 exe/dll/runtimeconfig）。 -->
     <ProjectReference Include="..\ForkPlus.AutoUpdater\ForkPlus.AutoUpdater.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />

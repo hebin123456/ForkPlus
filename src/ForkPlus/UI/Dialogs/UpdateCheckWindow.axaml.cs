@@ -80,7 +80,9 @@ namespace ForkPlus.UI.Dialogs
 		/// <summary>E2E 测试注入：收到 waiting-exit 时的替代动作（默认真正关闭应用）。</summary>
 		internal Action WaitingExitActionForTests;
 
-		public UpdateCheckWindow()
+		public UpdateCheckWindow() : this(AutoUpdater.ScoopInstallation.IsCurrent) { }
+
+		internal UpdateCheckWindow(bool scoopManaged)
 		{
 			InitializeComponent();
 			DialogTitle = PreferencesLocalization.Current("Check for Updates");
@@ -90,12 +92,23 @@ namespace ForkPlus.UI.Dialogs
 			// 检测完成前隐藏 Submit（下载）按钮
 			ShowSubmitButton = false;
 			ResetVersionButtonTextBlock.Text = PreferencesLocalization.Current("Reset this version");
-			Loaded += UpdateCheckWindow_Loaded;
+			if (scoopManaged)
+				ShowScoopInstructions();
+			else
+				Loaded += (_, _) => StartCheck();
 		}
 
-		private void UpdateCheckWindow_Loaded(object sender, RoutedEventArgs e)
+		private void ShowScoopInstructions()
 		{
-			StartCheck();
+			CheckingPanel.IsVisible = false;
+			ResetVersionButton.IsVisible = false;
+			ResultPanel.IsVisible = true;
+			ReleaseNotesLabel.IsVisible = false;
+			ReleaseNotesBox.IsVisible = false;
+			SkipVersionCheckBox.IsVisible = false;
+			ShowSubmitButton = false;
+			DialogDescription = PreferencesLocalization.Current("Scoop manages this installation. Close ForkPlus and run the following command in PowerShell.");
+			VersionInfoTextBlock.Text = "scoop update forkplus";
 		}
 
 		private void StartCheck()

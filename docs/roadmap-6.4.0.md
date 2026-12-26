@@ -19,6 +19,11 @@
 - 删除旧扫描中未使用的文件列表读取。手动扫描在后台用栈遍历，直接校验本地 Git 元数据，跳过 Git 内部目录和目录链接，不为每个文件夹启动 Git。用户主动扫描不改变已保存的源目录和忽略列表。见 [FolderScanTests](../src/ForkPlus.Tests/FolderScanTests.cs)。
 - GitHub Pages 原先随标签成功部署，但首页版本和说明长期固定在 v5.6.5。现在从发布说明生成版本记录，并在部署前检查所有章节、锚点和本地图片。更新手册后可运行 `python3 tools/build-manual.py` 再打开 [手册首页](manual/index.html)。
 
+## v6.4.4 进展
+
+- [#8](https://github.com/hebin123456/ForkPlus/issues/8) 的发布清单增加 Scoop 版本检测和双架构自动更新规则。正式版发布后可手动运行 Scoop smoke test，在 Windows 上安装 6.4.3，用 Scoop 刷新清单、升级至最新版并卸载。Extras 的收录状态以其维护者的审核结果为准。
+- 在 Linux x64 的 .NET 10 Release 构建中，用 20 个任务、5 万条路径测试编辑副本创建，预热 4 次后取 15 次的中位数。耗时从 52.50 ms 降至 6.75 ms，当前线程的分配量从 12.30 MB 降至 2.59 MB。测量范围不含窗口布局、渲染和磁盘保存。
+
 ## v6.4.3 进展
 
 - 两个 macOS 目标都由 Ubuntu 交叉编译。检查应用及辅助程序的 Mach-O 架构和签名数据、.NET 运行时目标、托管插件、原生依赖以及内置 Git 的 SHA-256。对最终 ZIP 检查执行权限。实机启动与系统签名验证仍需 Mac。

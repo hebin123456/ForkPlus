@@ -17,9 +17,7 @@ namespace ForkPlus.UI.Dialogs
 	public partial class ChangeTasksWindow : ForkPlusDialogWindow
 	{
 		private static string T(string text) => PreferencesLocalization.Current(text);
-		private readonly Dictionary<string, ChangedFile> _changes;
-		private readonly HashSet<string> _staged;
-		private readonly HashSet<string> _unstaged;
+		private readonly Dictionary<string, (ChangedFile First, bool Both)> _changes;
 		private JobMonitor _request;
 		private string[] _allPaths;
 		private string[] _visiblePaths;
@@ -36,11 +34,17 @@ namespace ForkPlus.UI.Dialogs
 			DialogTitle = T("Change tasks");
 			DialogDescription = T("Tasks and drafts are local to this worktree. Saving does not stage or commit files.");
 			SubmitButtonTitle = T("Save");
-			Tasks = ChangeTasks.Decode(tasks.Encode());
+			Tasks = tasks.CopyForEditing();
 			InitialTask = Tasks.Items.FirstOrDefault(x => x.Name == active?.Name);
-			_changes = changes.Where(ChangeTasks.Eligible).DistinctBy(x => x.Path).ToDictionary(x => x.Path);
-			_staged = changes.Where(x => x.Staged).Select(x => x.Path).ToHashSet();
-			_unstaged = changes.Where(x => !x.Staged).Select(x => x.Path).ToHashSet();
+			// Keep Git's first eligible change for AI and one display row per path.
+			_changes = new(changes.Length, StringComparer.Ordinal);
+			foreach (var file in changes)
+			{
+				if (!ChangeTasks.Eligible(file) || _changes.TryAdd(file.Path, (file, false))) continue;
+				var existing = _changes[file.Path];
+				if (!existing.Both && existing.First.Staged != file.Staged)
+					_changes[file.Path] = (existing.First, true);
+			}
 			TaskNameLabel.Text = T("Task name");
 			CreateTask.Content = T("New task");
 			RenameTask.Content = T("Rename");
@@ -79,9 +83,9 @@ namespace ForkPlus.UI.Dialogs
 			Files.ItemTemplate = new FuncDataTemplate<string>((path, _) =>
 			{
 				if (path == null) return new TextBlock();
-				string state = !_changes.ContainsKey(path) ? T("Not in current changes")
-					: !_staged.Contains(path) ? T("Unstaged") : !_unstaged.Contains(path) ? T("Staged")
-					: T("Staged") + " + " + T("Unstaged");
+				string state = !_changes.TryGetValue(path, out var change) ? T("Not in current changes")
+					: change.Both ? T("Staged") + " + " + T("Unstaged")
+					: change.First.Staged ? T("Staged") : T("Unstaged");
 				var row = new StackPanel { Spacing = 2, Margin = new Thickness(3) };
 				row.Children.Add(new TextBlock { Text = path, TextTrimming = TextTrimming.CharacterEllipsis });
 				row.Children.Add(new TextBlock { Text = state + "   ·   " + (Tasks.Owner(path)?.Name ?? T("Unassigned")),
@@ -221,7 +225,7 @@ namespace ForkPlus.UI.Dialogs
 		private async void SuggestTasks()
 		{
 			if (_request != null || !AiWindowService.EnsureAiConfigured()) return;
-			var input = new TaskSuggestions(Tasks, _changes.Values);
+			var input = new TaskSuggestions(Tasks, _changes.Values.Select(change => change.First));
 			if (input.Count == 0) return;
 			var monitor = _request = new JobMonitor();
 			Editor.IsEnabled = false;

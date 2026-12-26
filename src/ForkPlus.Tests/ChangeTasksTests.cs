@@ -4,6 +4,7 @@ using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.UI.Dialogs;
@@ -17,6 +18,31 @@ namespace ForkPlus.Tests
 	{
 		private static ChangedFile FileChange(string name, ChangeType type = ChangeType.Modified, string old = null) =>
 			new ChangedFile(name, default, default, type, false, oldPath: old);
+
+		[Fact]
+		public void EditingSnapshotPreservesCaseDraftsAndEmptyTasksWithoutSharingState()
+		{
+			var original = new ChangeTasks();
+			var first = original.Create("Code");
+			first.Draft = "Summary\n\nDetails";
+			original.Create("Empty");
+			original.Move("a", first);
+			original.Move("A", first);
+			var copy = original.CopyForEditing();
+			Assert.Equal(original.Encode().ToString(), copy.Encode().ToString());
+			copy.Items[0].Draft = "Edited";
+			copy.Items[1].Name = "New";
+			copy.Move("A", copy.Items[1]);
+			copy.Remove(copy.Items[0]);
+			Assert.Null(copy.Owner("a"));
+			Assert.Same(copy.Items[0], copy.Owner("A"));
+			Assert.Same(first, original.Owner("A"));
+			Assert.Same(first, original.Owner("a"));
+			Assert.Equal(2, first.Files.Count);
+			Assert.Empty(original.Items[1].Files);
+			Assert.Equal("Empty", original.Items[1].Name);
+			Assert.Equal("Summary\n\nDetails", first.Draft);
+		}
 
 		[Fact]
 		public void GroupsHaveExclusivePathsAndIndependentDrafts()
@@ -58,6 +84,35 @@ namespace ForkPlus.Tests
 			var rename = FileChange("A", ChangeType.Renamed, "a");
 			Assert.True(tasks.FollowRenames(new[] { rename, rename }));
 			Assert.Same(owner, tasks.Owner("A"));
+		}
+
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public void PartiallyStagedFileHasOneRowWithBothStates(bool stagedFirst)
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var prefs = ForkPlusSettings.Default;
+				string language = prefs.UiLanguage;
+				prefs.UiLanguage = "en";
+				var changes = new[] { stagedFirst, !stagedFirst, stagedFirst }
+					.Select(staged => new ChangedFile("a.cs", default, default, ChangeType.Modified, staged)).ToArray();
+				var dialog = new ChangeTasksWindow(new ChangeTasks(), changes, null, Array.Empty<string>());
+				try
+				{
+					dialog.Show();
+					Dispatcher.UIThread.RunJobs();
+					Assert.Single(dialog.Files.Items);
+					Assert.Contains(dialog.Files.GetVisualDescendants().OfType<TextBlock>(),
+						label => label.Text?.StartsWith("Staged + Unstaged", StringComparison.Ordinal) == true);
+				}
+				finally
+				{
+					dialog.Close();
+					prefs.UiLanguage = language;
+				}
+			});
 		}
 
 		[Fact]

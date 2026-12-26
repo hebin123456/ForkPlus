@@ -2,6 +2,7 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Scoop manages this installation. Close ForkPlus and run the following command in PowerShell.": "此版本由 Scoop 管理。请退出 ForkPlus，在 PowerShell 中运行以下命令更新。",
     "Dangerous operations": "危险操作",
     "Show Delete Repository in tab menus": "在标签页右键菜单中显示“删除仓库”",
     "Moves the local folder to Trash. Git MM includes the entire workspace.": "将本地目录移到回收站。Git MM 会移动整个工作区。",

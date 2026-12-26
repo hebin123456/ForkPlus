@@ -30,7 +30,7 @@ namespace ForkPlus.UI
 
 		public void Start()
 		{
-			_timer.Start();
+			if (!AutoUpdater.ScoopInstallation.IsCurrent) _timer.Start();
 		}
 
 		private void Timer_Tick(object sender, EventArgs e)

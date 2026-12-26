@@ -732,6 +732,8 @@ namespace ForkPlus.Tests
 			{
 				using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create))
 				{
+					foreach (string name in new[] { OperatingSystem.IsWindows() ? "ForkPlus.exe" : "ForkPlus", "ForkPlus.dll", "ForkPlus.runtimeconfig.json", "ForkPlus.deps.json" })
+						AddZipEntry(archive, "ForkPlus-9.9.9-test/" + name, new byte[] { 1 });
 					AddZipEntry(archive, "ForkPlus-9.9.9-test/new-marker.txt", Encoding.UTF8.GetBytes("updated-to-9.9.9"));
 					AddZipEntry(archive, "ForkPlus-9.9.9-test/Docs/RELEASE_NOTE.md", Encoding.UTF8.GetBytes("## v9.9.9\ne2e"));
 					AddZipEntry(archive, "ForkPlus-9.9.9-test/pad.bin", pad);

@@ -212,6 +212,26 @@ namespace ForkPlus.Tests
 		// ===== ① 确认重置 + 重置设置：设置删除 + 安装目录替换 + 退出码 0 =====
 
 		[Fact]
+		public void ScoopInstructionsHideInstallAndResetActions()
+		{
+			HeadlessAppBootstrap.Run(delegate
+			{
+				var window = new UpdateCheckWindow(scoopManaged: true);
+				try
+				{
+					window.Show();
+					Dispatcher.UIThread.RunJobs();
+					Assert.Equal("scoop update forkplus", window.VersionInfoTextBlock.Text);
+					Assert.True(window.ResultPanel.IsVisible);
+					Assert.False(window.CheckingPanel.IsVisible);
+					Assert.False(FindFooter(window).SubmitButton.IsVisible);
+					Assert.False(window.ResetVersionButton.IsVisible);
+				}
+				finally { window.Close(); }
+			});
+		}
+
+		[Fact]
 		public void ResetWithSettings_ConfirmedTwice_DownloadsReplacesInstallAndDeletesSettings()
 		{
 			HeadlessAppBootstrap.Run(delegate
@@ -532,6 +552,8 @@ namespace ForkPlus.Tests
 			{
 				using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create))
 				{
+					foreach (string name in new[] { OperatingSystem.IsWindows() ? "ForkPlus.exe" : "ForkPlus", "ForkPlus.dll", "ForkPlus.runtimeconfig.json", "ForkPlus.deps.json" })
+						AddZipEntry(archive, "ForkPlus-4.1.1-test/" + name, new byte[] { 1 });
 					AddZipEntry(archive, "ForkPlus-4.1.1-test/new-marker.txt", Encoding.UTF8.GetBytes("updated-to-4.1.1"));
 					AddZipEntry(archive, "ForkPlus-4.1.1-test/Docs/RELEASE_NOTE.md", Encoding.UTF8.GetBytes("## v4.1.1\ne2e"));
 					AddZipEntry(archive, "ForkPlus-4.1.1-test/pad.bin", pad);

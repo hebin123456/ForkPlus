@@ -71,6 +71,9 @@ namespace ForkPlus.AutoUpdater
 				ReportProgress(progress, UpdateMessageProtocol.Phase(UpdateMessageProtocol.PhaseDownloading));
 				try
 				{
+					if (ScoopInstallation.IsManaged(options.InstallDir))
+						throw new InvalidOperationException("Scoop manages this installation. Run scoop update forkplus.");
+
 					// ① 下载
 					UpdateDownloader downloader = new UpdateDownloader(options.Url, Path.Combine(sessionDir, "update.zip"), minimumBytes: 1048576L);
 					bool downloaded = downloader.Download(
@@ -87,6 +90,7 @@ namespace ForkPlus.AutoUpdater
 					ReportProgress(progress, UpdateMessageProtocol.Phase(UpdateMessageProtocol.PhaseExtracting));
 					UpdateInstaller installer = new UpdateInstaller(options.InstallDir, options.RestartCommand);
 					string newFilesDir = installer.Extract(downloader.ZipPath, Path.Combine(sessionDir, "staging"));
+					UpdateInstaller.ValidatePackage(newFilesDir);
 
 					// ③ 等主程序退出（主程序收到 waiting-exit 自行关闭；这里兜底等 pid）
 					ReportProgress(progress, UpdateMessageProtocol.Phase(UpdateMessageProtocol.PhaseWaitingExit));

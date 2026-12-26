@@ -198,7 +198,7 @@ dotnet build ForkPlus.sln -c Release
 
 - CI 빌드 산출물(태그 없는 수동 실행): [Actions](https://github.com/hebin123456/ForkPlus/actions) 페이지 → 해당 build 실행 → Artifacts(자체 포함 방식, .NET 10 런타임 동봉, 설치 불필요)
 - 정식 릴리스: [Releases 페이지](https://github.com/hebin123456/ForkPlus/releases)(자체 포함 방식, .NET 10 런타임 동봉, 설치 불필요, 6개 플랫폼 zip)
-- Windows ([Scoop](https://scoop.sh/)) · `scoop install https://github.com/hebin123456/ForkPlus/releases/latest/download/forkplus.json`
+- Windows ([Scoop](https://scoop.sh/)) · `scoop install https://github.com/hebin123456/ForkPlus/releases/latest/download/forkplus.json` → `scoop update forkplus`
 - 각 버전의 변경 사항은 [Release Notes](RELEASE_NOTE.md)를 참조하세요(원본 WPF 버전의 역사 포함)
 
 ## 개발 규칙

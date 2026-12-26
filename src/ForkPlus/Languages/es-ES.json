@@ -2,6 +2,7 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "Scoop manages this installation. Close ForkPlus and run the following command in PowerShell.": "Scoop gestiona esta instalación. Cierra ForkPlus y ejecuta el siguiente comando en PowerShell.",
     "Dangerous operations": "Operaciones peligrosas",
     "Show Delete Repository in tab menus": "Mostrar «Eliminar repositorio» en las pestañas",
     "Moves the local folder to Trash. Git MM includes the entire workspace.": "Mueve la carpeta local a la papelera. En Git MM se incluye todo el espacio de trabajo.",

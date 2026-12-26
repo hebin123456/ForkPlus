@@ -198,7 +198,7 @@ Die Codebasis verwendet die folgenden APIs für die Internationalisierung:
 
 - CI-Build-Artefakte (manuelle, ungetaggte Läufe): [Actions](https://github.com/hebin123456/ForkPlus/actions)-Seite → der entsprechende Build-Lauf → Artifacts (eigenständig, .NET-10-Runtime gebündelt, nichts zu installieren)
 - Offizielle Releases: [Releases-Seite](https://github.com/hebin123456/ForkPlus/releases) (eigenständig, .NET-10-Runtime gebündelt, nichts zu installieren, ZIP-Dateien für sechs Plattformen)
-- Windows ([Scoop](https://scoop.sh/)) · `scoop install https://github.com/hebin123456/ForkPlus/releases/latest/download/forkplus.json`
+- Windows ([Scoop](https://scoop.sh/)) · `scoop install https://github.com/hebin123456/ForkPlus/releases/latest/download/forkplus.json` → `scoop update forkplus`
 - Die Änderungen der einzelnen Versionen finden Sie in den [Release Notes](RELEASE_NOTE.md) (inkl. der Geschichte der WPF-Edition)
 
 ## Entwicklungskonventionen

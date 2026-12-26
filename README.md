@@ -199,7 +199,7 @@ dotnet build ForkPlus.sln -c Release
 ## 下载
 
 - 正式发布版本：[Releases 页面](https://github.com/hebin123456/ForkPlus/releases)（六个平台分别提供自带 .NET 10 运行时的 ZIP 包）
-- Windows ([Scoop](https://scoop.sh/)) · `scoop install https://github.com/hebin123456/ForkPlus/releases/latest/download/forkplus.json`
+- Windows ([Scoop](https://scoop.sh/)) · `scoop install https://github.com/hebin123456/ForkPlus/releases/latest/download/forkplus.json` → `scoop update forkplus`
 - 各版本变更详情请查阅 [Release Notes](RELEASE_NOTE.md)（含 WPF 版历史）
 
 ## 开发约定

@@ -67,15 +67,27 @@ namespace ForkPlus.AutoUpdater
 			return !IsProcessAlive(mainProcessId);
 		}
 
+		// Reject incomplete payloads before the UI is told to exit.
+		internal static void ValidatePackage(string root)
+		{
+			string app = OperatingSystem.IsWindows() ? "ForkPlus.exe" : "ForkPlus";
+			foreach (string name in new[] { app, "ForkPlus.dll", "ForkPlus.runtimeconfig.json", "ForkPlus.deps.json" })
+			{
+				var file = new FileInfo(Path.Combine(root, name));
+				if (!file.Exists || file.Length == 0)
+					throw new InvalidDataException("Missing or empty update file: " + name);
+			}
+		}
+
 		/// <summary>
 		/// 替换安装目录：old → backup，new → install。失败时回滚并抛异常。
 		/// </summary>
 		public void Replace(string newFilesDir, string backupDir)
 		{
-			if (Directory.Exists(backupDir))
-			{
-				Directory.Delete(backupDir, recursive: true);
-			}
+			if (ScoopInstallation.IsManaged(_installDir))
+				throw new InvalidOperationException("Scoop manages this installation. Run scoop update forkplus.");
+			if (Directory.Exists(backupDir) && Directory.EnumerateFileSystemEntries(backupDir).Any())
+				throw new IOException("Previous backup still exists at " + backupDir);
 			Directory.CreateDirectory(backupDir);
 			Directory.CreateDirectory(_installDir);
 
@@ -147,6 +159,11 @@ namespace ForkPlus.AutoUpdater
 					{
 						if (Directory.GetLastWriteTimeUtc(dir) < cutoff)
 						{
+							// An interrupted replacement or failed rollback can leave the
+							// only remaining copy of the previous install in this folder.
+							string backup = Path.Combine(dir, "backup");
+							if (Directory.Exists(backup) && Directory.EnumerateFileSystemEntries(backup).Any())
+								continue;
 							Directory.Delete(dir, recursive: true);
 						}
 					}
