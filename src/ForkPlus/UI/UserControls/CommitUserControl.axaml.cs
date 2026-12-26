@@ -3,6 +3,7 @@ using ForkPlus.UI.WpfCompat;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Media;
 using System.Threading.Tasks;
 using Avalonia;
@@ -402,11 +403,13 @@ namespace ForkPlus.UI.UserControls
 			StageFileUserControl.UnstagedFilesContextMenuOpening += delegate(object s, ContextMenu contextMenu)
 			{
 				contextMenu.SetItems(CreateUnstagedFileListContextMenuItems());
+				AddTaskAction(contextMenu, StageFileUserControl.ExpandedSelectedUnstagedFiles);
 				AddCodeAiReviewMenuItem(contextMenu, StageFileUserControl.ExpandedSelectedUnstagedFiles);
 			};
 			StageFileUserControl.StagedFilesContextMenuOpening += delegate(object s, ContextMenu contextMenu)
 			{
 				contextMenu.SetItems(CreateStagedFileListContextMenuItems());
+				AddTaskAction(contextMenu, StageFileUserControl.ExpandedSelectedStagedFiles);
 				AddCodeAiReviewMenuItem(contextMenu, StageFileUserControl.ExpandedSelectedStagedFiles);
 			};
 			StageFileUserControl.FileListSettingsMenuOpened += delegate(object s, ContextMenu contextMenu)
@@ -456,6 +459,7 @@ namespace ForkPlus.UI.UserControls
 			if (GitModule != null)
 			{
 				StageFileUserControl.RefreshUnstagedStatusLabel(GitModule.Settings.HideUntrackedFiles, ShowIgnoredFiles);
+				RebuildTaskFilter(TaskFilter.SelectedItem as ChangeTask, TaskFilter.SelectedIndex == 1);
 			}
 			UpdateCommitButtonTitle();
 			UpdateCommitWarningMessage();
@@ -465,6 +469,21 @@ namespace ForkPlus.UI.UserControls
 		public void Initialize(RepositoryUserControl repositoryUserControl)
 		{
 			RepositoryUserControl = repositoryUserControl;
+			TasksButton.Click += (_, _) => EditTasks(Array.Empty<string>());
+			TaskFilter.SelectionChanged += (_, _) =>
+			{
+				if (!_updatingTasks && TaskFilter.SelectedIndex >= 0) RefreshRepositoryStatusUi();
+			};
+			UseDraft.Click += (_, _) =>
+			{
+				if (TaskFilter.SelectedItem is ChangeTask task && string.IsNullOrWhiteSpace(FullCommitMessage)
+					&& RepositoryUserControl.RepositoryStatus?.RepositoryState is RepositoryState.OK && !AmendMode)
+				{
+					FullCommitMessage = task.Draft;
+					SaveCommitMessage();
+					FocusCommitMessageField();
+				}
+			};
 			FileDiffControl.RepositoryUserControl = RepositoryUserControl;
 			repositoryUserControl.KeyDown += delegate(object s, KeyEventArgs e)
 			{
@@ -480,6 +499,73 @@ namespace ForkPlus.UI.UserControls
 					OnShiftKeyUp();
 				}
 			};
+		}
+
+		private bool _updatingTasks;
+		private ChangeTasks _taskSource;
+
+		private void AddTaskAction(ContextMenu menu, ChangedFile[] selection)
+		{
+			var paths = selection.Where(ChangeTasks.Eligible).Select(x => x.Path).ToArray();
+			if (paths.Length == 0) return;
+			var item = new MenuItem { Header = PreferencesLocalization.Current("Change tasks") + "…" };
+			item.Click += (_, _) => EditTasks(paths);
+			menu.Items.Add(item);
+		}
+
+		private void EditTasks(string[] selection)
+		{
+			var module = GitModule;
+			if (module == null || RepositoryUserControl.RepositoryStatus == null) return;
+			var files = FilterGitMmManagedSubmoduleChanges(RepositoryUserControl.RepositoryStatus.ChangedFiles);
+			var window = new ChangeTasksWindow(module.Settings.Tasks, files, TaskFilter.SelectedItem as ChangeTask, selection);
+			if (!window.ShowDialog().GetValueOrDefault() || GitModule != module) return;
+			module.Settings.Tasks = window.Tasks;
+			module.Settings.Save();
+			RebuildTaskFilter(window.InitialTask, TaskFilter.SelectedIndex == 1);
+			RefreshRepositoryStatusUi();
+		}
+
+		private void RebuildTaskFilter(ChangeTask active, bool unassigned)
+		{
+			_updatingTasks = true;
+			try
+			{
+				_taskSource = GitModule.Settings.Tasks;
+				var choices = new List<object> { PreferencesLocalization.Current("All changes"), PreferencesLocalization.Current("Unassigned") };
+				choices.AddRange(_taskSource.Items);
+				TaskFilter.ItemsSource = choices;
+				TaskFilter.SelectedIndex = unassigned ? 1 : active != null && choices.Contains(active) ? choices.IndexOf(active) : 0;
+			}
+			finally { _updatingTasks = false; }
+		}
+
+		private ChangedFile[] FilterByTask(ChangedFile[] unstaged, ChangedFile[] staged)
+		{
+			var tasks = GitModule.Settings.Tasks;
+			if (_taskSource != tasks) RebuildTaskFilter(null, false);
+			var task = TaskFilter.SelectedItem as ChangeTask;
+			bool normal = !AmendMode && RepositoryUserControl.RepositoryStatus.RepositoryState is RepositoryState.OK
+				&& !unstaged.Any(x => x.ChangeType == ChangeType.Unmerged);
+			TaskFilter.IsEnabled = normal;
+			bool filter = normal && TaskFilter.SelectedIndex > 0;
+			UseDraft.IsVisible = filter && !string.IsNullOrWhiteSpace(task?.Draft);
+			RefreshDraftButton();
+			TaskHint.IsVisible = filter;
+			StageFileUserControl.IsTaskFiltered = filter;
+			if (!filter) return unstaged;
+			int outside = staged.Count(f => tasks.Owner(f.Path) != task);
+			TaskHint.Text = outside > 0 ? PreferencesLocalization.FormatCurrent("Commit includes {0} staged files outside this group.", outside)
+				: PreferencesLocalization.Current("Only unstaged files are filtered.");
+			return unstaged.Where(f => ChangeTasks.Eligible(f) && tasks.Owner(f.Path) == task).ToArray();
+		}
+
+		private void RefreshDraftButton()
+		{
+			if (UseDraft?.IsVisible != true) return;
+			UseDraft.IsEnabled = string.IsNullOrWhiteSpace(FullCommitMessage);
+			global::Avalonia.Controls.ToolTip.SetTip(UseDraft, UseDraft.IsEnabled ? (TaskFilter.SelectedItem as ChangeTask)?.Draft :
+				PreferencesLocalization.Current("Clear the commit message before using a task draft."));
 		}
 
 		public void FocusCommitMessageField()
@@ -1406,11 +1492,17 @@ namespace ForkPlus.UI.UserControls
 			ChangedFile[] unstagedFiles;
 			ChangedFile[] stagedFiles;
 			SplitByStaged(changedFiles, out unstagedFiles, out stagedFiles);
+			if (GitModule.Settings.Tasks.Items.Count > 0 && GitModule.Settings.Tasks.FollowRenames(changedFiles))
+			{
+				GitModule.Settings.Save();
+				RebuildTaskFilter(TaskFilter.SelectedItem as ChangeTask, TaskFilter.SelectedIndex == 1);
+			}
+			unstagedFiles = FilterByTask(unstagedFiles, stagedFiles);
 			if (AmendMode)
 			{
 				stagedFiles = FilterGitMmManagedSubmoduleChanges(new GetWorkingDirectoryChangedFilesGitCommand().ExecuteForAmend(GitModule, RepositoryUserControl.RepositoryData?.Submodules.Items).Result);
 			}
-			if (showFullWorkingDirectory)
+			if (showFullWorkingDirectory && !StageFileUserControl.IsTaskFiltered)
 			{
 				unstagedFiles = MergeWithUnchangedFiles(unstagedFiles, stagedFiles);
 			}
@@ -2222,6 +2314,7 @@ namespace ForkPlus.UI.UserControls
 
 		private void CommitSubjectTextBox_TextChanged(object sender, TextChangedEventArgs e)
 		{
+			RefreshDraftButton();
 			UpdateCommitButtonState();
 			UpdateSubjectLengthLimit();
 			UpdateCommitWarningMessage();
@@ -2229,6 +2322,7 @@ namespace ForkPlus.UI.UserControls
 
 		private void CommitDescriptionTextBox_TextChanged(object sender, TextChangedEventArgs e)
 		{
+			RefreshDraftButton();
 			UpdateCommitButtonState();
 			RefreshDescriptionFieldHeight();
 			UpdateCommitWarningMessage();
@@ -2243,7 +2337,8 @@ namespace ForkPlus.UI.UserControls
 			}
 			GetCommitTemplate(delegate(bool success, string commitTemplate)
 			{
-				if (success && string.IsNullOrEmpty(fullCommitMessage))
+				// The template read runs on the job queue. A typed message or a task draft takes precedence.
+				if (success && string.IsNullOrEmpty(FullCommitMessage) && (CommitDescriptionTextBox.IsFocused || CommitSubjectTextBox.IsFocused))
 				{
 					FullCommitMessage = commitTemplate;
 				}
@@ -2261,7 +2356,8 @@ namespace ForkPlus.UI.UserControls
 			}
 			GetCommitTemplate(delegate(bool success, string commitTemplate)
 			{
-				if (!CommitDescriptionTextBox.IsFocused && !CommitSubjectTextBox.IsFocused && (string.IsNullOrEmpty(fullCommitMessage) || (success && fullCommitMessage == commitTemplate)))
+				if (!CommitDescriptionTextBox.IsFocused && !CommitSubjectTextBox.IsFocused && success
+					&& fullCommitMessage == commitTemplate && FullCommitMessage == fullCommitMessage)
 				{
 					FullCommitMessage = "";
 				}

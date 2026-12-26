@@ -100,6 +100,8 @@ namespace ForkPlus.UI.UserControls
 
 		public bool IsUnstagedListSelected => UnstagedFilesFileListUserControl.TreeView.SelectedItems.Count > 0;
 
+		internal bool IsTaskFiltered { get; set; }
+
 		public bool IsFiltered => string.IsNullOrEmpty(FilterTextBox.FilterRequest);
 
 		public event EventHandler Unstage;
@@ -254,7 +256,7 @@ namespace ForkPlus.UI.UserControls
 				global::Avalonia.Controls.ToolTip.SetTip(StageAllButton,Preferences.PreferencesLocalization.Translate("Stage All", ForkPlusSettings.Default.UiLanguage));
 				StageAllButtonIcon.SetResourceReference(Image.SourceProperty, StageAllIconName);
 			}
-			else if (StagedFilesFileListUserControl.ContainsVisibleItems)
+			else if (!IsTaskFiltered && StagedFilesFileListUserControl.ContainsVisibleItems)
 			{
 				StageAllButton.IsEnabled = Enabled;
 				global::Avalonia.Controls.ToolTip.SetTip(StageAllButton,Preferences.PreferencesLocalization.Translate("Unstage All", ForkPlusSettings.Default.UiLanguage));
@@ -589,7 +591,7 @@ namespace ForkPlus.UI.UserControls
 				this.StageAll?.Invoke(this, EventArgs.Empty);
 				RefreshStageAllButton();
 			}
-			else if (StagedFilesFileListUserControl.ContainsVisibleItems)
+			else if (!IsTaskFiltered && StagedFilesFileListUserControl.ContainsVisibleItems)
 			{
 				this.UnstageAll?.Invoke(this, EventArgs.Empty);
 				RefreshStageAllButton();

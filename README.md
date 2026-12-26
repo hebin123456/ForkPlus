@@ -19,6 +19,7 @@ ForkPlus 是一款跨平台 Git 桌面客户端。你可以沿提交轨道图追
 - **[工作区总览](docs/evidence/e2e/workspace-overview/01-workspace.png)**　对照仓库、关联工作树和 Git MM 子仓库的改动、冲突及上游差异。关闭标签页后仓库仍保留在工作区内。
 - **[批量获取](docs/evidence/e2e/workspace-overview/02-fetch.png)**　勾选多个仓库获取远端更新，可中途停止或只重试失败项。获取不会合并代码。
 - **Git MM 同步**　[预检](docs/evidence/e2e/git-mm-sync/01-preflight.png)会检查本地发现的仓库，包括隐藏项。操作结束后可打开[同步报告](docs/evidence/e2e/git-mm-sync/02-report.png)，查看 HEAD、提交和文件变化。强制同步需逐次确认。
+- **[改动分组](docs/evidence/e2e/change-tasks/01-tasks.png)**　按任务整理文件、保存提交草稿，可选用 AI 建议分组。[筛选任务](docs/evidence/e2e/change-tasks/02-filter.png)时仍显示全部已暂存文件。从“分支”菜单可快速切换工作树。
 - **Git 2.56 功能**　预览已合并的本地分支，查看工作树专属目录和共享目录，或仅暂存选中且已解决的冲突文件。
 - **AI 辅助**　在偏好设置中配置模型服务后，可审查改动、生成提交信息和辅助修改代码。另装 `git-ai` 可查看 AI 代码归属与统计。
 - **仓库统计**　用热力图查看提交活动，用树图查找占用空间较大的文件，按工作区、分支或标签统计各语言的代码行数。

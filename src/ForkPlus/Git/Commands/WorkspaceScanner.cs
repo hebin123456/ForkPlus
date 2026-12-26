@@ -15,6 +15,9 @@ namespace ForkPlus.Git.Commands
 		internal string Path { get; }
 		internal string Name { get; }
 		internal bool IsLocked { get; set; }
+		internal string LockReason { get; set; }
+		internal string BranchName { get; set; }
+		internal bool IsMain { get; set; }
 		internal bool IsPrunable { get; set; }
 		internal bool IsBare { get; set; }
 
@@ -143,13 +146,19 @@ namespace ForkPlus.Git.Commands
 				{
 					if (!Path.IsPathFullyQualified(field[9..]))
 						throw new InvalidDataException("Invalid worktree path");
-					current = new WorkspaceEntry(field[9..].ToString());
+					current = new WorkspaceEntry(field[9..].ToString()) { IsMain = entries.Count == 0 };
 					entries.Add(current);
 				}
 				else if (current != null)
 				{
 					if (field.SequenceEqual("bare")) current.IsBare = true;
-					if (field.SequenceEqual("locked") || field.StartsWith("locked ", StringComparison.Ordinal)) current.IsLocked = true;
+					if (field.SequenceEqual("locked") || field.StartsWith("locked ", StringComparison.Ordinal))
+					{
+						current.IsLocked = true;
+						if (field.Length > 7) current.LockReason = field[7..].ToString();
+					}
+					if (field.StartsWith("branch refs/heads/", StringComparison.Ordinal)) current.BranchName = field[18..].ToString();
+					if (field.StartsWith("HEAD ", StringComparison.Ordinal) && field.Length >= 13) current.BranchName = field[5..13].ToString();
 					if (field.SequenceEqual("prunable") || field.StartsWith("prunable ", StringComparison.Ordinal)) current.IsPrunable = true;
 				}
 			}

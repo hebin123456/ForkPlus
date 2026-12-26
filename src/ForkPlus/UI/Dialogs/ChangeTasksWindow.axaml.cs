@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Media;
+using ForkPlus.Accounts.AiServices;
+using ForkPlus.Git;
+using ForkPlus.Jobs;
+using ForkPlus.Settings;
+using ForkPlus.UI.UserControls.Preferences;
+
+namespace ForkPlus.UI.Dialogs
+{
+	public partial class ChangeTasksWindow : ForkPlusDialogWindow
+	{
+		private static string T(string text) => PreferencesLocalization.Current(text);
+		private readonly Dictionary<string, ChangedFile> _changes;
+		private readonly HashSet<string> _staged;
+		private readonly HashSet<string> _unstaged;
+		private JobMonitor _request;
+		private ChangeTask Selected => TaskList.SelectedItem as ChangeTask;
+		internal ChangeTasks Tasks { get; }
+		internal ChangeTask InitialTask { get; }
+
+		internal ChangeTasksWindow(ChangeTasks tasks, ChangedFile[] changes, ChangeTask active, IEnumerable<string> selected)
+		{
+			InitializeComponent();
+			ShowLogo = false;
+			DialogTitle = T("Change tasks");
+			DialogDescription = T("Tasks and drafts are local to this worktree. Saving does not stage or commit files.");
+			SubmitButtonTitle = T("Save");
+			Tasks = ChangeTasks.Decode(tasks.Encode());
+			InitialTask = Tasks.Items.FirstOrDefault(x => x.Name == active?.Name);
+			_changes = changes.Where(ChangeTasks.Eligible).DistinctBy(x => x.Path).ToDictionary(x => x.Path);
+			_staged = changes.Where(x => x.Staged).Select(x => x.Path).ToHashSet();
+			_unstaged = changes.Where(x => !x.Staged).Select(x => x.Path).ToHashSet();
+			TaskNameLabel.Text = T("Task name");
+			CreateTask.Content = T("New task");
+			RenameTask.Content = T("Rename");
+			DeleteTask.Content = T("Delete");
+			DraftLabel.Text = T("Commit draft");
+			SearchLabel.Text = T("Search");
+			UnassignedOnly.Content = T("Unassigned");
+			Assign.Content = T("Move to task");
+			Unassign.Content = T("Unassign");
+			Suggest.Content = T("Group with AI");
+			Privacy.Text = T("AI receives only paths and change types for up to 100 unassigned files. Review suggestions before saving.");
+
+			TaskList.SelectionChanged += (_, _) =>
+			{
+				Draft.Text = Selected?.Draft ?? "";
+				TaskName.Text = Selected?.Name ?? "";
+				RefreshButtons();
+			};
+			Draft.PropertyChanged += (_, args) =>
+			{
+				if (args.Property == TextBox.TextProperty && Selected is { } task) task.Draft = Draft.Text ?? "";
+			};
+			CreateTask.Click += (_, _) => EditName(false);
+			RenameTask.Click += (_, _) => EditName(true);
+			DeleteTask.Click += (_, _) =>
+			{
+				if (Selected is not { } task) return;
+				Tasks.Remove(task);
+				RefreshTasks(null);
+				RefreshFiles();
+				Notice.Text = T("Task and draft removed. Cancel to discard edits. Files are unchanged.");
+			};
+			Search.TextChanged += (_, _) => RefreshFiles();
+			UnassignedOnly.IsCheckedChanged += (_, _) => RefreshFiles();
+			Files.SelectionChanged += (_, _) => RefreshButtons();
+			Files.ItemTemplate = new FuncDataTemplate<string>((path, _) =>
+			{
+				if (path == null) return new TextBlock();
+				string state = !_changes.ContainsKey(path) ? T("Not in current changes")
+					: !_staged.Contains(path) ? T("Unstaged") : !_unstaged.Contains(path) ? T("Staged")
+					: T("Staged") + " + " + T("Unstaged");
+				var row = new StackPanel { Spacing = 2, Margin = new Thickness(3) };
+				row.Children.Add(new TextBlock { Text = path, TextTrimming = TextTrimming.CharacterEllipsis });
+				row.Children.Add(new TextBlock { Text = state + "   ·   " + (Tasks.Owner(path)?.Name ?? T("Unassigned")),
+					FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+				ToolTip.SetTip(row, path);
+				return row;
+			});
+			Assign.Click += (_, _) => MoveFiles(Selected);
+			Unassign.Click += (_, _) => MoveFiles(null);
+			Suggest.Click += (_, _) => SuggestTasks();
+			Closed += (_, _) => _request?.Cancel();
+			RefreshTasks(InitialTask);
+			RefreshFiles();
+			foreach (var path in selected.Distinct().Where(_changes.ContainsKey)) Files.SelectedItems.Add(path);
+			if (Files.SelectedItems.Count > 0) Files.ScrollIntoView(Files.SelectedItems[0]);
+			if (Tasks.Items.Count == 0) Notice.Text = T("Enter a task name, then select files to move into it.");
+		}
+
+		private void RefreshButtons()
+		{
+			Draft.IsEnabled = RenameTask.IsEnabled = DeleteTask.IsEnabled = Selected != null;
+			Assign.IsEnabled = Selected != null && Files.SelectedItems.Count > 0;
+			Unassign.IsEnabled = Files.SelectedItems.Count > 0;
+		}
+
+		private void RefreshTasks(ChangeTask target)
+		{
+			TaskList.ItemsSource = Tasks.Items.ToArray();
+			TaskList.SelectedItem = target ?? Tasks.Items.FirstOrDefault();
+			RefreshButtons();
+		}
+
+		private void RefreshFiles()
+		{
+			var paths = _changes.Keys.Concat(Tasks.Items.SelectMany(x => x.Files)).Distinct(StringComparer.Ordinal)
+				.Where(p => (UnassignedOnly.IsChecked != true || Tasks.Owner(p) == null)
+					&& (string.IsNullOrEmpty(Search.Text) || p.Contains(Search.Text, StringComparison.OrdinalIgnoreCase)
+					|| Tasks.Owner(p)?.Name.Contains(Search.Text, StringComparison.OrdinalIgnoreCase) == true));
+			Files.ItemsSource = paths.ToArray();
+			Suggest.IsEnabled = _changes.Keys.Any(p => Tasks.Owner(p) == null);
+			RefreshButtons();
+		}
+
+		private void EditName(bool rename)
+		{
+			string name = TaskName.Text?.Trim();
+			var target = rename ? Selected : null;
+			if (!Tasks.ValidName(name, target))
+			{
+				Notice.Text = T("Enter a unique task name.");
+				return;
+			}
+			if (target != null) target.Name = name;
+			else target = Tasks.Create(name);
+			RefreshTasks(target);
+			if (rename) RefreshFiles();
+			Notice.Text = "";
+		}
+
+		private void MoveFiles(ChangeTask target)
+		{
+			foreach (string path in Files.SelectedItems.Cast<string>()) Tasks.Move(path, target);
+			RefreshTasks(Selected);
+			RefreshFiles();
+			Notice.Text = "";
+		}
+
+		protected override bool IsSubmitAllowed => _request == null;
+		protected override void OnSubmit()
+		{
+			if (_request == null) base.OnSubmit();
+		}
+
+		private async void SuggestTasks()
+		{
+			if (_request != null || !AiWindowService.EnsureAiConfigured()) return;
+			var input = new TaskSuggestions(Tasks, _changes.Values);
+			if (input.Count == 0) return;
+			var monitor = _request = new JobMonitor();
+			Editor.IsEnabled = false;
+			UpdateSubmitButton();
+			Notice.Text = PreferencesLocalization.FormatCurrent("Grouping with {0}...", ForkPlusSettings.Default.AiReviewSelectedModel);
+			try
+			{
+				var ai = OpenAiService.CreateFromAiReviewSettings();
+				string prompt = input.Prompt(ForkPlusSettings.Default.UiLanguage);
+				var result = await Task.Run(() => ai.OpenAiRequestStreamingWithRetry(prompt, monitor));
+				if (monitor.IsCanceled || !IsVisible) return;
+				if (!result.Succeeded) { Notice.Text = result.Error.FriendlyMessage; return; }
+				int first = Tasks.Items.Count;
+				int count = input.Apply(result.Result?.Message, Tasks);
+				if (count > 0)
+				{
+					UnassignedOnly.IsChecked = false;
+					Search.Text = "";
+					RefreshTasks(Tasks.Items[first]);
+					RefreshFiles();
+				}
+				Notice.Text = count == 0 ? T("No usable suggestions") :
+					PreferencesLocalization.FormatCurrent("Review {0} suggested file assignments before saving.", count);
+			}
+			catch (Exception ex) { if (IsVisible) Notice.Text = ex.Message; }
+			finally
+			{
+				_request = null;
+				Editor.IsEnabled = true;
+				UpdateSubmitButton();
+			}
+		}
+	}
+}

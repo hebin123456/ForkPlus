@@ -21,6 +21,7 @@ ForkPlus is a desktop Git client for Windows, Linux and macOS built with .NET 10
 - **[Workspace Overview](docs/evidence/e2e/workspace-overview/01-workspace.png)** Compare changes, conflicts and upstream differences across repositories, linked worktrees and Git MM subrepositories. Workspace membership persists when you close a tab.
 - **Batch fetch** fetches updates for selected repositories in Workspace Overview without merging. Stop the batch or retry just the failed rows.
 - **Git MM sync** Check locally discovered repositories, including hidden ones, before syncing. Review HEAD, commit and file changes even after an interruption. Forced sync requires confirmation each time.
+- **Change tasks** Group files by task and keep commit drafts per worktree. AI can suggest groups on request. Filtering keeps all staged files visible. Switch worktrees from the Branch menu.
 - **Git 2.56+** Preview merged local branches, locate shared and worktree-specific directories, or stage only selected files with resolved conflicts.
 - **Contribution heatmap**: GitHub-style 53-week × 7-day commit heatmap with color-scale legend and statistics summary (total commits / longest streak / most active day); hovering shows the commit count and Top 3 authors of that day
 - **Remote branch tracking**: The right-click "Track" action is a two-level menu grouped by remote with a pinned search box, for quickly locating branches among many remotes

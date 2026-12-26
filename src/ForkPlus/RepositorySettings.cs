@@ -127,6 +127,8 @@ namespace ForkPlus
 
 		public GitModule GitModule { get; private set; }
 
+		internal ChangeTasks Tasks { get; set; } = new();
+
 		public string DraftMessage
 		{
 			get
@@ -559,6 +561,7 @@ namespace ForkPlus
 			bool skipCommitMessage = json[SkipCommitMessageKey]?.Value<bool>() ?? false;
 			return new RepositorySettings
 			{
+				Tasks = ChangeTasks.Decode(json["changeTasks"]),
 				DraftMessage = draftMessage,
 				RecentNewBranchPrefix = recentNewBranchPrefix,
 				RecentRevisionSearchQueries = recentRevisionSearchQueries,
@@ -593,6 +596,9 @@ namespace ForkPlus
 		{
 			return new JObject
 			{
+				{
+					"changeTasks", target.Tasks.Encode()
+				},
 				{
 					DraftMessageKey,
 					new JValue(target.DraftMessage)

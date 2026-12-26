@@ -1,0 +1,42 @@
+<dialogs:ForkPlusDialogWindow xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs"
+    x:Class="ForkPlus.UI.Dialogs.ChangeTasksWindow"
+    Width="900" Height="620" MinWidth="720" MinHeight="500" CanResize="True">
+  <Grid ColumnDefinitions="0,*" RowDefinitions="Auto,*,Auto,Auto">
+    <Grid Grid.Row="1" Grid.ColumnSpan="2" x:Name="Editor" ColumnDefinitions="3*,18,5*" Margin="0,16,0,12">
+      <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,*">
+          <TextBlock x:Name="TaskNameLabel" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <TextBox Grid.Column="1" x:Name="TaskName" MaxLength="100" />
+        </Grid>
+        <WrapPanel Grid.Row="1" Margin="0,8,0,10">
+          <Button x:Name="CreateTask" Margin="0,0,6,0" />
+          <Button x:Name="RenameTask" Margin="0,0,6,0" />
+          <Button x:Name="DeleteTask" />
+        </WrapPanel>
+        <ListBox Grid.Row="2" x:Name="TaskList" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" />
+        <TextBlock Grid.Row="3" x:Name="DraftLabel" FontWeight="Medium" Margin="0,14,0,6" />
+        <TextBox Grid.Row="4" x:Name="Draft" AcceptsReturn="True" TextWrapping="Wrap" Height="100"
+                 VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+      </Grid>
+      <Grid Grid.Column="2" RowDefinitions="Auto,*,Auto,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,8">
+          <TextBlock x:Name="SearchLabel" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <TextBox Grid.Column="1" x:Name="Search" />
+          <CheckBox Grid.Column="2" x:Name="UnassignedOnly" Margin="10,0,0,0" />
+        </Grid>
+        <ListBox Grid.Row="1" x:Name="Files" SelectionMode="Multiple,Toggle" BorderThickness="1"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" BorderBrush="{DynamicResource BorderBrush}" />
+        <WrapPanel Grid.Row="2" Margin="0,10,0,0">
+          <Button x:Name="Assign" Margin="0,0,6,0" />
+          <Button x:Name="Unassign" Margin="0,0,6,0" />
+          <Button x:Name="Suggest" />
+        </WrapPanel>
+        <TextBlock Grid.Row="3" x:Name="Privacy" Foreground="{DynamicResource SecondaryLabelBrush}"
+                   FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+      </Grid>
+    </Grid>
+    <TextBlock Grid.Row="2" Grid.ColumnSpan="2" x:Name="Notice" TextWrapping="Wrap" MaxHeight="54" />
+  </Grid>
+</dialogs:ForkPlusDialogWindow>

@@ -5,7 +5,16 @@
       <ColumnDefinition Width="1" />
       <ColumnDefinition Width="*" MinWidth="200" />
     </Grid.ColumnDefinitions>
-    <local:StageFileUserControl TabIndex="1" x:Name="StageFileUserControl" />
+    <Grid RowDefinitions="Auto,Auto,*">
+      <Grid ColumnDefinitions="Auto,*,Auto" Background="{DynamicResource HeaderToolbarBackgroundBrush}" Margin="0,0,0,1">
+        <Button x:Name="TasksButton" Content="Tasks" Margin="4,3" Padding="6,2" />
+        <ComboBox Grid.Column="1" x:Name="TaskFilter" HorizontalAlignment="Stretch" Margin="0,3" MinWidth="0" />
+        <Button Grid.Column="2" x:Name="UseDraft" Margin="4,3" Padding="6,2" Content="Use draft" IsVisible="False" />
+      </Grid>
+      <TextBlock Grid.Row="1" x:Name="TaskHint" IsVisible="False" FontSize="12" TextWrapping="Wrap" Margin="6,3"
+                 Foreground="{DynamicResource SecondaryLabelBrush}" />
+      <local:StageFileUserControl Grid.Row="2" TabIndex="1" x:Name="StageFileUserControl" />
+    </Grid>
     <Grid Grid.Column="2" Background="{DynamicResource PanelBackgroundBrush}">
       <Grid.RowDefinitions>
         <RowDefinition Height="*" />

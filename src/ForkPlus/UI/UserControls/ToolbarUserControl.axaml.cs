@@ -2,6 +2,9 @@ using System;
 using ForkPlus.UI.WpfCompat;
 using System.Collections;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using ForkPlus.Git.Commands;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
@@ -735,6 +738,14 @@ namespace ForkPlus.UI.UserControls
 			{
 				MainWindow.Commands.ShowCreateWorktreeWindow.Execute(repositoryUserControl);
 			}));
+			_ = AddWorktreeItemsAsync(contextMenu, gitModule.Path, path =>
+			{
+				var tabs = _mainWindow.TabManager;
+				if (tabs.ActiveRepositoryUserControl != repositoryUserControl) return;
+				if (tabs.ActiveGitMmUserControl?.SelectOverviewEntry(path) == true) return;
+				if (!tabs.OpenOverviewEntry(path, false))
+					new ForkPlus.UI.Dialogs.ErrorWindow(Preferences.PreferencesLocalization.Current("Repository unavailable") + Environment.NewLine + path).ShowDialog();
+			});
 			if (repositoryData.GitFlowSettings != null)
 			{
 				contextMenu.Items.Add(new Separator());
@@ -808,6 +819,59 @@ namespace ForkPlus.UI.UserControls
 			// 	contextMenu.Items.Add(RepositoryUserControl.Commands.LeanBranchingSync.CreateMenuItem(...));
 			// 	contextMenu.Items.Add(RepositoryUserControl.Commands.ShowLeanBranchingFinishWindow.CreateMenuItem(...));
 			// }
+		}
+
+		// Fetch only while the menu is open. Keep rows in Git order while status
+		// arrives so a late result never moves the click target under the pointer.
+		internal static async Task AddWorktreeItemsAsync(ContextMenu menu, string path, Action<string> open)
+		{
+			using var work = new CancellationTokenSource();
+			void Stop(object sender, RoutedEventArgs e) => work.Cancel();
+			menu.Closed += Stop;
+			try
+			{
+				var entries = await Task.Run(() => WorkspaceScanner.WorktreesAsync(path, work.Token), work.Token);
+				if (work.IsCancellationRequested || entries.Count < 2) return;
+				string T(string text) => Preferences.PreferencesLocalization.Current(text);
+				menu.Items.Add(new Separator());
+				menu.Items.Add(new HeaderMenuItem(T("Switch worktree")));
+				var labels = new Dictionary<string, TextBlock>(WorkspaceScanner.PathComparer);
+				foreach (var entry in entries)
+				{
+					bool current = WorkspaceScanner.PathComparer.Equals(System.IO.Path.TrimEndingDirectorySeparator(path), entry.Path);
+					string name = entry.BranchName ?? entry.Name;
+					if (entry.IsMain) name += "   ·   " + T("Main worktree");
+					if (entry.IsLocked) name += "   ·   " + T("Locked");
+					if (current) name = "✓   " + name;
+					var panel = new StackPanel { MaxWidth = 415, Margin = new Thickness(0, 2) };
+					var status = new TextBlock { Text = entry.IsBare ? T("Bare repository") :
+						entry.IsPrunable ? T("Prunable") : T("Loading..."), FontSize = 12 };
+					var header = new DockPanel();
+					DockPanel.SetDock(status, Dock.Right);
+					status.Margin = new Thickness(12, 0, 0, 0);
+					header.Children.Add(status);
+					header.Children.Add(new TextBlock { Text = name, FontWeight = FontWeight.Medium,
+						TextTrimming = TextTrimming.CharacterEllipsis });
+					panel.Children.Add(header);
+					panel.Children.Add(new TextBlock { Text = entry.Path, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+					var row = new MenuItem { Header = panel, Tag = entry, IsEnabled = !current && !entry.IsBare && !entry.IsPrunable };
+					global::Avalonia.Controls.ToolTip.SetTip(row, entry.Path +
+						(string.IsNullOrWhiteSpace(entry.LockReason) ? "" : Environment.NewLine + entry.LockReason));
+					row.Click += (_, _) => open(entry.Path);
+					menu.Items.Add(row);
+					labels[entry.Path] = status;
+				}
+				await WorkspaceScanner.ScanAsync(entries, snapshot => Dispatcher.UIThread.Post(() =>
+				{
+					if (work.IsCancellationRequested || snapshot.Entry.IsBare || snapshot.Entry.IsPrunable) return;
+					labels[snapshot.Entry.Path].Text = snapshot.Error != null ? T("Unavailable") :
+						snapshot.Conflicts > 0 ? T("Conflicts") + " " + snapshot.Conflicts :
+						snapshot.Changed > 0 ? T("Local changes") + " " + snapshot.Changed : T("Clean");
+				}), work.Token);
+			}
+			catch (OperationCanceledException) when (work.IsCancellationRequested) { }
+			catch (Exception ex) { Log.Warn("Worktree menu unavailable: " + ex.Message); }
+			finally { menu.Closed -= Stop; }
 		}
 
 		private void OpenInDropDownButtonContextMenu_Opened(object sender, RoutedEventArgs e)

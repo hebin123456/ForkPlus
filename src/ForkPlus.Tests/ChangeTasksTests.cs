@@ -1,0 +1,305 @@
+using System;
+using System.IO;
+using System.Linq;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using ForkPlus.Git;
+using ForkPlus.Git.Commands;
+using ForkPlus.UI.Dialogs;
+using ForkPlus.Settings;
+using Xunit;
+
+namespace ForkPlus.Tests
+{
+	[Collection("HeadlessAvalonia")]
+	public class ChangeTasksTests
+	{
+		private static ChangedFile FileChange(string name, ChangeType type = ChangeType.Modified, string old = null) =>
+			new ChangedFile(name, default, default, type, false, oldPath: old);
+
+		[Fact]
+		public void GroupsHaveExclusivePathsAndIndependentDrafts()
+		{
+			var tasks = new ChangeTasks();
+			var first = tasks.Create("Build");
+			var second = tasks.Create("Docs");
+			Assert.Null(tasks.Create(" build "));
+			Assert.Null(tasks.Create("  "));
+			first.Draft = "Build Linux\n\nDetails";
+			tasks.Move("a", first);
+			tasks.Move("A", first);
+			tasks.Move("a", second);
+			Assert.Equal("A", Assert.Single(first.Files));
+			Assert.True(tasks.FollowRenames(new[] { FileChange("新 文件", ChangeType.Renamed, "A") }));
+			Assert.False(tasks.FollowRenames(new[] { FileChange("a", ChangeType.Renamed, "新 文件") }));
+			var copy = ChangeTasks.Decode(tasks.Encode());
+			Assert.Equal("Docs", copy.Owner("a").Name);
+			Assert.Equal(first.Draft, copy.Owner("新 文件").Draft);
+			copy.Remove(copy.Owner("a"));
+			Assert.Null(copy.Owner("a"));
+			Assert.Equal("Docs", tasks.Owner("a").Name);
+		}
+
+		[Fact]
+		public void SuggestionsOnlyAssignKnownIdsAndCannotReplaceManualWork()
+		{
+			var tasks = new ChangeTasks();
+			var manual = tasks.Create("Manual");
+			tasks.Move("private.cs", manual);
+			var input = new TaskSuggestions(tasks, new[] {
+				FileChange("private.cs"), FileChange("ignored", ChangeType.Ignored), FileChange("conflict", ChangeType.Unmerged),
+				FileChange("a.cs"), FileChange("a.cs"), FileChange("d.md"), FileChange("b.cs") });
+			Assert.Equal(3, input.Count);
+			var many = new TaskSuggestions(tasks, Enumerable.Range(0, 101).Select(i => FileChange($"file-{i}")));
+			Assert.Equal(100, many.Count);
+			Assert.DoesNotContain("file-100", many.Prompt("en"));
+			Assert.DoesNotContain("private.cs", input.Prompt("en"));
+			Assert.Contains("a.cs", input.Prompt("en"));
+			Assert.Equal(0, input.Apply("not [json]", tasks));
+			Assert.Equal(2, input.Apply("""
+				```json
+				[{"name":"Manual","ids":[2]}, {"name":"Code","draft":"Fix build","ids":[0,-1,0,9000]},
+				 {"name":"Docs","ids":[1,0,"2"]}, {"name":"Unknown","ids":["../../other"]}]
+				```
+				""", tasks));
+			Assert.Equal(3, tasks.Items.Count);
+			Assert.Equal("Fix build", tasks.Owner("a.cs").Draft);
+			Assert.Same(manual, tasks.Owner("private.cs"));
+			Assert.Null(tasks.Owner("b.cs"));
+			Assert.Equal("Docs", tasks.Owner("d.md").Name);
+		}
+
+		[Fact]
+		public void AiPreviewUsesConfiguredServiceAndLeavesOriginalUntouched()
+		{
+			using var server = OpenAiStubServer.Start(_ => """
+				[{"name":"Tests","draft":"Cover edge cases","ids":[0,42]}]
+				""");
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var prefs = ForkPlusSettings.Default;
+				var old = (prefs.AiReviewServiceUrl, prefs.AiReviewApiKey, prefs.AiReviewSelectedModel);
+				var tasks = new ChangeTasks();
+				tasks.Move("manual.cs", tasks.Create("Manual"));
+				var changes = new[] { FileChange("test.cs"), FileChange("manual.cs") };
+				var dialog = new ChangeTasksWindow(tasks, changes, null, Array.Empty<string>());
+				try
+				{
+					prefs.AiReviewServiceUrl = server.BaseUrl;
+					prefs.AiReviewApiKey = "stub-key";
+					prefs.AiReviewSelectedModel = "stub-model";
+					dialog.Show();
+					Dispatcher.UIThread.RunJobs();
+					UiClick.Click(dialog.Suggest);
+					Assert.True(UiClick.WaitFor(() => dialog.Editor.IsEnabled));
+					var request = Assert.Single(server.ChatRequestBodies);
+					Assert.Contains("test.cs", request);
+					Assert.DoesNotContain("manual.cs", request);
+					Assert.Equal("Tests", dialog.Tasks.Owner("test.cs")?.Name);
+					Assert.Equal("Cover edge cases", dialog.Draft.Text);
+					Assert.Equal("Manual", dialog.Tasks.Owner("manual.cs").Name);
+					Assert.Null(tasks.Owner("test.cs"));
+				}
+				finally
+				{
+					dialog.Close();
+					(prefs.AiReviewServiceUrl, prefs.AiReviewApiKey, prefs.AiReviewSelectedModel) = old;
+				}
+			});
+		}
+
+		[Fact]
+		public void TaskEditorMovesFilesKeepsDraftAndCancelLeavesOriginalUntouched()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var original = new ChangeTasks();
+				var changes = new[] { FileChange("src/build.cs"), FileChange("tests/build.cs"), FileChange("README.md") };
+				var dialog = new ChangeTasksWindow(original, changes, null, new[] { "src/build.cs", "tests/build.cs" });
+				dialog.Show();
+				Dispatcher.UIThread.RunJobs();
+				try
+				{
+					dialog.TaskName.Text = "Build";
+					UiClick.Click(dialog.CreateTask);
+					Assert.True(dialog.Assign.IsEnabled);
+					UiClick.Click(dialog.Assign);
+					Assert.Equal(2, dialog.Tasks.Items.Single().Files.Count);
+					dialog.Draft.Text = "Fix build";
+					Assert.Equal("Fix build", dialog.Tasks.Items.Single().Draft);
+					dialog.TaskName.Text = "Documentation";
+					UiClick.Click(dialog.CreateTask);
+					Assert.Equal("", dialog.Draft.Text);
+					dialog.TaskList.SelectedIndex = 0;
+					Assert.Equal("Fix build", dialog.Draft.Text);
+					dialog.UnassignedOnly.IsChecked = true;
+					Assert.Equal("README.md", Assert.Single(dialog.Files.Items));
+					dialog.UnassignedOnly.IsChecked = false;
+					ScreenshotHelper.Snap(dialog, "01-tasks", "change-tasks");
+					Assert.Empty(original.Items);
+				}
+				finally { dialog.Close(); }
+			});
+		}
+
+		[Fact]
+		public void LateTemplateReadCannotReplaceNewCommitText()
+		{
+			string repo = TestRepoFactory.CreateWorkingDir();
+			try
+			{
+				File.WriteAllText(Path.Combine(repo, ".git", "template.txt"), "Template");
+				TestRepoFactory.GitOutput(repo, "config commit.template .git/template.txt");
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						control.ActivateCommitView();
+						var commit = control.Content.CommitUserControl;
+						Assert.True(UiClick.WaitFor(() => commit.StageFileUserControl.AllStagedFiles.Length == 1));
+						commit.TasksButton.Focus();
+						commit.FullCommitMessage = "";
+						commit.FocusCommitMessageField();
+						Assert.True(UiClick.WaitFor(() => commit.FullCommitMessage == "Template"));
+						commit.TasksButton.Focus();
+						commit.FullCommitMessage = "New draft";
+						Assert.True(UiClick.WaitFor(() => control.JobQueue.IsIdle));
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal("New draft", commit.FullCommitMessage);
+						commit.FullCommitMessage = "";
+						commit.FocusCommitMessageField();
+						commit.FullCommitMessage = "Typed immediately";
+						Assert.True(UiClick.WaitFor(() => control.JobQueue.IsIdle));
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal("Typed immediately", commit.FullCommitMessage);
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
+		public void FilterLimitsStageAllButAlwaysShowsActualIndex()
+		{
+			string repo = TestRepoFactory.CreateWorkingDir();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						control.ActivateCommitView();
+						var commit = control.Content.CommitUserControl;
+						var stage = commit.StageFileUserControl;
+						Assert.True(UiClick.WaitFor(() => stage.AllUnstagedFiles.Length == 3 && stage.AllStagedFiles.Length == 1));
+						Exception dialogError = null;
+						Dispatcher.UIThread.Post(() =>
+						{
+							var dialog = ForkPlus.UI.WpfCompat.WpfApp.Windows.OfType<ChangeTasksWindow>().FirstOrDefault();
+							try
+							{
+								Assert.NotNull(dialog);
+								dialog.TaskName.Text = "Feature";
+								UiClick.Click(dialog.CreateTask);
+								dialog.Files.SelectedItem = "a.txt";
+								UiClick.Click(dialog.Assign);
+								dialog.Draft.Text = "Update feature";
+								Dispatcher.UIThread.RunJobs();
+								UiClick.Click(UiClick.FindAll<ForkPlus.UI.UserControls.ForkPlusDialogFooter>(dialog).Single().SubmitButton);
+							}
+							catch (Exception ex) { dialogError = ex; dialog?.Close(); }
+						}, DispatcherPriority.Background);
+						UiClick.Click(commit.TasksButton);
+						Assert.Null(dialogError);
+						var task = Assert.Single(control.GitModule.Settings.Tasks.Items);
+						Assert.Equal("a.txt", Assert.Single(task.Files));
+						Assert.Equal("Update feature", Assert.Single(RepositorySettings.Load(control.GitModule).Tasks.Items).Draft);
+						commit.TaskFilter.SelectedItem = task;
+						Assert.Equal(2, commit.TaskFilter.SelectedIndex);
+						Assert.True(UiClick.WaitFor(() => stage.AllUnstagedFiles.Length == 1));
+						Assert.Equal("a.txt", Assert.Single(stage.AllUnstagedFiles).Path);
+						Assert.Equal("c.txt", Assert.Single(stage.AllStagedFiles).Path);
+						Assert.Contains("1", commit.TaskHint.Text);
+						UiClick.Click(commit.UseDraft);
+						Assert.Equal("Update feature", commit.FullCommitMessage);
+						Assert.False(commit.UseDraft.IsEnabled);
+						ScreenshotHelper.Snap(window, "02-filter", "change-tasks");
+						UiClick.Click(stage.StageAllButton);
+						Assert.True(UiClick.WaitFor(() => stage.AllStagedFiles.Length == 2 && stage.AllUnstagedFiles.Length == 0));
+						Assert.False(stage.StageAllButton.IsEnabled);
+						Assert.Equal(new[] { "a.txt", "c.txt" }, TestRepoFactory.GitOutput(repo, "diff --cached --name-only")
+							.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries));
+						commit.TaskFilter.SelectedIndex = 0;
+						Assert.True(UiClick.WaitFor(() => stage.AllUnstagedFiles.Length == 2));
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
+		public void WorktreeMenuOpensLockedLinkedTreeAndReusesExistingTab()
+		{
+			string repo = TestRepoFactory.CreateWithWorktree();
+			string other = Path.Combine(Path.GetDirectoryName(repo), "parent-worktrees", "wt-one");
+			try
+			{
+				TestRepoFactory.GitOutput(repo, "worktree lock --reason review ../parent-worktrees/wt-one");
+				File.WriteAllText(Path.Combine(other, "new.txt"), "WIP");
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						var settings = control.GitModule.Settings;
+						settings.Tasks.Create("Only main").Draft = "Local draft";
+						settings.Save();
+						Assert.Single(RepositorySettings.Load(control.GitModule).Tasks.Items);
+						Assert.True(UiClick.WaitFor(() => control.RepositoryData?.Worktrees.Items.Length > 0));
+						var menu = window.Toolbar.BranchToolbarDropdownButton.ContextMenu;
+						void Switch(string path)
+						{
+							menu.Open(window.Toolbar.BranchToolbarDropdownButton);
+							MenuItem target = null;
+							Assert.True(UiClick.WaitFor(() =>
+							{
+								target = menu.Items.OfType<MenuItem>().FirstOrDefault(i => i.Tag is WorkspaceEntry entry && entry.Path == path);
+								return target != null;
+							}));
+							Assert.True(target.IsEnabled);
+							if (path == other)
+							{
+								var entry = (WorkspaceEntry)target.Tag;
+								Assert.True(entry.IsLocked);
+								Assert.Equal("review", entry.LockReason);
+								Assert.Equal("feature/one", entry.BranchName);
+								Assert.True(UiClick.WaitFor(() => ((TextBlock)((DockPanel)((StackPanel)target.Header).Children[0]).Children[0]).Text
+									.Contains(E2eMainWindowHarness.Tr("Local changes"))));
+							}
+							target.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+							menu.Close();
+							Assert.True(UiClick.WaitFor(() => window.TabManager.ActiveRepositoryUserControl?.GitModule?.Path == path));
+						}
+						Switch(other);
+						Assert.Empty(window.TabManager.ActiveRepositoryUserControl.GitModule.Settings.Tasks.Items);
+						Assert.True(UiClick.WaitFor(() => window.TabManager.ActiveRepositoryUserControl.RepositoryData?.Worktrees.Items.Length > 0));
+						Switch(repo);
+						Assert.Same(control, window.TabManager.ActiveRepositoryUserControl);
+						Assert.Equal("Local draft", control.GitModule.Settings.Tasks.Items.Single().Draft);
+					}
+					finally
+					{
+						E2eMainWindowHarness.CloseRepositoryTab(window, other);
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally { TestRepoFactory.Cleanup(Path.GetDirectoryName(repo)); }
+		}
+	}
+}
