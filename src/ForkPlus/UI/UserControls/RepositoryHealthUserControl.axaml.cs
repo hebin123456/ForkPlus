@@ -531,9 +531,11 @@ namespace ForkPlus.UI.UserControls
 				+ (branchNames.Length > maxListedBranches ? ", …" : "");
 			string confirmMessage = string.Format(
 				CultureInfo.CurrentUICulture,
-				Translate("Delete {0} selected branches?\n\n{1}\n\nYou can undo this afterwards."),
+				Translate("Delete {0} selected branches?\n\n{1}"),
 				selected.Count,
 				listedNames);
+			if (ForkPlusSettings.Default.UndoRedoEnabled)
+				confirmMessage += "\n\n" + Translate("Ctrl+Z restores local branch tips only. It cannot restore worktrees, remotes or branch settings.");
 			ForkPlus.UI.Dialogs.MessageBoxWindow confirmDialog = new ForkPlus.UI.Dialogs.MessageBoxWindow(
 				Translate("Delete Branches"),
 				confirmMessage,
@@ -551,9 +553,9 @@ namespace ForkPlus.UI.UserControls
 				return;
 			}
 			string operationName = string.Format(CultureInfo.CurrentUICulture, Translate("Delete {0} branches"), selected.Count);
-			repositoryUserControl.AddUndoable(operationName, delegate (JobMonitor monitor)
+			repositoryUserControl.AddBranchDeletion(operationName, (monitor, record) =>
 			{
-				GitCommandResult result = new RemoveLocalBranchGitCommand().Execute(gitModule, branchNames, monitor);
+				GitCommandResult result = new RemoveLocalBranchGitCommand().Execute(gitModule, branchNames, monitor, record);
 				Dispatcher.Post(delegate
 				{
 					if (result.Succeeded)

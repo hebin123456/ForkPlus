@@ -1,105 +1,96 @@
 using System;
+using System.IO;
+using System.Linq;
+using System.Text;
 using ForkPlus.Git.Interaction;
 using ForkPlus.Undo;
 
 namespace ForkPlus.Git.Commands
 {
-	/// <summary>
-	/// 抓取当前仓库的轻量 entry（HEAD sha + 当前分支名 + 工作区 stash sha）。
-	///
-	/// v3.3.0：抓 2 字段（HEAD sha + 当前分支名），调用 2 次 git 进程。
-	/// v3.4.0 Layer 2：增加 stash create 抓工作区快照，用于 undo discard/stage/unstage/删 branch。
-	///   - 工作区干净时 stash create 返回空字符串，PreOperationStashSha = null（节省一次 stash apply）
-	///   - 失败永不抛出，PreOperationStashSha = null（降级到 v3.3.0 行为）
-	/// </summary>
+	/// <summary>Capture HEAD, index and worktree without changing refs/stash or staging new files.</summary>
 	public class SnapshotGitCommand
 	{
-		/// <summary>抓取当前仓库状态 entry。失败时返回仅含 operationName 的 entry（永不抛出）。</summary>
+		internal static GitCommandResult<UndoEntry> Position(GitModule module, string operationName)
+		{
+			var git = new GitRequest(module);
+			var head = git.Command("rev-parse", "--verify", "HEAD^{commit}").Execute(silent: true);
+			if (!head.Success) return GitCommandResult<UndoEntry>.Failure(head.ToGitCommandError());
+			// --short can disambiguate a tag with the same name as "heads/main".
+			var branch = git.Command("symbolic-ref", "-q", "HEAD").Execute(silent: true);
+			const string prefix = "refs/heads/";
+			if (branch.ExitCode != 1 && (!branch.Success || !branch.Stdout.StartsWith(prefix, StringComparison.Ordinal)))
+				return GitCommandResult<UndoEntry>.Failure(branch.ToGitCommandError());
+			string name = branch.Success ? branch.Stdout[prefix.Length..].TrimEnd() : null;
+			return GitCommandResult<UndoEntry>.Success(new UndoEntry(head.Stdout.Trim(), name, operationName, DateTime.UtcNow));
+		}
+
 		public GitCommandResult<UndoEntry> Execute(GitModule gitModule, string operationName = "")
 		{
-			if (gitModule == null)
-			{
-				return GitCommandResult<UndoEntry>.Success(new UndoEntry(null, null, operationName, DateTime.UtcNow));
-			}
-
-			string headSha = ReadRevParse(gitModule, "HEAD");
-			string currentBranchName = ReadCurrentBranch(gitModule);
-			string stashSha = ReadStashCreate(gitModule);
-
-			UndoEntry entry = new UndoEntry(headSha, currentBranchName, operationName, DateTime.UtcNow, stashSha);
-			return GitCommandResult<UndoEntry>.Success(entry);
-		}
-
-		private static string ReadRevParse(GitModule gitModule, string rev)
-		{
+			if (gitModule == null) return GitCommandResult<UndoEntry>.Failure(new ArgumentNullException(nameof(gitModule)));
+			var position = Position(gitModule, operationName);
+			if (!position.Succeeded) return position;
+			var entry = position.Result;
 			try
 			{
-				GitRequestResult r = new GitRequest(gitModule).Command("rev-parse", "--verify", rev + "^{commit}").Execute(silent: true);
-				if (!r.Success)
+				var git = new GitRequest(gitModule);
+				var tracked = git.Command(new GitCommand(ReliableGitFlags.Prefix, "stash", "create")).Execute(silent: true);
+				if (!tracked.Success) return GitCommandResult<UndoEntry>.Failure(tracked.ToGitCommandError());
+				string stash = tracked.Stdout.Trim();
+				var others = git.Command(new GitCommand(ReliableGitFlags.Prefix, "ls-files", "--others", "--exclude-standard", "-z")).Execute(silent: true);
+				if (!others.Success) return GitCommandResult<UndoEntry>.Failure(others.ToGitCommandError());
+				if (others.Stdout.Length != 0)
 				{
-					return null;
-				}
-				string s = r.Stdout?.Trim() ?? "";
-				return s.Length == 40 ? s : null;
-			}
-			catch
-			{
-				return null;
-			}
-		}
-
-		private static string ReadCurrentBranch(GitModule gitModule)
-		{
-			try
-			{
-				GitRequestResult r = new GitRequest(gitModule).Command("symbolic-ref", "--short", "-q", "HEAD").Execute(silent: true);
-				if (!r.Success)
-				{
-					return null;
-				}
-				return r.Stdout?.Trim() ?? "";
-			}
-			catch
-			{
-				return null;
-			}
-		}
-
-		/// <summary>
-		/// v3.4.0：用 git stash create --include-untracked 抓工作区快照。
-		/// 返回 stash commit sha（40 字符），或 null（工作区干净 / 失败 / 空仓库）。
-		/// stash create 不写入 stash list，只创建悬空 commit，对仓库无副作用。
-		/// </summary>
-		private static string ReadStashCreate(GitModule gitModule)
-		{
-			try
-			{
-				// 问题7（fsmonitor 系列第 7 处，版本号不变）：stash create 写入侧四件套对齐——与 status/diff/add/reset 同源
-				// （见 ReliableGitFlags）。根因：repo 开启 core.fsmonitor 且 daemon 运行时，
-				// git stash create 计算工作区快照 diff 前会先问 fsmonitor daemon"哪些文件脏了"；
-				// daemon 的脏文件列表可能过期漏报（inotify 事件合并/守护进程重启窗口期/index
-				// stat 缓存陈旧/时序竞争），stash 信了 → 该文件的变更被静默排除出快照 commit。
-				// 快照是 Undo discard/stage/unstage/删分支 等破坏性操作的前置防线（PreOperationStashSha），
-				// 快照缺了 → Undo 时 stash apply 恢复不回来那部分工作区变更，被永久丢弃（"丢失变更"）。
-				// --include-untracked：捕获 untracked 文件（需 git >= 2.35，老版本回退到不带该选项）
-				GitRequestResult r = new GitRequest(gitModule).Command(new GitCommand(ReliableGitFlags.Prefix, "stash", "create", "--include-untracked")).Execute(silent: true);
-				if (!r.Success)
-				{
-					// 回退：不带 --include-untracked（仅捕获 tracked 文件变更 + index 状态）
-					r = new GitRequest(gitModule).Command(new GitCommand(ReliableGitFlags.Prefix, "stash", "create")).Execute(silent: true);
-					if (!r.Success)
+					// Git reports nested repositories as directories. Never recurse into them.
+					string paths = others.Stdout;
+					if (paths.Contains("/\0", StringComparison.Ordinal))
+						paths = string.Concat(paths.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+							.Where(p => !p.EndsWith('/')).Select(p => p + "\0"));
+					if (paths.Length != 0)
 					{
-						return null;
+						var combined = IncludeUntracked(git, entry.HeadSha, stash, paths);
+						if (!combined.Succeeded) return GitCommandResult<UndoEntry>.Failure(combined.Error);
+						stash = combined.Result;
 					}
 				}
-				string s = r.Stdout?.Trim() ?? "";
-				// 工作区干净时 stash create 输出空字符串
-				return s.Length == 40 ? s : null;
+				return GitCommandResult<UndoEntry>.Success(new UndoEntry(entry.HeadSha, entry.CurrentBranchName,
+					operationName, entry.TimestampUtc, stash.Length == 0 ? null : stash));
 			}
-			catch
+			catch (Exception ex) { return GitCommandResult<UndoEntry>.Failure(ex); }
+		}
+
+		// "stash create" only accepts a message. Build the same third parent as
+		// "stash push -u" using an isolated index so user files and staging stay put.
+		private static GitCommandResult<string> IncludeUntracked(GitRequest git, string head, string tracked, string paths)
+		{
+			var temp = Directory.CreateTempSubdirectory("forkplus-undo-");
+			try
 			{
-				return null;
+				var isolated = git.Env([("GIT_INDEX_FILE", Path.Combine(temp.FullName, "index"))]);
+				var add = isolated.Command(new GitCommand(ReliableGitFlags.Prefix, "-c", "core.splitIndex=false",
+					"update-index", "--add", "-z", "--stdin")).Stdin(Encoding.UTF8.GetBytes(paths)).Execute(silent: true);
+				if (!add.Success) return GitCommandResult<string>.Failure(add.ToGitCommandError());
+				var tree = isolated.Command("write-tree").Execute(silent: true);
+				if (!tree.Success) return GitCommandResult<string>.Failure(tree.ToGitCommandError());
+
+				// Internal, unreachable commits also work before the user configures an identity.
+				var commit = git.Env([("GIT_AUTHOR_NAME", "ForkPlus"), ("GIT_AUTHOR_EMAIL", "undo@localhost"),
+					("GIT_COMMITTER_NAME", "ForkPlus"), ("GIT_COMMITTER_EMAIL", "undo@localhost")]);
+				var files = commit.Command("commit-tree", tree.Stdout.Trim(), "-m", "untracked").Execute(silent: true);
+				if (!files.Success) return GitCommandResult<string>.Failure(files.ToGitCommandError());
+				string indexParent = tracked + "^2";
+				if (tracked.Length == 0)
+				{
+					var index = commit.Command("commit-tree", head + "^{tree}", "-p", head, "-m", "index").Execute(silent: true);
+					if (!index.Success) return GitCommandResult<string>.Failure(index.ToGitCommandError());
+					indexParent = index.Stdout.Trim();
+				}
+				var worktree = (tracked.Length == 0 ? head : tracked) + "^{tree}";
+				var snapshot = commit.Command("commit-tree", worktree, "-p", head, "-p", indexParent,
+					"-p", files.Stdout.Trim(), "-m", "ForkPlus-Undo").Execute(silent: true);
+				return snapshot.Success ? GitCommandResult<string>.Success(snapshot.Stdout.Trim())
+					: GitCommandResult<string>.Failure(snapshot.ToGitCommandError());
 			}
+			finally { temp.Delete(recursive: true); }
 		}
 	}
 }

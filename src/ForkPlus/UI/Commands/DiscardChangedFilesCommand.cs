@@ -105,6 +105,21 @@ namespace ForkPlus.UI.Commands
 				return;
 			}
 			bool showIgnoredFiles = commitUserControl.ShowIgnoredFiles;
+			// An unborn branch has no base for a stash. Offer a deliberate opt-out.
+			bool noHead = ForkPlusSettings.Default.UndoRedoEnabled && !repositoryData.References.HeadSha.HasValue;
+			if (noHead && !new MessageBoxWindow(Translate("Discard Changes"),
+				Translate("This branch has no commits. Discard without an undo snapshot?"),
+				Translate("Discard"), Translate("Cancel"), showCancelButton: true).ShowDialog().GetValueOrDefault()) return;
+			void Unlock(GitCommandError error)
+			{
+				commitUserControl.Dispatcher.Post(() =>
+				{
+					commitUserControl.StageJob = null;
+					commitUserControl.RefreshStageControls();
+					commitUserControl.UpdateCommitSection(updateWarningMessage: false);
+					if (error != null) new ErrorWindow(repositoryUserControl, error).ShowDialog();
+				});
+			}
 			// v3.4.0 Layer 2：discard 走 AddUndoable，操作前抓工作区快照（stash create），
 			// Undo 时 stash apply --index 恢复被丢弃的变更
 			commitUserControl.StageJob = repositoryUserControl.AddUndoable(Translate("Discard Changes"), delegate(JobMonitor monitor)
@@ -185,7 +200,8 @@ namespace ForkPlus.UI.Commands
 				}
 			}
 				return discardResult;
-			}, JobFlags.SaveToLog | JobFlags.ShowOnToolbar);
+			}, JobFlags.SaveToLog | JobFlags.ShowOnToolbar, onSnapshotFailure: noHead ? null : Unlock,
+				onCancelled: () => Unlock(null));
 			commitUserControl.RefreshStageControls();
 			commitUserControl.UpdateCommitSection(updateWarningMessage: false);
 		}

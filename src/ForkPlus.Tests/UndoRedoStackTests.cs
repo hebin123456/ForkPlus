@@ -203,19 +203,17 @@ namespace ForkPlus.Tests
 			stack.RecordBeforeOperation(s3);
 			// undoStack（顶→底）: [s3, s2, s1]
 
-			// 跳到最早的 s1，之上的 s3/s2 应进 redo（按原始栈顺序依次 AddFirst 入 redo 顶），
-			// 最后 current 也 AddFirst 到 redo 顶。
+			// Jumping from current to s1 must behave like three completed Undo operations.
 			UndoEntry current = MakeEntry("current");
 			UndoEntry target = stack.JumpTo(s1, current);
 
 			Assert.Same(s1, target);
 			Assert.False(stack.CanUndo);
 			Assert.True(stack.CanRedo);
-			// redo 栈（顶→底）：current, s2, s3
-			// 推导：循环先把 s3 AddFirst 进 redo，再把 s2 AddFirst（s2 在 s3 之上），最后 current AddFirst
-			Assert.Same(current, stack.RedoHistory[0]);
-			Assert.Same(s2, stack.RedoHistory[1]);
-			Assert.Same(s3, stack.RedoHistory[2]);
+			Assert.Equal(new[] { s2, s3, current }, stack.RedoHistory);
+			Assert.Same(s2, stack.PopForRedo(s1));
+			Assert.Same(s3, stack.PopForRedo(s2));
+			Assert.Same(current, stack.PopForRedo(s3));
 		}
 
 		[Fact]
@@ -237,12 +235,12 @@ namespace ForkPlus.Tests
 			Assert.False(stack.CanUndo);
 			Assert.Equal(2, stack.RedoHistory.Count);
 
-			// 跳到 redo 栈底的 c1：c2 应被移到 undo，c1 弹出，current 推入 undo
+			// Jumping forward twice must leave c2 at the top of the undo stack.
 			UndoEntry current = MakeEntry("current");
 			UndoEntry target = stack.JumpTo(c1, current);
 
 			Assert.Same(c1, target);
-			Assert.True(stack.CanUndo);  // undoStack: [current, c2]
+			Assert.Equal(new[] { c2, current }, stack.UndoHistory);
 			Assert.False(stack.CanRedo); // redoStack: []
 		}
 

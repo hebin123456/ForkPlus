@@ -47,7 +47,7 @@ namespace ForkPlus.UI.Dialogs
 			DisableEditableControls();
 			GitModule gitModule = _repositoryUserControl.GitModule;
 			string name = PreferencesLocalization.FormatCurrent("Delete remote '{0}'", _remote.Name);
-			_repositoryUserControl.AddUndoable(name, delegate(JobMonitor monitor)
+			_repositoryUserControl.AddReferenceChange(name, delegate(JobMonitor monitor)
 			{
 				GitCommandResult result = new RemoveRemoteGitCommand().Execute(gitModule, _remote, monitor);
 				base.Dispatcher.Post(delegate

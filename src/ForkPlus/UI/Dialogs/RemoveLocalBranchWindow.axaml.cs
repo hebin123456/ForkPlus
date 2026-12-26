@@ -252,16 +252,8 @@ namespace ForkPlus.UI.Dialogs
 				_branchesSource = list.ToArray();
 				BranchesItemsControl.ItemsSource = list;
 			}
-			// WS2.1：底部小字提示——删除可经 Ctrl+Z 撤销（配合 OnSubmit 的 AddUndoable）
-			try
-			{
-				UndoHintTextBlock.Text = Translate("This deletion can be undone with Ctrl+Z");
-				UndoHintTextBlock.Show();
-			}
-			catch
-			{
-				// 提示行非关键路径
-			}
+			UndoHintTextBlock.Text = Translate("Ctrl+Z restores local branch tips only. It cannot restore worktrees, remotes or branch settings.");
+			UndoHintTextBlock.IsVisible = ForkPlusSettings.Default.UndoRedoEnabled;
 			// InitializeComponent 期间 AddCommandPreview 已执行，但此时 _branchesToRemove 尚未赋值，
 			// 导致首次 RefreshCommandPreview 返回 null 折叠了预览。此处补刷一次以显示默认命令。
 			RefreshCommandPreview();
@@ -289,9 +281,7 @@ namespace ForkPlus.UI.Dialogs
 			: string.Format(Translate("Delete '{0}'"), branchesToRemove[0].Name));
 			bool removeWorktree = DeleteWorktreeCheckBox.IsChecked.GetValueOrDefault();
 			Worktree? worktreeToRemove = _worktreeToRemove;
-			// v3.4.0 Layer 2：删 branch 走 AddUndoable，操作前抓工作区快照（stash create），
-			// Undo 时 stash apply --index 恢复，让用户能撤回误删的分支引用
-			_repositoryUserControl.AddUndoable(name, delegate(JobMonitor monitor)
+			_repositoryUserControl.AddBranchDeletion(name, (monitor, record) =>
 			{
 				GitCommandResult finalResult = GitCommandResult.Success();
 				if (removeWorktree && worktreeToRemove.HasValue)
@@ -320,7 +310,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					SetStatus(ForkPlusDialogStatus.InProgress, Translate("Deleting..."));
 				});
-				GitCommandResult removeLocalBranchResult = new RemoveLocalBranchGitCommand().Execute(gitModule, branchesToRemove.Map((LocalBranch x) => x.Name), monitor);
+				GitCommandResult removeLocalBranchResult = new RemoveLocalBranchGitCommand().Execute(gitModule, branchesToRemove.Map((LocalBranch x) => x.Name), monitor, record);
 				if (!removeLocalBranchResult.Succeeded)
 				{
 					finalResult = removeLocalBranchResult;

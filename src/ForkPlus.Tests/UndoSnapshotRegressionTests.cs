@@ -1,0 +1,242 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using ForkPlus.Git;
+using ForkPlus.Git.Commands;
+using ForkPlus.Jobs;
+using ForkPlus.Undo;
+using Xunit;
+
+namespace ForkPlus.Tests
+{
+	[Collection("HeadlessAvalonia")]
+	public class UndoSnapshotRegressionTests : IDisposable
+	{
+		private readonly string _root;
+		private readonly GitModule _module;
+		private string FileAt(string name) => Path.Combine(_root, name);
+		private string Git(string args) => TestRepoFactory.GitOutput(_root, args).TrimEnd();
+
+		public UndoSnapshotRegressionTests()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			_root = TestRepoFactory.CreateBasic();
+			_module = new GitModule(_root, FileAt(".git"), null, null);
+			Git("restore a.txt");
+		}
+
+		public void Dispose() => TestRepoFactory.Cleanup(_root);
+
+		private UndoEntry Capture()
+		{
+			var result = new SnapshotGitCommand().Execute(_module, "operation");
+			Assert.True(result.Succeeded, result.Error?.FriendlyDescription);
+			return result.Result;
+		}
+
+		private GitCommandResult Restore(UndoEntry entry) =>
+			new RestoreSnapshotGitCommand().Execute(_module, entry, new JobMonitor());
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void SnapshotRoundTrip_PreservesNewFilesWithoutChangingUserIndexOrStashes(bool mixed)
+		{
+			File.AppendAllText(FileAt(".git/info/exclude"), "\nignored.txt\n");
+			File.WriteAllText(FileAt("ignored.txt"), "untouched");
+			var file = FileAt("[中文] new.txt");
+			byte[] bytes = [0, 1, 255, 0, 13, 10];
+			File.WriteAllBytes(file, bytes);
+			if (mixed)
+			{
+				File.AppendAllText(FileAt("a.txt"), "staged\n");
+				Git("add a.txt");
+				File.AppendAllText(FileAt("a.txt"), "unstaged\n");
+			}
+			string before = Git("status --porcelain=v1 -z");
+			string index = Git("write-tree");
+			var entry = Capture();
+			Assert.NotNull(entry.PreOperationStashSha);
+			Assert.Equal(before, Git("status --porcelain=v1 -z"));
+			Assert.Equal(index, Git("write-tree"));
+			Assert.Empty(Git("stash list"));
+			Assert.DoesNotContain("ignored.txt", Git("ls-tree -r --name-only " + entry.PreOperationStashSha + "^3"));
+			File.Delete(file);
+			if (mixed) Git("restore --source=HEAD --staged --worktree a.txt");
+			var result = Restore(entry);
+			Assert.True(result.Succeeded, result.Error?.FriendlyDescription);
+			Assert.Equal(bytes, File.ReadAllBytes(file));
+			Assert.Equal(before, Git("status --porcelain=v1 -z"));
+			Assert.Equal(index, Git("write-tree"));
+			Assert.Equal("untouched", File.ReadAllText(FileAt("ignored.txt")));
+			Assert.Empty(Git("stash list"));
+		}
+
+		[Fact]
+		public void RestoreDetached_DoesNotRewriteTheCurrentBranch()
+		{
+			string main = Git("rev-parse main");
+			Git("checkout --detach -q HEAD~1");
+			var detached = Capture();
+			Git("checkout -q main");
+			var result = Restore(detached);
+			Assert.True(result.Succeeded, result.Error?.FriendlyDescription);
+			Assert.Equal(main, Git("rev-parse main"));
+			Assert.Empty(Git("branch --show-current"));
+			Assert.Equal(detached.HeadSha, Git("rev-parse HEAD"));
+		}
+
+		[Fact]
+		public void RestoreMissingBranch_DoesNotCheckOutAFileOrMoveAnotherBranch()
+		{
+			string main = Git("rev-parse main");
+			Git("checkout -q -b a.txt HEAD~1");
+			var entry = Capture();
+			Git("checkout -q main");
+			Git("branch -D a.txt");
+			Assert.False(Restore(entry).Succeeded);
+			Assert.Equal(main, Git("rev-parse main"));
+			Assert.Equal("main", Git("branch --show-current"));
+		}
+
+		[Fact]
+		public void ChangedTargetBranch_RejectsBeforeCheckoutOrAutoStash()
+		{
+			var entry = Capture();
+			var stack = new UndoRedoStack();
+			stack.RecordBeforeOperation(entry);
+			Git("commit -qm newer --allow-empty");
+			var tip = Git("rev-parse HEAD");
+			Git("checkout -qb other");
+			var current = Capture();
+			File.WriteAllText(FileAt("draft.txt"), "keep");
+			var result = new RestoreSnapshotGitCommand().RestoreHistory(_module, stack, entry, current, true, new JobMonitor());
+			Assert.False(result.Succeeded);
+			Assert.Equal("other", Git("branch --show-current"));
+			Assert.Equal(tip, Git("rev-parse main"));
+			Assert.Equal("keep", File.ReadAllText(FileAt("draft.txt")));
+			Assert.Empty(Git("stash list"));
+			Assert.Same(entry, Assert.Single(stack.UndoHistory));
+		}
+
+		[Fact]
+		public void ApplyConflict_IsReportedAndLeavesNewerContentsIntact()
+		{
+			File.WriteAllText(FileAt("a.txt"), "earlier");
+			var entry = Capture();
+			File.WriteAllText(FileAt("a.txt"), "newer");
+			Assert.False(Restore(entry).Succeeded);
+			Assert.Equal("newer", File.ReadAllText(FileAt("a.txt")));
+		}
+
+		[Fact]
+		public void FailedOrCancelledHistoryRestore_DoesNotConsumeEntries()
+		{
+			var stack = new UndoRedoStack();
+			var before = Capture();
+			stack.RecordBeforeOperation(before);
+			Git("commit --allow-empty -qm later");
+			var after = Capture();
+			var restore = new RestoreSnapshotGitCommand();
+			var cancelled = new JobMonitor();
+			cancelled.Cancel();
+			Assert.False(restore.RestoreHistory(_module, stack, before, after, false, cancelled).Succeeded);
+			Assert.Same(before, Assert.Single(stack.UndoHistory));
+			Git("config status.showUntrackedFiles no");
+			File.WriteAllText(FileAt("new.txt"), "do not lose");
+			Assert.False(restore.RestoreHistory(_module, stack, before, after, false, new JobMonitor()).Succeeded);
+			Assert.Same(before, Assert.Single(stack.UndoHistory));
+			Assert.Empty(stack.RedoHistory);
+			Assert.Equal(after.HeadSha, Git("rev-parse HEAD"));
+			Assert.Equal("do not lose", File.ReadAllText(FileAt("new.txt")));
+			Assert.Empty(Git("stash list"));
+		}
+
+		[Fact]
+		public void DiscardUndoRedo_RestoresActualUntrackedContentAndKeepsEarlierStashes()
+		{
+			var stack = new UndoRedoStack();
+			var restore = new RestoreSnapshotGitCommand();
+			File.AppendAllText(FileAt("a.txt"), "earlier");
+			Git("stash push -qm earlier");
+			string earlier = Git("rev-parse refs/stash");
+			File.WriteAllText(FileAt("draft.txt"), "draft");
+			var before = Capture();
+			var file = new ChangedFile("draft.txt", StatusType.Untracked, StatusType.Untracked);
+			Assert.True(new DiscardFileChangesGitCommand().Execute(_module, [file], new JobMonitor()).Succeeded);
+			Assert.False(File.Exists(FileAt("draft.txt")));
+			stack.RecordBeforeOperation(before);
+			Assert.True(restore.RestoreHistory(_module, stack, before, Capture(), false, new JobMonitor()).Succeeded);
+			Assert.Equal("draft", File.ReadAllText(FileAt("draft.txt")));
+			Assert.Equal(earlier, Git("rev-parse refs/stash"));
+			var redo = Assert.Single(stack.RedoHistory);
+			Assert.True(restore.RestoreHistory(_module, stack, redo, Capture(), true, new JobMonitor()).Succeeded);
+			Assert.False(File.Exists(FileAt("draft.txt")));
+			Assert.Equal(earlier, Git("rev-parse stash@{1}"));
+			var undo = Assert.Single(stack.UndoHistory);
+			Assert.True(restore.RestoreHistory(_module, stack, undo, Capture(), false, new JobMonitor()).Succeeded);
+			Assert.Equal("draft", File.ReadAllText(FileAt("draft.txt")));
+		}
+
+		[Fact]
+		public void HistoryWithMissingSnapshot_RejectsBeforeTouchingDirtyFiles()
+		{
+			var current = Capture();
+			var expired = new UndoEntry(current.HeadSha, current.CurrentBranchName, "expired", DateTime.UtcNow, new string('9', 40));
+			var stack = new UndoRedoStack();
+			stack.RecordBeforeOperation(expired);
+			File.AppendAllText(FileAt("a.txt"), "keep");
+			var result = new RestoreSnapshotGitCommand().RestoreHistory(_module, stack, expired, current, true, new JobMonitor());
+			Assert.False(result.Succeeded);
+			Assert.EndsWith("keep", File.ReadAllText(FileAt("a.txt")));
+			Assert.Empty(Git("stash list"));
+			Assert.Same(expired, Assert.Single(stack.UndoHistory));
+		}
+
+		[Fact]
+		public void BranchRecovery_IsAtomicAndNeverOverwritesRecreatedNames()
+		{
+			string original = Git("rev-parse HEAD~1");
+			Git("branch saved/one HEAD~1");
+			Git("branch saved/two HEAD~1");
+			File.AppendAllText(FileAt("a.txt"), "unsaved");
+			IReadOnlyDictionary<string, string> tips = null;
+			var command = new RemoveLocalBranchGitCommand();
+			Assert.True(command.Execute(_module, ["saved/one", "saved/two"], new JobMonitor(), data => tips = data).Succeeded);
+			Assert.Equal(2, tips.Count);
+			Git("branch saved/two HEAD");
+			Assert.False(RemoveLocalBranchGitCommand.Restore(_module, tips, new JobMonitor()).Succeeded);
+			Assert.Empty(Git("branch --list saved/one"));
+			Assert.Equal(Git("rev-parse HEAD"), Git("rev-parse saved/two"));
+			Git("branch -D saved/two");
+			Assert.True(RemoveLocalBranchGitCommand.Restore(_module, tips, new JobMonitor()).Succeeded);
+			Assert.Equal(original, Git("rev-parse saved/one"));
+			Assert.Equal(original, Git("rev-parse saved/two"));
+			Assert.EndsWith("unsaved", File.ReadAllText(FileAt("a.txt")));
+			Assert.Empty(Git("stash list"));
+		}
+
+		[Fact]
+		public void PartialBranchDeletion_OnlyRecordsRemovedNames()
+		{
+			Git("branch saved HEAD~1");
+			IReadOnlyDictionary<string, string> tips = null;
+			var result = new RemoveLocalBranchGitCommand().Execute(_module, ["saved", "main"], new JobMonitor(), data => tips = data);
+			Assert.False(result.Succeeded);
+			Assert.Equal("refs/heads/saved", Assert.Single(tips).Key);
+			Assert.Equal("main", Git("branch --show-current"));
+		}
+
+		[Fact]
+		public void CancelledRestore_DoesNotMoveHead()
+		{
+			var target = Capture();
+			Git("commit --allow-empty -qm next");
+			var before = Git("rev-parse HEAD");
+			var monitor = new JobMonitor();
+			monitor.Cancel();
+			Assert.False(new RestoreSnapshotGitCommand().Execute(_module, target, monitor).Succeeded);
+			Assert.Equal(before, Git("rev-parse HEAD"));
+		}
+	}
+}

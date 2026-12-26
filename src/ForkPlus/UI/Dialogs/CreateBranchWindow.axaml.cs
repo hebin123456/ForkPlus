@@ -202,7 +202,7 @@ namespace ForkPlus.UI.Dialogs
 			ForkPlusSettings.Default.Checkout_StashAndReapply = checkoutStashAndReapply == StashAndReapply.Possible;
 			ForkPlusSettings.Default.Save();
 			DisableEditableControls();
-			_repositoryUserControl.AddUndoable(PreferencesLocalization.FormatCurrent("Create branch '{0}'", branchName), delegate(JobMonitor monitor)
+			_repositoryUserControl.AddUndoable(PreferencesLocalization.FormatCurrent(checkout ? "Checkout branch '{0}'" : "Create branch '{0}'", branchName), delegate(JobMonitor monitor)
 		{
 			if (checkout && leaveAsStash)
 			{
@@ -228,7 +228,7 @@ namespace ForkPlus.UI.Dialogs
 				Close(result);
 			});
 			return result;
-		}, JobFlags.SaveToLog);
+		}, JobFlags.SaveToLog, captureSnapshot: checkout);
 	}
 
 		private void SaveRecentNewBranchPrefix(GitModule gitModule, string branchName)

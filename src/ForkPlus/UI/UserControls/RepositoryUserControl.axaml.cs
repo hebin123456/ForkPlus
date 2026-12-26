@@ -982,41 +982,8 @@ namespace ForkPlus.UI.UserControls
 
 		// ===== v3.0.0 Undo/Redo =====
 
-		/// <summary>
-		/// v3.3.0：抓取当前仓库轻量 entry（HEAD sha + 当前分支名）。
-		/// 旧版抓 11 字段调用 7 次 git 进程，新版只抓 2 字段调用 2 次 git 进程，性能提升 ~70%。
-		/// </summary>
-		private UndoEntry TakeSnapshot(string operationName)
-		{
-			try
-			{
-				GitCommandResult<UndoEntry> r = new SnapshotGitCommand().Execute(GitModule, operationName);
-				return r.Succeeded ? r.Result : null;
-			}
-			catch
-			{
-				return null;
-			}
-		}
-
-		/// <summary>
-		/// v3.3.0：实时检测工作区是否 dirty。取代旧 RepositorySnapshot.IsWorkingTreeDirty 字段。
-		/// 在 Undo/Redo 前调用，避免抓快照时白白消耗一次 git status 进程。
-		/// </summary>
-		private bool IsWorkingTreeDirty()
-		{
-			try
-			{
-				// 问题7：与 status 四件套对齐（见 GetChangedFilesGitCommand.CreateReliableStatusCommand）。
-				// 否则 fsmonitor daemon 漏报时会误判"干净"→ 跳过 Undo 快照 → 破坏性操作不可撤销 → 变更丢失。
-				GitRequestResult r = new GitRequest(GitModule).Command(new GitCommand(ReliableGitFlags.Prefix, "status", "--porcelain")).Execute(silent: true);
-				return r.Success && !string.IsNullOrWhiteSpace(r.Stdout);
-			}
-			catch
-			{
-				return false;
-			}
-		}
+		// JobQueue uses the thread pool. Serialize snapshots and history changes per repository.
+		private readonly System.Threading.SemaphoreSlim _historyGate = new(1, 1);
 
 		/// <summary>
 		/// 触发 UndoRedoStateChanged 事件。工具栏订阅以刷新按钮可用性。
@@ -1026,90 +993,88 @@ namespace ForkPlus.UI.UserControls
 			UndoRedoStateChanged?.Invoke(this, EventArgs.Empty);
 		}
 
-		/// <summary>
-		/// 包装一个会改仓库的操作：操作前抓快照入栈，操作失败时弹出栈顶。
-		/// 调用方需要返回 GitCommandResult 以让包装层感知成功/失败。
-		/// v3.0.4：新增 UndoRedoEnabled 开关。关闭时直接走 JobQueue.Add，跳过快照抓取（避免卡顿）。
-		/// 开启时把 TakeSnapshot 推迟到 Job 内（后台线程），UI 线程立即返回，且能响应取消。
-		/// v3.3.0：操作成功后把 OperationName 写入 UndoIndexStore（持久化到 .git/forkplus-undo-index.json），
-		/// 跨会话保留 + reflog 兜底时仍可显示友好操作名。
-		/// </summary>
-		public Job AddUndoable(string operationName, Func<JobMonitor, GitCommandResult> action, JobFlags flags = JobFlags.Default, bool showMessageWhenDone = true)
+		// Changes to tags and remotes cannot be undone by resetting the current branch.
+		internal Job AddReferenceChange(string name, Func<JobMonitor, GitCommandResult> action, JobFlags flags)
 		{
-			// v3.0.4：开关关闭时直接走原始 JobQueue.Add，不抓快照
-			if (!ForkPlusSettings.Default.UndoRedoEnabled)
-			{
-				return JobQueue.Add(operationName, delegate(JobMonitor monitor)
-				{
-					action(monitor);
-				}, flags, showMessageWhenDone);
-			}
+			return JobQueue.Add(name, monitor => { action(monitor); }, flags);
+		}
 
-			// 开关开启：在 Job 内抓 entry（后台线程，不阻塞 UI，可响应取消）
-			return JobQueue.Add(operationName, delegate(JobMonitor monitor)
+		internal Job AddBranchDeletion(string name,
+			Func<JobMonitor, Action<IReadOnlyDictionary<string, string>>, GitCommandResult> action, JobFlags flags)
+		{
+			var module = GitModule;
+			void Record(IReadOnlyDictionary<string, string> tips)
 			{
-				// 1. Job 内抓 entry（后台线程执行，git 进程不阻塞 UI）
-				UndoEntry entry = null;
+				if (module != GitModule) return;
+				UndoRedoStack.RecordBeforeOperation(new UndoEntry(null, null, name, DateTime.UtcNow) { DeletedBranches = tips });
+			}
+			bool enabled = ForkPlusSettings.Default.UndoRedoEnabled;
+			return JobQueue.Add(name, monitor =>
+			{
+				_historyGate.Wait();
+				try { action(monitor, enabled ? Record : null); }
+				finally
+				{
+					_historyGate.Release();
+					RaiseUndoRedoStateChanged();
+				}
+			}, flags);
+		}
+
+		/// <summary>Record a pre-operation snapshot only after the operation succeeds.</summary>
+		public Job AddUndoable(string operationName, Func<JobMonitor, GitCommandResult> action,
+			JobFlags flags = JobFlags.Default, bool showMessageWhenDone = true, Action<GitCommandError> onSnapshotFailure = null,
+			Action onCancelled = null, bool captureSnapshot = true)
+		{
+			if (!captureSnapshot || !ForkPlusSettings.Default.UndoRedoEnabled)
+				return JobQueue.Add(operationName, monitor => { action(monitor); }, flags, showMessageWhenDone);
+
+			var module = GitModule;
+			return JobQueue.Add(operationName, monitor =>
+			{
+				_historyGate.Wait();
 				try
 				{
-					entry = TakeSnapshot(operationName);
-				}
-				catch
-				{
-					entry = null;
-				}
-				if (monitor.IsCanceled)
-				{
-					return;
-				}
-				if (entry != null)
-				{
+					if (monitor.IsCanceled || module != GitModule)
+					{
+						onCancelled?.Invoke();
+						return;
+					}
+					var snapshot = new SnapshotGitCommand().Execute(module, operationName);
+					if (monitor.IsCanceled)
+					{
+						onCancelled?.Invoke();
+						return;
+					}
+					if (!snapshot.Succeeded && onSnapshotFailure != null)
+					{
+						monitor.Fail(snapshot.Error.FriendlyDescription);
+						onSnapshotFailure(snapshot.Error);
+						return;
+					}
+					var result = action(monitor);
+					if (!snapshot.Succeeded || monitor.IsCanceled || monitor.State == JobMonitorState.Failed ||
+						result?.Succeeded != true || module != GitModule) return;
+
+					var entry = snapshot.Result;
 					UndoRedoStack.RecordBeforeOperation(entry);
+					try
+					{
+						new UndoIndexStore(module).Record(new UndoIndexEntry(entry.HeadSha, operationName, entry.TimestampUtc));
+					}
+					catch (Exception ex) { Log.Warn("Cannot update undo index: " + ex.Message); }
 				}
-
-				// 2. 执行实际操作，失败时 CancelLastRecord
-			GitCommandResult result = null;
-			try
-			{
-				result = action(monitor);
-			}
-			catch
-			{
-				// v3.1.1：异常时也要看 IsCanceled。已取消的话栈顶 entry 应当弹出，否则栈里会留下"已取消但未弹出"的孤儿
-				UndoRedoStack.CancelLastRecord();
-				RaiseUndoRedoStateChanged();
-				throw;
-			}
-			// v3.1.1：用户在 action 执行过程中按了取消（IsCanceled=true）时，栈顶 entry 必须弹出，
-			// 否则会表现为：撤销栈里已经有这条提交，但状态栏还显示"提交 1 个文件"且一直转圈、取消不掉
-			if (monitor.IsCanceled || result == null || !result.Succeeded)
-			{
-				UndoRedoStack.CancelLastRecord();
-				RaiseUndoRedoStateChanged();
-				return;
-			}
-			// v3.3.0：操作成功后，把 {entry.HeadSha → operationName} 写入持久化索引
-			// 用操作"前"的 HeadSha 作为 key（即 Undo 后要回到的状态），这样 Undo/Redo 走 reflog 时
-			// 仍可通过 HeadSha join 出 UI 友好的操作名
-			if (entry != null && !string.IsNullOrEmpty(entry.HeadSha))
-			{
-				try
+				finally
 				{
-					UndoIndexStore indexStore = new UndoIndexStore(GitModule);
-					indexStore.Record(new UndoIndexEntry(entry.HeadSha, operationName, entry.TimestampUtc));
+					_historyGate.Release();
+					RaiseUndoRedoStateChanged();
 				}
-				catch
-				{
-					// 静默：索引写入失败不阻断主操作
-				}
-			}
-			RaiseUndoRedoStateChanged();
 			}, flags, showMessageWhenDone);
 		}
 
 		/// <summary>
 		/// 包装一个会改仓库的操作：调用方不返回 GitCommandResult 时使用。
-		/// 此重载无法感知操作失败，栈顶会保留（即使操作失败）。
+		/// 此重载依赖 monitor 报告失败或取消。
 		/// 优先使用 Func 重载。
 		/// </summary>
 		public Job AddUndoable(string operationName, Action<JobMonitor> action, JobFlags flags = JobFlags.Default, bool showMessageWhenDone = true)
@@ -1121,129 +1086,88 @@ namespace ForkPlus.UI.UserControls
 			}, flags, showMessageWhenDone);
 		}
 
-		/// <summary>
-		/// 撤销最近一次操作。弹栈并恢复到栈顶 entry 描述的状态。
-		/// v3.3.0：恢复走 git reset --hard &lt;target.HeadSha&gt;（2 步：checkout + reset），
-		/// 不再走旧版 5 步（重建分支/tag/stash）。
-		/// </summary>
-		public void Undo()
+		public void Undo() => RestoreHistory(false, null);
+
+		public void Redo() => RestoreHistory(true, null);
+
+		// Dropdown jumps restore one specific entry. Never loop over asynchronously
+		// queued requests, especially if the user cancels a confirmation dialog.
+		internal async void RestoreHistory(bool redo, UndoEntry selected)
 		{
-			if (!UndoRedoStack.CanUndo)
+			var module = GitModule;
+			if (module == null || !_historyGate.Wait(0)) return;
+			bool queued = false;
+			try
 			{
-				return;
-			}
-			string opLabel = PreferencesLocalization.Current("Undo");
-			UndoEntry currentEntry = TakeSnapshot(opLabel);
-			if (currentEntry == null)
-			{
-				RaiseUndoRedoStateChanged();
-				return;
-			}
-			// v3.3.0：dirty 检测改为实时调用 git status（旧版从 snapshot 字段读）
-			bool isDirty = IsWorkingTreeDirty();
-			if (!ConfirmAndStashBeforeRestore(isDirty, opLabel, out bool shouldStashFirst))
-			{
-				return;
-			}
-			// P3.2：peek 目标 entry，检查 Undo 是否会回退已 push 的 commit
-			UndoEntry peekedTarget = UndoRedoStack.UndoHistory.Count > 0 ? UndoRedoStack.UndoHistory[0] : null;
-			bool forcePushAfterRestore = false;
-			if (ShouldPromptForPushedCommits(currentEntry, peekedTarget))
-			{
-				if (!ConfirmPushedUndo(opLabel, out forcePushAfterRestore))
+				var history = redo ? UndoRedoStack.RedoHistory : UndoRedoStack.AvailableUndos;
+				var target = selected ?? history.FirstOrDefault();
+				if (target == null || !history.Contains(target)) return;
+				string label = PreferencesLocalization.Current(redo ? "Redo" : "Undo");
+				if (target.DeletedBranches != null)
 				{
-					return;
-				}
-			}
-			UndoEntry target = UndoRedoStack.PopForUndo(currentEntry);
-			if (target == null)
-			{
-				RaiseUndoRedoStateChanged();
-				return;
-			}
-			JobQueue.Add(opLabel, delegate(JobMonitor monitor)
-			{
-				GitCommandResult preResult = EnsureStashedIfNeeded(shouldStashFirst, opLabel, monitor);
-				if (!preResult.Succeeded)
-				{
-					ShowRestoreFailureAsync(preResult.Error);
-					return;
-				}
-				GitCommandResult result = new RestoreSnapshotGitCommand().Execute(GitModule, target, monitor);
-				if (result.Succeeded && forcePushAfterRestore)
-				{
-					// P3.2：本地恢复成功后，按用户选择执行 force push
-					GitCommandResult pushResult = ForcePushCurrentBranch(monitor);
-					base.Dispatcher.Post(delegate
+					JobQueue.Add(label, monitor =>
 					{
-						InvalidateAndRefresh(SubDomain.All);
-						RaiseUndoRedoStateChanged();
-						if (!pushResult.Succeeded)
+						GitCommandResult restored;
+						try
 						{
-							new ErrorWindow(this, pushResult.Error).ShowDialog();
+							restored = RemoveLocalBranchGitCommand.Restore(module, target.DeletedBranches, monitor);
+							if (restored.Succeeded) UndoRedoStack.CompleteBranchRecovery(target);
 						}
+						catch (Exception ex) { restored = GitCommandResult.Failure(ex); }
+						finally { _historyGate.Release(); }
+						FinishRestore(module, restored, monitor);
 					});
+					queued = true;
 					return;
 				}
-				base.Dispatcher.Post(delegate
+				var checks = await System.Threading.Tasks.Task.Run(() =>
 				{
-					InvalidateAndRefresh(SubDomain.All);
-					RaiseUndoRedoStateChanged();
-					if (!result.Succeeded)
-					{
-						new ErrorWindow(this, result.Error).ShowDialog();
-					}
+					var position = SnapshotGitCommand.Position(module, label);
+					var status = RestoreSnapshotGitCommand.IsDirty(module);
+					bool pushed = !redo && position.Succeeded && ShouldPromptForPushedCommits(module, position.Result, target);
+					return (position, status, pushed);
 				});
-			});
+				if (module != GitModule) return;
+				if (!checks.position.Succeeded || !checks.status.Succeeded)
+				{
+					ShowRestoreFailureAsync(!checks.position.Succeeded ? checks.position.Error : checks.status.Error);
+					return;
+				}
+				if (!ConfirmAndStashBeforeRestore(checks.status.Result, label, out bool stashFirst)) return;
+				bool forcePush = false;
+				if (checks.pushed && !ConfirmPushedUndo(label, out forcePush)) return;
+				if (module != GitModule) return;
+
+				JobQueue.Add(label, monitor =>
+				{
+					GitCommandResult result;
+					try
+					{
+						result = new RestoreSnapshotGitCommand().RestoreHistory(module, UndoRedoStack,
+							target, checks.position.Result, stashFirst, monitor);
+						if (result.Succeeded && forcePush && !monitor.IsCanceled && GitModule == module)
+							result = ForcePushCurrentBranch(monitor);
+					}
+					catch (Exception ex) { result = GitCommandResult.Failure(ex); }
+					finally { _historyGate.Release(); }
+
+					FinishRestore(module, result, monitor);
+				});
+				queued = true;
+			}
+			catch (Exception ex) { ShowRestoreFailureAsync(new GitCommandError.CallbackUnknownError(ex.Message)); }
+			finally { if (!queued) _historyGate.Release(); }
 		}
 
-		/// <summary>
-		/// 重做最近被撤销的操作。
-		/// v3.3.0：恢复走 git reset --hard &lt;target.HeadSha&gt;（2 步：checkout + reset）。
-		/// </summary>
-		public void Redo()
+		private void FinishRestore(GitModule module, GitCommandResult result, JobMonitor monitor)
 		{
-			if (!UndoRedoStack.CanRedo)
+			if (!result.Succeeded && !monitor.IsCanceled) monitor.Fail(result.Error.FriendlyDescription);
+			Dispatcher.Post(() =>
 			{
-				return;
-			}
-			string opLabel = PreferencesLocalization.Current("Redo");
-			UndoEntry currentEntry = TakeSnapshot(opLabel);
-			if (currentEntry == null)
-			{
+				if (module != GitModule) return;
+				InvalidateAndRefresh(SubDomain.All);
 				RaiseUndoRedoStateChanged();
-				return;
-			}
-			// v3.3.0：dirty 检测改为实时调用 git status
-			bool isDirty = IsWorkingTreeDirty();
-			if (!ConfirmAndStashBeforeRestore(isDirty, opLabel, out bool shouldStashFirst))
-			{
-				return;
-			}
-			UndoEntry target = UndoRedoStack.PopForRedo(currentEntry);
-			if (target == null)
-			{
-				RaiseUndoRedoStateChanged();
-				return;
-			}
-			JobQueue.Add(opLabel, delegate(JobMonitor monitor)
-			{
-				GitCommandResult preResult = EnsureStashedIfNeeded(shouldStashFirst, opLabel, monitor);
-				if (!preResult.Succeeded)
-				{
-					ShowRestoreFailureAsync(preResult.Error);
-					return;
-				}
-				GitCommandResult result = new RestoreSnapshotGitCommand().Execute(GitModule, target, monitor);
-				base.Dispatcher.Post(delegate
-				{
-					InvalidateAndRefresh(SubDomain.All);
-					RaiseUndoRedoStateChanged();
-					if (!result.Succeeded)
-					{
-						new ErrorWindow(this, result.Error).ShowDialog();
-					}
-				});
+				if (!result.Succeeded && !monitor.IsCanceled) new ErrorWindow(this, result.Error).ShowDialog();
 			});
 		}
 
@@ -1260,7 +1184,7 @@ namespace ForkPlus.UI.UserControls
 				return true;
 			}
 			string message = PreferencesLocalization.FormatCurrent(
-				"Working directory has uncommitted changes. {0} will discard them. Stash changes first?",
+				"Stash changes, including untracked files, before {0}?",
 				opLabel);
 			// 自定义 MessageBoxWindow 只有两键：提交 = 先 stash 并继续（原 Yes），取消 = 中止操作（原 No）
 			bool stash = new MessageBoxWindow(opLabel, message, "Stash changes", "Cancel", showCancelButton: true).ShowDialog().GetValueOrDefault();
@@ -1273,25 +1197,11 @@ namespace ForkPlus.UI.UserControls
 		}
 
 		/// <summary>
-		/// 在 Job 内同步执行 stash（若需要）。失败时返回 Failure。
-		/// </summary>
-		private GitCommandResult EnsureStashedIfNeeded(bool shouldStashFirst, string opLabel, JobMonitor monitor)
-		{
-			if (!shouldStashFirst)
-			{
-				return GitCommandResult.Success();
-			}
-			string stashMsg = PreferencesLocalization.FormatCurrent("Auto-stash before {0}", opLabel);
-			GitCommandResult<bool> sr = new SaveStashGitCommand().Execute(GitModule, stashMsg, false, monitor);
-			return sr.Succeeded ? GitCommandResult.Success() : GitCommandResult.Failure(sr.Error);
-		}
-
-		/// <summary>
 		/// P3.2：判断是否需要在 Undo 前提示"已 push"。
 		/// 条件：HEAD 会移动（current != target），且当前 HEAD 已 push 到某个 remote 分支。
 		/// v3.3.0：参数从 RepositorySnapshot 改为 UndoEntry。
 		/// </summary>
-		private bool ShouldPromptForPushedCommits(UndoEntry currentEntry, UndoEntry target)
+		private static bool ShouldPromptForPushedCommits(GitModule module, UndoEntry currentEntry, UndoEntry target)
 		{
 			if (currentEntry == null || target == null)
 			{
@@ -1301,14 +1211,15 @@ namespace ForkPlus.UI.UserControls
 			{
 				return false;
 			}
-			if (currentEntry.HeadSha == target.HeadSha)
+			if (currentEntry.HeadSha == target.HeadSha || string.IsNullOrEmpty(target.CurrentBranchName) ||
+				currentEntry.CurrentBranchName != target.CurrentBranchName)
 			{
 				return false;
 			}
 			try
 			{
 				// 静默查询是否有 remote 分支包含当前 HEAD sha
-				GitRequestResult r = new GitRequest(GitModule).Command("branch", "--list", "--remotes", "--contains", currentEntry.HeadSha).Execute(silent: true);
+				GitRequestResult r = new GitRequest(module).Command("branch", "--list", "--remotes", "--contains", currentEntry.HeadSha).Execute(silent: true);
 				if (!r.Success)
 				{
 					return false;

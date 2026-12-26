@@ -35,6 +35,16 @@ namespace ForkPlus.UI.Commands
 			}
 		}
 
+		private static void CancelStage(CommitUserControl control)
+		{
+			control.Dispatcher.Post(() =>
+			{
+				control.StageJob = null;
+				control.RefreshStageControls();
+				control.UpdateCommitSection(updateWarningMessage: false);
+			});
+		}
+
 		private static bool AreStaged(ChangedFile[] changedFiles)
 		{
 			foreach (ChangedFile changedFile in changedFiles)
@@ -151,7 +161,7 @@ namespace ForkPlus.UI.Commands
 				});
 			}
 			return stageResult;
-			}, JobFlags.SaveToLog | JobFlags.ShowOnToolbar);
+			}, JobFlags.SaveToLog | JobFlags.ShowOnToolbar, onCancelled: () => CancelStage(commitUserControl));
 			commitUserControl.RefreshStageControls();
 			commitUserControl.UpdateCommitSection(updateWarningMessage: false);
 		}
@@ -267,7 +277,7 @@ namespace ForkPlus.UI.Commands
 				});
 			}
 			return unstageResult;
-			}, JobFlags.SaveToLog | JobFlags.ShowOnToolbar);
+			}, JobFlags.SaveToLog | JobFlags.ShowOnToolbar, onCancelled: () => CancelStage(commitUserControl));
 			commitUserControl.RefreshStageControls();
 			commitUserControl.UpdateCommitSection(updateWarningMessage: false);
 		}

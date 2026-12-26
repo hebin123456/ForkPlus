@@ -131,7 +131,7 @@ namespace ForkPlus.UI.Dialogs
 			ForkPlusSettings.Default.Save();
 			DisableEditableControls();
 			string name = Translate(push ? ("Create and push tag '" + tagName + "'") : ("Create tag '" + tagName + "'"));
-			activeRepositoryUserControl.AddUndoable(name, delegate(JobMonitor monitor)
+			activeRepositoryUserControl.AddReferenceChange(name, delegate(JobMonitor monitor)
 		{
 			GitCommandResult result = PerformCreateTag(tagName, tagMessage, push, sign, monitor);
 			base.Dispatcher.Post(delegate

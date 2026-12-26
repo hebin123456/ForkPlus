@@ -1,3 +1,4 @@
+using System;
 using ForkPlus.Git.Interaction;
 using ForkPlus.Jobs;
 using ForkPlus.UI.UserControls.Preferences;
@@ -5,139 +6,145 @@ using ForkPlus.Undo;
 
 namespace ForkPlus.Git.Commands
 {
-	/// <summary>
-	/// v3.3.0：把仓库恢复到指定 UndoEntry 描述的状态。
-	///
-	/// 重构说明（v3.3.0）：
-	/// - 旧版用 5 步组合命令（checkout + reset --hard + 重建分支 + 重建 tag + 重建 stash）
-	/// - 新版简化为 2 步：checkout 切回原分支 + reset --hard 到目标 sha
-	/// - 原因：HEAD sha 是恢复真相源，所有 ref 状态都跟着 sha 走
-	///   - 重建分支/tag/stash 不再需要：CLI 操作和 UI 操作都通过 reflog 兜底恢复
-	///   - 旧版重建分支/tag/stash 的逻辑反而可能产生副作用（比如重建已被用户故意删除的分支）
-	///
-	/// v3.4.0 Layer 2 扩展：
-	/// - 新增第 3 步：如果有 PreOperationStashSha，用 git stash apply --index 恢复工作区 + index 状态
-	/// - 用于 undo discard/stage/unstage/delete branch 等工作区级操作
-	/// - HEAD 移动类操作 stash sha 为 null，跳过此步，行为与 v3.3.0 一致
-	/// - stash apply 失败不阻断（HEAD 已恢复，工作区可能部分冲突，让用户手动解决）
-	///
-	/// 设计原则：恢复失败立即返回，不继续后续步骤。
-	/// 工作区 dirty 检测由调用方在 UI 层弹窗确认，本命令不做拦截。
-	/// </summary>
+	/// <summary>Restore the original HEAD mode, commit, index and working files in that order.</summary>
 	public class RestoreSnapshotGitCommand
 	{
-		public GitCommandResult Execute(GitModule gitModule, UndoEntry target, JobMonitor monitor)
+		private static GitCommandResult Validate(GitModule gitModule, UndoEntry target, UndoEntry current)
 		{
-			if (gitModule == null || target == null)
-			{
-				return GitCommandResult.Failure(new GitCommandError.GitError("target or gitModule is null", ""));
-			}
-
-			// 1. 切回原分支（如果不同）。避免 reset --hard 后进入 detached HEAD。
+			if (gitModule == null || target?.HeadSha == null || !Sha.TryParse(target.HeadSha, out _))
+				return GitCommandResult.Failure(new GitCommandError.GenericError("Invalid undo target"));
+			var git = new GitRequest(gitModule);
+			var head = git.Command("cat-file", "-e", target.HeadSha + "^{commit}").Execute(silent: true);
+			if (!head.Success) return GitCommandResult.Failure(head.ToGitCommandError());
 			if (!string.IsNullOrEmpty(target.CurrentBranchName))
 			{
-				string currentBranch = ReadCurrentBranch(gitModule);
-				if (currentBranch != target.CurrentBranchName)
-				{
-					monitor?.Update(0.0, PreferencesLocalization.FormatCurrent("Checking out '{0}'...", target.CurrentBranchName));
-					GitCommand checkoutCmd = new GitCommand(App.OverrideCredentialHelper, "checkout", target.CurrentBranchName);
-					monitor?.Append(null, checkoutCmd);
-					GitRequestResult checkoutResult = new GitRequest(gitModule).Command(checkoutCmd).Execute(monitor);
-					if (monitor != null && monitor.IsCanceled)
-					{
-						return GitCommandResult.Failure(new GitCommandError.Cancelled());
-					}
-					if (!checkoutResult.Success)
-					{
-						return GitCommandResult.Failure(checkoutResult.ToGitCommandError());
-					}
-				}
+				// Never let checkout guess a remote branch or interpret a deleted branch as a file.
+				var branch = git.Command("show-ref", "--verify", ("refs/heads/" + target.CurrentBranchName).EscapeQuotes().Quotify()).Execute(silent: true);
+				if (!branch.Success) return GitCommandResult.Failure(branch.ToGitCommandError());
+				if (target.CurrentBranchName != current.CurrentBranchName &&
+					!branch.Stdout.StartsWith(target.HeadSha + " ", StringComparison.Ordinal))
+					return GitCommandResult.Failure(new GitCommandError.GenericError("The target branch changed after the snapshot."));
 			}
-
-			// 2. reset --hard 到目标 sha（让当前分支指针移动到目标 commit）
-			if (!string.IsNullOrEmpty(target.HeadSha))
-			{
-				string currentHead = ReadHead(gitModule);
-				if (currentHead != target.HeadSha)
-				{
-					monitor?.Update(0.5, PreferencesLocalization.FormatCurrent("Resetting HEAD to {0}...", target.HeadSha.Substring(0, 7)));
-					GitCommand resetCmd = new GitCommand(App.OverrideCredentialHelperBt, "reset", "--hard", target.HeadSha);
-					monitor?.Append(null, resetCmd);
-					ProcessOutputHandler handler = new ProcessOutputHandler(monitor);
-					ExecuteWithCallbackResponse resp = new GitRequest(gitModule).Command(resetCmd).ExecuteWithCallbackBt(handler.StdoutHandler, handler.StderrHandler, monitor);
-					if (monitor != null && monitor.IsCanceled)
-					{
-						return GitCommandResult.Failure(new GitCommandError.Cancelled());
-					}
-					ISpawnError error = resp.Error;
-					if (error != null)
-					{
-						return GitCommandResult.Failure(error.ToGitCommandError());
-					}
-					if (!resp.Result.Success)
-					{
-						return GitCommandResult.Failure(new GitCommandError.GitError(handler.FullOutput(), handler.Stderr()));
-					}
-				}
-			}
-
-			// 3. v3.4.0 Layer 2：恢复工作区 + index 状态（如果有 stash 快照）
-			// 用于 undo discard/stage/unstage/delete branch 等工作区级操作
 			if (!string.IsNullOrEmpty(target.PreOperationStashSha))
 			{
-				monitor?.Update(0.8, PreferencesLocalization.FormatCurrent("Restoring working tree..."));
-				GitCommand stashApplyCmd = new GitCommand(App.OverrideCredentialHelper, "stash", "apply", "--index", target.PreOperationStashSha);
-				monitor?.Append(null, stashApplyCmd);
-				GitRequestResult stashResult = new GitRequest(gitModule).Command(stashApplyCmd).Execute(monitor);
-				if (monitor != null && monitor.IsCanceled)
-				{
-					return GitCommandResult.Failure(new GitCommandError.Cancelled());
-				}
-				// stash apply 失败不阻断恢复（HEAD 已恢复，工作区冲突让用户手动解决）
-				// 仅记录到 monitor 日志，返回成功
-				if (!stashResult.Success)
-				{
-					monitor?.Append(PreferencesLocalization.FormatCurrent("Working tree restore skipped: {0}", stashResult.Stderr?.Trim() ?? "unknown error"), null);
-				}
+				var stash = target.PreOperationStashSha;
+				if (!Sha.TryParse(stash, out _)) return GitCommandResult.Failure(new GitCommandError.GenericError("Invalid undo snapshot"));
+				var parents = git.Command("rev-parse", stash + "^1", stash + "^2").Execute(silent: true);
+				if (!parents.Success) return GitCommandResult.Failure(parents.ToGitCommandError());
+				if (!parents.Stdout.StartsWith(target.HeadSha, StringComparison.Ordinal))
+					return GitCommandResult.Failure(new GitCommandError.GenericError("Undo snapshot does not match HEAD"));
 			}
-
-			monitor?.Success(PreferencesLocalization.Current("snapshot restored"));
 			return GitCommandResult.Success();
 		}
 
-		private static string ReadCurrentBranch(GitModule gitModule)
+		internal static GitCommandResult<bool> IsDirty(GitModule module)
 		{
-			try
-			{
-				GitRequestResult r = new GitRequest(gitModule).Command("symbolic-ref", "--short", "-q", "HEAD").Execute(silent: true);
-				if (!r.Success)
-				{
-					return null;
-				}
-				return r.Stdout?.Trim() ?? "";
-			}
-			catch
-			{
-				return null;
-			}
+			// Ignore status.showUntrackedFiles=no, including when checking after an auto-stash.
+			var status = new GitRequest(module).Command(new GitCommand(ReliableGitFlags.Prefix,
+				"status", "--porcelain", "--untracked-files=normal")).Execute(silent: true);
+			return status.Success ? GitCommandResult<bool>.Success(!string.IsNullOrEmpty(status.Stdout))
+				: GitCommandResult<bool>.Failure(status.ToGitCommandError());
 		}
 
-		private static string ReadHead(GitModule gitModule)
+		// The UI holds the repository's history gate from selection through completion.
+		// Keep the original history in place until all local steps have succeeded.
+		internal GitCommandResult RestoreHistory(GitModule module, UndoRedoStack history, UndoEntry target,
+			UndoEntry expected, bool stashFirst, JobMonitor monitor)
 		{
-			try
+			if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+			var valid = Validate(module, target, expected);
+			if (!valid.Succeeded) return valid;
+			var position = SnapshotGitCommand.Position(module, target.OperationName);
+			if (!position.Succeeded) return position.ToGitCommandResult();
+			var current = position.Result;
+			if (current.HeadSha != expected.HeadSha || current.CurrentBranchName != expected.CurrentBranchName)
+				return GitCommandResult.Failure(new GitCommandError.GenericError("HEAD changed while waiting for confirmation"));
+
+			if (stashFirst)
 			{
-				GitRequestResult r = new GitRequest(gitModule).Command("rev-parse", "HEAD").Execute(silent: true);
-				if (!r.Success)
+				var git = new GitRequest(module);
+				var previous = git.Command("rev-parse", "--verify", "-q", "refs/stash").Execute(silent: true);
+				if (previous.ExitCode != 0 && previous.ExitCode != 1)
+					return GitCommandResult.Failure(previous.ToGitCommandError());
+				var message = PreferencesLocalization.FormatCurrent("Auto-stash before {0}", expected.OperationName);
+				var saved = git.Command(new GitCommand(ReliableGitFlags.Prefix, "stash", "push", "--include-untracked",
+					"--message", message.EscapeQuotes().Quotify())).Execute(monitor);
+				if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+				if (!saved.Success) return GitCommandResult.Failure(saved.ToGitCommandError());
+				var after = git.Command("rev-parse", "--verify", "refs/stash").Execute(silent: true);
+				if (!after.Success) return GitCommandResult.Failure(after.ToGitCommandError());
+				if (after.Stdout == previous.Stdout)
+					return GitCommandResult.Failure(new GitCommandError.GenericError("Could not verify the new stash"));
+				current = new UndoEntry(current.HeadSha, current.CurrentBranchName, target.OperationName,
+					current.TimestampUtc, after.Stdout.Trim());
+			}
+
+			// A failed status query or remaining files must not be treated as clean.
+			var dirty = IsDirty(module);
+			if (!dirty.Succeeded) return dirty.ToGitCommandResult();
+			if (dirty.Result)
+				return GitCommandResult.Failure(new GitCommandError.GenericError("Working tree changed before restore"));
+			var result = Execute(module, target, monitor);
+			if (result.Succeeded) history.JumpTo(target, current);
+			return result;
+		}
+
+		public GitCommandResult Execute(GitModule gitModule, UndoEntry target, JobMonitor monitor)
+		{
+			if (monitor?.IsCanceled == true) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+			if (gitModule == null || target == null)
+				return GitCommandResult.Failure(new GitCommandError.GenericError("Invalid undo target"));
+			var position = SnapshotGitCommand.Position(gitModule, target.OperationName);
+			if (!position.Succeeded) return position.ToGitCommandResult();
+			var current = position.Result;
+			var valid = Validate(gitModule, target, current);
+			if (!valid.Succeeded) return valid;
+			var git = new GitRequest(gitModule);
+			GitCommandResult Run(params string[] arguments)
+			{
+				if (monitor?.IsCanceled == true) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+				var result = git.Command(new GitCommand(ReliableGitFlags.Prefix, arguments)).Execute(monitor);
+				if (monitor?.IsCanceled == true) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+				return result.Success ? GitCommandResult.Success() : GitCommandResult.Failure(result.ToGitCommandError());
+			}
+
+			if (string.IsNullOrEmpty(target.CurrentBranchName))
+			{
+				if (!string.IsNullOrEmpty(current.CurrentBranchName) || current.HeadSha != target.HeadSha)
 				{
-					return null;
+					var detach = Run("checkout", "--detach", target.HeadSha);
+					if (!detach.Succeeded) return detach;
 				}
-				string s = r.Stdout?.Trim() ?? "";
-				return s.Length == 40 ? s : null;
 			}
-			catch
+			else
 			{
-				return null;
+				if (current.CurrentBranchName != target.CurrentBranchName)
+				{
+					monitor?.Update(0, PreferencesLocalization.FormatCurrent("Checking out '{0}'...", target.CurrentBranchName));
+					var checkout = Run("checkout", "--no-guess", target.CurrentBranchName.EscapeQuotes().Quotify(), "--");
+					if (!checkout.Succeeded) return checkout;
+					position = SnapshotGitCommand.Position(gitModule, target.OperationName);
+					if (!position.Succeeded) return position.ToGitCommandResult();
+					current = position.Result;
+					if (current.CurrentBranchName != target.CurrentBranchName || current.HeadSha != target.HeadSha)
+						return GitCommandResult.Failure(new GitCommandError.GenericError("Unexpected branch after checkout"));
+				}
+				if (current.HeadSha != target.HeadSha)
+				{
+					monitor?.Update(0.5, PreferencesLocalization.FormatCurrent("Resetting HEAD to {0}...", target.HeadSha[..7]));
+					var reset = Run("reset", "--hard", target.HeadSha);
+					if (!reset.Succeeded) return reset;
+				}
 			}
+
+			if (!string.IsNullOrEmpty(target.PreOperationStashSha))
+			{
+				monitor?.Update(0.8, PreferencesLocalization.FormatCurrent("Restoring working tree..."));
+				var apply = Run("stash", "apply", "--index", target.PreOperationStashSha);
+				if (!apply.Succeeded) return apply;
+			}
+			monitor?.Success(PreferencesLocalization.Current("snapshot restored"));
+			return GitCommandResult.Success();
 		}
 	}
 }
