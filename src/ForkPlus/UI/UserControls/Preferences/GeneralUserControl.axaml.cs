@@ -35,6 +35,12 @@ namespace ForkPlus.UI.UserControls.Preferences
 			CodeEditorFontSizeTextBox.LostFocus += (_, _) =>
 				CodeEditorFontSizeTextBox.Text = ForkPlusSettings.Default.CodeEditorFontSize.ToString();
 			var settings = ForkPlusSettings.Default;
+			AllowRepositoryTrashBox.IsChecked = settings.AllowRepositoryTrash;
+			AllowRepositoryTrashBox.IsCheckedChanged += (_, _) =>
+			{
+				settings.AllowRepositoryTrash = AllowRepositoryTrashBox.IsChecked == true;
+				settings.Save();
+			};
 			BindSize(MenuSizeBox, settings.MenuFontSize, size => settings.MenuFontSize = size);
 			BindSize(SidebarSizeBox, settings.SidebarFontSize, size => settings.SidebarFontSize = size);
 			BindSize(RevisionSizeBox, settings.RevisionListFontSize, size => settings.RevisionListFontSize = size);

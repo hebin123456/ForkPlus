@@ -48,6 +48,68 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void ScanRespectsDepthFindsMmPointersAndDoesNotFollowDirectoryLoops()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string root = Directory.CreateTempSubdirectory().FullName;
+			try
+			{
+				string pointers = Directory.CreateDirectory(Path.Combine(root, ".mm", "projects", "a", "b", "c")).FullName;
+				string target = Directory.CreateDirectory(Path.Combine(root, "deep", "child", "repo")).FullName;
+				File.WriteAllText(Path.Combine(target, ".git"), "gitdir: " + pointers);
+				File.WriteAllText(Path.Combine(pointers, "config"), "[core]\n\tworktree = " +
+					Path.GetRelativePath(pointers, target).Replace('\\', '/') + "\n");
+				Directory.CreateDirectory(Path.Combine(root, "visible", "atlimit", ".git"));
+				Directory.CreateDirectory(Path.Combine(root, "visible", "atlimit", "pastlimit", ".git"));
+				if (!OperatingSystem.IsWindows())
+					Directory.CreateSymbolicLink(Path.Combine(root, "loop"), root);
+				var paths = GitMmUserControl.ScanSubrepos(root, 1, out var modules);
+				Assert.Equal(2, paths.Count);
+				Assert.Contains(GitMmUserControl.NormalizePath(target), modules);
+				Directory.CreateDirectory(Path.Combine(root, "another", ".git"));
+				Assert.Equal(3, GitMmUserControl.ScanSubrepos(root, 1, out _).Count);
+				Assert.Throws<OperationCanceledException>(() => GitMmUserControl.CountSubrepos(root,
+					new System.Threading.CancellationToken(true)));
+			}
+			finally
+			{
+				if (!OperatingSystem.IsWindows() && Directory.Exists(Path.Combine(root, "loop")))
+					Directory.Delete(Path.Combine(root, "loop"));
+				TestRepoFactory.Cleanup(root);
+			}
+		}
+
+		[Fact]
+		public void ScanKeepsSubmoduleFlagsAndDeduplicatesLinkedCheckouts()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string root = Directory.CreateTempSubdirectory().FullName;
+			string alias = Path.Combine(root, "alias");
+			string cycle = Path.Combine(root, "loop");
+			try
+			{
+				Directory.CreateDirectory(Path.Combine(root, ".git"));
+				string child = Path.Combine(root, "nested", "app");
+				Directory.CreateDirectory(Path.Combine(child, ".git"));
+				File.WriteAllText(Path.Combine(root, ".gitmodules"), "[submodule \"app\"]\n\tpath = nested/app\n");
+				if (!OperatingSystem.IsWindows())
+				{
+					Directory.CreateSymbolicLink(alias, child);
+					Directory.CreateSymbolicLink(cycle, root);
+				}
+				var repos = GitMmUserControl.ScanSubrepos(root, 4, out var modules);
+				Assert.Equal(new[] { root, child }, repos);
+				Assert.Equal(child, Assert.Single(modules));
+			}
+			finally
+			{
+				if (Directory.Exists(alias)) Directory.Delete(alias);
+				if (Directory.Exists(cycle)) Directory.Delete(cycle);
+				TestRepoFactory.Cleanup(root);
+			}
+		}
+
+		[Fact]
 		public void RealSubrepoTracksStagedStatsAndRename()
 		{
 			HeadlessAppBootstrap.EnsureStarted();

@@ -202,6 +202,7 @@ namespace ForkPlus.Git.Commands
 			// If a subrepo disappears between commands, never fetch in its parent.
 			var parent = Directory.GetParent(path);
 			if (parent != null) start.Environment["GIT_CEILING_DIRECTORIES"] = parent.FullName;
+			using var use = RepositoryUse.TryEnter(path) ?? throw new IOException("Repository is busy");
 			using var process = Process.Start(start) ?? throw new IOException("Could not start Git");
 			try
 			{

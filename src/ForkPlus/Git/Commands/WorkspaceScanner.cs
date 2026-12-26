@@ -282,6 +282,7 @@ namespace ForkPlus.Git.Commands
 			start.Environment["GIT_NO_LAZY_FETCH"] = "1";
 			var parent = Directory.GetParent(path);
 			if (parent != null) start.Environment["GIT_CEILING_DIRECTORIES"] = parent.FullName;
+			using var use = RepositoryUse.TryEnter(path) ?? throw new IOException("Repository is busy");
 			using var process = Process.Start(start) ?? throw new IOException("Could not start Git");
 			try
 			{
@@ -293,7 +294,11 @@ namespace ForkPlus.Git.Commands
 			}
 			catch
 			{
-				try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+				try
+				{
+					if (!process.HasExited) process.Kill(entireProcessTree: true);
+					await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(2));
+				}
 				catch (Exception ex) { Log.Warn("Could not stop Git status: " + ex.Message); }
 				throw;
 			}

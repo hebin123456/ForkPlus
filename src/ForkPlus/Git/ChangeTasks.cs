@@ -55,13 +55,24 @@ namespace ForkPlus.Git
 		// file (possibly hidden by a view setting) must not erase a saved mapping.
 		internal bool FollowRenames(IEnumerable<ChangedFile> files)
 		{
-			bool changed = false;
+			if (_owners.Count == 0) return false;
+			// Decide from the entire snapshot before moving anything. A chain or a
+			// fork must not change ownership depending on Git's output order.
+			var pairs = new HashSet<(string From, string To)>();
+			var counts = new Dictionary<string, int>(StringComparer.Ordinal);
 			foreach (var file in files)
 			{
-				if (file.ChangeType != ChangeType.Renamed || file.OldPath == null || Owner(file.Path) != null ||
-					Owner(file.OldPath) is not ChangeTask task) continue;
-				Move(file.OldPath, null);
-				Move(file.Path, task);
+				if (file.ChangeType != ChangeType.Renamed || string.IsNullOrEmpty(file.OldPath)
+					|| string.IsNullOrEmpty(file.Path) || !pairs.Add((file.OldPath, file.Path))) continue;
+				counts[file.OldPath] = counts.GetValueOrDefault(file.OldPath) + 1;
+				counts[file.Path] = counts.GetValueOrDefault(file.Path) + 1;
+			}
+			bool changed = false;
+			foreach (var (from, to) in pairs)
+			{
+				if (counts[from] != 1 || counts[to] != 1 || Owner(to) != null || Owner(from) is not ChangeTask task) continue;
+				Move(from, null);
+				Move(to, task);
 				changed = true;
 			}
 			return changed;

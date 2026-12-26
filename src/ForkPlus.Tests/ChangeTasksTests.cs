@@ -42,6 +42,69 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void AmbiguousRenamesDoNotDependOnSnapshotOrder()
+		{
+			var tasks = new ChangeTasks();
+			var owner = tasks.Create("Test");
+			foreach (string path in new[] { "a", "x", "p" }) tasks.Move(path, owner);
+			var renames = new[] {
+				FileChange("b", ChangeType.Renamed, "a"), FileChange("c", ChangeType.Renamed, "b"),
+				FileChange("y", ChangeType.Renamed, "x"), FileChange("z", ChangeType.Renamed, "x"),
+				FileChange("r", ChangeType.Renamed, "p"), FileChange("r", ChangeType.Renamed, "q")
+			};
+			Assert.False(tasks.FollowRenames(renames));
+			Assert.False(tasks.FollowRenames(renames.Reverse()));
+			Assert.True(owner.Files.SetEquals(new[] { "a", "x", "p" }));
+			var rename = FileChange("A", ChangeType.Renamed, "a");
+			Assert.True(tasks.FollowRenames(new[] { rename, rename }));
+			Assert.Same(owner, tasks.Owner("A"));
+		}
+
+		[Fact]
+		public void LargeSearchWidensAgainAndInvalidatesOnRenameAndMove()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var tasks = new ChangeTasks();
+				var first = tasks.Create("Docs");
+				tasks.Move("missing", first);
+				tasks.Move("File1", first);
+				var files = Enumerable.Range(0, 10000).Select(i => FileChange($"File{i}"))
+					.Append(FileChange("file1")).Append(FileChange("File1")).ToArray();
+				var dialog = new ChangeTasksWindow(tasks, files, first, Array.Empty<string>());
+				try
+				{
+					dialog.Show();
+					void Check(string query, int count)
+					{
+						dialog.Search.Text = query;
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal(count, dialog.Files.ItemCount);
+					}
+					Check("", 10002);
+					Check("filE999", 11);
+					Check("file9999", 1);
+					Check("file99", 111);
+					Check("DOC", 2);
+					dialog.TaskName.Text = "Other";
+					UiClick.Click(dialog.RenameTask);
+					Check("DOC", 0);
+					Check("other", 2);
+					dialog.Files.SelectedItem = "File1";
+					UiClick.Click(dialog.Unassign);
+					Check("other", 1);
+					Assert.Equal("missing", Assert.Single(dialog.Files.Items));
+					dialog.UnassignedOnly.IsChecked = true;
+					Check("other", 0);
+					Check("", 10001);
+					dialog.UnassignedOnly.IsChecked = false;
+					Check("", 10002);
+				}
+				finally { dialog.Close(); }
+			});
+		}
+
+		[Fact]
 		public void SuggestionsOnlyAssignKnownIdsAndCannotReplaceManualWork()
 		{
 			var tasks = new ChangeTasks();

@@ -1651,6 +1651,8 @@ namespace ForkPlus.Settings
 			}
 		}
 
+		public bool AllowRepositoryTrash { get; set; }
+
 		public int MenuFontSize
 		{
 			get => _menuFontSize;
@@ -3166,6 +3168,7 @@ namespace ForkPlus.Settings
 				DiffIgnoreWhitespaces = diffIgnoreWhitespaces,
 				DiffShowHiddenSymbols = diffShowHiddenSymbols,
 				DiffWordWrap = diffWordWrap,
+				AllowRepositoryTrash = json["AllowRepositoryTrash"]?.Type == JTokenType.Boolean && json["AllowRepositoryTrash"].Value<bool>(),
 				MenuFontSize = json["MenuFontSize"]?.Value<int>() ?? DefaultMenuFontSize,
 				SidebarFontSize = json["SidebarFontSize"]?.Value<int>() ?? DefaultSidebarFontSize,
 				RevisionListFontSize = json["RevisionListFontSize"]?.Value<int>() ?? DefaultRevisionListFontSize,
@@ -3513,6 +3516,7 @@ namespace ForkPlus.Settings
 					"DiffWordWrap",
 					new JValue(target.DiffWordWrap)
 				},
+				{ "AllowRepositoryTrash", new JValue(target.AllowRepositoryTrash) },
 				{ "MenuFontSize", new JValue(target.MenuFontSize) },
 				{ "SidebarFontSize", new JValue(target.SidebarFontSize) },
 				{ "RevisionListFontSize", new JValue(target.RevisionListFontSize) },

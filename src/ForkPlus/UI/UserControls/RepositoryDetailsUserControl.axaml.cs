@@ -2,6 +2,7 @@ using System;
 using ForkPlus.UI.WpfCompat;
 using System.ComponentModel;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -136,6 +137,7 @@ namespace ForkPlus.UI.UserControls
 		public RepositoryDetailsUserControl()
 		{
 			InitializeComponent();
+			DetachedFromVisualTree += (_, _) => _countRequest?.Cancel();
 			_updatePreviewAction = new DelayedAction<RepositoryManager.Repository?>(UpdatePreview);
 			ApplyLocalization();
 		}
@@ -146,8 +148,11 @@ namespace ForkPlus.UI.UserControls
 			StatisticsUserControl.ApplyLocalization();
 		}
 
+		private CancellationTokenSource _countRequest;
+
 		public void ShowDetails(RepositoryManager.Repository? repository)
 		{
+			_countRequest?.Cancel();
 			_selectedRepository = repository;
 			_updatePreviewAction.InvokeWithDelay(repository);
 		}
@@ -314,10 +319,18 @@ namespace ForkPlus.UI.UserControls
 			ReadmeContainer.Hide();
 			ReadmeTextBox.Text = "";
 
-			int subrepoCount = await Task.Run(() => GitMmUserControl.CountSubrepos(repository.Path));
-			if (_selectedRepository?.Path == repository.Path)
+			_countRequest?.Cancel();
+			using var request = _countRequest = new CancellationTokenSource();
+			try
 			{
-				CommitsTextBlock.Text = PreferencesLocalization.FormatCurrent("{0} sub repositories", subrepoCount);
+				int count = await Task.Run(() => GitMmUserControl.CountSubrepos(repository.Path, request.Token));
+				if (!request.IsCancellationRequested && _selectedRepository?.Path == repository.Path)
+					CommitsTextBlock.Text = PreferencesLocalization.FormatCurrent("{0} sub repositories", count);
+			}
+			catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+			finally
+			{
+				if (_countRequest == request) _countRequest = null;
 			}
 		}
 

@@ -709,6 +709,12 @@ namespace ForkPlus.UI.UserControls
 			}, JobFlags.Hidden, showMessageWhenDone: false);
 		}
 
+		internal void StopBackgroundReads()
+		{
+			RefreshRepositoryCommand.Cancel();
+			CancelActiveFetchRevisionsJobs();
+		}
+
 		public void CancelActiveFetchRevisionsJobs()
 		{
 			_activeFetchRevisionsUntilShaJob?.Monitor.Cancel();

@@ -48,6 +48,14 @@ namespace ForkPlus.UI
 
 		internal bool ContainsMember(string path) => Members.Contains(path, WorkspaceScanner.PathComparer);
 
+		internal void RemoveRepositories(Func<string, bool> match)
+		{
+			Members = Array.FindAll(Members, path => !match(path));
+			Repositories = Array.FindAll(Repositories ?? Array.Empty<string>(), path => !match(path));
+			if (ActiveRepository != null && match(ActiveRepository)) ActiveRepository = null;
+			foreach (string key in LastFetch.Keys.Where(match).ToArray()) LastFetch.Remove(key);
+		}
+
 		internal void SetMembership(string path, bool include)
 		{
 			string normalized = NormalizeMembers(new[] { path }).FirstOrDefault();

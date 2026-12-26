@@ -21,6 +21,10 @@ namespace ForkPlus.UI.Dialogs
 		private readonly HashSet<string> _staged;
 		private readonly HashSet<string> _unstaged;
 		private JobMonitor _request;
+		private string[] _allPaths;
+		private string[] _visiblePaths;
+		private string _query;
+		private bool _onlyUnassigned;
 		private ChangeTask Selected => TaskList.SelectedItem as ChangeTask;
 		internal ChangeTasks Tasks { get; }
 		internal ChangeTask InitialTask { get; }
@@ -66,7 +70,7 @@ namespace ForkPlus.UI.Dialogs
 				if (Selected is not { } task) return;
 				Tasks.Remove(task);
 				RefreshTasks(null);
-				RefreshFiles();
+				RebuildFiles();
 				Notice.Text = T("Task and draft removed. Cancel to discard edits. Files are unchanged.");
 			};
 			Search.TextChanged += (_, _) => RefreshFiles();
@@ -90,7 +94,7 @@ namespace ForkPlus.UI.Dialogs
 			Suggest.Click += (_, _) => SuggestTasks();
 			Closed += (_, _) => _request?.Cancel();
 			RefreshTasks(InitialTask);
-			RefreshFiles();
+			RebuildFiles();
 			foreach (var path in selected.Distinct().Where(_changes.ContainsKey)) Files.SelectedItems.Add(path);
 			if (Files.SelectedItems.Count > 0) Files.ScrollIntoView(Files.SelectedItems[0]);
 			if (Tasks.Items.Count == 0) Notice.Text = T("Enter a task name, then select files to move into it.");
@@ -110,14 +114,41 @@ namespace ForkPlus.UI.Dialogs
 			RefreshButtons();
 		}
 
+		private void RebuildFiles()
+		{
+			// Each saved path has a single owner. Only append paths absent from the change list.
+			_allPaths = _changes.Keys.Concat(Tasks.Items.SelectMany(x => x.Files)
+				.Where(path => !_changes.ContainsKey(path))).ToArray();
+			Suggest.IsEnabled = _changes.Keys.Any(p => Tasks.Owner(p) == null);
+			_query = null;
+			RefreshFiles();
+		}
+
 		private void RefreshFiles()
 		{
-			var paths = _changes.Keys.Concat(Tasks.Items.SelectMany(x => x.Files)).Distinct(StringComparer.Ordinal)
-				.Where(p => (UnassignedOnly.IsChecked != true || Tasks.Owner(p) == null)
-					&& (string.IsNullOrEmpty(Search.Text) || p.Contains(Search.Text, StringComparison.OrdinalIgnoreCase)
-					|| Tasks.Owner(p)?.Name.Contains(Search.Text, StringComparison.OrdinalIgnoreCase) == true));
-			Files.ItemsSource = paths.ToArray();
-			Suggest.IsEnabled = _changes.Keys.Any(p => Tasks.Owner(p) == null);
+			string query = Search.Text ?? "";
+			bool unassigned = UnassignedOnly.IsChecked == true;
+			if (_query == query && unassigned == _onlyUnassigned) return;
+
+			// Extending a query or enabling the filter can only narrow the result.
+			var source = _query != null && (!_onlyUnassigned || unassigned)
+				&& query.StartsWith(_query, StringComparison.Ordinal) ? _visiblePaths : _allPaths;
+			_query = query;
+			_onlyUnassigned = unassigned;
+			if (query.Length == 0 && !unassigned)
+				_visiblePaths = _allPaths;
+			else
+			{
+				var matchingTasks = unassigned ? null : Tasks.Items
+					.Where(t => t.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToHashSet();
+				_visiblePaths = source.Where(path =>
+				{
+					if (unassigned && Tasks.Owner(path) != null) return false;
+					return path.Contains(query, StringComparison.OrdinalIgnoreCase)
+						|| matchingTasks is { Count: > 0 } && matchingTasks.Contains(Tasks.Owner(path));
+				}).ToArray();
+			}
+			Files.ItemsSource = _visiblePaths;
 			RefreshButtons();
 		}
 
@@ -133,7 +164,7 @@ namespace ForkPlus.UI.Dialogs
 			if (target != null) target.Name = name;
 			else target = Tasks.Create(name);
 			RefreshTasks(target);
-			if (rename) RefreshFiles();
+			if (rename) RebuildFiles();
 			Notice.Text = "";
 		}
 
@@ -141,7 +172,7 @@ namespace ForkPlus.UI.Dialogs
 		{
 			foreach (string path in Files.SelectedItems.Cast<string>()) Tasks.Move(path, target);
 			RefreshTasks(Selected);
-			RefreshFiles();
+			RebuildFiles();
 			Notice.Text = "";
 		}
 
@@ -174,7 +205,7 @@ namespace ForkPlus.UI.Dialogs
 					UnassignedOnly.IsChecked = false;
 					Search.Text = "";
 					RefreshTasks(Tasks.Items[first]);
-					RefreshFiles();
+					RebuildFiles();
 				}
 				Notice.Text = count == 0 ? T("No usable suggestions") :
 					PreferencesLocalization.FormatCurrent("Review {0} suggested file assignments before saving.", count);

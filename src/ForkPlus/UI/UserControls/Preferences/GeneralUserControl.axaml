@@ -33,6 +33,9 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
     <Grid.Children>
       <TextBlock Grid.Row="0" Grid.Column="0" Text="Source Code Folder" Margin="0">
@@ -207,6 +210,10 @@
           <SolidColorBrush Color="#E53935" />
         </TextBlock.Foreground>
       </TextBlock>
+      <Separator Grid.Row="25" Grid.ColumnSpan="3" Margin="0,12,0,10" />
+      <TextBlock Grid.Row="26" MaxWidth="135" TextWrapping="Wrap" Text="Dangerous operations" FontWeight="SemiBold" Foreground="#D84336" HorizontalAlignment="Right" VerticalAlignment="Center" />
+      <CheckBox Grid.Row="26" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,0,0,0" x:Name="AllowRepositoryTrashBox" Content="Show Delete Repository in tab menus" />
+      <TextBlock Grid.Row="27" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,3,0,6" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryLabelBrush}" Text="Moves the local folder to Trash. Git MM includes the entire workspace." />
     </Grid.Children>
   </Grid>
   </ScrollViewer>

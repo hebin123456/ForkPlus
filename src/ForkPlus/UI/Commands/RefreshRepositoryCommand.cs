@@ -15,6 +15,8 @@ namespace ForkPlus.UI.Commands
 		[Null]
 		private Job _activeRefreshRepositoryJob;
 
+		internal void Cancel() => _activeRefreshRepositoryJob?.Monitor.Cancel();
+
 		public void Execute(RepositoryUserControl repositoryUserControl, IReadOnlyList<Sha> requiredShas, [Null] RevisionSelector select = null, RepositoryViewMode priority = RepositoryViewMode.RevisionViewMode)
 		{
 			RepositoryData oldRepositoryData = repositoryUserControl.RepositoryData;
@@ -26,7 +28,8 @@ namespace ForkPlus.UI.Commands
 			bool hideUntrackedFiles = gitModule.Settings.HideUntrackedFiles;
 			SubDomain subdomainsToReload = repositoryUserControl.InvalidatedSubdomains;
 			_activeRefreshRepositoryJob?.Monitor.Cancel();
-			Job activeRefreshRepositoryJob = repositoryUserControl.JobQueue.Add(PreferencesLocalization.Current("Refresh Repository"), delegate(JobMonitor monitor)
+			Job activeRefreshRepositoryJob = null;
+			activeRefreshRepositoryJob = repositoryUserControl.JobQueue.Add(PreferencesLocalization.Current("Refresh Repository"), delegate(JobMonitor monitor)
 			{
 				if (!monitor.IsCanceled)
 				{
@@ -43,7 +46,7 @@ namespace ForkPlus.UI.Commands
 					}
 					repositoryUserControl.Dispatcher.Post(delegate
 					{
-						_activeRefreshRepositoryJob = null;
+						if (_activeRefreshRepositoryJob == activeRefreshRepositoryJob) _activeRefreshRepositoryJob = null;
 					});
 				}
 			}, JobFlags.Hidden);

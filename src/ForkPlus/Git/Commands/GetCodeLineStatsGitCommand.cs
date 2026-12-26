@@ -229,6 +229,7 @@ namespace ForkPlus.Git.Commands
 						process.StartInfo.ArgumentList.Add(pattern);
 					}
 				}
+				using var use = RepositoryUse.TryEnter(workingDir) ?? throw new IOException("Repository is busy");
 				process.Start();
 				// 异步读 stderr 防止管道满死锁
 				string stderr = "";

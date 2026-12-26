@@ -76,6 +76,8 @@ namespace ForkPlus.Git.Interaction
 
 		public GitRequestResult ExecuteBt([Null] JobMonitor monitor = null, bool silent = false)
 		{
+			using var use = RepositoryUse.TryEnter(_currentDir);
+			if (use == null) return new GitRequestResult(-1, "", "Repository is busy");
 			Benchmarker benchmarker = new Benchmarker("bt " + _command?.ArgumentsString);
 			try
 			{
@@ -143,6 +145,8 @@ namespace ForkPlus.Git.Interaction
 
 		public ExecuteWithCallbackResponse ExecuteWithCallbackBt(Action<string> stdoutPipeHandler, Action<string> stderrPipeHandler, JobMonitor monitor)
 		{
+			using var use = RepositoryUse.TryEnter(_currentDir);
+			if (use == null) return ExecuteWithCallbackResponse.Failure(new GenericError("Repository is busy"));
 			monitor.Append(_path, _command);
 			_ = _command;
 			Benchmarker benchmarker = new Benchmarker("bt " + _command?.ArgumentsString);
@@ -225,6 +229,8 @@ namespace ForkPlus.Git.Interaction
 
 		public GitRequestResult Execute(JobMonitor monitor, bool silent = false, bool appendOutput = true)
 		{
+			using var use = RepositoryUse.TryEnter(_currentDir);
+			if (use == null) return new GitRequestResult(-1, "", "Repository is busy");
 			if (!File.Exists(App.GitPath))
 				return new GitRequestResult(-1, "", "Cannot find git instance at: '" + App.GitPath + "'");
 			if (appendOutput)
@@ -315,6 +321,8 @@ namespace ForkPlus.Git.Interaction
 
 		public GitRequestResult ExecuteLong(Action<string> outputPipeHandler, Action<string> errorPipeHandler, JobMonitor monitor)
 		{
+			using var use = RepositoryUse.TryEnter(_currentDir);
+			if (use == null) return new GitRequestResult(-1, "", "Repository is busy");
 			if (!File.Exists(App.GitPath))
 			{
 				return new GitRequestResult(-1, string.Empty, "Cannot find git instance at: '" + App.GitPath + "'");
@@ -399,6 +407,8 @@ namespace ForkPlus.Git.Interaction
 
 		public ExecuteWithCallbackResponse ExecuteWithCallback(Action<string> stdoutPipeHandler, Action<string> stderrPipeHandler, JobMonitor monitor)
 		{
+			using var use = RepositoryUse.TryEnter(_currentDir);
+			if (use == null) return ExecuteWithCallbackResponse.Failure(new GenericError("Repository is busy"));
 			monitor.Append(_path, _command);
 			if (!File.Exists(App.GitPath))
 			{
@@ -476,6 +486,8 @@ namespace ForkPlus.Git.Interaction
 
 		public ShellRequestBinaryResult ExecuteBinary(JobMonitor cancellationToken = null, bool silent = false)
 		{
+			using var use = RepositoryUse.TryEnter(_currentDir);
+			if (use == null) return new ShellRequestBinaryResult(-1, null, "Repository is busy");
 			if (!File.Exists(App.GitPath))
 			{
 				return new ShellRequestBinaryResult(-1, null, "Cannot find git instance at: '" + App.GitPath + "'");

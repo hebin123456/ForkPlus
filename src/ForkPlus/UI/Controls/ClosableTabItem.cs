@@ -725,6 +725,10 @@ namespace ForkPlus.UI.Controls
 					contextMenu.Items.Add(openGitMmItem);
 				}
 			}
+			// Worktree and submodule tabs have no repository-manager entry.
+			string trashPath = Mode == TabItemMode.Repository ? RepositoryUserControl?.GitModule?.Path : managedRepositoryPath;
+			if (!string.IsNullOrWhiteSpace(trashPath))
+				Dialogs.RepositoryTrashWindow.AddMenu(contextMenu, trashPath, Mode == TabItemMode.GitMm);
 			return contextMenu;
 	}
 

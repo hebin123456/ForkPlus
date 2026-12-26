@@ -1,6 +1,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using ForkPlus.Git.Interaction;
+using ForkPlus.Jobs;
 using Avalonia;
 using Avalonia.Threading;
 using ForkPlus.Git;
@@ -379,6 +382,41 @@ namespace ForkPlus
 		public void SelectNextTab()
 		{
 			_tabControl.SelectNextTab();
+		}
+
+		internal Func<bool> PrepareForTrash(string root)
+		{
+			var queues = new List<JobQueue>();
+			foreach (ClosableTabItem tab in _tabControl.Items)
+			{
+				if (tab.RepositoryUserControl is { } control && RepositoryUse.Contains(root, control.GitModule.Path))
+				{
+					control.StopBackgroundReads();
+					queues.Add(control.JobQueue);
+				}
+				tab.GitMmUserControl?.PrepareForTrash(root, queues);
+			}
+			return () => queues.All(queue => queue.IsIdle);
+		}
+
+		internal void ForgetTrashedFolder(string root)
+		{
+			bool Removed(string path) => RepositoryUse.Contains(root, path);
+			foreach (var tab in _tabControl.Items.OfType<ClosableTabItem>().ToArray())
+			{
+				if (Removed(GetReopenablePath(tab)) || (tab == _overviewTab && Removed(_overviewMmPath)))
+					tab.Close();
+				else tab.GitMmUserControl?.RescanAfterTrash(root);
+			}
+			_closedTabPaths.RemoveAll(Removed);
+			SaveSession();
+			foreach (var workspace in ForkPlusSettings.Default.Workspaces.All)
+				workspace.RemoveRepositories(Removed);
+			var manager = RepositoryManager.Instance;
+			manager.DeleteRepositories(manager.Repositories.Select(r => r.Path).Where(Removed).ToArray(), addToIgnore: false);
+			manager.Save();
+			ForkPlusSettings.Default.Save();
+			NotificationCenter.Current.RaiseRepositoryManagerRepositoriesUpdated(this);
 		}
 
 		public void CloseActiveTab()

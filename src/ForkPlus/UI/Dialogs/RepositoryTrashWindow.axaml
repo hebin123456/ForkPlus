@@ -1,0 +1,16 @@
+<dialogs:ForkPlusDialogWindow xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs"
+    x:Class="ForkPlus.UI.Dialogs.RepositoryTrashWindow" Width="580" SizeToContent="Height">
+  <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="68,*">
+    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,4" Spacing="10">
+      <ScrollViewer MaxHeight="140" HorizontalScrollBarVisibility="Disabled">
+        <SelectableTextBlock x:Name="Target" FontWeight="SemiBold" TextWrapping="Wrap" />
+      </ScrollViewer>
+      <TextBlock x:Name="Warning" TextWrapping="Wrap" />
+      <TextBlock x:Name="Prompt" TextWrapping="Wrap" />
+      <TextBox x:Name="Confirmation" />
+      <TextBlock x:Name="Failure" TextWrapping="Wrap" Foreground="#D84336" IsVisible="False" />
+    </StackPanel>
+  </Grid>
+</dialogs:ForkPlusDialogWindow>
