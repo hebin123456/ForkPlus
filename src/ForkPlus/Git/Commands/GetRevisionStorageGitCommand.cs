@@ -164,37 +164,34 @@ namespace ForkPlus.Git.Commands
 		// 失败而非 IndexOutOfRangeException 崩溃——见下方校验循环注释）。
 		internal static GitCommandResult<RevisionStorage> IntoRevisionStorage(ref BtCommitStorage btCommitStorage, long timestamp)
 		{
-			Sha[] structArray = btCommitStorage.oids.GetStructArray(btCommitStorage.oids_len, (BtOid btOid) => btOid.ToSha());
-			uint[] uInt32Array = btCommitStorage.indexes.GetUInt32Array(btCommitStorage.indexes_len);
-			bool hasMore = btCommitStorage.has_more != 0;
-			// v4.0.6 索引钳制：indexes[i] 语义是"第 i 个提交的 oid 在 oids 中的下标，且
-			// parents 是 (indexes[i], indexes[i+1]) 区间"。Rust 侧契约如实填写，但一旦
-			// 未来回归返回越界索引（Biturbo 源码已核对当前无此问题），下方循环的
-			// structArray[...] 直接 IndexOutOfRangeException——后台 Job 表现为任务失败，
-			// UI 线程路径则炸未处理异常。改为前置校验：越界即按命令失败上报（Bug 错误码，
-			// 带具体索引值便于定位），不产生异常。
-			for (int k = 0; k < uInt32Array.Length; k++)
+			var oids = btCommitStorage.oids.GetStructArray(btCommitStorage.oids_len, (BtOid btOid) => btOid.ToSha());
+			var indexes = btCommitStorage.indexes.GetUInt32Array(btCommitStorage.indexes_len);
+			// Each commit is followed by its parents up to the next commit.
+			// Validate the complete layout before calculating array lengths or offsets.
+			if (indexes.Length == 0 && oids.Length != 0)
+				return GitCommandResult<RevisionStorage>.Failure(new GitCommandError.Bug("bt_get_commits returned oids without indexes"));
+			for (int i = 0; i < indexes.Length; i++)
 			{
-				if (uInt32Array[k] >= structArray.Length)
-				{
-					return GitCommandResult<RevisionStorage>.Failure(new GitCommandError.Bug("bt_get_commits returned indexes[" + k + "]=" + uInt32Array[k] + " out of range for " + structArray.Length + " oids"));
-				}
+				if (indexes[i] >= oids.Length)
+					return GitCommandResult<RevisionStorage>.Failure(new GitCommandError.Bug($"bt_get_commits returned indexes[{i}]={indexes[i]} out of range for {oids.Length} oids"));
+				if (i == 0 ? indexes[i] != 0 : indexes[i] <= indexes[i - 1])
+					return GitCommandResult<RevisionStorage>.Failure(new GitCommandError.Bug($"bt_get_commits returned invalid commit boundary at indexes[{i}]={indexes[i]}"));
 			}
-			List<Sha> list = new List<Sha>(uInt32Array.Length);
-			List<Sha> list2 = new List<Sha>((int)((double)list.Count * 1.2));
-			List<int> list3 = new List<int>(uInt32Array.Length);
-			for (int i = 0; i < uInt32Array.Length; i++)
+
+			var shas = new Sha[indexes.Length];
+			var parents = new Sha[oids.Length - indexes.Length];
+			var offsets = new int[indexes.Length];
+			for (int i = 0; i < indexes.Length; i++)
 			{
-				list.Add(structArray[uInt32Array[i]]);
-				uint num = uInt32Array[i] + 1;
-				uint num2 = ((i == uInt32Array.Length - 1) ? ((uint)structArray.Length) : uInt32Array[i + 1]);
-				list3.Add(list2.Count);
-				for (uint num3 = num; num3 < num2; num3++)
-				{
-					list2.Add(structArray[num3]);
-				}
+				int start = (int)indexes[i];
+				int end = i + 1 == indexes.Length ? oids.Length : (int)indexes[i + 1];
+				shas[i] = oids[start];
+				offsets[i] = start - i;
+				int count = end - start - 1;
+				if (count == 1) parents[offsets[i]] = oids[start + 1];
+				else if (count > 1) Array.Copy(oids, start + 1, parents, offsets[i], count);
 			}
-			return GitCommandResult<RevisionStorage>.Success(new RevisionStorage(list.ToArray(), list2.ToArray(), list3.ToArray(), hasMore, timestamp));
+			return GitCommandResult<RevisionStorage>.Success(new RevisionStorage(shas, parents, offsets, btCommitStorage.has_more != 0, timestamp));
 		}
 	}
 }

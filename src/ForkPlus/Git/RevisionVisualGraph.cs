@@ -4,19 +4,22 @@ namespace ForkPlus.Git
 {
 	public class RevisionVisualGraph
 	{
-		public static readonly RevisionVisualGraph Empty = new RevisionVisualGraph(RevisionStorage.Empty, RepositoryStashes.Empty, CollapseState.Empty, new List<RevisionStorage.Handle>());
+		public static readonly RevisionVisualGraph Empty = new();
 
-		private readonly RevisionStorage _revisionStorage;
+		private RevisionStorage _revisionStorage;
 
 		private readonly RepositoryStashes _stashes;
 
-		private readonly List<RevisionStorage.Handle> _visibleItems;
+		// Null means that visual row numbers are identical to storage indexes.
+		private List<RevisionStorage.Handle> _visibleItems;
 
-		public int Count => _visibleItems.Count;
+		public int Count => _visibleItems?.Count ?? _revisionStorage.Count;
 
 		public CollapseState CollapseState { get; }
 
 		public RevisionStorage RevisionStorage => _revisionStorage;
+
+		internal RevisionVisualGraph() : this(RevisionStorage.Empty, RepositoryStashes.Empty, CollapseState.Empty, null) { }
 
 		private RevisionVisualGraph(RevisionStorage revisions, RepositoryStashes stashes, CollapseState collapseState, List<RevisionStorage.Handle> visibleItems)
 		{
@@ -28,7 +31,21 @@ namespace ForkPlus.Git
 
 		public static RevisionVisualGraph Create(RevisionStorage revisions, RepositoryReferences references, RepositoryStashes stashes, bool showStashes, bool reflog, CollapseState collapseState)
 		{
-			List<RevisionStorage.Handle> list = new List<RevisionStorage.Handle>(revisions.Count);
+			var items = BuildVisibleItems(revisions, references, stashes, showStashes, reflog, collapseState);
+			return new RevisionVisualGraph(revisions, stashes, collapseState, items);
+		}
+
+		// All decorated rows from one reload share this graph. Appending preserves
+		// their row numbers and releases the previous, cumulative storage snapshot.
+		internal void Extend(RevisionStorage revisions, RepositoryReferences references, bool showStashes, bool reflog)
+		{
+			if (ReferenceEquals(this, Empty)) throw new System.InvalidOperationException();
+			_visibleItems = BuildVisibleItems(revisions, references, _stashes, showStashes, reflog, CollapseState);
+			_revisionStorage = revisions;
+		}
+
+		private static List<RevisionStorage.Handle> BuildVisibleItems(RevisionStorage revisions, RepositoryReferences references, RepositoryStashes stashes, bool showStashes, bool reflog, CollapseState collapseState)
+		{
 			HashSet<Sha> hashSet = new HashSet<Sha>();
 			if (!reflog)
 			{
@@ -77,10 +94,11 @@ namespace ForkPlus.Git
 					}
 				}
 			}
-			bool num = hashSet.Count == 0;
-			HashSet<Sha> hashSet2 = new HashSet<Sha>();
-			HashSet<Sha> hashSet3 = new HashSet<Sha>();
-			if (num)
+			if (hashSet.Count == 0 && (!showStashes || stashes.StashIndexesByParent.Count == 0))
+				return null;
+
+			var list = new List<RevisionStorage.Handle>(revisions.Count);
+			if (hashSet.Count == 0)
 			{
 				HandleEnumerator enumerator = revisions.GetEnumerator();
 				while (enumerator.MoveNext())
@@ -100,6 +118,8 @@ namespace ForkPlus.Git
 			}
 			else
 			{
+				HashSet<Sha> hashSet2 = new HashSet<Sha>();
+				HashSet<Sha> hashSet3 = new HashSet<Sha>();
 				HandleEnumerator enumerator = revisions.GetEnumerator();
 				while (enumerator.MoveNext())
 				{
@@ -153,22 +173,23 @@ namespace ForkPlus.Git
 					}
 				}
 			}
-			return new RevisionVisualGraph(revisions, stashes, collapseState, list);
+			return list;
 		}
 
 		public bool IsStash(int row)
 		{
-			return _visibleItems[row].IsStash;
+			return _visibleItems != null && _visibleItems[row].IsStash;
 		}
 
 		public StashRevision GetStashRevisionAtRow(int row)
 		{
-			RevisionStorage.Handle handle = _visibleItems[row];
-			return _stashes.Items[handle.Index];
+			if (!IsStash(row)) throw new System.ArgumentException("Expected a stash row", nameof(row));
+			return _stashes.Items[_visibleItems[row].Index];
 		}
 
 		public Sha GetShaAtRow(int row)
 		{
+			if (_visibleItems == null) return _revisionStorage.GetSha(row);
 			RevisionStorage.Handle handle = _visibleItems[row];
 			if (handle.IsStash)
 			{
@@ -179,6 +200,7 @@ namespace ForkPlus.Git
 
 		public ShaBufferIterator GetParentsAtRow(int row)
 		{
+			if (_visibleItems == null) return _revisionStorage.GetParents(row);
 			RevisionStorage.Handle handle = _visibleItems[row];
 			if (handle.IsStash)
 			{
@@ -189,16 +211,8 @@ namespace ForkPlus.Git
 
 		public ShaBufferIterator GetVisualParentsAtRow(int row)
 		{
-			RevisionStorage.Handle handle = _visibleItems[row];
-			if (handle.IsStash)
-			{
-				return _stashes.GetParents(handle);
-			}
-			if (IsRowCollapsed(row))
-			{
-				return _revisionStorage.GetParents(handle).FirstOnly();
-			}
-			return _revisionStorage.GetParents(handle);
+			var parents = GetParentsAtRow(row);
+			return !IsStash(row) && IsRowCollapsed(row) ? parents.FirstOnly() : parents;
 		}
 
 		public (IReadOnlyList<int>, HashSet<Sha>) FindRowsBySha(IReadOnlyList<Sha> shas)
@@ -209,10 +223,9 @@ namespace ForkPlus.Git
 			}
 			HashSet<Sha> hashSet = new HashSet<Sha>(shas);
 			List<int> list = new List<int>(shas.Count);
-			for (int i = 0; i < _visibleItems.Count; i++)
+			for (int i = 0; i < Count; i++)
 			{
-				RevisionStorage.Handle handle = _visibleItems[i];
-				Sha item = (handle.IsStash ? _stashes.GetSha(handle) : _revisionStorage.GetSha(handle));
+				Sha item = GetShaAtRow(i);
 				if (hashSet.Remove(item))
 				{
 					list.Add(i);
@@ -227,7 +240,7 @@ namespace ForkPlus.Git
 
 		public bool IsRowCollapsed(int row)
 		{
-			return CollapseState.IsCollapsed(GetShaAtRow(row));
+			return (CollapseState.CollapseAllMode || CollapseState.ToggledShas.Count != 0) && CollapseState.IsCollapsed(GetShaAtRow(row));
 		}
 	}
 }

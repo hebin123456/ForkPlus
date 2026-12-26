@@ -2067,10 +2067,10 @@ namespace ForkPlus.UI.UserControls
 					RepositoryData repositoryData = RepositoryUserControl.RepositoryData;
 					if (repositoryData != null && RepositoryUserControl.CommitGraphCache != null)
 					{
-						List<Sha> shas = new List<Sha>(RevisionsDataSource.Count);
+						var shas = new Sha[RevisionsDataSource.Count];
 						for (int i = 0; i < RevisionsDataSource.Count; i++)
 						{
-							shas.Add(RevisionsDataSource.ShaAtRow(i));
+							shas[i] = RevisionsDataSource.ShaAtRow(i);
 						}
 						Sha[] refMatches = repositoryData.References.Items.Filter((ForkPlus.Git.Reference x) => ReferenceMatch(x, searchString)).Map((ForkPlus.Git.Reference x) => x.Sha);
 			_activeContextSearchJob = RepositoryUserControl.JobQueue.Add(PreferencesLocalization.FormatCurrent("Context search '{0}'", searchString), delegate(JobMonitor monitor)
@@ -2082,7 +2082,7 @@ namespace ForkPlus.UI.UserControls
 									if (_activeContextSearchJob?.Monitor == monitor && !monitor.IsCanceled)
 										RevisionSearchPanelUserControl.IsBusyIndicatorVisible = true;
 								});
-								GitCommandResult<Sha[]> searchResult = new RevisionContextSearchGitCommand().Execute(gitModule, searchString, shas.ToArray(), refMatches, monitor);
+								GitCommandResult<Sha[]> searchResult = new RevisionContextSearchGitCommand().Execute(gitModule, searchString, shas, refMatches, monitor);
 								base.Dispatcher.Post(delegate
 								{
 									if (_activeContextSearchJob?.Monitor != monitor) return;
@@ -2153,48 +2153,48 @@ namespace ForkPlus.UI.UserControls
 
 		private void RefreshSidebarSearch(RevisionSearchQuery query)
 		{
-			GitModule gitModule = RepositoryUserControl.GitModule;
-			if (gitModule == null)
-			{
-				return;
-			}
-			RepositoryData repositoryData = RepositoryUserControl.RepositoryData;
-			if (repositoryData == null)
-			{
-				return;
-			}
 			if (_activeSidebarSearchJob != null && _activeSidebarSearchJob.Status != JobStatus.Finished)
-			{
-				_activeSidebarSearchJob?.Monitor.Cancel();
-			}
+				_activeSidebarSearchJob.Monitor.Cancel();
 			_activeSidebarSearchJob = null;
-			this.SearchQueryChanged?.Invoke(this, new EventArgs<RevisionSearchQuery>(query));
+			if (SidebarSearchTabItem == null) return;
+			SidebarSearchTabItem.IsSearchInProgress = false;
 			SidebarSearchTabItem.ClearMatches();
-			if (string.IsNullOrEmpty(query.SearchString))
-			{
-				RevisionsDataSource.SetSidebarSearch(null);
-				return;
-			}
+			var gitModule = RepositoryUserControl?.GitModule;
+			var repositoryData = RepositoryUserControl?.RepositoryData;
+			if (gitModule == null || repositoryData == null) return;
+
+			SearchQueryChanged?.Invoke(this, new EventArgs<RevisionSearchQuery>(query));
 			RevisionsDataSource.SetSidebarSearch(query);
+			if (string.IsNullOrEmpty(query?.SearchString)) return;
 			_activeSidebarSearchJob = RepositoryUserControl.JobQueue.Add(PreferencesLocalization.FormatCurrent("Search '{0}'", query.SearchString), delegate(JobMonitor monitor)
 			{
-				Action<RevisionWithFiles> matchCallback = delegate(RevisionWithFiles revisionMatch)
+				bool IsCurrent() => _activeSidebarSearchJob?.Monitor == monitor && !monitor.IsCanceled &&
+					RepositoryUserControl?.GitModule == gitModule;
+				Dispatcher.Post(() =>
 				{
-					base.Dispatcher.Post(delegate
+					if (IsCurrent()) SidebarSearchTabItem.IsSearchInProgress = true;
+				});
+				try
+				{
+					new RevisionSearchGitCommand().Execute(gitModule, repositoryData.Submodules.Items, query, match =>
 					{
-						RevisionsDataSource.AddSidebarSearchMatch(query.SearchString, revisionMatch.Sha);
-						SidebarSearchTabItem.AddMatch(revisionMatch);
+						Dispatcher.Post(() =>
+						{
+							if (!IsCurrent()) return;
+							RevisionsDataSource.AddSidebarSearchMatch(query.SearchString, match.Sha);
+							SidebarSearchTabItem.AddMatch(match);
+						});
+					}, monitor);
+				}
+				finally
+				{
+					Dispatcher.Post(() =>
+					{
+						if (_activeSidebarSearchJob?.Monitor != monitor) return;
+						_activeSidebarSearchJob = null;
+						SidebarSearchTabItem.IsSearchInProgress = false;
 					});
-				};
-				base.Dispatcher.Post(delegate
-				{
-					SidebarSearchTabItem.IsSearchInProgress = true;
-				});
-				new RevisionSearchGitCommand().Execute(gitModule, repositoryData.Submodules.Items, query, matchCallback, monitor);
-				base.Dispatcher.Post(delegate
-				{
-					SidebarSearchTabItem.IsSearchInProgress = false;
-				});
+				}
 			}, JobFlags.Hidden);
 		}
 

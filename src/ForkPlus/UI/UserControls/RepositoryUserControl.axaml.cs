@@ -729,20 +729,9 @@ namespace ForkPlus.UI.UserControls
 			}
 			string searchString = oldContextSearch.Value.SearchString;
 			HashSet<Sha> hashSet = new HashSet<Sha>(oldContextSearch.Value.Matches);
-			List<Sha> list = new List<Sha>(newRevisionStorage.Count - oldRevisionStorage.Count);
-			int num = 0;
-			HandleEnumerator enumerator = newRevisionStorage.GetEnumerator();
-			while (enumerator.MoveNext())
-			{
-				RevisionStorage.Handle current = enumerator.Current;
-				if (num >= oldRevisionStorage.Count)
-				{
-					list.Add(newRevisionStorage.GetSha(current));
-				}
-				num++;
-			}
+			var newShas = newRevisionStorage.CopyShasFrom(oldRevisionStorage.Count);
 			Sha[] refMatches = references.Items.Filter((ForkPlus.Git.Reference x) => x.Name.IndexOf(searchString, StringComparison.OrdinalIgnoreCase) != -1).Map((ForkPlus.Git.Reference x) => x.Sha);
-			GitCommandResult<Sha[]> gitCommandResult = new RevisionContextSearchGitCommand().Execute(gitModule, searchString, list.ToArray(), refMatches, monitor);
+			GitCommandResult<Sha[]> gitCommandResult = new RevisionContextSearchGitCommand().Execute(gitModule, searchString, newShas, refMatches, monitor);
 			if (!gitCommandResult.Succeeded)
 			{
 				return GitCommandResult<RevisionContextSearch?>.Failure(gitCommandResult.Error);

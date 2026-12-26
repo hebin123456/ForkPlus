@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using ForkPlus.Git.Commands;
 
 namespace ForkPlus.Git
@@ -86,74 +85,44 @@ namespace ForkPlus.Git
 			return null;
 		}
 
-		public Sha GetSha(Handle handle)
+		public Sha GetSha(Handle handle) => GetSha(handle.Index);
+
+		internal Sha GetSha(int index) => Shas[index];
+
+		public ShaBufferIterator GetParents(Handle handle) => GetParents(handle.Index);
+
+		internal ShaBufferIterator GetParents(int index)
 		{
-			return Shas[handle.Index];
+			int end = index + 1 == Count ? Parents.Length : ParentsIndexes[index + 1];
+			return new ShaBufferIterator(Parents, ParentsIndexes[index], end);
 		}
 
-		public ShaBufferIterator GetParents(Handle handle)
-		{
-			int parentsCount = GetParentsCount(handle.Index);
-			return new ShaBufferIterator(Parents, ParentsIndexes[handle.Index], ParentsIndexes[handle.Index] + parentsCount);
-		}
-
-		private int GetParentsCount(int index)
-		{
-			int num = ParentsIndexes[index];
-			int num2 = ((index + 1 >= Shas.Length) ? Parents.Length : ParentsIndexes[index + 1]);
-			return num2 - num;
-		}
+		internal Sha[] CopyShasFrom(int offset) => Shas[offset..];
 
 		public GitCommandResult<RevisionStorage> Extend(RevisionStorage additionalRevisionStorage)
 		{
-			List<Sha> list = new List<Sha>(Shas.Length + additionalRevisionStorage.Shas.Length);
-			List<Sha> list2 = new List<Sha>(Parents.Length + additionalRevisionStorage.Parents.Length);
-			List<int> list3 = new List<int>(ParentsIndexes.Length + additionalRevisionStorage.ParentsIndexes.Length);
-			HandleEnumerator enumerator = GetEnumerator();
-			while (enumerator.MoveNext())
+			var page = additionalRevisionStorage;
+			if (page.Count == 0)
 			{
-				Handle current = enumerator.Current;
-				list.Add(GetSha(current));
-				list3.Add(list2.Count);
-				ShaBufferIterator parents = GetParents(current);
-				Sha[] items = parents.Items;
-				for (int i = parents.Start; i < parents.End; i++)
-				{
-					list2.Add(items[i]);
-				}
+				if (page.HasMore)
+					return GitCommandResult<RevisionStorage>.Failure(new GitCommandError.Bug("Empty revision page marked as having more commits"));
+				return GitCommandResult<RevisionStorage>.Success(new RevisionStorage(Shas, Parents, ParentsIndexes, false, Timestamp));
 			}
-			enumerator = additionalRevisionStorage.GetEnumerator();
-			while (enumerator.MoveNext())
-			{
-				Handle current2 = enumerator.Current;
-				list.Add(additionalRevisionStorage.GetSha(current2));
-				list3.Add(list2.Count);
-				ShaBufferIterator parents2 = additionalRevisionStorage.GetParents(current2);
-				Sha[] items2 = parents2.Items;
-				for (int j = parents2.Start; j < parents2.End; j++)
-				{
-					list2.Add(items2[j]);
-				}
-			}
-			RevisionStorage extendedRevisionStorage = new RevisionStorage(list.ToArray(), list2.ToArray(), list3.ToArray(), additionalRevisionStorage.HasMore, Timestamp);
-			return Validate(this, extendedRevisionStorage);
-		}
 
-		private static GitCommandResult<RevisionStorage> Validate(RevisionStorage revisionStorage, RevisionStorage extendedRevisionStorage)
-		{
-			if (!extendedRevisionStorage.HasMore)
-			{
-				_ = revisionStorage.Count;
-				_ = extendedRevisionStorage.Count;
-			}
-			HandleEnumerator enumerator = revisionStorage.GetEnumerator();
-			HandleEnumerator enumerator2 = extendedRevisionStorage.GetEnumerator();
-			while (enumerator.MoveNext() && enumerator2.MoveNext())
-			{
-				revisionStorage.GetSha(enumerator.Current);
-				extendedRevisionStorage.GetSha(enumerator2.Current);
-			}
-			return GitCommandResult<RevisionStorage>.Success(extendedRevisionStorage);
+			// Both inputs are immutable, compact arrays. Only offsets in the new
+			// page need adjusting, including repeated offsets for root commits.
+			var shas = new Sha[Count + page.Count];
+			var parents = new Sha[Parents.Length + page.Parents.Length];
+			var offsets = new int[shas.Length];
+			Shas.CopyTo(shas, 0);
+			page.Shas.CopyTo(shas, Count);
+			Parents.CopyTo(parents, 0);
+			page.Parents.CopyTo(parents, Parents.Length);
+			ParentsIndexes.CopyTo(offsets, 0);
+			for (int i = 0; i < page.Count; i++)
+				offsets[Count + i] = Parents.Length + page.ParentsIndexes[i];
+
+			return GitCommandResult<RevisionStorage>.Success(new RevisionStorage(shas, parents, offsets, page.HasMore, Timestamp));
 		}
 	}
 }

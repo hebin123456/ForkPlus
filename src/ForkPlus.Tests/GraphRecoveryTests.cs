@@ -23,6 +23,161 @@ namespace ForkPlus.Tests
 		private static RevisionHeader[] Headers(Sha[] input) =>
 			input.Select(id => new RevisionHeader(UserIdentity.Dummy, DateTime.UtcNow, id.ToString(), false)).ToArray();
 
+		[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+		private static (RevisionsDataSource source, DecoratedRevision first, WeakReference original) AppendPage()
+		{
+			var source = CreateLinearSource(10000);
+			var first = source.GetDecoratedRevisionAtRow(0);
+			var original = new WeakReference(source.RevisionStorage);
+			source.Extend(CreateLinearSource(20000).RevisionStorage);
+			return (source, first, original);
+		}
+
+		[Fact]
+		public void StorageAppend_PreservesRootsMergesStashesAndFinalPage()
+		{
+			var a = Sha.Parse(1.ToString("x40")).Value;
+			var b = Sha.Parse(2.ToString("x40")).Value;
+			var c = Sha.Parse(3.ToString("x40")).Value;
+			var d = Sha.Parse(4.ToString("x40")).Value;
+			var first = new RevisionStorage([a], [b], [0], true, 123);
+			var tail = new RevisionStorage([b, c, d], [c, d], [0, 2, 2], true, 456);
+			var combined = first.Extend(tail).Result;
+			Assert.Equal(123L, combined.Timestamp);
+			Assert.True(combined.HasMore);
+			Assert.Equal(1, first.Count);
+			Assert.Equal(3, tail.Count);
+			var complete = combined.Extend(RevisionStorage.Empty).Result;
+			Assert.False(complete.HasMore);
+			Assert.False(combined.Extend(new RevisionStorage([], [], [], true, 0)).Succeeded);
+			var stash = new StashRevision(Sha.Zero, [c], "saved", UserIdentity.Dummy, default, "stash@{0}");
+			var stashes = new RepositoryStashes([stash], null);
+			var graph = RevisionVisualGraph.Create(complete, RepositoryReferences.Empty, stashes, false, false, CollapseState.Empty);
+			Assert.Equal(4, graph.Count);
+			Assert.Equal(b, Assert.Single(graph.GetParentsAtRow(0).ToArray()));
+			Assert.Equal(new[] { c, d }, graph.GetVisualParentsAtRow(1).ToArray());
+			Assert.Empty(graph.GetParentsAtRow(2).ToArray());
+			Assert.Empty(graph.GetParentsAtRow(3).ToArray());
+			Assert.Equal(new[] { 1, 3 }, graph.FindRowsBySha([d, b]).Item1);
+			var withStash = RevisionVisualGraph.Create(complete, RepositoryReferences.Empty, stashes, true, false, CollapseState.Empty.Collapse(b));
+			Assert.Equal(5, withStash.Count);
+			Assert.Equal(c, Assert.Single(withStash.GetVisualParentsAtRow(1).ToArray()));
+			Assert.True(withStash.IsStash(2));
+			Assert.Same(stash, withStash.GetStashRevisionAtRow(2));
+			Assert.Equal(c, withStash.GetShaAtRow(3));
+			Assert.Equal(c, Assert.Single(withStash.GetParentsAtRow(2).ToArray()));
+		}
+
+		[Fact]
+		public void Append_RetainsSelectedRowButReleasesOldHistory()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var (source, first, original) = AppendPage();
+				GC.Collect();
+				GC.WaitForPendingFinalizers();
+				GC.Collect();
+				Assert.False(original.IsAlive);
+				Assert.Same(first, source.GetDecoratedRevisionAtRow(0));
+				Assert.Equal(source.ShaAtRow(0), first.Sha);
+			});
+		}
+
+		[Fact]
+		public void SidebarResults_SurvivePaginationAndReordering()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var source = CreateLinearSource(100);
+				var expanded = CreateLinearSource(200);
+				source.SetSidebarSearch(new RevisionSearchQuery(RevisionSearchType.Message, RevisionSearchScope.Repository, "topic"));
+				source.AddSidebarSearchMatch("topic", expanded.ShaAtRow(125));
+				source.Extend(expanded.RevisionStorage);
+				Assert.True(source.GetDecoratedRevisionAtRow(125).IsSearchMatch);
+				var ids = new[] { source.ShaAtRow(1), source.ShaAtRow(0) };
+				source.Reload(new JobQueue(), new RevisionStorage(ids, [], [0, 0], false, 0),
+					RepositoryStashes.Empty, RepositoryReferences.Empty, RepositoryRemotes.Empty,
+					RepositoryWorktrees.Empty, false, false, CollapseState.Empty, UserColors.Empty, null);
+				var first = source.GetDecoratedRevisionAtRow(0);
+				source.AddSidebarSearchMatch("topic", ids[0]);
+				Assert.True(first.IsSearchMatch);
+				Assert.False(source.GetDecoratedRevisionAtRow(1).IsSearchMatch);
+			});
+		}
+
+		[Fact]
+		public void Reflog_SidebarHighlightsEveryOccurrenceAndReloadResetsMatchOrdinals()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var source = CreateLinearSource(4);
+				var id = source.ShaAtRow(2);
+				source.SetContextSearch(new RevisionContextSearch("local", [id]));
+				Assert.Equal(1, source.GetContextSearchMatchOrdinal(2));
+				source.Reload(new JobQueue(), new RevisionStorage([id, Sha.Zero, id], [], [0, 0, 0], false, 0),
+					RepositoryStashes.Empty, RepositoryReferences.Empty, RepositoryRemotes.Empty,
+					RepositoryWorktrees.Empty, false, true, CollapseState.Empty, UserColors.Empty, null);
+				Assert.Equal(2, source.GetContextSearchMatchOrdinal(2));
+				source.SetContextSearch(null);
+				var first = source.GetDecoratedRevisionAtRow(0);
+				source.SetSidebarSearch(new RevisionSearchQuery(RevisionSearchType.Message, RevisionSearchScope.Repository, "find"));
+				source.AddSidebarSearchMatch("find", id);
+				Assert.True(first.IsSearchMatch);
+				Assert.False(source.GetDecoratedRevisionAtRow(1).IsSearchMatch);
+				Assert.True(source.GetDecoratedRevisionAtRow(2).IsSearchMatch);
+			});
+		}
+
+		[Fact]
+		public void SidebarResults_IgnoreStaleQueriesAndRespectContextSearch()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var source = CreateLinearSource(100);
+				var first = source.GetDecoratedRevisionAtRow(0);
+				var second = source.GetDecoratedRevisionAtRow(1);
+				first.SetRevisionHeader(Headers([first.Sha])[0], 0);
+				second.SetRevisionHeader(Headers([second.Sha])[0], 0);
+				source.SetSidebarSearch(new RevisionSearchQuery(RevisionSearchType.Message, RevisionSearchScope.Repository, "topic"));
+				source.AddSidebarSearchMatch("obsolete", first.Sha);
+				Assert.False(first.IsSearchMatch);
+				source.AddSidebarSearchMatch("topic", first.Sha);
+				source.SetContextSearch(new RevisionContextSearch("local", [second.Sha]));
+				Assert.False(first.IsSearchMatch);
+				Assert.True(second.IsSearchMatch);
+				source.AddSidebarSearchMatch("topic", first.Sha);
+				Assert.False(first.IsSearchMatch);
+				source.SetContextSearch(null);
+				Assert.True(first.IsSearchMatch);
+				Assert.Equal("topic", first.SubjectSearchString);
+				Assert.False(second.IsSearchMatch);
+				Assert.Null(second.SearchString);
+			});
+		}
+
+		[Fact]
+		public void ContextNavigation_HandlesBoundariesAndNewPages()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var source = CreateLinearSource(100);
+				var expanded = CreateLinearSource(300);
+				source.SetContextSearch(new RevisionContextSearch("find", [source.ShaAtRow(2), source.ShaAtRow(75)]));
+				Assert.Equal(2, source.NextContextSearchMatch(99, true));
+				Assert.Equal(75, source.NextContextSearchMatch(2, false));
+				Assert.Null(source.NextContextSearchMatch(75, false));
+				Assert.Equal(2, source.PreviousContextSearchMatch(75));
+				Assert.Equal(2, source.GetContextSearchMatchOrdinal(75));
+				Assert.Null(source.GetContextSearchMatchOrdinal(74));
+				source.Extend(expanded.RevisionStorage, new RevisionContextSearch("find", [expanded.ShaAtRow(2),
+					expanded.ShaAtRow(75), expanded.ShaAtRow(200)]));
+				Assert.Equal(3, source.GetContextSearchMatchOrdinal(200));
+				Assert.Equal(200, source.PreviousContextSearchMatch(500));
+				source.SetContextSearch(null);
+				Assert.Null(source.GetContextSearchMatchOrdinal(200));
+			});
+		}
+
 		[Fact]
 		public void DelayedSearchAndMenuCallbacks_AreSafeBeforeTheRepositoryIsAttached()
 		{
@@ -33,6 +188,8 @@ namespace ForkPlus.Tests
 				Assert.Null(list.RepositoryUserControl);
 				typeof(RevisionListViewUserControl).GetMethod("RefreshContextSearch", flags)
 					.Invoke(list, new object[] { "delayed" });
+				typeof(RevisionListViewUserControl).GetMethod("RefreshSidebarSearch", flags)
+					.Invoke(list, new object[] { new RevisionSearchQuery(RevisionSearchType.Message, RevisionSearchScope.Repository, "delayed") });
 				var account = new AccountRepositoriesTabItem();
 				typeof(AccountRepositoriesTabItem).GetMethod("UpdateList", flags)
 					.Invoke(account, new object[] { "filter" });

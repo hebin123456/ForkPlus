@@ -116,9 +116,11 @@ namespace ForkPlus.UI
 
 		private GitModule _gitModule;
 
-		private RevisionVisualGraph _visualGraph = RevisionVisualGraph.Empty;
+		private RevisionVisualGraph _visualGraph = new();
 
 		private RevisionContextSearch? _contextSearch;
+		private readonly List<int> _contextMatchRows = new();
+		private int _contextRowsScanned;
 
 		[Null]
 		private RevisionSidebarSearch _sidebarSearch;
@@ -259,6 +261,13 @@ namespace ForkPlus.UI
 			_showStashesInRevisionList = showStashesInRevisionList;
 			_reflog = reflog;
 			_userColors = userColors;
+			if (_gitModule != gitModule)
+			{
+				_contextSearch = null;
+				_sidebarSearch = null;
+			}
+			_sidebarSearch?.ClearRows();
+			ResetContextIndex();
 			_gitModule = gitModule;
 			_visualGraph = RevisionVisualGraph.Create(revisionStorage, references, stashes, showStashesInRevisionList, reflog, collapseState);
 			_activePageRequests = new HashSet<int>();
@@ -307,12 +316,11 @@ namespace ForkPlus.UI
 
 		public void Extend(RevisionStorage newRevisionStorage, RevisionContextSearch? contextSearch = null)
 		{
-			RevisionVisualGraph revisionVisualGraph = RevisionVisualGraph.Create(newRevisionStorage, _references, _stashes, _showStashesInRevisionList, _reflog, _visualGraph.CollapseState);
 			if (_visualGraph.RevisionStorage != newRevisionStorage)
 			{
 				int count = _visualGraph.Count;
-				_visualGraph = revisionVisualGraph;
-				_contextSearch = contextSearch;
+				_visualGraph.Extend(newRevisionStorage, _references, _showStashesInRevisionList, _reflog);
+				if (_contextSearch.HasValue || contextSearch.HasValue) SetContextSearch(contextSearch);
 				int newCount = _visualGraph.Count;
 				if (newCount > count)
 				{
@@ -396,186 +404,88 @@ namespace ForkPlus.UI
 			}
 		}
 
+		private void ResetContextIndex()
+		{
+			_contextMatchRows.Clear();
+			_contextRowsScanned = 0;
+		}
+
 		public void SetContextSearch(RevisionContextSearch? contextSearch)
 		{
-			bool flag = _contextSearch?.SearchString != contextSearch?.SearchString;
-			List<int> list = new List<int>();
-			for (int i = 0; i < _decoratedRevisions.Count; i++)
-			{
-				if (_decoratedRevisions[i] == null) continue;
-				Sha shaAtRow = _visualGraph.GetShaAtRow(i);
-				if (flag)
-				{
-					ref RevisionContextSearch? contextSearch2 = ref _contextSearch;
-					if ((contextSearch2.HasValue && contextSearch2.GetValueOrDefault().IsMatch(shaAtRow)) || (contextSearch.HasValue && contextSearch.GetValueOrDefault().IsMatch(shaAtRow)))
-					{
-						list.Add(i);
-					}
-				}
-				else if (_contextSearch?.IsMatch(shaAtRow) != contextSearch?.IsMatch(shaAtRow))
-				{
-					list.Add(i);
-				}
-			}
 			_contextSearch = contextSearch;
-			foreach (int item in list)
-			{
-				RefreshSearchHighlighting(item);
-			}
+			ResetContextIndex();
+			foreach (var row in _decoratedRevisions)
+				if (row != null) RefreshSearchHighlighting(row.Row);
 		}
 
 		public void SetSidebarSearch([Null] RevisionSearchQuery query)
 		{
-			if (string.IsNullOrEmpty(query?.SearchString))
+			_sidebarSearch = string.IsNullOrEmpty(query?.SearchString) ? null : new RevisionSidebarSearch(query);
+			foreach (var row in _decoratedRevisions)
 			{
-				_sidebarSearch = null;
-			}
-			else
-			{
-				_sidebarSearch = new RevisionSidebarSearch(_visualGraph, query);
-			}
-			RefreshSearchHighlighting();
-		}
-
-		private void RefreshSearchHighlighting(int row)
-		{
-			DecoratedRevision decoratedRevision = _decoratedRevisions[row];
-			if (decoratedRevision == null) return;
-			RevisionContextSearch? contextSearch = _contextSearch;
-			if (contextSearch.HasValue)
-			{
-				RevisionContextSearch valueOrDefault = contextSearch.GetValueOrDefault();
-				string searchString = valueOrDefault.SearchString;
-				decoratedRevision.IsSearchMatch = valueOrDefault.IsMatch(decoratedRevision.Sha);
-				decoratedRevision.SubjectSearchString = searchString;
-				decoratedRevision.SearchString = searchString;
-			}
-			else if (_sidebarSearch != null)
-			{
-				decoratedRevision.IsSearchMatch = _sidebarSearch.Match(decoratedRevision.Sha);
-				if (_sidebarSearch.Query.Type == RevisionSearchType.Message)
-				{
-					decoratedRevision.SubjectSearchString = _sidebarSearch.Query.SearchString;
-				}
-				else
-				{
-					decoratedRevision.SubjectSearchString = null;
-				}
-				decoratedRevision.SearchString = null;
-			}
-			else
-			{
-				decoratedRevision.SubjectSearchString = null;
-				decoratedRevision.SearchString = null;
-				decoratedRevision.IsSearchMatch = false;
+				if (row == null) continue;
+				_sidebarSearch?.TrackRow(row.Sha, row.Row);
+				RefreshSearchHighlighting(row.Row);
 			}
 		}
 
-		private void RefreshSearchHighlighting()
+		private (bool match, string subject, string text) SearchHighlighting(Sha sha)
 		{
-			for (int i = 0; i < _decoratedRevisions.Count; i++)
-			{
-				RefreshSearchHighlighting(i);
-			}
+			if (_contextSearch is { } context)
+				return context.IsMatch(sha) ? (true, context.SearchString, context.SearchString) : default;
+			if (_sidebarSearch == null || !_sidebarSearch.Match(sha)) return default;
+			var query = _sidebarSearch.Query;
+			return (true, query.Type == RevisionSearchType.Message ? query.SearchString : null, null);
+		}
+
+		private void RefreshSearchHighlighting(int index)
+		{
+			var row = _decoratedRevisions[index];
+			var highlight = SearchHighlighting(row.Sha);
+			row.IsSearchMatch = highlight.match;
+			row.SubjectSearchString = highlight.subject;
+			row.SearchString = highlight.text;
 		}
 
 		public int? NextContextSearchMatch(int start, bool initialJump)
 		{
-			RevisionContextSearch? contextSearch = _contextSearch;
-			if (contextSearch.HasValue)
-			{
-				RevisionContextSearch valueOrDefault = contextSearch.GetValueOrDefault();
-				for (int i = ((start >= 0) ? start : 0); i < _visualGraph.Count; i++)
-				{
-					if (valueOrDefault.IsMatch(_visualGraph.GetShaAtRow(i)) && (initialJump || i != start))
-					{
-						return i;
-					}
-				}
-				if (!initialJump)
-				{
-					return null;
-				}
-				for (int i = 0; i < start; i++)
-				{
-					if (valueOrDefault.IsMatch(_visualGraph.GetShaAtRow(i)))
-					{
-						return i;
-					}
-				}
-				return null;
-			}
+			if (_contextSearch is not { MatchCount: > 0 } search) return null;
+			int first = Math.Clamp(start, 0, Count);
+			if (!initialJump && start >= 0 && first < Count) first++;
+			for (int i = first; i < Count; i++)
+				if (search.IsMatch(_visualGraph.GetShaAtRow(i))) return i;
+			if (initialJump)
+				for (int i = 0; i < first; i++)
+					if (search.IsMatch(_visualGraph.GetShaAtRow(i))) return i;
 			return null;
 		}
 
 		public int? PreviousContextSearchMatch(int start)
 		{
-			RevisionContextSearch? contextSearch = _contextSearch;
-			if (contextSearch.HasValue)
-			{
-				RevisionContextSearch valueOrDefault = contextSearch.GetValueOrDefault();
-				for (int num = start - 1; num >= 0; num--)
-				{
-					if (valueOrDefault.IsMatch(_visualGraph.GetShaAtRow(num)))
-					{
-						return num;
-					}
-				}
-				return null;
-			}
+			if (_contextSearch is not { MatchCount: > 0 } search) return null;
+			for (int i = Math.Clamp(start, 0, Count) - 1; i >= 0; i--)
+				if (search.IsMatch(_visualGraph.GetShaAtRow(i))) return i;
 			return null;
 		}
 
-		// v5.3.0（轨道图搜索进度显示"第 n/总数 个匹配"）：返回行 rowIndex 在当前上下文搜索
-		// 匹配序列中的序号（1-based）；行不是匹配行或无搜索时返回 null。纯内存 HashSet 查询，
-		// O(rowIndex)——仅跳转导航时调用（F3/Shift+F3/Enter/初始定位），无性能压力。
+		// Index only the prefix the user has reached. Subsequent F3 jumps
+		// inspect new rows once, and backward jumps use the sorted index.
 		public int? GetContextSearchMatchOrdinal(int rowIndex)
 		{
-			RevisionContextSearch? contextSearch = _contextSearch;
-			if (contextSearch.HasValue && rowIndex >= 0 && rowIndex < _visualGraph.Count)
-			{
-				RevisionContextSearch valueOrDefault = contextSearch.GetValueOrDefault();
-				if (!valueOrDefault.IsMatch(_visualGraph.GetShaAtRow(rowIndex)))
-				{
-					return null;
-				}
-				int ordinal = 0;
-				for (int i = 0; i <= rowIndex; i++)
-				{
-					if (valueOrDefault.IsMatch(_visualGraph.GetShaAtRow(i)))
-					{
-						ordinal++;
-					}
-				}
-				return ordinal;
-			}
-			return null;
+			if (_contextSearch is not { MatchCount: > 0 } search || rowIndex < 0 || rowIndex >= Count ||
+				!search.IsMatch(_visualGraph.GetShaAtRow(rowIndex))) return null;
+			for (; _contextRowsScanned <= rowIndex; _contextRowsScanned++)
+				if (search.IsMatch(_visualGraph.GetShaAtRow(_contextRowsScanned)))
+					_contextMatchRows.Add(_contextRowsScanned);
+			return _contextMatchRows.BinarySearch(rowIndex) + 1;
 		}
 
-		// v5.3.0：当前上下文搜索的匹配总数（无搜索时 0）。
-		public int ContextSearchMatchCount
-		{
-			get
-			{
-				return _contextSearch?.MatchCount ?? 0;
-			}
-		}
+		public int ContextSearchMatchCount => _contextSearch?.MatchCount ?? 0;
 
 		public void AddSidebarSearchMatch(string searchQuery, Sha sha)
 		{
-			if (_sidebarSearch == null)
-			{
-				return;
-			}
-			int num = _sidebarSearch.AddSearchMatch(sha);
-			if (num >= 0 && num < _decoratedRevisions.Count && _decoratedRevisions[num] != null)
-			{
-				_decoratedRevisions[num].IsSearchMatch = true;
-				if (_sidebarSearch.Query.Type == RevisionSearchType.Message)
-				{
-					_decoratedRevisions[num].SubjectSearchString = searchQuery;
-				}
-			}
+			if (_sidebarSearch == null || _sidebarSearch.Query.SearchString != searchQuery) return;
+			_sidebarSearch.AddSearchMatch(sha, RefreshSearchHighlighting);
 		}
 
 		private void FetchRevisionsIfNeeded(int row)
@@ -804,25 +714,8 @@ namespace ForkPlus.UI
 				}
 			}
 			if (!create) return null;
-			string subjectSearchString = null;
-			string searchString = null;
-			bool searchMatch = false;
-			if (_sidebarSearch != null && _sidebarSearch.Match(shaAtRow))
-			{
-				searchMatch = true;
-				if (_sidebarSearch.Query.Type == RevisionSearchType.Message)
-				{
-					subjectSearchString = _sidebarSearch.Query.SearchString;
-				}
-			}
-			RevisionContextSearch? contextSearch = _contextSearch;
-			if (contextSearch.HasValue)
-			{
-				RevisionContextSearch valueOrDefault = contextSearch.GetValueOrDefault();
-				searchMatch = valueOrDefault.IsMatch(shaAtRow);
-				subjectSearchString = valueOrDefault.SearchString;
-				searchString = valueOrDefault.SearchString;
-			}
+			_sidebarSearch?.TrackRow(shaAtRow, row);
+			var (searchMatch, subjectSearchString, searchString) = SearchHighlighting(shaAtRow);
 			ReferenceViewModel[] references;
 			if (_visualGraph.IsStash(row))
 			{

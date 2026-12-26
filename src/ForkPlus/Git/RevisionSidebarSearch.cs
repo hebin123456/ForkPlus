@@ -4,47 +4,35 @@ namespace ForkPlus.Git
 {
 	internal class RevisionSidebarSearch
 	{
-		private readonly HashSet<Sha> _matches;
-
-		private readonly RevisionVisualGraph _revisionVisualGraph;
-
-		private int _lastSearchMatchIndex;
+		private readonly HashSet<Sha> _matches = new();
+		// Only materialized rows need immediate notification. Unloaded rows
+		// check _matches by SHA when their page becomes visible.
+		private readonly Dictionary<Sha, int> _rows = new();
+		private readonly Dictionary<int, int> _previousRows = new();
 
 		public RevisionSearchQuery Query { get; }
 
-		public RevisionSidebarSearch(RevisionVisualGraph revisionsView, RevisionSearchQuery query)
+		public RevisionSidebarSearch(RevisionSearchQuery query) => Query = query;
+
+		public void ClearRows()
 		{
-			Query = query;
-			_revisionVisualGraph = revisionsView;
-			_matches = new HashSet<Sha>();
+			_rows.Clear();
+			_previousRows.Clear();
 		}
 
-		public int AddSearchMatch(Sha sha)
+		public void TrackRow(Sha sha, int row)
 		{
-			for (int i = _lastSearchMatchIndex; i < _revisionVisualGraph.Count; i++)
-			{
-				if (_revisionVisualGraph.GetShaAtRow(i) == sha)
-				{
-					_matches.Add(sha);
-					_lastSearchMatchIndex = i;
-					return i;
-				}
-			}
-			for (int j = 0; j < _lastSearchMatchIndex; j++)
-			{
-				if (_revisionVisualGraph.GetShaAtRow(j) == sha)
-				{
-					_matches.Add(sha);
-					_lastSearchMatchIndex = j;
-					return j;
-				}
-			}
-			return -1;
+			// A reflog can contain the same commit more than once.
+			if (_rows.TryGetValue(sha, out int previous)) _previousRows[row] = previous;
+			_rows[sha] = row;
 		}
 
-		public bool Match(Sha sha)
+		public void AddSearchMatch(Sha sha, System.Action<int> refresh)
 		{
-			return _matches.Contains(sha);
+			if (!_matches.Add(sha) || !_rows.TryGetValue(sha, out int row)) return;
+			do { refresh(row); } while (_previousRows.TryGetValue(row, out row));
 		}
+
+		public bool Match(Sha sha) => _matches.Contains(sha);
 	}
 }

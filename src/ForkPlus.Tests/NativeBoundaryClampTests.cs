@@ -132,16 +132,32 @@ namespace ForkPlus.Tests
 		[Fact]
 		public void IntoRevisionStorage_ValidIndexes_Succeeds()
 		{
-			BtCommitStorage storage = BuildStorage(oidsCount: 3, indexes: new uint[3] { 0u, 2u, 1u });
+			BtCommitStorage storage = BuildStorage(oidsCount: 5, indexes: new uint[3] { 0u, 3u, 4u });
 			try
 			{
 				GitCommandResult<RevisionStorage> result = GetRevisionStorageGitCommand.IntoRevisionStorage(ref storage, timestamp: 12345L);
 				Assert.True(result.Succeeded, result.Error?.FriendlyDescription);
+				Assert.Equal(3, result.Result.Count);
+				Assert.Equal(2, result.Result.GetParents(result.Result.First().Value).Length);
 			}
 			finally
 			{
 				FreeStorage(ref storage);
 			}
+		}
+
+		[Theory]
+		[InlineData(0, 1, 1)]
+		[InlineData(0, 2, 1)]
+		[InlineData(1, 2, 3)]
+		public void IntoRevisionStorage_InconsistentParentRanges_Fail(int a, int b, int c)
+		{
+			var storage = BuildStorage(4, [(uint)a, (uint)b, (uint)c]);
+			try
+			{
+				Assert.False(GetRevisionStorageGitCommand.IntoRevisionStorage(ref storage, 1).Succeeded);
+			}
+			finally { FreeStorage(ref storage); }
 		}
 
 		[Fact]
