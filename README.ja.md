@@ -144,7 +144,7 @@ Visual Studio 2026 でリポジトリ直下の `ForkPlus.sln` を直接開いて
 | linux-x64 | ubuntu-latest | linux-x64 |
 | linux-arm64 | ubuntu-22.04-arm（ネイティブ ARM64 ランナー、公開リポジトリは無料） | linux-arm64 |
 | macos-arm64 | macos-latest | osx-arm64 |
-| macos-x64 | macos-latest（Apple Silicon 上でクロス publish） | osx-x64 |
+| macos-x64 | ubuntu-latest | osx-x64 |
 
 配布物には .NET 10 ランタイム、Git、AskPass、RI、更新ツール、Biturbo、tokei、言語ファイル、画像と Hex のプラグインが含まれます。 [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
 

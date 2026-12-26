@@ -144,7 +144,7 @@ La bibliothèque de graphiques [OxyPlot.Avalonia](https://github.com/oxyplot/oxy
 | linux-x64 | ubuntu-latest | linux-x64 |
 | linux-arm64 | ubuntu-22.04-arm (runner ARM64 natif, gratuit pour les dépôts publics) | linux-arm64 |
 | macos-arm64 | macos-latest | osx-arm64 |
-| macos-x64 | macos-latest (cross-publish sur Apple Silicon) | osx-x64 |
+| macos-x64 | ubuntu-latest | osx-x64 |
 
 Les paquets incluent le runtime .NET 10, Git, AskPass, RI, le programme de mise à jour, Biturbo, tokei, les fichiers de langue et les extensions Image et Hex. [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
 

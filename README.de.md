@@ -144,7 +144,7 @@ Die Diagrammbibliothek [OxyPlot.Avalonia](https://github.com/oxyplot/oxyplot-ava
 | linux-x64 | ubuntu-latest | linux-x64 |
 | linux-arm64 | ubuntu-22.04-arm (nativer ARM64-Runner, für öffentliche Repositories kostenlos) | linux-arm64 |
 | macos-arm64 | macos-latest | osx-arm64 |
-| macos-x64 | macos-latest | osx-x64 |
+| macos-x64 | ubuntu-latest | osx-x64 |
 
 Die Pakete enthalten die .NET-10-Laufzeit, Git, AskPass, RI, das Updateprogramm, Biturbo, tokei, Sprachdateien und die Plugins Image und Hex. [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
 

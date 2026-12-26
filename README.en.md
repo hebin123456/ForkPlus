@@ -144,7 +144,7 @@ The charting library [OxyPlot.Avalonia](https://github.com/oxyplot/oxyplot-avalo
 | linux-x64 | ubuntu-latest | linux-x64 |
 | linux-arm64 | ubuntu-22.04-arm (native ARM64 runner, free for public repos) | linux-arm64 |
 | macos-arm64 | macos-latest | osx-arm64 |
-| macos-x64 | macos-latest (cross-publish on Apple Silicon) | osx-x64 |
+| macos-x64 | ubuntu-latest | osx-x64 |
 
 Packages include the .NET 10 runtime, Git, AskPass, RI, the updater, Biturbo, tokei, language files and the Image and Hex plugins. [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
 

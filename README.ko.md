@@ -144,7 +144,7 @@ dotnet build ForkPlus.sln -c Release
 | linux-x64 | ubuntu-latest | linux-x64 |
 | linux-arm64 | ubuntu-22.04-arm(네이티브 ARM64 러너, 공개 저장소 무료) | linux-arm64 |
 | macos-arm64 | macos-latest | osx-arm64 |
-| macos-x64 | macos-latest(Apple Silicon에서 크로스 publish) | osx-x64 |
+| macos-x64 | ubuntu-latest | osx-x64 |
 
 배포 패키지에는 .NET 10 런타임, Git, AskPass, RI, 업데이트 도구, Biturbo, tokei, 언어 파일, 이미지 및 Hex 플러그인이 포함됩니다. [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
 

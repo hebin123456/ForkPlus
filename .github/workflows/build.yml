@@ -28,6 +28,7 @@
 #   ubuntu-latest    → x64（libbiturbo.so = x86_64）
 #   ubuntu-22.04-arm → arm64（libbiturbo-arm64.so = aarch64，GitHub 原生 ARM64 runner，
 #                      公开仓库免费；glibc 2.35 与 linux-x64 基线一致）
+#   ubuntu-latest    → macOS x64（交叉发布，osx-x64）
 #   macos-latest     → arm64（libbiturbo.dylib = arm64，Apple Silicon）
 #
 # 注意：UI 冒烟测试已归一到 ForkPlus.Tests 的 Avalonia.Headless（跨平台，随单测一起跑），
@@ -106,15 +107,9 @@ jobs:
             name: macos-arm64
             rid: osx-arm64
             platformtarget: arm64
-          # macOS x64（Intel Mac，v5.2.1 起）：同一 macos-latest（Apple Silicon）runner
-          # 上交叉 publish（-r osx-x64，runtime pack 走 NuGet，.NET 交叉发布与宿主
-          # 架构无关）。biturbo 原生库自 Biturbo v1.1.4 起有 libbiturbo-x64.dylib 资产，
-          # csproj RestoreBiturbo 按 $(RuntimeIdentifier)=osx-x64 分流拉取并落地为
-          # libbiturbo.dylib（运行时库名不变）；SkiaSharp/HarfBuzzSharp/Avalonia.Native
-          # 的 macOS dylib 均为 universal fat（x86_64+arm64 双切片），tokei 直接用现成的
-          # x86_64-apple-darwin 资产（osx-arm64 本来就靠 Rosetta 跑它）。apphost 在
-          # macOS 主机上由 SDK 自动 ad-hoc 签名，与 osx-arm64 同待遇。
-          - os: macos-latest
+          # .NET 10 cross-publishes the Intel Mac apphosts on Ubuntu.
+          # Select Biturbo, Git and tokei by target, never by runner OS.
+          - os: ubuntu-latest
             name: macos-x64
             rid: osx-x64
             platformtarget: x64
@@ -279,6 +274,10 @@ jobs:
           [ -f "$policy" ] || { echo "MISSING self-contained runtime: $policy"; missing=1; }
           if [ "$missing" -ne 0 ]; then exit 1; fi
           echo "All critical outputs present (native=$native, tokei=$tokei_file, self-contained runtime OK)."
+
+      - name: Verify Intel Mac binaries and runtime targets
+        if: matrix.rid == 'osx-x64'
+        run: python3 tools/check-macos-x64.py publish/osx-x64
 
       # 直接上传产物目录内容，不先打 zip：
       # GitHub Actions 下载 artifact 时本身就会自动包一层 zip（无法关闭），

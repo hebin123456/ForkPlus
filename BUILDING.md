@@ -78,7 +78,7 @@ dotnet test ForkPlus.sln --nologo --filter 'FullyQualifiedName!~ForkPlus.Tests.M
 
 ## 本地发布（self-contained）
 
-以下 Bash 示例默认发布 Linux x64 版本。请在与目标平台匹配的环境中构建，并使用空输出目录。跨架构发布时，参照 [构建工作流](.github/workflows/build.yml) 准备匹配的 tokei 文件。Biturbo 根据目标 RID 自动选择。
+以下 Bash 示例默认发布 Linux x64 版本。请使用空输出目录。跨架构发布时，参照 [构建工作流](.github/workflows/build.yml) 准备匹配的 tokei 文件。Biturbo 根据目标 RID 自动选择。
 
 ```bash
 # 可选 win-x64、win-arm64、linux-x64、linux-arm64、osx-arm64、osx-x64
@@ -95,6 +95,8 @@ for name in ForkPlus ForkPlus.AskPass ForkPlus.RI ForkPlus.AutoUpdater; do
 done
 )
 ```
+
+从 v6.4.1 起，CI 在 Ubuntu 上交叉发布 Intel Mac 包，Apple Silicon 包仍在 macOS 上构建。在 Linux 复现时先将 macOS 版 `tokei-x86_64-apple-darwin.tar.gz` 内的可执行文件放到独立工作目录的 `third_party/tokei`，把上述 RID 改为 `osx-x64`。发布后执行 `python3 tools/check-macos-x64.py publish/osx-x64` 检查架构、运行时目标和签名数据是否存在。实际启动和系统签名验证仍需在 macOS 完成。
 
 在发布目录检查主程序、AskPass、RI、自动更新程序、`git.tar.gz`、Biturbo、tokei 及图片和 Hex 插件。缺少自包含的辅助程序时，没有安装 .NET 运行时的设备可能无法输入凭据、进行交互式变基或更新客户端。
 

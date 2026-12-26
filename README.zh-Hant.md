@@ -144,7 +144,7 @@ dotnet build ForkPlus.sln -c Release
 | linux-x64 | ubuntu-latest | linux-x64 |
 | linux-arm64 | ubuntu-22.04-arm（原生 ARM64 runner，公開倉庫免費） | linux-arm64 |
 | macos-arm64 | macos-latest | osx-arm64 |
-| macos-x64 | macos-latest（Apple Silicon 上交叉 publish，v5.2.1 起） | osx-x64 |
+| macos-x64 | ubuntu-latest | osx-x64 |
 
 發行包包含 .NET 10 執行階段、Git、AskPass、RI、自動更新程式、Biturbo、tokei、語言檔及圖片與 Hex 外掛。 [Releases](https://github.com/hebin123456/ForkPlus/releases) · [Actions](https://github.com/hebin123456/ForkPlus/actions)
 
