@@ -103,24 +103,16 @@ dotnet build ForkPlus.sln -c Release
 
 ### biturbo native 庫來源
 
-biturbo native 三方件（Rust）提供倉庫樹圖佈局、提交圖快取、revision header 解析等能力。**該檔案不以二進位形式提交到本倉庫**，而是在建置期自動從 [Biturbo 倉庫](https://github.com/hebin123456/Biturbo) 的最新 Release 拉取，按平台選擇檔案：
+應用程式、測試與發行版本統一使用 [Biturbo v1.1.8](https://github.com/hebin123456/Biturbo/releases/tag/v1.1.8)。[Biturbo.targets](src/Biturbo.targets) 依目標 RID 選擇原生庫，未指定時使用 .NET SDK 的平台。首次建置會從 GitHub 下載至 `third_party/biturbo/v1.1.8/<RID>/`，建置與發行時均會驗證 SHA-256。
 
-| 平台 | 檔案 |
-|------|------|
-| Windows x64 | `third_party/biturbo.dll` |
-| Windows ARM64 | `biturbo-arm64.dll` → `third_party/biturbo.dll` |
-| Linux x64 | `third_party/libbiturbo.so` |
-| Linux arm64 | `third_party/libbiturbo.so`（下載 Biturbo release 的 `libbiturbo-arm64.so` 資產後重命名） |
-| macOS arm64 | `third_party/libbiturbo.dylib` |
-| macOS x64 | `libbiturbo-x64.dylib` → `third_party/libbiturbo.dylib` |
-
-具體機制（見 [ForkPlus.csproj](src/ForkPlus/ForkPlus.csproj)）：
-
-- `RestoreBiturbo` target（`BeforeTargets=Build`）：偵測到當前平台的 native 庫缺失時自動下載（Windows 走 PowerShell，Linux/macOS 走 bash + curl 並按 `uname -s` 選擇 `.so` / `.dylib`、Linux 再按 `uname -m` 分流 aarch64，均帶重試）
-- `CopyHelperExecutables` / `PublishHelperExecutables` target（`AfterTargets=Build` / `Publish`）：將 native 庫與 AskPass/RI 子程序產物拷貝到 Build / Publish 輸出目錄
-- `.gitignore` 已忽略 `third_party/` 下這些檔案
-
-因此首次編譯需要網路存取 GitHub；CI 上由 workflow 明確下載並校驗（非空且 >1MB），csproj 的 `RestoreBiturbo` 作為兜底。
+| RID | GitHub Release → `third_party/biturbo/v1.1.8/<RID>/` |
+|-----|-------------------------|
+| win-x64 | `biturbo.dll` |
+| win-arm64 | `biturbo-arm64.dll` → `biturbo.dll` |
+| linux-x64 | `libbiturbo.so` |
+| linux-arm64 | `libbiturbo-arm64.so` → `libbiturbo.so` |
+| osx-arm64 | `libbiturbo.dylib` |
+| osx-x64 | `libbiturbo-x64.dylib` → `libbiturbo.dylib` |
 
 ### tokei 來源
 
@@ -130,7 +122,7 @@ biturbo native 三方件（Rust）提供倉庫樹圖佈局、提交圖快取、r
 - Linux x64 / Linux arm64 / macOS → tar.gz（內含裸 `tokei` 二進位），解壓存為 `third_party/tokei`
 - Linux arm64 使用 `tokei-aarch64-unknown-linux-gnu.tar.gz` 資產；macOS 資產為 x86_64，Apple Silicon 經 Rosetta 2 執行
 
-機制與 biturbo 相同：`RestoreTokei` target（`BeforeTargets=Build`）自動拉取，CI 明確下載並校驗，`.gitignore` 忽略產物。
+`RestoreTokei` target（`BeforeTargets=Build`）自動拉取，CI 明確下載並校驗，`.gitignore` 忽略產物。
 
 ### OxyPlot.Avalonia 來源
 

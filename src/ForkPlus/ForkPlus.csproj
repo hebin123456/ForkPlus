@@ -110,7 +110,7 @@
     <PackageReference Include="NuGet.Versioning" Version="7.6.0" />
     <!-- OxyPlot.Avalonia（MIT，fork：hebin123456/oxyplot-avalonia）改为消费 fork release 的预编译
          nupkg（net8.0/net10.0，按 Avalonia 12.1.1 原生编译），不再克隆上游源码随主工程一起编译。
-         与 tokei / biturbo 一致的"latest release 构建期拉取"模式：nupkg 下载到 third_party/nuget/
+         与 tokei 一致的"latest release 构建期拉取"模式：nupkg 下载到 third_party/nuget/
          （nuget.config 注册的本地目录源），由本文件的 RestoreOxyPlotAvalonia target（本地开发）
          与 CI 的显式下载步骤（build.yml）完成。版本由 OxyPlotAvaloniaPackageVersion 单点维护。-->
     <PackageReference Include="OxyPlot.Avalonia" Version="$(OxyPlotAvaloniaPackageVersion)" />
@@ -133,36 +133,7 @@
          不引用程序集，只为构建顺序（CollectHelperOutputs 从其 bin 拷 exe/dll/runtimeconfig）。 -->
     <ProjectReference Include="..\ForkPlus.AutoUpdater\ForkPlus.AutoUpdater.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
-  <!-- biturbo 原生库（Rust cdylib，封装 libgit2 + zlib）不再以二进制提交到仓库，改为构建期从
-       Biturbo 仓库最新 release 拉取。Biturbo v1.1.6 起发布六平台 asset：
-         Windows x64    → biturbo.dll
-         Windows ARM64  → biturbo-arm64.dll（落地重命名为 biturbo.dll，运行时库名不变）
-         Linux x64      → libbiturbo.so
-         Linux ARM64    → libbiturbo-arm64.so（落地重命名为 libbiturbo.so，运行时库名不变）
-         macOS ARM64    → libbiturbo.dylib
-         macOS x64      → libbiturbo-x64.dylib（落地重命名为 libbiturbo.dylib，运行时库名不变）
-       本 target 按 $(OS)（Unix 上再按目标 RID / uname -m）选择对应 asset，缺失时下载到
-       third_party/；已存在则跳过。macOS 两架构按目标 RID 分流——osx-x64 发布跑在
-       Apple Silicon runner（macos-latest）上，宿主 uname 是 Darwin/aarch64，不能按
-       宿主选资产（会错拉 arm64 dylib，P/Invoke 直接崩）；带 -r 时以 $(RuntimeIdentifier)
-       为准，本地无 RID 构建回退 uname -m。Windows 同理：win-arm64 拉 biturbo-arm64.dll，
-       无 RID 时按 PROCESSOR_ARCHITECTURE / PROCESSOR_ARCHITEW6432 判 ARM64。
-       CI 每次全新 checkout 都会拉最新版。-->
-  <Target Name="RestoreBiturbo" BeforeTargets="Build">
-    <PropertyGroup>
-      <BiturboBaseUrl>https://github.com/hebin123456/Biturbo/releases/latest/download</BiturboBaseUrl>
-    </PropertyGroup>
-    <!-- Windows: PowerShell 拉取 biturbo.dll（ARM64 → biturbo-arm64.dll，落地同名） -->
-    <Exec Condition="'$(OS)' == 'Windows_NT' And !Exists('..\..\third_party\biturbo.dll')" Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; New-Item -ItemType Directory -Force -Path '..\..\third_party' | Out-Null; $rid='$(RuntimeIdentifier)'; $isArm = ($rid -eq 'win-arm64') -or ($rid -eq '' -and (($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') -or ($env:PROCESSOR_ARCHITEW6432 -eq 'ARM64'))); $asset = if ($isArm) { 'biturbo-arm64.dll' } else { 'biturbo.dll' }; Invoke-WebRequest -Uri ('$(BiturboBaseUrl)/' + $asset) -OutFile '..\..\third_party\biturbo.dll'; Write-Host ('Restored biturbo.dll from Biturbo latest release (' + $asset + ')')&quot;" />
-    <!-- Unix (Linux/macOS): bash + curl。macOS 按目标 RID 分流（osx-x64 →
-         libbiturbo-x64.dylib，osx-arm64 → libbiturbo.dylib，无 RID 回退 uname -m）；
-         Linux 再按 uname -m 分流 aarch64（资产名 libbiturbo-arm64.so，落地为 libbiturbo.so）。
-         资产名都落地为运行时库名（libbiturbo.dylib / libbiturbo.so），运行时 DllImport 不变。
-         用反引号 `uname -s` 做 bash 命令替换，避免 MSBuild 把 $(...) 当属性展开；
-         $(BiturboBaseUrl) / $(RuntimeIdentifier) 仍由 MSBuild 正常展开。
-         带 3 次重试（指数退避）——CI 上 GitHub release 下载偶发连接中断（与 RestoreTokei 同模式）。-->
-    <Exec Condition="'$(OS)' == 'Unix' And !Exists('..\..\third_party\libbiturbo.so') And !Exists('..\..\third_party\libbiturbo.dylib')" Command="bash -c 'set -e; mkdir -p ../../third_party; os=`uname -s`; rid=&quot;$(RuntimeIdentifier)&quot;; if [ &quot;$os&quot; = &quot;Darwin&quot; ]; then if [ &quot;$rid&quot; = &quot;osx-x64&quot; ]; then asset=&quot;libbiturbo-x64.dylib&quot;; elif [ &quot;$rid&quot; = &quot;osx-arm64&quot; ]; then asset=&quot;libbiturbo.dylib&quot;; elif [ &quot;`uname -m`&quot; = &quot;x86_64&quot; ]; then asset=&quot;libbiturbo-x64.dylib&quot;; else asset=&quot;libbiturbo.dylib&quot;; fi; url=&quot;$(BiturboBaseUrl)/$asset&quot;; out=&quot;../../third_party/libbiturbo.dylib&quot;; elif [ &quot;`uname -m`&quot; = &quot;aarch64&quot; ]; then url=&quot;$(BiturboBaseUrl)/libbiturbo-arm64.so&quot;; out=&quot;../../third_party/libbiturbo.so&quot;; else url=&quot;$(BiturboBaseUrl)/libbiturbo.so&quot;; out=&quot;../../third_party/libbiturbo.so&quot;; fi; ok=0; for i in 1 2 3; do if curl -fsSL --retry 3 &quot;$url&quot; -o &quot;$out&quot;; then ok=1; break; fi; sleep $((i*5)); done; [ &quot;$ok&quot; = &quot;1&quot; ] || { echo &quot;Failed to download $url after 3 attempts&quot; &gt;&amp;2; exit 1; }; echo &quot;Restored $out from Biturbo latest release ($asset)&quot;'" />
-  </Target>
+  <Import Project="../Biturbo.targets" />
   <!-- tokei（代码行数统计，MIT 协议）从 hebin123456/tokei 仓库最新 release 拉取预编译二进制，
        不再从源码 cargo 编译（与 biturbo 一致的发布产物拉取模式）。tokei v14.0.2 release 覆盖六平台：
          Windows x64 → tokei-x86_64-pc-windows-msvc.exe（裸 exe，存为 third_party/tokei.exe）
@@ -185,7 +156,7 @@
          再 chmod +x 兜底），存为 third_party/tokei（无扩展名）。按 uname -s 选 darwin/linux 资产，
          Linux 再按 uname -m 分流 aarch64（tokei-aarch64-unknown-linux-gnu.tar.gz）。
          用反引号 `uname -s` 做 bash 命令替换，避免 MSBuild 把 $(...) 当属性展开；
-         $(TokeiBaseUrl) 仍由 MSBuild 正常展开（与 RestoreBiturbo 同模式）。-->
+         $(TokeiBaseUrl) 仍由 MSBuild 正常展开。-->
     <Exec Condition="'$(OS)' == 'Unix' And !Exists('..\..\third_party\tokei')" Command="bash -c 'set -e; mkdir -p ../../third_party; os=`uname -s`; if [ &quot;$os&quot; = &quot;Darwin&quot; ]; then asset=&quot;tokei-x86_64-apple-darwin.tar.gz&quot;; elif [ &quot;`uname -m`&quot; = &quot;aarch64&quot; ]; then asset=&quot;tokei-aarch64-unknown-linux-gnu.tar.gz&quot;; else asset=&quot;tokei-x86_64-unknown-linux-gnu.tar.gz&quot;; fi; url=&quot;$(TokeiBaseUrl)/$asset&quot;; tmp=`mktemp -d`; ok=0; for i in 1 2 3; do if curl -fsSL --retry 3 &quot;$url&quot; -o &quot;$tmp/tokei.tar.gz&quot;; then ok=1; break; fi; sleep $((i*5)); done; [ &quot;$ok&quot; = &quot;1&quot; ] || { echo &quot;Failed to download $url after 3 attempts&quot; &gt;&amp;2; exit 1; }; tar -xzf &quot;$tmp/tokei.tar.gz&quot; -C &quot;$tmp&quot;; mv &quot;$tmp/tokei&quot; ../../third_party/tokei; chmod +x ../../third_party/tokei; rm -rf &quot;$tmp&quot;; echo &quot;Restored ../../third_party/tokei from tokei latest release ($asset)&quot;'" />
   </Target>
   <!-- OxyPlot.Avalonia（MIT 协议，fork：hebin123456/oxyplot-avalonia）从 fork 仓库最新 release 拉取
@@ -196,7 +167,7 @@
           同时挂 Build 兜底 dotnet build 的 no-restore 场景。已存在（Exists 守卫）则跳过。
        2) 资产名含版本号——NuGet 目录源要求 <PackageId>.<version>.nupkg 命名才能被识别，
           由 OxyPlotAvaloniaPackageVersion 属性派生（见顶部单点维护注释）。
-       CI（build.yml）不走本 Exec（与 tokei/biturbo 同理：规避 macOS runner 上 MSBuild Exec 行为差异），
+       CI（build.yml）不走本 Exec（与 tokei 同理：规避 macOS runner 上 MSBuild Exec 行为差异），
        由显式下载步骤提前就位，本 target 的 Exists 守卫直接短路。带 3 次重试（指数退避）。-->
   <Target Name="RestoreOxyPlotAvalonia" BeforeTargets="Restore;Build">
     <PropertyGroup>
@@ -205,7 +176,7 @@
     </PropertyGroup>
     <!-- Windows: PowerShell 下载 nupkg -->
     <Exec Condition="'$(OS)' == 'Windows_NT' And !Exists('..\..\third_party\nuget\$(OxyPlotAvaloniaAsset)')" Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; New-Item -ItemType Directory -Force -Path '..\..\third_party\nuget' | Out-Null; $url='$(OxyPlotAvaloniaBaseUrl)/$(OxyPlotAvaloniaAsset)'; $out='..\..\third_party\nuget\$(OxyPlotAvaloniaAsset)'; $maxAttempts=3; for($i=1; $i -le $maxAttempts; $i++){ try { Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing -UserAgent 'ForkPlus-Build' -TimeoutSec 120; break } catch { $msg = $error[0].Exception.Message; Write-Host &quot;Attempt $i failed: $msg&quot;; if($i -eq $maxAttempts){ throw }; Start-Sleep -Seconds (5*$i) } }; Write-Host 'Restored $(OxyPlotAvaloniaAsset) from oxyplot-avalonia fork latest release'&quot;" />
-    <!-- Unix (Linux/macOS): bash + curl（与 RestoreTokei/RestoreBiturbo 同模式，3 次重试指数退避；
+    <!-- Unix (Linux/macOS): bash + curl（与 RestoreTokei 同模式，3 次重试指数退避；
          用反引号做 bash 命令替换，避免 MSBuild 把 $(...) 当属性展开；MSBuild 属性正常展开）-->
     <Exec Condition="'$(OS)' == 'Unix' And !Exists('../../third_party/nuget/$(OxyPlotAvaloniaAsset)')" Command="bash -c 'set -e; mkdir -p ../../third_party/nuget; url=&quot;$(OxyPlotAvaloniaBaseUrl)/$(OxyPlotAvaloniaAsset)&quot;; out=&quot;../../third_party/nuget/$(OxyPlotAvaloniaAsset)&quot;; ok=0; for i in 1 2 3; do if curl -fsSL --retry 3 &quot;$url&quot; -o &quot;$out&quot;; then ok=1; break; fi; sleep $((i*5)); done; [ &quot;$ok&quot; = &quot;1&quot; ] || { echo &quot;Failed to download $url after 3 attempts&quot; &gt;&amp;2; exit 1; }; echo &quot;Restored $out from oxyplot-avalonia fork latest release&quot;'" />
   </Target>
@@ -252,13 +223,13 @@
     <Copy SourceFiles="@(_DiffViewPluginDlls)" DestinationFiles="@(_DiffViewPluginDlls->'$(PublishDir)plugins\%(PluginDir)\%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(_DiffViewPluginManifests)" DestinationFiles="@(_DiffViewPluginManifests->'$(PublishDir)plugins\%(PluginDir)\plugin.json')" SkipUnchangedFiles="true" />
   </Target>
-  <!-- 子进程与 native 库的复制清单（Build 输出与 Publish 输出两处共用）。
+  <!-- 子进程与 tokei 的复制清单（Build 输出与 Publish 输出两处共用）。
        Migration note（CI）两点坑：
        1) 原版只有 Build 后拷 $(TargetDir)，dotnet publish 的输出目录走的是 $(PublishDir)
-          （-o 指定或 bin/.../publish/）→ publish 产物缺 biturbo native 库与 AskPass/RI
+          （-o 指定或 bin/.../publish/）→ publish 产物缺 tokei 与 AskPass/RI
           托管 dll（apphost 在但 .dll 不在，spawn 时报缺程序集；v3.5.1 同款坑在 publish
           场景的复现）→ 拆 Build/Publish 两个 Target 各自拷对应目录。
-       2) 清单收集必须放在 Target 内（执行期求值），不能放顶层 ItemGroup——RestoreBiturbo
+       2) 清单收集必须放在 Target 内（执行期求值），不能放顶层 ItemGroup——RestoreTokei
           是 BeforeTargets=Build 的下载动作，CI 全新 checkout 时评估阶段文件还不存在，
           Exists 守卫全 false → publish 目录恒缺 native 库（本地二次构建才正常，CI 必踩）。
        子进程产物按平台命名：Windows 是 .exe，Unix 是无扩展名 apphost，都在清单里由
@@ -287,10 +258,6 @@
       <_HelperOutputs Include="..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\$(HelperRidDir)ForkPlus.AutoUpdater.dll" Condition="Exists('..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\$(HelperRidDir)ForkPlus.AutoUpdater.dll')" />
       <_HelperOutputs Include="..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\$(HelperRidDir)ForkPlus.AutoUpdater.runtimeconfig.json" Condition="Exists('..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\$(HelperRidDir)ForkPlus.AutoUpdater.runtimeconfig.json')" />
       <_HelperOutputs Include="..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\$(HelperRidDir)ForkPlus.AutoUpdater.deps.json" Condition="Exists('..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\$(HelperRidDir)ForkPlus.AutoUpdater.deps.json')" />
-      <!-- biturbo 原生库按平台：Exists 守卫确保只拷实际存在的那一份（每平台 CI 只有一份） -->
-      <_HelperOutputs Include="..\..\third_party\biturbo.dll" Condition="Exists('..\..\third_party\biturbo.dll')" />
-      <_HelperOutputs Include="..\..\third_party\libbiturbo.so" Condition="Exists('..\..\third_party\libbiturbo.so')" />
-      <_HelperOutputs Include="..\..\third_party\libbiturbo.dylib" Condition="Exists('..\..\third_party\libbiturbo.dylib')" />
       <!-- tokei 按平台：Windows 是 tokei.exe，Unix 是无扩展名 tokei（Exists 守卫自动取舍） -->
       <_HelperOutputs Include="..\..\third_party\tokei.exe" Condition="Exists('..\..\third_party\tokei.exe')" />
       <_HelperOutputs Include="..\..\third_party\tokei" Condition="Exists('..\..\third_party\tokei')" />

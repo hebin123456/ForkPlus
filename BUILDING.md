@@ -51,7 +51,7 @@ cd ForkPlus
 dotnet build ForkPlus.sln -c Release
 ```
 
-首次编译需访问 NuGet 和 GitHub。构建脚本会将缺少的 Biturbo、tokei 和 OxyPlot.Avalonia 包下载到 `third_party/`。切换目标架构时，先核对并移走与新架构不符的缓存文件。
+首次编译需访问 NuGet 和 GitHub。构建脚本会将缺少的 Biturbo、tokei 和 OxyPlot.Avalonia 包下载到 `third_party/`。Biturbo 由 [Biturbo.targets](src/Biturbo.targets) 固定版本并按 RID 分开缓存。切换架构时请检查 tokei 的缓存。
 
 也可用 Visual Studio 2026（Windows，仓库根目录 `OpenForkPlusInVS2026.cmd` 一键打开解决方案）、Rider 或 VS Code 打开 `ForkPlus.sln` 编译。
 
@@ -78,7 +78,7 @@ dotnet test ForkPlus.sln --nologo --filter 'FullyQualifiedName!~ForkPlus.Tests.M
 
 ## 本地发布（self-contained）
 
-以下 Bash 示例默认发布 Linux x64 版本。请在与目标平台匹配的环境中构建，并使用空输出目录。跨架构发布时，参照 [构建工作流](.github/workflows/build.yml) 准备匹配的 Biturbo 和 tokei 文件。
+以下 Bash 示例默认发布 Linux x64 版本。请在与目标平台匹配的环境中构建，并使用空输出目录。跨架构发布时，参照 [构建工作流](.github/workflows/build.yml) 准备匹配的 tokei 文件。Biturbo 根据目标 RID 自动选择。
 
 ```bash
 # 可选 win-x64、win-arm64、linux-x64、linux-arm64、osx-arm64、osx-x64
@@ -101,7 +101,7 @@ done
 ## 常见问题
 
 **Q：构建报 biturbo / tokei / OxyPlot nupkg 下载失败？**
-三方件从 GitHub Release 拉取，需网络可达 GitHub。检查代理设置；重试即可（已下载的文件有 Exists 守卫不会重复拉）。也可手动下载放入 `third_party/` 对应位置（文件名见 README「编译」一节的表格）。
+三方件从 GitHub Release 拉取，需网络可达 GitHub。请检查代理设置后重试。离线构建可提前准备 `third_party/` 下的文件。Biturbo 使用 `third_party/biturbo/<版本标签>/<RID>/<运行时库名>`，可用 `-p:BiturboCache=<缓存根目录>` 指定其他目录，文件须通过 SHA-256 校验。
 
 **Q：构建通过但启动弹"Git 版本过旧"？**
 当前选择的 Git 低于 2.40。安装新版 git，或让应用使用内置 git 实例（偏好设置中的 **ForkPlus Git**）。

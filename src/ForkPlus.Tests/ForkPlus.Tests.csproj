@@ -42,15 +42,7 @@
          ProjectReference 保证（AutoUpdater 先于 ForkPlus 构建完成）。-->
     <ProjectReference Include="..\ForkPlus.AutoUpdater\ForkPlus.AutoUpdater.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
-  <!-- biturbo 原生库构建期从 Biturbo 仓库最新 release 拉取（缺失时下载）。
-       与主工程 ForkPlus.csproj 的 RestoreBiturbo 同样按 OS 分支拉取。-->
-  <Target Name="RestoreBiturbo" BeforeTargets="Build">
-    <PropertyGroup>
-      <BiturboBaseUrl>https://github.com/hebin123456/Biturbo/releases/latest/download</BiturboBaseUrl>
-    </PropertyGroup>
-    <Exec Condition="'$(OS)' == 'Windows_NT' And !Exists('..\..\third_party\biturbo.dll')" Command="powershell -NoProfile -ExecutionPolicy Bypass -Command &quot;[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; $ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; New-Item -ItemType Directory -Force -Path '..\..\third_party' | Out-Null; Invoke-WebRequest -Uri '$(BiturboBaseUrl)/biturbo.dll' -OutFile '..\..\third_party\biturbo.dll'; Write-Host 'Restored biturbo.dll from Biturbo latest release'&quot;" />
-    <Exec Condition="'$(OS)' == 'Unix' And !Exists('..\..\third_party\libbiturbo.so') And !Exists('..\..\third_party\libbiturbo.dylib')" Command="bash -c 'set -e; mkdir -p ../../third_party; os=`uname -s`; if [ &quot;$os&quot; = &quot;Darwin&quot; ]; then url=&quot;$(BiturboBaseUrl)/libbiturbo.dylib&quot;; out=&quot;../../third_party/libbiturbo.dylib&quot;; else url=&quot;$(BiturboBaseUrl)/libbiturbo.so&quot;; out=&quot;../../third_party/libbiturbo.so&quot;; fi; curl -fsSL &quot;$url&quot; -o &quot;$out&quot;; echo &quot;Restored $out from Biturbo latest release&quot;'" />
-  </Target>
+  <Import Project="../Biturbo.targets" />
   <!-- tokei 说明（2026-09-04 清理）：本工程原有一个 Windows-only 的 RestoreTokei target
        （缺失时 cargo install 从源码编译）——主工程 ForkPlus.csproj 已改为跨平台 release
        产物下载机制（RestoreTokei 下载 tokei.exe/tokei 到 third_party/），此残留 target 会在
@@ -82,9 +74,6 @@
     <Copy SourceFiles="..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\ForkPlus.AutoUpdater.dll" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\ForkPlus.AutoUpdater.dll')" />
     <Copy SourceFiles="..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\ForkPlus.AutoUpdater.runtimeconfig.json" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\ForkPlus.AutoUpdater.runtimeconfig.json')" />
     <Copy SourceFiles="..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\ForkPlus.AutoUpdater.deps.json" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('..\ForkPlus.AutoUpdater\bin\$(Configuration)\$(TargetFramework)\ForkPlus.AutoUpdater.deps.json')" />
-    <Copy SourceFiles="..\..\third_party\biturbo.dll" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('..\..\third_party\biturbo.dll')" />
-    <Copy SourceFiles="..\..\third_party\libbiturbo.so" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('..\..\third_party\libbiturbo.so')" />
-    <Copy SourceFiles="..\..\third_party\libbiturbo.dylib" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('..\..\third_party\libbiturbo.dylib')" />
   </Target>
   <!-- v5.1.0：对比视图插件按「每插件一个目录」拷到测试输出目录 plugins/<AssemblyName>/——
        HeadlessAppBootstrap 的 DiffViewPluginLoader.LoadDefault 与生产同路径扫描这里

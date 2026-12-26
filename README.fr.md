@@ -103,24 +103,16 @@ Vous pouvez aussi ouvrir directement `ForkPlus.sln` à la racine du dépôt avec
 
 ### Bibliothèque native biturbo
 
-Le composant natif biturbo (Rust) fournit la mise en page du treemap du dépôt, le cache du graphe de commits, l'analyse des en-têtes de révision, etc. **Ce binaire n'est pas commis dans ce dépôt** ; il est récupéré à la compilation depuis la dernière version du [dépôt Biturbo](https://github.com/hebin123456/Biturbo), avec sélection du fichier selon la plateforme :
+L’application, les tests et les versions publiées utilisent [Biturbo v1.1.8](https://github.com/hebin123456/Biturbo/releases/tag/v1.1.8). [Biturbo.targets](src/Biturbo.targets) sélectionne la bibliothèque selon le RID cible ou, par défaut, la plateforme du SDK .NET. La première compilation télécharge le fichier depuis GitHub dans `third_party/biturbo/v1.1.8/<RID>/`. La compilation et la publication vérifient la somme SHA-256.
 
-| Plateforme | Fichier |
-|------|------|
-| Windows x64 | `third_party/biturbo.dll` |
-| Windows ARM64 | `biturbo-arm64.dll` → `third_party/biturbo.dll` |
-| Linux x64 | `third_party/libbiturbo.so` |
-| Linux arm64 | `third_party/libbiturbo.so` (télécharger l'artefact `libbiturbo-arm64.so` de la release Biturbo puis le renommer) |
-| macOS arm64 | `third_party/libbiturbo.dylib` |
-| macOS x64 | `libbiturbo-x64.dylib` → `third_party/libbiturbo.dylib` |
-
-Mécanismes (voir [ForkPlus.csproj](src/ForkPlus/ForkPlus.csproj)) :
-
-- Cible `RestoreBiturbo` (`BeforeTargets=Build`) : télécharge automatiquement la bibliothèque native manquante de la plateforme courante (PowerShell sous Windows, bash + curl sous Linux/macOS en choisissant `.so` / `.dylib` selon `uname -s`, avec branchement aarch64 sous Linux via `uname -m`, reprises incluses)
-- Cibles `CopyHelperExecutables` / `PublishHelperExecutables` (`AfterTargets=Build` / `Publish`) : copient la bibliothèque native et les sorties des sous-processus AskPass/RI vers les répertoires Build / Publish
-- `.gitignore` exclut déjà ces fichiers sous `third_party/`
-
-La première compilation nécessite donc un accès réseau à GitHub ; sur la CI, le workflow les télécharge et les vérifie explicitement (non vide et > 1 Mo), la cible `RestoreBiturbo` du csproj servant de solution de repli.
+| RID | GitHub Release → `third_party/biturbo/v1.1.8/<RID>/` |
+|-----|-------------------------|
+| win-x64 | `biturbo.dll` |
+| win-arm64 | `biturbo-arm64.dll` → `biturbo.dll` |
+| linux-x64 | `libbiturbo.so` |
+| linux-arm64 | `libbiturbo-arm64.so` → `libbiturbo.so` |
+| osx-arm64 | `libbiturbo.dylib` |
+| osx-x64 | `libbiturbo-x64.dylib` → `libbiturbo.dylib` |
 
 ### tokei
 
@@ -130,7 +122,7 @@ La première compilation nécessite donc un accès réseau à GitHub ; sur la CI
 - Linux x64 / Linux arm64 / macOS → tar.gz (contenant le binaire `tokei` seul), extrait vers `third_party/tokei`
 - Linux arm64 utilise l'artefact `tokei-aarch64-unknown-linux-gnu.tar.gz` ; l'artefact macOS est x86_64 et s'exécute sur Apple Silicon via Rosetta 2
 
-Même mécanisme que biturbo : la cible `RestoreTokei` (`BeforeTargets=Build`) récupère automatiquement, la CI télécharge et vérifie explicitement, et `.gitignore` exclut les artefacts.
+La cible `RestoreTokei` (`BeforeTargets=Build`) récupère automatiquement, la CI télécharge et vérifie explicitement, et `.gitignore` exclut les artefacts.
 
 ### Source d'OxyPlot.Avalonia
 

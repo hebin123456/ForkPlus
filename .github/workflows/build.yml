@@ -5,8 +5,8 @@
 #       主程序与 AskPass/RI/AutoUpdater 三个子进程 exe 全部自包含发布到同一目录
 #       （AskPass/RI helper 由 git 以独立进程拉起，漏掉它们则无运行时机器上凭证输入/
 #       交互式变基直接挂；AutoUpdater 是 v4.1.0 起的自动更新子进程，漏掉则更新回退
-#       浏览器打开）。含各平台 biturbo native 库（构建期由 workflow 显式 curl +
-#       ForkPlus.csproj 的 RestoreBiturbo Target 兜底，从 hebin123456/Biturbo latest release 拉取：
+#       浏览器打开）。含各平台 biturbo native 库（应用和测试共用 src/Biturbo.targets，
+#       从 hebin123456/Biturbo 指定版本下载并校验 SHA-256：
 #       win→biturbo.dll（arm64 资产名为 biturbo-arm64.dll）/ linux→libbiturbo.so
 #       （arm64 资产名为 libbiturbo-arm64.so）/ macos→libbiturbo.dylib）+ tokei 代码统计工具
 #       （hebin123456/tokei latest release：win→tokei.exe（arm64 用 aarch64-pc-windows-msvc 资产）
@@ -134,7 +134,7 @@ jobs:
       # 包按 Avalonia 12.1.1 原生编译——官方版按 11 编译的 XAML IL 在 12 运行时会
       # MissingMethodException（PlotView 首布局即崩，迁移期模块20 用例实锤），fork 发包从根上
       # 解决，CI 不再克隆源码打补丁。
-      # 与 tokei / biturbo 同模式显式下载（不走 csproj 的 RestoreOxyPlotAvalonia Exec，规避
+      # 与 tokei 同模式显式下载（不走 csproj 的 RestoreOxyPlotAvalonia Exec，规避
       # macOS runner 上 MSBuild Exec 行为差异；Exists 守卫直接短路）。资产名含版本号
       # （NuGet 目录源要求 <id>.<version>.nupkg 命名），升级时与 ForkPlus.csproj 同步。
       - name: Download OxyPlot.Avalonia nupkg
@@ -157,41 +157,11 @@ jobs:
           size=$(wc -c < "$out")
           [ "$size" -gt 10000 ] || { echo "downloaded file too small: $size bytes"; exit 1; }
 
-      # native 库下载走显式 step 而非只靠 csproj 的 RestoreBiturbo Target
-      # —— macOS runner 上该 MSBuild Exec 未产出 dylib（Linux/Windows 均正常，minimal
-      # verbosity 下 Exec stdout 也不进日志，无从诊断），改为 workflow 显式 curl：
-      # 日志可见、重试明确、每平台文件名写死，下载后 csproj 的 Exists 守卫直接短路。
-      # asset 是 Biturbo release 里的资产名（Linux ARM64 为 libbiturbo-arm64.so），
-      # out 是 third_party/ 落地名——运行时 DllImport 的库名固定是 libbiturbo.so。
-      - name: Download biturbo native library
-        shell: bash
-        run: |
-          mkdir -p third_party
-          base="https://github.com/hebin123456/Biturbo/releases/latest/download"
-          case "${{ matrix.name }}" in
-            windows-x64)   asset=biturbo.dll;          out=biturbo.dll ;;
-            # Windows ARM64：Biturbo v1.1.5 起的裸资产名，落地为运行时库名 biturbo.dll
-            windows-arm64) asset=biturbo-arm64.dll;    out=biturbo.dll ;;
-            linux-x64)     asset=libbiturbo.so;        out=libbiturbo.so ;;
-            linux-arm64)   asset=libbiturbo-arm64.so;  out=libbiturbo.so ;;
-            macos-arm64)   asset=libbiturbo.dylib;     out=libbiturbo.dylib ;;
-            # macOS x64：Biturbo v1.1.4 起的裸资产名，落地为运行时库名 libbiturbo.dylib
-            macos-x64)     asset=libbiturbo-x64.dylib; out=libbiturbo.dylib ;;
-          esac
-          echo "Downloading $asset -> third_party/$out ..."
-          ok=0
-          for i in 1 2 3 4 5; do
-            if curl -fsSL --retry 3 "$base/$asset" -o "third_party/$out"; then ok=1; break; fi
-            echo "attempt $i failed, retrying in $((i*5))s..."
-            sleep $((i*5))
-          done
-          [ "$ok" = "1" ] || { echo "FAILED to download $asset after 5 attempts"; exit 1; }
-          ls -la "third_party/$out"
-          # 非空且 >1MB 校验（biturbo 约 2-3MB；curl 失败残留 0 字节文件的情况要拦住）
-          size=$(wc -c < "third_party/$out")
-          [ "$size" -gt 1000000 ] || { echo "downloaded file too small: $size bytes"; exit 1; }
+      # Use the same pinned native asset and SHA-256 checks as local builds and tests.
+      - name: Restore verified Biturbo library
+        run: dotnet msbuild src/ForkPlus/ForkPlus.csproj -t:RestoreBiturbo -p:RuntimeIdentifier=${{ matrix.rid }}
 
-      # tokei 与 biturbo 同模式显式下载（不走 csproj 的 RestoreTokei Exec，
+      # tokei 显式下载（不走 csproj 的 RestoreTokei Exec，
       # 规避 macOS runner 上 MSBuild Exec 行为差异）。六平台资产：
       #   windows-x64 → tokei-x86_64-pc-windows-msvc.exe（裸 exe，存为 tokei.exe）
       #   windows-arm64 → tokei-aarch64-pc-windows-msvc.exe（裸 exe，存为 tokei.exe；
@@ -334,7 +304,7 @@ jobs:
   #   ③ git-lfs：E2e18 LFS 真实链路（track/fetch/pull/lock）需要真实 git-lfs CLI，
   #      GitHub ubuntu runner 预装，此步仅校验版本；
   #   ④ biturbo native 库：ForkPlus.Tests.csproj 的 RestoreBiturbo target 构建期自动
-  #      拉取（Linux 下 MSBuild Exec 正常，无需像 macOS 那样显式 curl）。
+  #      拉取并校验固定版本的 SHA-256。
   # 仅在 Linux 跑（全量验证过的平台，Windows/macOS 暂不扩矩阵）。测试写仓库级
   # git config、像素断言为同帧相对比较（无固定参考图），不依赖环境字体/全局配置。
   # 已实证的环境差异修复：① GitHub runner 全局已 git lfs install → LFS 测试工厂的
@@ -596,6 +566,27 @@ jobs:
             zip -qr "ForkPlus-${tag}-${name#ForkPlus-}.zip" "$name"
             ls -la "ForkPlus-${tag}-${name#ForkPlus-}.zip"
           done
+
+      - name: Verify Biturbo inside each release ZIP
+        shell: python
+        run: |
+          import hashlib, os, xml.etree.ElementTree as ET, zipfile
+          version = os.environ["GITHUB_REF_NAME"].removeprefix("v")
+          entries = ET.parse("src/Biturbo.targets").findall(".//BiturboAsset")
+          platforms = {"win": "windows", "linux": "linux", "osx": "macos"}
+          checked = set()
+          for entry in entries:
+              system, arch = entry.attrib["Include"].split("-")
+              platform = f"{platforms[system]}-{arch}"
+              name = f"ForkPlus-{platform}/{entry.attrib['Library']}"
+              with zipfile.ZipFile(f"artifacts/ForkPlus-{version}-{platform}.zip") as archive:
+                  digest = hashlib.sha256(archive.read(name)).hexdigest()
+              if digest != entry.attrib["Sha256"]:
+                  raise SystemExit(f"Wrong Biturbo library in {platform}")
+              print(name, digest)
+              checked.add(platform)
+          if len(checked) != 6:
+              raise SystemExit("Expected all six Biturbo targets")
 
       # 提取 RELEASE_NOTE.md 中 "## v<版本>" 到下一个 "## v" 之间的正文；缺失时退化为占位。
       - name: Extract release notes for this tag

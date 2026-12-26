@@ -103,24 +103,16 @@ Alternativ können Sie `ForkPlus.sln` im Repository-Stammverzeichnis direkt mit 
 
 ### Native biturbo-Bibliothek
 
-Das native biturbo-Add-on (Rust) bietet Treemap-Layout, Commit-Graph-Caching, Revision-Header-Parsing und mehr. **Die Binärdatei wird nicht in dieses Repository eingecheckt**, sondern zur Build-Zeit automatisch aus dem neuesten Release des [Biturbo-Repositorys](https://github.com/hebin123456/Biturbo) bezogen — plattformabhängig:
+Anwendung, Tests und Releases verwenden [Biturbo v1.1.8](https://github.com/hebin123456/Biturbo/releases/tag/v1.1.8). [Biturbo.targets](src/Biturbo.targets) wählt die Bibliothek anhand der Ziel-RID aus. Ohne RID gilt die Plattform des .NET SDK. Beim ersten Build wird die Datei von GitHub nach `third_party/biturbo/v1.1.8/<RID>/` heruntergeladen. Build und Veröffentlichung prüfen die SHA-256-Prüfsumme.
 
-| Plattform | Datei |
-|------|------|
-| Windows x64 | `third_party/biturbo.dll` |
-| Windows ARM64 | `biturbo-arm64.dll` → `third_party/biturbo.dll` |
-| Linux x64 | `third_party/libbiturbo.so` |
-| Linux arm64 | `third_party/libbiturbo.so` (das Artefakt `libbiturbo-arm64.so` aus dem Biturbo-Release herunterladen und umbenennen) |
-| macOS arm64 | `third_party/libbiturbo.dylib` |
-| macOS x64 | `libbiturbo-x64.dylib` → `third_party/libbiturbo.dylib` |
-
-Mechanismen (siehe [ForkPlus.csproj](src/ForkPlus/ForkPlus.csproj)):
-
-- `RestoreBiturbo`-Target (`BeforeTargets=Build`): lädt die fehlende native Bibliothek der aktuellen Plattform automatisch herunter (PowerShell unter Windows, bash + curl unter Linux/macOS mit Auswahl von `.so` / `.dylib` per `uname -s`, unter Linux zusätzlich aarch64-Verzweigung per `uname -m`, jeweils mit Wiederholungen)
-- `CopyHelperExecutables` / `PublishHelperExecutables`-Targets (`AfterTargets=Build` / `Publish`): kopieren die native Bibliothek und die AskPass/RI-Hilfsprogrammausgaben in die Build-/Publish-Verzeichnisse
-- `.gitignore` schließt diese Dateien unter `third_party/` bereits aus
-
-Daher benötigt der erste Build Netzwerkzugriff auf GitHub; in der CI lädt der Workflow sie explizit herunter und prüft sie (nicht leer und > 1 MB), wobei `RestoreBiturbo` im csproj als Rückfallebene dient.
+| RID | GitHub Release → `third_party/biturbo/v1.1.8/<RID>/` |
+|-----|-------------------------|
+| win-x64 | `biturbo.dll` |
+| win-arm64 | `biturbo-arm64.dll` → `biturbo.dll` |
+| linux-x64 | `libbiturbo.so` |
+| linux-arm64 | `libbiturbo-arm64.so` → `libbiturbo.so` |
+| osx-arm64 | `libbiturbo.dylib` |
+| osx-x64 | `libbiturbo-x64.dylib` → `libbiturbo.dylib` |
 
 ### tokei
 
@@ -130,7 +122,7 @@ Daher benötigt der erste Build Netzwerkzugriff auf GitHub; in der CI lädt der 
 - Linux x64 / Linux arm64 / macOS → tar.gz (enthält das reine `tokei`-Binärprogramm), entpackt nach `third_party/tokei`
 - Linux arm64 verwendet das Artefakt `tokei-aarch64-unknown-linux-gnu.tar.gz`; das macOS-Artefakt ist x86_64 und läuft auf Apple Silicon über Rosetta 2
 
-Gleicher Mechanismus wie bei biturbo: das `RestoreTokei`-Target (`BeforeTargets=Build`) holt es automatisch, die CI lädt und prüft es explizit, und `.gitignore` schließt die Artefakte aus.
+Das `RestoreTokei`-Target (`BeforeTargets=Build`) holt es automatisch, die CI lädt und prüft es explizit, und `.gitignore` schließt die Artefakte aus.
 
 ### Quelle für OxyPlot.Avalonia
 

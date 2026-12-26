@@ -1,0 +1,49 @@
+<Project>
+  <!-- One pinned release for the application, tests and all publish targets.
+       Asset names vary by architecture. P/Invoke always uses the platform name. -->
+  <PropertyGroup>
+    <BiturboRelease>v1.1.8</BiturboRelease>
+    <BiturboCache Condition="'$(BiturboCache)' == ''">$(MSBuildThisFileDirectory)../third_party/biturbo</BiturboCache>
+  </PropertyGroup>
+  <ItemGroup>
+    <BiturboAsset Include="win-x64" Asset="biturbo.dll" Library="biturbo.dll" Sha256="de1da1ece447a169247b3ad5ad5a23f1c972529448fb55fda1d88b46fcf46aa8" />
+    <BiturboAsset Include="win-arm64" Asset="biturbo-arm64.dll" Library="biturbo.dll" Sha256="723179150288d005c4ee4854aa385a90ec66d5ef2972f2db557c4341f46bcace" />
+    <BiturboAsset Include="linux-x64" Asset="libbiturbo.so" Library="libbiturbo.so" Sha256="20ec2489f076aa033de545c9c48f8250118155ca3de114bce706e43ea619890f" />
+    <BiturboAsset Include="linux-arm64" Asset="libbiturbo-arm64.so" Library="libbiturbo.so" Sha256="6170fdb16dd42ea49607a0af5699a2013b69148ed96fd7e5c7114aecb72691a2" />
+    <BiturboAsset Include="osx-arm64" Asset="libbiturbo.dylib" Library="libbiturbo.dylib" Sha256="bdeae60956ce8eb7767b833538d4e6d3a455d5c3b53e03a64eca5988770b10d6" />
+    <BiturboAsset Include="osx-x64" Asset="libbiturbo-x64.dylib" Library="libbiturbo.dylib" Sha256="69cb11d8a4b8a55679c45f0090c2c2e1a4b7776f7d62351e663242fedc672e77" />
+  </ItemGroup>
+  <Target Name="RestoreBiturbo">
+    <PropertyGroup>
+      <_BiturboRid>$(RuntimeIdentifier)</_BiturboRid>
+      <_BiturboRid Condition="'$(_BiturboRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_BiturboRid>
+      <_BiturboDir>$(BiturboCache)/$(BiturboRelease)/$(_BiturboRid)</_BiturboDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_Biturbo Include="@(BiturboAsset)" Condition="'%(BiturboAsset.Identity)' == '$(_BiturboRid)'" />
+    </ItemGroup>
+    <Error Condition="'@(_Biturbo)' == ''" Text="No Biturbo $(BiturboRelease) asset for $(_BiturboRid)." />
+    <PropertyGroup>
+      <_BiturboAsset>@(_Biturbo->'%(Asset)')</_BiturboAsset>
+      <_BiturboHash>@(_Biturbo->'%(Sha256)')</_BiturboHash>
+      <_BiturboName>@(_Biturbo->'%(Library)')</_BiturboName>
+      <_BiturboFile>$(_BiturboDir)/$(_BiturboName)</_BiturboFile>
+    </PropertyGroup>
+    <GetFileHash Files="$(_BiturboFile)" Algorithm="SHA256" Condition="Exists('$(_BiturboFile)')">
+      <Output TaskParameter="Hash" PropertyName="_BiturboCachedHash" />
+    </GetFileHash>
+    <Message Text="Biturbo $(BiturboRelease) $(_BiturboRid) $(_BiturboAsset)" Importance="high" />
+    <DownloadFile SourceUrl="https://github.com/hebin123456/Biturbo/releases/download/$(BiturboRelease)/$(_BiturboAsset)"
+                  DestinationFolder="$(_BiturboDir)" DestinationFileName="$(_BiturboName)" Retries="4"
+                  SkipUnchangedFiles="false" Condition="'$(_BiturboCachedHash)' != '$(_BiturboHash)'" />
+    <VerifyFileHash File="$(_BiturboFile)" Hash="$(_BiturboHash)" Algorithm="SHA256" />
+  </Target>
+  <Target Name="CopyBiturbo" AfterTargets="Build" DependsOnTargets="RestoreBiturbo">
+    <Copy SourceFiles="$(_BiturboFile)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+    <VerifyFileHash File="$(TargetDir)$(_BiturboName)" Hash="$(_BiturboHash)" Algorithm="SHA256" />
+  </Target>
+  <Target Name="PublishBiturbo" AfterTargets="Publish" DependsOnTargets="RestoreBiturbo">
+    <Copy SourceFiles="$(_BiturboFile)" DestinationFolder="$(PublishDir)" />
+    <VerifyFileHash File="$(PublishDir)/$(_BiturboName)" Hash="$(_BiturboHash)" Algorithm="SHA256" />
+  </Target>
+</Project>

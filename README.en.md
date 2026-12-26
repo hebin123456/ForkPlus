@@ -103,24 +103,16 @@ Alternatively, open `ForkPlus.sln` in the repo root directly with Visual Studio 
 
 ### biturbo native library
 
-The biturbo native add-on (Rust) provides repository treemap layout, commit-graph caching, revision header parsing, and more. **The binary is not committed to this repo**; instead it is fetched at build time from the latest release of the [Biturbo repository](https://github.com/hebin123456/Biturbo), selecting the file per platform:
+The app, tests and release builds use [Biturbo v1.1.8](https://github.com/hebin123456/Biturbo/releases/tag/v1.1.8). [Biturbo.targets](src/Biturbo.targets) selects the native library by target RID, defaulting to the .NET SDK platform. The first build downloads it from GitHub into `third_party/biturbo/v1.1.8/<RID>/`. Build and publish both verify SHA-256.
 
-| Platform | File |
-|----------|------|
-| Windows x64 | `third_party/biturbo.dll` |
-| Windows ARM64 | `biturbo-arm64.dll` → `third_party/biturbo.dll` |
-| Linux x64 | `third_party/libbiturbo.so` |
-| Linux arm64 | `third_party/libbiturbo.so` (download the `libbiturbo-arm64.so` asset from the Biturbo release and rename it) |
-| macOS arm64 | `third_party/libbiturbo.dylib` |
-| macOS x64 | `libbiturbo-x64.dylib` → `third_party/libbiturbo.dylib` |
-
-Mechanics (see [ForkPlus.csproj](src/ForkPlus/ForkPlus.csproj)):
-
-- `RestoreBiturbo` target (`BeforeTargets=Build`): automatically downloads the native library for the current platform when missing (PowerShell on Windows, bash + curl on Linux/macOS selecting `.so` / `.dylib` via `uname -s` and branching to aarch64 on Linux via `uname -m`, with retries)
-- `CopyHelperExecutables` / `PublishHelperExecutables` targets (`AfterTargets=Build` / `Publish`): copy the native library and the AskPass/RI helper outputs to the Build / Publish directories
-- `.gitignore` already excludes these files under `third_party/`
-
-Therefore the first build requires network access to GitHub; on CI the workflow downloads and verifies them explicitly (non-empty and >1MB), with the csproj `RestoreBiturbo` as a fallback.
+| RID | GitHub Release → `third_party/biturbo/v1.1.8/<RID>/` |
+|-----|-------------------------|
+| win-x64 | `biturbo.dll` |
+| win-arm64 | `biturbo-arm64.dll` → `biturbo.dll` |
+| linux-x64 | `libbiturbo.so` |
+| linux-arm64 | `libbiturbo-arm64.so` → `libbiturbo.so` |
+| osx-arm64 | `libbiturbo.dylib` |
+| osx-x64 | `libbiturbo-x64.dylib` → `libbiturbo.dylib` |
 
 ### tokei
 
@@ -130,7 +122,7 @@ Therefore the first build requires network access to GitHub; on CI the workflow 
 - Linux x64 / Linux arm64 / macOS → tar.gz (containing a bare `tokei` binary), extracted to `third_party/tokei`
 - Linux arm64 uses the `tokei-aarch64-unknown-linux-gnu.tar.gz` asset; the macOS asset is x86_64 and runs on Apple Silicon via Rosetta 2
 
-Same mechanism as biturbo: the `RestoreTokei` target (`BeforeTargets=Build`) fetches it automatically, CI downloads and verifies it explicitly, and `.gitignore` excludes the artifacts.
+The `RestoreTokei` target (`BeforeTargets=Build`) fetches it automatically, CI downloads and verifies it explicitly, and `.gitignore` excludes the artifacts.
 
 ### OxyPlot.Avalonia source
 

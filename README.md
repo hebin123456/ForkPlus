@@ -105,24 +105,16 @@ dotnet build ForkPlus.sln -c Release
 
 ### Biturbo 原生库来源
 
-[Biturbo](https://github.com/hebin123456/Biturbo) 是用 Rust 编写的原生库。构建时会按目标平台从该仓库的最新 Release 获取对应文件。
+应用、测试和发布都使用 [Biturbo v1.1.8](https://github.com/hebin123456/Biturbo/releases/tag/v1.1.8)。[Biturbo.targets](src/Biturbo.targets) 按目标 RID 选择原生库，无 RID 时使用当前 .NET SDK 的平台。首次构建从 GitHub 下载并缓存到 `third_party/biturbo/v1.1.8/<RID>/`，构建和发布时校验 SHA-256。切换目标架构无需清理 Biturbo 缓存。
 
-| 平台 | 文件 |
-|------|------|
-| Windows x64 | `third_party/biturbo.dll` |
-| Windows ARM64 | `biturbo-arm64.dll` → `third_party/biturbo.dll` |
-| Linux x64 | `third_party/libbiturbo.so` |
-| Linux arm64 | `third_party/libbiturbo.so`（下载 Biturbo release 的 `libbiturbo-arm64.so` 资产后重命名） |
-| macOS arm64 | `third_party/libbiturbo.dylib` |
-| macOS x64 | `libbiturbo-x64.dylib` → `third_party/libbiturbo.dylib` |
-
-具体机制（见 [ForkPlus.csproj](src/ForkPlus/ForkPlus.csproj)）：
-
-- `RestoreBiturbo` target（`BeforeTargets=Build`）：检测到当前平台的 native 库缺失时自动下载（Windows 走 PowerShell，Linux/macOS 走 bash + curl 并按 `uname -s` 选择 `.so` / `.dylib`、Linux 再按 `uname -m` 分流 aarch64，均带重试）
-- `CopyHelperExecutables` / `PublishHelperExecutables` target（`AfterTargets=Build` / `Publish`）：将 native 库与 AskPass/RI 子进程产物拷贝到 Build / Publish 输出目录
-- `.gitignore` 已忽略 `third_party/` 下这些文件
-
-因此首次编译需要网络访问 GitHub；CI 上由 workflow 显式下载并校验（非空且 >1MB），csproj 的 `RestoreBiturbo` 作为兜底。
+| RID | GitHub Release → `third_party/biturbo/v1.1.8/<RID>/` |
+|-----|-------------------------|
+| win-x64 | `biturbo.dll` |
+| win-arm64 | `biturbo-arm64.dll` → `biturbo.dll` |
+| linux-x64 | `libbiturbo.so` |
+| linux-arm64 | `libbiturbo-arm64.so` → `libbiturbo.so` |
+| osx-arm64 | `libbiturbo.dylib` |
+| osx-x64 | `libbiturbo-x64.dylib` → `libbiturbo.dylib` |
 
 ### tokei 来源
 
@@ -132,7 +124,7 @@ dotnet build ForkPlus.sln -c Release
 - Linux x64 / Linux arm64 / macOS → tar.gz（内含裸 `tokei` 二进制），解压存为 `third_party/tokei`
 - Linux arm64 使用 `tokei-aarch64-unknown-linux-gnu.tar.gz` 资产；macOS 资产为 x86_64，Apple Silicon 经 Rosetta 2 运行
 
-机制与 biturbo 相同：`RestoreTokei` target（`BeforeTargets=Build`）自动拉取，CI 显式下载并校验，`.gitignore` 忽略产物。
+`RestoreTokei` target（`BeforeTargets=Build`）自动拉取，CI 显式下载并校验，`.gitignore` 忽略产物。
 
 ### OxyPlot.Avalonia 来源
 

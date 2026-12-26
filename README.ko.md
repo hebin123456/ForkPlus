@@ -103,24 +103,16 @@ dotnet build ForkPlus.sln -c Release
 
 ### biturbo native 라이브러리 출처
 
-biturbo native(Rust)는 저장소 트리맵 레이아웃, 커밋 그래프 캐시, revision header 파싱 등의 기능을 제공합니다. **이 바이너리는 이 저장소에 커밋되지 않으며**, 빌드 시 [Biturbo 저장소](https://github.com/hebin123456/Biturbo)의 최신 Release에서 자동으로 가져옵니다. 플랫폼별 파일:
+앱, 테스트 및 배포 빌드는 [Biturbo v1.1.8](https://github.com/hebin123456/Biturbo/releases/tag/v1.1.8) 버전을 사용합니다. [Biturbo.targets](src/Biturbo.targets) 파일에서 대상 RID에 맞는 라이브러리를 선택합니다. RID를 지정하지 않으면 .NET SDK 플랫폼을 사용합니다. 첫 빌드 시 GitHub에서 `third_party/biturbo/v1.1.8/<RID>/` 경로로 다운로드하고 빌드 및 게시 시 SHA-256을 확인합니다.
 
-| 플랫폼 | 파일 |
-|------|------|
-| Windows x64 | `third_party/biturbo.dll` |
-| Windows ARM64 | `biturbo-arm64.dll` → `third_party/biturbo.dll` |
-| Linux x64 | `third_party/libbiturbo.so` |
-| Linux arm64 | `third_party/libbiturbo.so`(Biturbo release의 `libbiturbo-arm64.so` 에셋을 다운로드한 뒤 이름 변경) |
-| macOS arm64 | `third_party/libbiturbo.dylib` |
-| macOS x64 | `libbiturbo-x64.dylib` → `third_party/libbiturbo.dylib` |
-
-구체적인 메커니즘([ForkPlus.csproj](src/ForkPlus/ForkPlus.csproj) 참조):
-
-- `RestoreBiturbo` 타깃(`BeforeTargets=Build`): 현재 플랫폼의 네이티브 라이브러리가 없으면 자동 다운로드(Windows는 PowerShell, Linux/macOS는 bash + curl로 `uname -s`에 따라 `.so` / `.dylib` 선택, Linux는 다시 `uname -m`으로 aarch64 분기, 모두 재시도 포함)
-- `CopyHelperExecutables` / `PublishHelperExecutables` 타깃(`AfterTargets=Build` / `Publish`): 네이티브 라이브러리와 AskPass/RI 하위 프로세스 산출물을 Build / Publish 출력 디렉터리로 복사
-- `.gitignore`가 `third_party/`의 이 파일들을 이미 제외함
-
-따라서 첫 빌드에는 GitHub 네트워크 접근이 필요합니다. CI에서는 workflow가 명시적으로 다운로드하고 검증하며(비어 있지 않고 1MB 초과) csproj의 `RestoreBiturbo`가 대체 수단으로 작동합니다.
+| RID | GitHub Release → `third_party/biturbo/v1.1.8/<RID>/` |
+|-----|-------------------------|
+| win-x64 | `biturbo.dll` |
+| win-arm64 | `biturbo-arm64.dll` → `biturbo.dll` |
+| linux-x64 | `libbiturbo.so` |
+| linux-arm64 | `libbiturbo-arm64.so` → `libbiturbo.so` |
+| osx-arm64 | `libbiturbo.dylib` |
+| osx-x64 | `libbiturbo-x64.dylib` → `libbiturbo.dylib` |
 
 ### tokei 출처
 
@@ -130,7 +122,7 @@ biturbo native(Rust)는 저장소 트리맵 레이아웃, 커밋 그래프 캐�
 - Linux x64 / Linux arm64 / macOS → tar.gz(단일 `tokei` 바이너리 포함), 압축 해제 후 `third_party/tokei`로 저장
 - Linux arm64는 `tokei-aarch64-unknown-linux-gnu.tar.gz` 에셋 사용. macOS 에셋은 x86_64이며 Apple Silicon에서는 Rosetta 2를 통해 실행
 
-메커니즘은 biturbo와 동일: `RestoreTokei` 타깃(`BeforeTargets=Build`)이 자동으로 가져오고, CI가 명시적으로 다운로드·검증하며, `.gitignore`가 산출물을 제외합니다.
+`RestoreTokei` 타깃(`BeforeTargets=Build`)이 자동으로 가져오고, CI가 명시적으로 다운로드·검증하며, `.gitignore`가 산출물을 제외합니다.
 
 ### OxyPlot.Avalonia 출처
 

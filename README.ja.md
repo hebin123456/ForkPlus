@@ -103,24 +103,16 @@ Visual Studio 2026 でリポジトリ直下の `ForkPlus.sln` を直接開いて
 
 ### biturbo native ライブラリの入手元
 
-biturbo native（Rust 製）はリポジトリツリーマップのレイアウト、コミットグラフのキャッシュ、revision header の解析などの機能を提供します。**このバイナリは本リポジトリにはコミットされず**、ビルド時に [Biturbo リポジトリ](https://github.com/hebin123456/Biturbo)の最新 Release から自動取得されます。プラットフォームごとのファイル：
+アプリ、テスト、リリースで [Biturbo v1.1.8](https://github.com/hebin123456/Biturbo/releases/tag/v1.1.8) を使用します。[Biturbo.targets](src/Biturbo.targets) は対象の RID に応じてライブラリを選択します。未指定時は .NET SDK のプラットフォームを使用します。初回ビルド時に GitHub から `third_party/biturbo/v1.1.8/<RID>/` にダウンロードし、ビルド時と発行時に SHA-256 を検証します。
 
-| プラットフォーム | ファイル |
-|------|------|
-| Windows x64 | `third_party/biturbo.dll` |
-| Windows ARM64 | `biturbo-arm64.dll` → `third_party/biturbo.dll` |
-| Linux x64 | `third_party/libbiturbo.so` |
-| Linux arm64 | `third_party/libbiturbo.so`（Biturbo release の `libbiturbo-arm64.so` アセットをダウンロード後リネーム） |
-| macOS arm64 | `third_party/libbiturbo.dylib` |
-| macOS x64 | `libbiturbo-x64.dylib` → `third_party/libbiturbo.dylib` |
-
-具体的な仕組み（[ForkPlus.csproj](src/ForkPlus/ForkPlus.csproj) 参照）：
-
-- `RestoreBiturbo` ターゲット（`BeforeTargets=Build`）：現在のプラットフォームのネイティブライブラリが欠損している場合に自動ダウンロード（Windows は PowerShell、Linux/macOS は bash + curl で `uname -s` により `.so` / `.dylib` を選択、Linux はさらに `uname -m` で aarch64 に分岐、いずれもリトライ付き）
-- `CopyHelperExecutables` / `PublishHelperExecutables` ターゲット（`AfterTargets=Build` / `Publish`）：ネイティブライブラリと AskPass/RI サブプロセスの成果物を Build / Publish 出力ディレクトリへコピー
-- `.gitignore` により `third_party/` 配下のこれらのファイルは除外済み
-
-そのため初回ビルドには GitHub へのネットワークアクセスが必要です。CI では workflow が明示的にダウンロードして検証し（空でなく 1MB 超）、csproj の `RestoreBiturbo` がフォールバックとして機能します。
+| RID | GitHub Release → `third_party/biturbo/v1.1.8/<RID>/` |
+|-----|-------------------------|
+| win-x64 | `biturbo.dll` |
+| win-arm64 | `biturbo-arm64.dll` → `biturbo.dll` |
+| linux-x64 | `libbiturbo.so` |
+| linux-arm64 | `libbiturbo-arm64.so` → `libbiturbo.so` |
+| osx-arm64 | `libbiturbo.dylib` |
+| osx-x64 | `libbiturbo-x64.dylib` → `libbiturbo.dylib` |
 
 ### tokei の入手元
 
@@ -130,7 +122,7 @@ biturbo native（Rust 製）はリポジトリツリーマップのレイアウ�
 - Linux x64 / Linux arm64 / macOS → tar.gz（単体の `tokei` バイナリを含む）、解凍して `third_party/tokei` として保存
 - Linux arm64 は `tokei-aarch64-unknown-linux-gnu.tar.gz` アセットを使用。macOS 用アセットは x86_64 で、Apple Silicon では Rosetta 2 経由で実行
 
-仕組みは biturbo と同じ：`RestoreTokei` ターゲット（`BeforeTargets=Build`）が自動取得し、CI が明示的にダウンロードして検証、`.gitignore` が成果物を除外します。
+`RestoreTokei` ターゲット（`BeforeTargets=Build`）が自動取得し、CI が明示的にダウンロードして検証、`.gitignore` が成果物を除外します。
 
 ### OxyPlot.Avalonia の入手元
 

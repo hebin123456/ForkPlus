@@ -18,6 +18,13 @@ namespace ForkPlus.Git.Commands
 			{
 				SubdomainsToReload subdomainsToReload = new SubdomainsToReload(invalidatedEntities);
 				RevisionSortOrder revisionSortOrder = ForkPlusSettings.Default.RevisionSortOrder;
+				// A slim refresh can reuse unchanged refs, but its commit list is tied
+				// to the previous traversal order and reflog setting.
+				if (oldRepositoryData != null && (revisionSortOrder != oldRepositoryData.SortOrder
+					|| showReflogInRevisionList != oldRepositoryData.Reflog))
+				{
+					subdomainsToReload.SubDomain |= SubDomain.Revisions;
+				}
 				DateTime? lastWriteTime = GetLastWriteTime(gitModule.ConfigFilePath());
 				GitConfig gitConfig;
 				DateTime? gitConfigUpdateTime;
