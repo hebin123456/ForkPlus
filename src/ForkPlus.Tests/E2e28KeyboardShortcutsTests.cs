@@ -184,27 +184,6 @@ namespace ForkPlus.Tests
 			_watch.Stop();
 		}
 
-		/// <summary>等待目标窗口被看到（非模态 Show 场景防时序竞争）：DispatcherTimer
-		/// tick 有毫秒级滞后——模态 ShowDialog 按键调用阻塞在 PushFrame 泵消息期间
-		/// tick 正常触发，而非模态 Show 的按键链路（全模块运行 JIT 热身后 &lt;50ms）
-		/// 可能在 timer 到期 tick 前就走到断言（模块28 Ctrl+B 全量绿单独红的根因）。
-		/// 断言前调用本方法：泵消息 + 让真实时间推进过 tick 周期，SeenWindow 就绪即
-		/// 返回；超时返回 false 由调用方断言报错。</summary>
-		public bool WaitForSeen(int timeoutMs = 2000)
-		{
-			Stopwatch watch = Stopwatch.StartNew();
-			while (SeenWindow == null && watch.ElapsedMilliseconds < timeoutMs)
-			{
-				Dispatcher.UIThread.RunJobs();
-				if (SeenWindow != null)
-				{
-					return true;
-				}
-				System.Threading.Thread.Sleep(20);
-			}
-			return SeenWindow != null;
-		}
-
 		public void Dispose()
 		{
 			Stop();
@@ -1099,6 +1078,22 @@ namespace ForkPlus.Tests
 
 		// ============================ 09) 主窗口级弹窗类：Ctrl+N/G/,/P/B ============================
 
+		private static void AssertQuickLaunchOpens(Window owner, Key key)
+		{
+			// Quick Launch closes on deactivation, sometimes before the first timer
+			// tick in headless mode. Observe the actual Opened event during Show().
+			QuickLaunchWindow opened = null;
+			using (Window.WindowOpenedEvent.AddClassHandler<QuickLaunchWindow>((window, _) => opened = window))
+			{
+				PressKeyOnFocused(owner, key, KeyModifiers.Control);
+				Assert.True(opened != null, $"Ctrl+{key} 应打开 QuickLaunchWindow");
+			}
+			if (opened.IsVisible)
+				opened.Close();
+			Assert.True(UiClick.WaitFor(() => WpfApp.Windows.All(w => !w.IsVisible || w == owner)),
+				$"Ctrl+{key} 打开的 QuickLaunchWindow 应已关闭");
+		}
+
 		[Fact]
 		public void DialogWindows_CtrlN_CtrlG_CtrlOemComma_CtrlP_CtrlB()
 		{
@@ -1132,31 +1127,8 @@ namespace ForkPlus.Tests
 							Assert.True(watchdog.SeenWindow is PreferencesWindow, "Ctrl+, 应打开 PreferencesWindow");
 						}
 
-						// Ctrl+P → QuickLaunchWindow（非模态 Show：看门狗同样可关，但需等关闭完成
-						// 再继续，否则残留窗口会被下一个看门狗误认）
-						using (var watchdog = ModalDialogWatchdog.WaitForAndClose<QuickLaunchWindow>(window))
-						{
-							PressKeyOnFocused(window, Key.P, KeyModifiers.Control);
-							watchdog.WaitForSeen(); // 非模态：断言前等 timer tick（防时序竞争）
-							Assert.True(watchdog.SeenWindow is QuickLaunchWindow, "Ctrl+P 应打开 QuickLaunchWindow");
-						}
-						Assert.True(UiClick.WaitFor(delegate
-						{
-							return WpfApp.Windows.All(w => !w.IsVisible || w == window);
-						}), "非模态 QuickLaunchWindow 应被看门狗关闭");
-
-						// Ctrl+B → QuickLaunchWindow(checkout 模式)（非模态）
-						using (var watchdog = ModalDialogWatchdog.WaitForAndClose<QuickLaunchWindow>(window))
-						{
-							PressKeyOnFocused(window, Key.B, KeyModifiers.Control);
-							watchdog.WaitForSeen(); // 非模态：断言前等 timer tick（防时序竞争）
-							Assert.True(watchdog.SeenWindow is QuickLaunchWindow,
-								"Ctrl+B 应打开 QuickLaunchCheckout（QuickLaunchWindow checkout 模式）");
-						}
-						Assert.True(UiClick.WaitFor(delegate
-						{
-							return WpfApp.Windows.All(w => !w.IsVisible || w == window);
-						}), "非模态 QuickLaunchCheckout 应被看门狗关闭");
+						AssertQuickLaunchOpens(window, Key.P);
+						AssertQuickLaunchOpens(window, Key.B);
 						ScreenshotHelper.Snap(window, "08-window-dialogs", ModuleDir);
 					}
 					finally
