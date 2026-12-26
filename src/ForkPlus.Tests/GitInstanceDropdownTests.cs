@@ -33,7 +33,9 @@ namespace ForkPlus.Tests
 				Dispatcher.UIThread.RunJobs();
 				try
 				{
-					var git = window.GitUserControl;
+					window.PreferencesTabControl.SelectedItem = window.GitTabItem;
+					Dispatcher.UIThread.RunJobs();
+					var git = Assert.IsType<GitUserControl>(window.GitTabItem.Content);
 					AssertDropdownClosesOnAddCustom(git.GitMmInstanceComboBox);
 					AssertDropdownClosesOnAddCustom(git.GitAiInstanceComboBox);
 					// git 实例下拉：CI 环境（forkgitinstance env var 兜底注入）下禁用（生产行为），

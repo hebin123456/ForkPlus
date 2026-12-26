@@ -34,51 +34,17 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 			public GitInstanceType GitInstanceType { get; }
 
-			public static GitInstanceItem CreateEnvironmentGitInstance()
+			internal static GitInstanceItem CreateGitInstance(string path, GitInstanceType type, List<string> pending)
 			{
-				string text = GitVersion(App.EnvironmentGitInstancePath);
-				if (text != null)
+				if (string.IsNullOrEmpty(path) || (type == GitInstanceType.Custom && !ValidatePath(path)))
+					return null;
+				string label = type switch
 				{
-					return new GitInstanceItem(text + " - ENV git instance " + App.EnvironmentGitInstancePath, App.EnvironmentGitInstancePath, GitInstanceType.Environment);
-				}
-				return null;
-			}
-
-			public static GitInstanceItem CreateLocalGitInstance()
-			{
-				string text = GitVersion(App.ForkGitInstancePath);
-				if (text != null)
-				{
-					return new GitInstanceItem(text + " - ForkPlus Git", App.ForkGitInstancePath, GitInstanceType.Local);
-				}
-				return null;
-			}
-
-			public static GitInstanceItem CreateCustomGitInstance(string normalizedPath)
-			{
-				if (ValidatePath(normalizedPath))
-				{
-					string text = GitVersion(normalizedPath);
-					if (text != null)
-					{
-						return new GitInstanceItem(text + " - " + normalizedPath, normalizedPath, GitInstanceType.Custom);
-					}
-				}
-				return null;
-			}
-
-			public static GitInstanceItem CreateSystemGitInstance()
-			{
-				string text = App.SystemGitInstancePath;
-				if (text != null)
-				{
-					string text2 = GitVersion(text);
-					if (text2 != null)
-					{
-						return new GitInstanceItem(text2 + " - " + text, text, GitInstanceType.System);
-					}
-				}
-				return null;
+					GitInstanceType.Environment => "ENV git instance " + path,
+					GitInstanceType.Local => "ForkPlus Git",
+					_ => path
+				};
+				return new GitInstanceItem(VersionLabelText("git", path, pending) + " - " + label, path, type);
 			}
 
 			public static GitInstanceItem CreateSeparator()
@@ -107,11 +73,6 @@ namespace ForkPlus.UI.UserControls.Preferences
 				GitPath = path;
 				GitInstanceType = itemType;
 			}
-
-		private static string GitVersion(string path)
-		{
-			return GitUserControl.GetOrProbeVersionText("git", path);
-		}
 
 			private static bool ValidatePath(string gitExecutablePath)
 		{
@@ -180,19 +141,10 @@ namespace ForkPlus.UI.UserControls.Preferences
 	/// <summary>刷新 git-ai 实例下拉框期间的程序化选中抑制（与 git-mm 同模式）。</summary>
 	private bool _isRefreshingGitAi;
 
-		// Migration note：RefreshGitInstanceComboBox 程序化设置 SelectedItem 会触发
-		// SelectionChanged → WarnIfGitVersionUnsupported，导致每次打开偏好设置都弹一次
-		// 版本警告（启动时 GitVersionChecker 已弹过，重复噪音）。刷新期间抑制。
-		private bool _suppressVersionWarning;
+		private bool _isRefreshingGit;
 
-		// 优化（2026-09-18，"偏好设置打开有点慢"）：三个实例下拉的版本探测（git/git-mm/
-		// git-ai --version）各是一次子进程 spawn，打开偏好设置时最多 ~10 次串行执行
-		// （Windows 单次 50-300ms）全部在 UI 线程构造器里跑，窗口要 1-3s 才出现且每次
-		// 打开都重来。改为按 工具|路径 缓存探测 Task（进程生命周期内每个可执行文件只探
-		// 一次），并新增 WarmVersionProbes 在窗口构造时后台并行预热——Initialize 里的同步
-		// 读取与预热经 GetOrAdd 共享同一 in-flight Task，首开阻塞 ≈ 最慢单次探测而非串行
-		// 总和，重开命中缓存零子进程。探测本体（GitRequest/ShellRequest.Execute）是纯
-		// 进程 I/O 无 UI 依赖，可安全在线程池执行。
+		// Only probe visible instance choices. The three lists initially show a
+		// placeholder and share the completed version for the same tool and path.
 		private static readonly ConcurrentDictionary<string, Task<string>> _versionTextProbes = new ConcurrentDictionary<string, Task<string>>();
 
 		private static string ProbeVersionText(string toolKey, string path)
@@ -239,30 +191,6 @@ namespace ForkPlus.UI.UserControls.Preferences
 			});
 		}
 
-		/// <summary>同步取版本文本：命中缓存（或等待预热中的同一 Task）后返回；失败返回 null。</summary>
-		private static string GetOrProbeVersionText(string toolKey, string path)
-		{
-			if (string.IsNullOrEmpty(path))
-			{
-				return null;
-			}
-			BeginProbe(toolKey, path);
-			try
-			{
-				return _versionTextProbes.TryGetValue(toolKey + "|" + path, out Task<string> task) ? task.Result : null;
-			}
-			catch (Exception ex)
-			{
-				Log.Error("Version probe failed for '" + path + "'", ex);
-				return null;
-			}
-		}
-
-		// 优化（2026-09-18 续，"打开偏好设置仍卡很长时间"）：git-mm/git-ai 常为 Node CLI，
-		// --version 冷启动秒级，即使经 WarmVersionProbes 并行预热，Initialize 里同步等
-		// task.Result 仍会把首开卡在最慢单次探测上。版本文本只影响下拉项 label（项的存在
-		// 性由路径候选决定、选中按路径匹配，两者都不依赖版本结果），故改为：探测未完成先
-		// 显示占位符，探测完成后回 UI 线程异步刷新——打开路径上不再等待任何慢探测。
 		private const string PendingVersionText = "…";
 
 		/// <summary>非阻塞取探测结果：任务已完成返回 true（text 为结果，探测失败为 null）；未完成/未启动返回 false。</summary>
@@ -304,7 +232,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		/// <summary>等待 pending 探测完成后回 UI 线程重跑 refresh（await 捕获 UI 线程上下文；
 		/// refresh 幂等——届时探测已全部完成，标签取真实值且不再登记 pending，循环终止）。</summary>
-		private static async void RefreshWhenProbesCompleteAsync(string toolKey, List<string> pendingPaths, Action refresh)
+		private async void RefreshWhenProbesCompleteAsync(string toolKey, List<string> pendingPaths, Action refresh)
 		{
 			List<Task<string>> pending = new List<Task<string>>();
 			foreach (string path in pendingPaths)
@@ -325,67 +253,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 			catch
 			{
 			}
-			refresh();
-		}
-
-		/// <summary>
-		/// 后台并行预热 git/git-mm/git-ai 版本探测缓存（候选与三个 Refresh*InstanceComboBox
-		/// 同口径：git 的 ENV/内置/系统安装位/自定义 + git-mm/git-ai 的 PATH/git 同目录/
-		/// 系统位置/自定义）。偏好窗口构造时调用。
-		/// </summary>
-		public static void WarmVersionProbes()
-		{
-			Task.Run(delegate
-			{
-				try
-				{
-					// git 实例
-					BeginProbe("git", App.EnvironmentGitInstancePath);
-					BeginProbe("git", App.ForkGitInstancePath);
-					BeginProbe("git", App.SystemGitInstancePath);
-					string savedGit = ForkPlusSettings.Default.GitInstancePath;
-					if (!string.IsNullOrWhiteSpace(savedGit) && File.Exists(savedGit))
-					{
-						BeginProbe("git", savedGit);
-					}
-					// git-mm 实例
-					BeginProbe("gitmm", App.GitMmPathFromPath);
-					BeginProbe("gitmm", GitSiblingPath(App.GitMmExecutableName));
-					BeginProbe("gitmm", App.GitMmPathFromSystemLocations);
-					string savedGitMm = ForkPlusSettings.Default.GitMmInstancePath;
-					if (!string.IsNullOrWhiteSpace(savedGitMm) && File.Exists(savedGitMm))
-					{
-						BeginProbe("gitmm", savedGitMm);
-					}
-					// git-ai 实例
-					BeginProbe("gitai", App.GitAiPathFromPath);
-					BeginProbe("gitai", GitSiblingPath(OperatingSystem.IsWindows() ? "git-ai.exe" : "git-ai"));
-					BeginProbe("gitai", App.GitAiPathFromSystemLocations);
-					string savedGitAi = ForkPlusSettings.Default.GitAiInstancePath;
-					if (!string.IsNullOrWhiteSpace(savedGitAi) && File.Exists(savedGitAi))
-					{
-						BeginProbe("gitai", savedGitAi);
-					}
-				}
-				catch (Exception ex)
-				{
-					Log.Error("WarmVersionProbes failed", ex);
-				}
-			});
-		}
-
-		/// <summary>git 可执行文件同目录下的指定工具路径（供预热，失败返回 null）。</summary>
-		private static string GitSiblingPath(string executableName)
-		{
-			try
-			{
-				string gitDir = Path.GetDirectoryName(App.GitPath);
-				return (gitDir == null) ? null : Path.Combine(gitDir, executableName);
-			}
-			catch
-			{
-				return null;
-			}
+			if (_parentWindow?.IsVisible == true)
+				refresh();
 		}
 
 		private CancellationTokenSource _diagnostics;
@@ -456,28 +325,42 @@ namespace ForkPlus.UI.UserControls.Preferences
 		}
 
 		public void Initialize(ForkPlusDialogWindow parentWindow)
-	{
-		_parentWindow = parentWindow;
-		RefreshGitInstanceComboBox();
-		RefreshGitMmInstanceComboBox();
-		RefreshGitAiInstanceComboBox();
-		VerboseGitOutputCheckBox.IsChecked = ForkPlusSettings.Default.VerboseGitOutput;
-		global::Avalonia.Controls.ToolTip.SetTip(VerboseGitOutputCheckBox,new TextBlock
 		{
-			MaxWidth = 500.0,
-			TextWrapping = TextWrapping.Wrap,
-			Text = VerboseGitOutputTooltip
-		});
-		// git-ai AI 归属开关（Blame 徽标 / 统计）。tooltip 用原文英文，
-		// 由 PreferencesWindow 的本地化遍历按当前语言翻译（字符串 tip 才会被翻译）。
-		AiAttributionCheckBox.IsChecked = ForkPlusSettings.Default.AiAttributionEnabled;
-		AiCheckpointReportingCheckBox.IsChecked = ForkPlusSettings.Default.AiCheckpointReportingEnabled;
-		global::Avalonia.Controls.ToolTip.SetTip(AiCheckpointReportingCheckBox, "When ForkPlus AI (AI development / code review) modifies files, report a git-ai checkpoint so the edits are attributed as AI-generated");
-		UserIdentity result = new GetGlobalUserIdentityGitCommand().Execute().Result;
-		UserNameTextBox.Text = result.Name ?? "";
-		EmailTextBox.Text = result.Email ?? "";
-		_updateAvatarAction.InvokeNow(new UserIdentity(UserNameTextBox.Text, EmailTextBox.Text));
-	}
+			_parentWindow = parentWindow;
+			RefreshGitInstanceComboBox();
+			RefreshGitMmInstanceComboBox();
+			RefreshGitAiInstanceComboBox();
+			VerboseGitOutputCheckBox.IsChecked = ForkPlusSettings.Default.VerboseGitOutput;
+			global::Avalonia.Controls.ToolTip.SetTip(VerboseGitOutputCheckBox,new TextBlock
+			{
+				MaxWidth = 500.0,
+				TextWrapping = TextWrapping.Wrap,
+				Text = VerboseGitOutputTooltip
+			});
+			// git-ai AI 归属开关（Blame 徽标 / 统计）。tooltip 用原文英文，
+			// 由 PreferencesWindow 的本地化遍历按当前语言翻译（字符串 tip 才会被翻译）。
+			AiAttributionCheckBox.IsChecked = ForkPlusSettings.Default.AiAttributionEnabled;
+			AiCheckpointReportingCheckBox.IsChecked = ForkPlusSettings.Default.AiCheckpointReportingEnabled;
+			global::Avalonia.Controls.ToolTip.SetTip(AiCheckpointReportingCheckBox, "When ForkPlus AI (AI development / code review) modifies files, report a git-ai checkpoint so the edits are attributed as AI-generated");
+			LoadIdentityAsync();
+		}
+
+		private async void LoadIdentityAsync()
+		{
+			UserNameTextBox.IsEnabled = EmailTextBox.IsEnabled = false;
+			try
+			{
+				var result = await new GetGlobalUserIdentityGitCommand().ExecuteAsync();
+				UserNameTextBox.Text = result.Result.Name ?? "";
+				EmailTextBox.Text = result.Result.Email ?? "";
+				UserNameTextBox.IsEnabled = EmailTextBox.IsEnabled = true;
+				_updateAvatarAction.InvokeNow(new UserIdentity(UserNameTextBox.Text, EmailTextBox.Text));
+			}
+			catch (Exception ex)
+			{
+				Log.Error("Failed to load global Git identity", ex);
+			}
+		}
 
 		private void VerboseGitOutputCheckBox_Checked(object sender, RoutedEventArgs e)
 		{
@@ -539,6 +422,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		private void GitInstanceComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
 		{
+			if (_isRefreshingGit)
+				return;
 			ClearDiagnostics();
 			GitInstanceItem selectedItem = ((e.RemovedItems.Count > 0) ? (e.RemovedItems[0] as GitInstanceItem) : null);
 			if (!(GitInstanceComboBox.SelectedItem is GitInstanceItem gitInstanceItem))
@@ -579,10 +464,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			}
 			}
 			Log.Info("Git Location: " + App.GitPath);
-			if (!_suppressVersionWarning)
-			{
-				WarnIfGitVersionUnsupported(App.GitPath);
-			}
+			WarnIfGitVersionUnsupported(App.GitPath);
 		}
 
 		/// <summary>
@@ -618,31 +500,32 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		private void RefreshGitInstanceComboBox()
 		{
-			_suppressVersionWarning = true;
+			_isRefreshingGit = true;
 			try
 			{
 				DoRefreshGitInstanceComboBox();
 			}
 			finally
 			{
-				_suppressVersionWarning = false;
+				_isRefreshingGit = false;
 			}
 		}
 
 		private void DoRefreshGitInstanceComboBox()
 		{
+			var pending = new List<string>();
 			List<GitInstanceItem> list = new List<GitInstanceItem>(5);
-			GitInstanceItem gitInstanceItem = GitInstanceItem.CreateEnvironmentGitInstance();
+			GitInstanceItem gitInstanceItem = GitInstanceItem.CreateGitInstance(App.EnvironmentGitInstancePath, GitInstanceType.Environment, pending);
 			if (gitInstanceItem != null)
 			{
 				list.Add(gitInstanceItem);
 			}
-			GitInstanceItem gitInstanceItem2 = GitInstanceItem.CreateLocalGitInstance();
+			GitInstanceItem gitInstanceItem2 = GitInstanceItem.CreateGitInstance(App.ForkGitInstancePath, GitInstanceType.Local, pending);
 			if (gitInstanceItem2 != null)
 			{
 				list.Add(gitInstanceItem2);
 			}
-			GitInstanceItem gitInstanceItem3 = GitInstanceItem.CreateSystemGitInstance();
+			GitInstanceItem gitInstanceItem3 = GitInstanceItem.CreateGitInstance(App.SystemGitInstancePath, GitInstanceType.System, pending);
 			if (gitInstanceItem3 != null)
 			{
 				list.Add(gitInstanceItem3);
@@ -651,7 +534,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			GitInstanceItem gitInstanceItem4 = null;
 			if (currentGitInstancePath != null && !list.ContainsItem((GitInstanceItem x) => x.GitPath == currentGitInstancePath))
 			{
-				gitInstanceItem4 = GitInstanceItem.CreateCustomGitInstance(currentGitInstancePath);
+				gitInstanceItem4 = GitInstanceItem.CreateGitInstance(currentGitInstancePath, GitInstanceType.Custom, pending);
 				if (gitInstanceItem4 != null)
 				{
 					list.Add(gitInstanceItem4);
@@ -678,6 +561,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 			{
 				GitInstanceComboBox.SelectedItem = gitInstanceItem4 ?? gitInstanceItem2;
 			}
+			if (pending.Count > 0)
+				RefreshWhenProbesCompleteAsync("git", pending, RefreshGitInstanceComboBox);
 		}
 
 		/// <summary>

@@ -1,4 +1,4 @@
-// E2E 模块21（2026-09-06）：偏好设置窗口（PreferencesWindow，7 tab，9 用例）。
+// E2E 模块21（2026-09-06）：偏好设置窗口（PreferencesWindow，9 tab）。
 // 覆盖：General（开关生产点击序 → ForkPlusSettings 写回 + RevisionSortOrder 单选 + 语言
 // ComboBox 装配与切换重本地化）/Commit（拼写检查 ComboBox 三态 + 长度指示/分页线/正则
 // TextChanged 解析与非数字回退）/Git（ENV git 实例下拉选中且禁用（测试环境 forkgitinstance
@@ -14,10 +14,7 @@
 // 状态条不变）。
 //
 // 模式：PreferencesWindow 直构（生产入口 ShowPreferencesWindowCommand 即 new + ShowDialog，
-// 构造器内 Initialize() 全量初始化 7 个 tab——所有控件经 x:Name 字段可达，无需切 tab 即可
-// 断言；切 tab 仅为了截图与"内容进视觉树"（AI 技能输入框是代码构建的私有 TextBox，
-// 经 CustomSkillInputBorder 视觉子树定位）。截图走 2026-09-06 口径：主窗口 1920×1080，弹窗按自然比例。
-//
+// 各页按首次选择初始化，SelectPage 走真实 SelectionChanged 并检查装配结果。
 // 设置污染防护（模块 7/12/14/19 教训沿用并扩展）：
 //   ① ForkPlusSettings 内存快照 + finally 恢复 + Save()——偏好设置的每个 tab 都直写设置，
 //      且多处处理器自带 Save()（UndoRedo/AiAttribution/GitAiInstance 选择等）；
@@ -94,6 +91,13 @@ namespace ForkPlus.Tests
 			var item = combo.SelectedItem as GitUserControl.GitInstanceItem;
 			Assert.NotNull(item);
 			Assert.Equal(effectivePath, item.GitPath);
+		}
+
+		private static T SelectPage<T>(PreferencesWindow window, TabItem tab)
+		{
+			window.PreferencesTabControl.SelectedItem = tab;
+			Dispatcher.UIThread.RunJobs();
+			return Assert.IsType<T>(tab.Content);
 		}
 
 		private static PreferencesWindow NewPrefsWindow()
@@ -222,6 +226,38 @@ namespace ForkPlus.Tests
 		}
 
 		// ============================ 1) General：结构与开关 ============================
+
+		[Fact]
+		public void PreferencesWindow_CreatesPagesOnlyWhenSelected()
+		{
+			HeadlessAppBootstrap.Run(delegate
+			{
+				var window = NewPrefsWindow();
+				try
+				{
+					foreach (var tab in window.PreferencesTabControl.Items.Cast<TabItem>())
+						if (tab != window.GeneralTabItem)
+							Assert.Null(tab.Content);
+					window.PreferencesTabControl.SelectedItem = window.CredentialsTabItem;
+					Dispatcher.UIThread.RunJobs();
+					var page = Assert.IsType<CredentialsUserControl>(window.CredentialsTabItem.Content);
+					page.AddUsernameTextBox.Text = "draft";
+					window.PreferencesTabControl.SelectedItem = window.GeneralTabItem;
+					window.PreferencesTabControl.SelectedItem = window.CredentialsTabItem;
+					Dispatcher.UIThread.RunJobs();
+					Assert.Same(page, window.CredentialsTabItem.Content);
+					Assert.Equal("draft", page.AddUsernameTextBox.Text);
+					UiClick.Click(FooterOf(window).SubmitButton);
+					Assert.Null(window.IntegrationTabItem.Content);
+					Assert.Null(window.AiReviewTabItem.Content);
+					Assert.Null(window.CustomCommandsTab.Content);
+				}
+				finally
+				{
+					window.Close();
+				}
+			});
+		}
 
 		[Fact]
 		public void PreferencesWindow_TabsAndGeneralToggles()
@@ -394,10 +430,10 @@ namespace ForkPlus.Tests
 					var window = NewPrefsWindow();
 					try
 					{
-						var commit = window.CommitUserControl;
+						var commit = SelectPage<CommitPreferencesUserControl>(window, window.CommitTabItem);
 
 						// —— 初值装配 ——
-						Assert.Equal(window.CommitUserControl.DisableComboBoxItem, commit.CommintSpellCheckingComboBox.SelectedItem);
+						Assert.Equal(commit.DisableComboBoxItem, commit.CommintSpellCheckingComboBox.SelectedItem);
 						Assert.Equal("50", commit.CommitSubjectLowLimitTextBox.Text);
 						Assert.Equal("70", commit.CommitSubjectHighLimitTextBox.Text);
 						Assert.Equal("72", commit.PageGuideLinePositionTextBox.Text);
@@ -466,7 +502,7 @@ namespace ForkPlus.Tests
 					var window = NewPrefsWindow();
 					try
 					{
-						var git = window.GitUserControl;
+						var git = SelectPage<GitUserControl>(window, window.GitTabItem);
 
 					// —— git 实例下拉：环境自适应（生产两分支）——
 					//   设了 forkgitinstance env var（CI 无内置 git 时 HeadlessAppBootstrap 兜底注入）→
@@ -498,6 +534,7 @@ namespace ForkPlus.Tests
 						AssertExternalToolCombo(git.GitAiInstanceComboBox, global::ForkPlus.App.GitAiResolvedPath);
 
 						// —— 全局身份：初值来自 git config（快照时全局为空则空串）——
+						Assert.True(UiClick.WaitFor(() => git.UserNameTextBox.IsEnabled && git.EmailTextBox.IsEnabled));
 						Assert.Equal(originalName ?? "", git.UserNameTextBox.Text);
 						Assert.Equal(originalEmail ?? "", git.EmailTextBox.Text);
 
@@ -589,7 +626,7 @@ namespace ForkPlus.Tests
 					var window = NewPrefsWindow();
 					try
 					{
-						var integration = window.IntegrationUserControl;
+						var integration = SelectPage<IntegrationUserControl>(window, window.IntegrationTabItem);
 
 						// —— Shell 下拉装配（Default/WindowsTerminal/CommandPrompt/PowerShell/Custom）——
 						var shellItems = integration.ShellToolComboBox.ItemsSource.Cast<string>().ToArray();
@@ -664,7 +701,7 @@ namespace ForkPlus.Tests
 					var window = NewPrefsWindow();
 					try
 					{
-						var commands = window.CustomCommandsUserControl;
+						var commands = SelectPage<CustomCommandsUserControl>(window, window.CustomCommandsTab);
 
 						// —— 空态：Fallback 显示（环境无既有全局命令；快照恢复保证）——
 						Assert.True(commands.FallbackUserControl.IsVisible, "无命令时应显示空态说明");
@@ -713,7 +750,7 @@ namespace ForkPlus.Tests
 						var window2 = NewPrefsWindow();
 						try
 						{
-							var commands2 = window2.CustomCommandsUserControl;
+							var commands2 = SelectPage<CustomCommandsUserControl>(window2, window2.CustomCommandsTab);
 							var reloaded = commands2.CustomCommandsListBox.ItemsSource.Cast<CustomCommandViewModel>().ToList();
 							Assert.Equal(3, reloaded.Count);
 							Assert.Equal(expectedFirstName, reloaded[0].Name);
@@ -763,7 +800,7 @@ namespace ForkPlus.Tests
 					var window = NewPrefsWindow();
 					try
 					{
-						var commands = window.CustomCommandsUserControl;
+						var commands = SelectPage<CustomCommandsUserControl>(window, window.CustomCommandsTab);
 						ClickMenuItem(commands.RevisionCustomCommandMenuItem);
 						ClickMenuItem(commands.RepositoryCustomCommandMenuItem);
 						var items = commands.CustomCommandsListBox.ItemsSource.Cast<CustomCommandViewModel>().ToList();
@@ -885,7 +922,7 @@ namespace ForkPlus.Tests
 					var window = NewPrefsWindow();
 					try
 					{
-						var ai = window.AiReviewPreferencesUserControl;
+						var ai = SelectPage<AiReviewPreferencesUserControl>(window, window.AiReviewTabItem);
 
 						// —— ServiceUrl 归一化：/v1 与 /v1/chat/completions 与尾斜杠剥离 ——
 						SetText(ai.ServiceUrlTextBox, "https://api.example.com/v1");
@@ -990,7 +1027,7 @@ namespace ForkPlus.Tests
 					var window = NewPrefsWindow();
 					try
 					{
-						var importExport = window.ImportExportUserControl;
+						var importExport = SelectPage<ImportExportUserControl>(window, window.ImportExportTab);
 						window.PreferencesTabControl.SelectedItem = window.ImportExportTab;
 						Dispatcher.UIThread.RunJobs();
 

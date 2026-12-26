@@ -9,30 +9,14 @@
       <TabItem Header="General" x:Name="GeneralTabItem">
         <preferences:GeneralUserControl Margin="0,10,0,0" x:Name="GeneralUserControl" />
       </TabItem>
-      <TabItem Header="Commit" x:Name="CommitTabItem">
-        <preferences:CommitPreferencesUserControl Margin="0,10,0,0" x:Name="CommitUserControl" />
-      </TabItem>
-      <TabItem Header="AI Review" x:Name="AiReviewTabItem">
-        <preferences:AiReviewPreferencesUserControl Margin="0,10,0,0" x:Name="AiReviewPreferencesUserControl" />
-      </TabItem>
-      <TabItem Header="Git" x:Name="GitTabItem">
-        <preferences:GitUserControl Margin="0,10,0,0" x:Name="GitUserControl" />
-      </TabItem>
-      <TabItem Header="Credentials" x:Name="CredentialsTabItem">
-        <preferences:CredentialsUserControl Margin="0,10,0,0" x:Name="CredentialsUserControl" />
-      </TabItem>
-      <TabItem Header="Integration" x:Name="IntegrationTabItem">
-        <preferences:IntegrationUserControl Margin="0,10,0,0" x:Name="IntegrationUserControl" />
-      </TabItem>
-      <TabItem Header="Custom Commands" x:Name="CustomCommandsTab">
-        <preferences:CustomCommandsUserControl Margin="0,10,0,0" x:Name="CustomCommandsUserControl" />
-      </TabItem>
-      <TabItem Header="Import/Export" x:Name="ImportExportTab">
-        <preferences:ImportExportUserControl Margin="0,10,0,0" x:Name="ImportExportUserControl" />
-      </TabItem>
-      <TabItem Header="Plugins" x:Name="PluginsTabItem">
-        <preferences:PluginsUserControl Margin="0,10,0,0" x:Name="PluginsUserControl" />
-      </TabItem>
+      <TabItem Header="Commit" x:Name="CommitTabItem" />
+      <TabItem Header="AI Review" x:Name="AiReviewTabItem" />
+      <TabItem Header="Git" x:Name="GitTabItem" />
+      <TabItem Header="Credentials" x:Name="CredentialsTabItem" />
+      <TabItem Header="Integration" x:Name="IntegrationTabItem" />
+      <TabItem Header="Custom Commands" x:Name="CustomCommandsTab" />
+      <TabItem Header="Import/Export" x:Name="ImportExportTab" />
+      <TabItem Header="Plugins" x:Name="PluginsTabItem" />
     </controls:ModernTabControl>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

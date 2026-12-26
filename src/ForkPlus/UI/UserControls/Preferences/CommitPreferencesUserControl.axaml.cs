@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Globalization;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup;
@@ -44,9 +45,23 @@ namespace ForkPlus.UI.UserControls.Preferences
 			CommitMessageRegexTextBox.Text = ForkPlusSettings.Default.CommitMessageRegex;
 			// WS：全局默认签名开关。真实状态存 git config --global commit.gpgsign（而非 ForkPlusSettings），
 			// 与单仓库开关（--local）同一存储，local 覆盖 global 的语义由 git 保证。
-			GitCommandResult<bool> globalSigningResult = new GetCommitSigningGitCommand().ExecuteGlobal();
-			SignByDefaultCheckBox.IsChecked = globalSigningResult.Succeeded && globalSigningResult.Result;
 			_initialized = true;
+			LoadSigningDefaultAsync();
+		}
+
+		private async void LoadSigningDefaultAsync()
+		{
+			SignByDefaultCheckBox.IsEnabled = false;
+			try
+			{
+				var result = await Task.Run(() => new GetCommitSigningGitCommand().ExecuteGlobal());
+				SignByDefaultCheckBox.IsChecked = result.Succeeded && result.Result;
+				SignByDefaultCheckBox.IsEnabled = true;
+			}
+			catch (Exception ex)
+			{
+				Log.Error("Failed to load global Git signing setting", ex);
+			}
 		}
 
 		private void PageGuideLinePositionTextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -115,7 +130,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		private void SignByDefaultCheckBox_Changed(object sender, RoutedEventArgs e)
 		{
-			if (_initialized)
+			if (_initialized && SignByDefaultCheckBox.IsEnabled)
 			{
 				new SetCommitSigningGitCommand().ExecuteGlobal(SignByDefaultCheckBox.IsChecked.GetValueOrDefault());
 			}

@@ -1,14 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Markup;
 using ForkPlus.Settings;
 using ForkPlus.UI.UserControls.Preferences;
-using Avalonia.Layout;
-using Avalonia.Styling;
 
 namespace ForkPlus.UI.Dialogs
 {
@@ -28,14 +24,12 @@ namespace ForkPlus.UI.Dialogs
 			// 直接关掉 Header 生成（与 RepositoryStatisticsWindow 等 5 处同模式）。
 			base.ShowHeader = false;
 			InitializeComponent();
-			// 优化（2026-09-18，"偏好设置打开有点慢"）：后台并行预热 git/git-mm/git-ai 版本探测，
-			// 下面 Initialize 里 GitUserControl 的同步读取与预热共享同一批 Task（详见
-			// GitUserControl.WarmVersionProbes），首开阻塞 ≈ 最慢单次探测而非 ~10 次串行子进程之和。
-			global::ForkPlus.UI.UserControls.Preferences.GitUserControl.WarmVersionProbes();
 			base.ShowCancelButton = false;
 			base.SubmitButtonTitle = PreferencesLocalization.Current("Close");
 			base.SizeToContent = global::Avalonia.Controls.SizeToContent.WidthAndHeight;
-			Initialize();
+			GeneralUserControl.Initialize(this);
+			ApplyLocalization();
+			_initialised = true;
 		}
 
 		protected override void OnKeyDown(KeyEventArgs e)
@@ -54,25 +48,35 @@ namespace ForkPlus.UI.Dialogs
 		protected override void OnSubmit()
 		{
 			base.OnSubmit();
-			IntegrationUserControl.Save();
-			AiReviewPreferencesUserControl.Save();
-			CustomCommandsUserControl.Save();
+			(IntegrationTabItem.Content as IntegrationUserControl)?.Save();
+			(AiReviewTabItem.Content as AiReviewPreferencesUserControl)?.Save();
+			(CustomCommandsTab.Content as CustomCommandsUserControl)?.Save();
 			ForkPlusSettings.Default.Save();
 		}
 
-		private void Initialize()
+		// Only the General tab is part of the initial visual tree. Keep visited
+		// pages on their TabItem so switching tabs preserves unsaved edits.
+		private UserControl CreatePage(TabItem tab)
 		{
-			GeneralUserControl.Initialize(this);
-			CommitUserControl.Initialize();
-			AiReviewPreferencesUserControl.Initialize();
-			IntegrationUserControl.Initialize(this);
-			GitUserControl.Initialize(this);
-			CredentialsUserControl.Initialize(this);
-			CustomCommandsUserControl.InitializeGlobal(this);
-			ImportExportUserControl.Initialize(this);
-			PluginsUserControl.Initialize(this);
-			ApplyLocalization();
-			_initialised = true;
+			return tab.Name switch
+			{
+				nameof(CommitTabItem) => Create<CommitPreferencesUserControl>(page => page.Initialize()),
+				nameof(AiReviewTabItem) => Create<AiReviewPreferencesUserControl>(page => page.Initialize()),
+				nameof(GitTabItem) => Create<GitUserControl>(page => page.Initialize(this)),
+				nameof(CredentialsTabItem) => Create<CredentialsUserControl>(page => page.Initialize(this)),
+				nameof(IntegrationTabItem) => Create<IntegrationUserControl>(page => page.Initialize(this)),
+				nameof(CustomCommandsTab) => Create<CustomCommandsUserControl>(page => page.InitializeGlobal(this)),
+				nameof(ImportExportTab) => Create<ImportExportUserControl>(page => page.Initialize(this)),
+				nameof(PluginsTabItem) => Create<PluginsUserControl>(page => page.Initialize(this)),
+				_ => throw new InvalidOperationException($"Unexpected preferences tab {tab.Name}")
+			};
+
+			static T Create<T>(Action<T> initialize) where T : UserControl, new()
+			{
+				var page = new T { Margin = new Thickness(0, 10, 0, 0) };
+				initialize(page);
+				return page;
+			}
 		}
 
 		public void ApplyLocalization()
@@ -101,7 +105,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void TabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
 		{
-			if (_initialised && e.AddedItems.Count >= 1 && e.AddedItems[0] is TabItem)
+			if (_initialised && e.Source == PreferencesTabControl && e.AddedItems.Count > 0)
 			{
 				SetStatus(ForkPlusDialogStatus.None, string.Empty);
 				ApplySelectedTabLocalization(ForkPlusSettings.Default.UiLanguage);
@@ -118,25 +122,17 @@ namespace ForkPlus.UI.Dialogs
 			{
 				return;
 			}
-			if (selectedTab.Content is global::Avalonia.AvaloniaObject content)
+			bool firstVisit = selectedTab.Content == null;
+			selectedTab.Content ??= CreatePage(selectedTab);
+			if (selectedTab.Content is UserControl page)
 			{
-				PreferencesLocalization.Apply(content, language);
-				if (selectedTab.Content is IntegrationUserControl integrationUserControl)
-				{
-					integrationUserControl.ApplyLocalization();
-				}
-				if (selectedTab.Content is CredentialsUserControl credentialsUserControl)
-				{
-					credentialsUserControl.ApplyLocalization();
-				}
-				if (selectedTab.Content is PluginsUserControl pluginsUserControl)
-				{
-					pluginsUserControl.ApplyLocalization();
-				}
+				PreferencesLocalization.Apply(page, language);
+				// Dynamic rows are already populated in Initialize.
+				if (page is ILocalizableControl localizable &&
+					(!firstVisit || page is not (PluginsUserControl or CredentialsUserControl)))
+					localizable.ApplyLocalization();
 				_localizedTabLanguages[selectedTab] = language;
 			}
 		}
-
-
 	}
 }
