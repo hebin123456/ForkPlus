@@ -1085,6 +1085,7 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/UI/Controls/Commands/HunkAttributionCommand.cs", "class", "HunkAttributionCommand", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Controls/CommandTextBox.cs", "class", "CommandTextBox", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Controls/CommitDescriptionTextBox.cs", "class", "CommitDescriptionTextBox", "UNIT-SOURCE-COVERAGE-001"),
+				new ClassCoverageEntry("src/ForkPlus/UI/Controls/CommitSpaceMarkers.cs", "class", "CommitSpaceMarkers", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Controls/CommitFileDiffControl.cs", "class", "CommitFileDiffControl", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Controls/CommitMessageAutocompleteProvider.cs", "class", "CommitMessageAutocompleteProvider", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Controls/CommitsPreviewSection.axaml.cs", "class", "CommitsPreviewSection", "UNIT-SOURCE-COVERAGE-001"),

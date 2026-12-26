@@ -1,0 +1,168 @@
+using System;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using ForkPlus.Settings;
+using ForkPlus.UI;
+using ForkPlus.UI.Controls;
+using Xunit;
+
+namespace ForkPlus.Tests
+{
+	[Collection("HeadlessAvalonia")]
+	public class MenuAndSpacingTests
+	{
+		[Fact]
+		public void OpenMenusAndShortcutsRespectFontAndZoom()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var settings = ForkPlusSettings.Default;
+				var original = (settings.MenuFontSize, settings.LayoutScaling);
+				var file = new MenuItem { Header = "文件" };
+				var child = new MenuItem { Header = "打开仓库…", InputGesture = new KeyGesture(Key.O, KeyModifiers.Control) };
+				var nested = new MenuItem { Header = "最近打开" };
+				var leaf = new MenuItem { Header = "最近打开的仓库" };
+				nested.Items.Add(leaf);
+				file.Items.Add(child);
+				file.Items.Add(nested);
+				var menu = new Menu();
+				menu.Items.Add(file);
+				var target = new Button { Content = "menu" };
+				var context = new ContextMenu();
+				var action = new MenuItem { Header = "切换分支", InputGesture = new KeyGesture(Key.B, KeyModifiers.Control) };
+				context.Items.Add(action);
+				target.ContextMenu = context;
+				var root = new LayoutTransformControl { Child = new StackPanel { Children = { menu, target } } };
+				var window = new Window { Width = 840, Height = 500, Content = root };
+				try
+				{
+					settings.LayoutScaling = 150;
+					Application.Current.RefreshLayoutScaling();
+					root.LayoutTransform = new ScaleTransform(1.5, 1.5);
+					window.Show();
+					Dispatcher.UIThread.RunJobs();
+					file.IsSubMenuOpen = true;
+					Dispatcher.UIThread.RunJobs();
+					nested.IsSubMenuOpen = true;
+					Dispatcher.UIThread.RunJobs();
+					foreach (int size in new[] { 11, 18, 12 })
+					{
+						settings.MenuFontSize = size;
+						Application.Current.RefreshInterfaceFonts();
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal(size, file.FontSize);
+						AssertMenuItem(child, size, true);
+						AssertMenuItem(leaf, size, false);
+					}
+					file.IsSubMenuOpen = false;
+					context.Open(target);
+					settings.MenuFontSize = 18;
+					Application.Current.RefreshInterfaceFonts();
+					Dispatcher.UIThread.RunJobs();
+					AssertMenuItem(action, 18, true);
+				}
+				finally
+				{
+					context.Close();
+					window.Close();
+					(settings.MenuFontSize, settings.LayoutScaling) = original;
+					Application.Current.RefreshInterfaceFonts();
+					Application.Current.RefreshLayoutScaling();
+				}
+			});
+		}
+
+		private static void AssertMenuItem(MenuItem item, double size, bool shortcut)
+		{
+			var host = TopLevel.GetTopLevel(item);
+			Assert.NotNull(host);
+			host.UpdateLayout();
+			var labels = item.GetVisualDescendants().OfType<TextBlock>().Where(t => !string.IsNullOrEmpty(t.Text)).ToList();
+			Assert.Contains(labels, t => t.Text == (string)item.Header);
+			if (shortcut) Assert.Contains(labels, t => t.Text.Contains("Ctrl"));
+			foreach (var label in labels)
+			{
+				Assert.Equal(size, label.FontSize);
+				Assert.True(label.TextLayout.Height <= item.Bounds.Height + 1, "Menu text clipped");
+				Assert.Equal(1.5, label.TransformToVisual(host).Value.M11, 2);
+			}
+		}
+
+		[Theory]
+		[InlineData("   ", 3)]
+		[InlineData(" 中文  备注 ", 4)]
+		[InlineData("备注      提交", 6)]
+		[InlineData("  first  line ", 5)]
+		[InlineData("git commit", 0)]
+		[InlineData("修改 abc  def", 2)]
+		[InlineData("第一行 \r\n 第二行", 2)]
+		public void AmbiguousSpacesProduceOneDotPerSpaceWithoutChangingInput(string text, int expected)
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var input = new CommitDescriptionTextBox { TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, Placeholder = "描述" };
+				var button = new Button { Content = "OK" };
+				var window = new Window { Width = 340, Height = 120, Content = new StackPanel { Children = { input, button } } };
+				try
+				{
+					window.Show();
+					input.Focus();
+					Dispatcher.UIThread.RunJobs();
+					input.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = text });
+					Dispatcher.UIThread.RunJobs();
+					window.UpdateLayout();
+					var presenter = input.GetVisualDescendants().OfType<TextPresenter>().Single();
+					var layer = input.GetVisualDescendants().OfType<CommitSpaceMarkers>().Single();
+					Assert.True(layer.IsVisible);
+					Assert.Equal(text, input.Text);
+					Assert.Equal(text.Length, input.CaretIndex);
+					Assert.DoesNotContain(input.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "描述" && t.IsVisible);
+					Assert.Equal(expected, CountMarkers(layer));
+					presenter.PreeditText = "pin";
+					Assert.Equal(0, CountMarkers(layer));
+					presenter.PreeditText = null;
+					input.SelectAll();
+					Assert.Equal(text, input.SelectedText);
+					button.Focus();
+					Dispatcher.UIThread.RunJobs();
+					Assert.False(layer.IsVisible);
+				}
+				finally { window.Close(); }
+			});
+		}
+
+		// Count the opaque centers, ignoring faint antialiased edges between dots.
+		private static int CountMarkers(Control layer)
+		{
+			using var bitmap = new RenderTargetBitmap(new PixelSize(340, 120));
+			bitmap.Render(layer);
+			using var buffer = new WriteableBitmap(bitmap.PixelSize, bitmap.Dpi);
+			using var fb = buffer.Lock();
+			bitmap.CopyPixels(fb);
+			byte[] pixels = new byte[fb.RowBytes * fb.Size.Height];
+			System.Runtime.InteropServices.Marshal.Copy(fb.Address, pixels, 0, pixels.Length);
+			int count = 0;
+			bool previousRow = false;
+			for (int y = 0; y < fb.Size.Height; y++)
+			{
+				bool ink = false, row = false;
+				for (int x = 0; x < fb.Size.Width; x++)
+				{
+					bool next = pixels[y * fb.RowBytes + x * 4 + 3] > 32;
+					if (!previousRow && next && !ink) count++;
+					row |= next;
+					ink = next;
+				}
+				previousRow = row;
+			}
+			return count;
+		}
+	}
+}

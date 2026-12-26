@@ -4,6 +4,7 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://ForkPlus/Theme/Generic.Light.axaml" />
       </ResourceDictionary.MergedDictionaries>
+      <ScaleTransform x:Key="LayoutScaleTransform" />
       <x:Double x:Key="InterfaceMenuFontSize">12</x:Double>
       <x:Double x:Key="InterfaceSidebarFontSize">13</x:Double>
       <x:Double x:Key="SidebarRowHeight">22</x:Double>

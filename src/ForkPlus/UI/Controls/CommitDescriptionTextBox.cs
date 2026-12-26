@@ -64,6 +64,15 @@ namespace ForkPlus.UI.Controls
 			base.OnKeyDown(e);
 		}
 
+		protected override void OnApplyTemplate(global::Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
+		{
+			base.OnApplyTemplate(e);
+			var presenter = e.NameScope.Find<global::Avalonia.Controls.Presenters.TextPresenter>("PART_TextPresenter");
+			var viewer = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
+			if (presenter != null && viewer != null)
+				e.NameScope.Find<CommitSpaceMarkers>("PART_SpaceMarkers")?.Connect(presenter, viewer);
+		}
+
 		protected override ContextMenu GetContextMenu()
 		{
 			ContextMenu contextMenu = new ContextMenu();

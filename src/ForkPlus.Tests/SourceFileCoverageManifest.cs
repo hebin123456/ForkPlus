@@ -871,6 +871,7 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/UI/Controls/Commands/HunkHistoryCommand.cs",
 				"src/ForkPlus/UI/Controls/CommandTextBox.cs",
 				"src/ForkPlus/UI/Controls/CommitDescriptionTextBox.cs",
+				"src/ForkPlus/UI/Controls/CommitSpaceMarkers.cs",
 				"src/ForkPlus/UI/Controls/CommitFileDiffControl.cs",
 				"src/ForkPlus/UI/Controls/CommitMessageAutocompleteProvider.cs",
 				"src/ForkPlus/UI/Controls/CommitsPreviewSection.axaml.cs",

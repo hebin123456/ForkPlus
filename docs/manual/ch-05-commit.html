@@ -65,11 +65,11 @@
     <figcaption>图 5-3　对 a.txt「取消暂存」后：a.txt 回到「未暂存」区，已暂存区恢复为仅 c.txt</figcaption>
   </figure>
 
-  <h2>提交消息输入与 Amend</h2>
+  <h2 id="message">提交消息输入与 Amend</h2>
   <p>底部是提交消息区：</p>
   <ul>
     <li><strong>提交标题</strong>：提交消息第一行，必填才会启用提交按钮。</li>
-    <li><strong>描述 Description</strong>：补充正文。输入 <code>Co-authored-by:</code> 等关键字时，ForkPlus 会自动给出补全建议，按 <kbd>Tab</kbd> 可填入。</li>
+    <li><strong>描述 Description</strong>：补充正文。编辑时，行首、行尾和连续空格会显示为淡色圆点，便于检查缩进和多余的空格。移开焦点后标记消失，复制或提交时保留原始空格。输入 <code>Co-authored-by:</code> 等关键字时，ForkPlus 会自动给出补全建议，按 <kbd>Tab</kbd> 可填入。</li>
     <li><strong>修补提交 Amend</strong>：勾选后，本次提交会「修正」最近一次提交（合并进上一次提交而不是新增一条），适合修正最后一条提交的遗漏或拼写。</li>
   </ul>
   <p>底部右侧实时显示差异统计（如 <code>+3 -0</code>）与可提交的文件数。</p>

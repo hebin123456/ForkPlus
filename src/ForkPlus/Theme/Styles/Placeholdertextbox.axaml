@@ -215,6 +215,8 @@
               <ScrollViewer x:Name="PART_ScrollViewer" Background="Transparent" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden">
                 <TextPresenter x:Name="PART_TextPresenter" Margin="{TemplateBinding Padding}" Text="{TemplateBinding Text}" SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}" CaretIndex="{TemplateBinding CaretIndex}" PasswordChar="{TemplateBinding PasswordChar}" TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="{TemplateBinding TextWrapping}" SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}" />
               </ScrollViewer>
+              <controls:CommitSpaceMarkers x:Name="PART_SpaceMarkers" IsHitTestVisible="False" ClipToBounds="True"
+                  IsVisible="{TemplateBinding IsKeyboardFocusWithin}" Opacity="0.55" />
               <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Width="1" Margin="{TemplateBinding controls:CommitDescriptionTextBox.GuideLineMargin}" HorizontalAlignment="Left" x:Name="PART_GuideLine" IsVisible="True" />
               <TextBlock Margin="2,0,0,0" Padding="{TemplateBinding Padding}" IsHitTestVisible="False" FontSize="{TemplateBinding FontSize}" FontFamily="Segoe UI" Foreground="{TemplateBinding Foreground}" Opacity="0.56" Text="{TemplateBinding controls:PlaceholderTextBox.Placeholder}" x:Name="placeholderElement" IsVisible="False" />
               <Popup Focusable="False" VerticalOffset="-3" HorizontalOffset="-8" x:Name="Popup" />
