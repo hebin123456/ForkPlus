@@ -227,7 +227,7 @@ namespace ForkPlus.Git.Commands
 			}
 		}
 
-		private static async Task<WorkspaceStatus> ReadStatusAsync(WorkspaceEntry entry, CancellationToken token)
+		internal static async Task<WorkspaceStatus> ReadStatusAsync(WorkspaceEntry entry, CancellationToken token)
 		{
 			try
 			{
@@ -259,13 +259,16 @@ namespace ForkPlus.Git.Commands
 
 		// Consume ordinary NUL records directly from the buffer. Only split records
 		// need stitching, and the parser retains branch metadata, never the file list.
-		private static async Task<int> ReadAsync(string path, GitCommand command, Action<ReadOnlySpan<char>> accept, CancellationToken token, bool legacyLines = false)
+		internal static async Task<int> ReadAsync(string path, GitCommand command, Action<ReadOnlySpan<char>> accept, CancellationToken token, bool legacyLines = false)
 		{
 			token.ThrowIfCancellationRequested();
 			using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
 			timeout.CancelAfter(TimeSpan.FromSeconds(30));
 			var ct = timeout.Token;
 			var start = default(GitRequest).Command(command).CreateGitProcessStartInfo(path);
+			// These commands pass raw arguments, including formats with spaces and quoted ref names.
+			start.Arguments = string.Empty;
+			foreach (string arg in command.ToArray()) start.ArgumentList.Add(arg);
 			start.Environment["GIT_TERMINAL_PROMPT"] = "0";
 			start.Environment["GIT_NO_LAZY_FETCH"] = "1";
 			var parent = Directory.GetParent(path);

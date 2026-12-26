@@ -12,6 +12,8 @@ namespace ForkPlus.UI.Dialogs
 	{
 		public string[] SyncArgs { get; private set; }
 
+		internal bool ReviewRequested => ReviewCheckBox.IsChecked == true;
+
 		public int CheckoutJobs { get; private set; } = 4;
 
 		public GitMmSyncWindow(string workspacePath)
@@ -27,6 +29,18 @@ namespace ForkPlus.UI.Dialogs
 			SelectCheckoutJobs(ForkPlusSettings.Default.GitMm.SyncJobs);
 			SelectJobs(FetchJobsComboBox, ForkPlusSettings.Default.GitMm.GetDialogOption("sync.fetchJobs"), defaultValue: 8);
 			RestoreDialogOptions();
+			// Migrate ambiguous old settings to the normal mode.
+			if (LocalOnlyCheckBox.IsChecked == true && NetworkOnlyCheckBox.IsChecked == true)
+				LocalOnlyCheckBox.IsChecked = NetworkOnlyCheckBox.IsChecked = false;
+			LocalOnlyCheckBox.IsCheckedChanged += (_, _) =>
+			{
+				if (LocalOnlyCheckBox.IsChecked == true) NetworkOnlyCheckBox.IsChecked = false;
+			};
+			NetworkOnlyCheckBox.IsCheckedChanged += (_, _) =>
+			{
+				if (NetworkOnlyCheckBox.IsChecked == true) LocalOnlyCheckBox.IsChecked = false;
+			};
+			ReviewCheckBox.IsCheckedChanged += (_, _) => SubmitButtonTitle = Translate(ReviewRequested ? "Review sync" : "Sync");
 			InitializeCommandPreviewHandlers();
 			SyncArgs = CreateArgs();
 			RefreshCommandPreview();
@@ -76,9 +90,12 @@ namespace ForkPlus.UI.Dialogs
 			AddFlag(args, AllBranchesCheckBox, "-a");
 			AddFlag(args, TagsCheckBox, "--tags");
 			AddFlag(args, FetchSubmodulesCheckBox, "--fetch-submodules");
-			AddFlag(args, ForceCheckoutCheckBox, "--force-checkout");
-			AddFlag(args, ForceFetchCheckBox, "--force-fetch");
-			AddFlag(args, ForceRemoveDirtyCheckBox, "--force-remove-dirty");
+			if (ForceSyncCheckBox.IsChecked != true)
+			{
+				AddFlag(args, ForceCheckoutCheckBox, "--force-checkout");
+				AddFlag(args, ForceFetchCheckBox, "--force-fetch");
+				AddFlag(args, ForceRemoveDirtyCheckBox, "--force-remove-dirty");
+			}
 			return args.ToArray();
 		}
 
@@ -172,7 +189,7 @@ namespace ForkPlus.UI.Dialogs
 		private void RestoreDialogOptions()
 		{
 			ForkPlusSettings.GitMmSettings settings = ForkPlusSettings.Default.GitMm;
-			ForceSyncCheckBox.IsChecked = IsDialogOptionChecked(settings, "sync.forceSync");
+			ForceSyncCheckBox.IsChecked = false;
 			DetachCheckBox.IsChecked = IsDialogOptionChecked(settings, "sync.detach");
 			UpdateManifestCheckBox.IsChecked = IsDialogOptionChecked(settings, "sync.updateManifest");
 			LocalOnlyCheckBox.IsChecked = IsDialogOptionChecked(settings, "sync.localOnly");
@@ -181,9 +198,9 @@ namespace ForkPlus.UI.Dialogs
 			AllBranchesCheckBox.IsChecked = IsDialogOptionChecked(settings, "sync.allBranches");
 			TagsCheckBox.IsChecked = IsDialogOptionChecked(settings, "sync.tags");
 			FetchSubmodulesCheckBox.IsChecked = IsDialogOptionChecked(settings, "sync.fetchSubmodules");
-			ForceCheckoutCheckBox.IsChecked = IsDialogOptionChecked(settings, "sync.forceCheckout");
-			ForceFetchCheckBox.IsChecked = IsDialogOptionChecked(settings, "sync.forceFetch");
-			ForceRemoveDirtyCheckBox.IsChecked = IsDialogOptionChecked(settings, "sync.forceRemoveDirty");
+			ForceCheckoutCheckBox.IsChecked = false;
+			ForceFetchCheckBox.IsChecked = false;
+			ForceRemoveDirtyCheckBox.IsChecked = false;
 		}
 
 		private static bool IsDialogOptionChecked(ForkPlusSettings.GitMmSettings settings, string key)
@@ -196,7 +213,7 @@ namespace ForkPlus.UI.Dialogs
 			ForkPlusSettings.GitMmSettings settings = ForkPlusSettings.Default.GitMm;
 			Dictionary<string, string> dialogOptions = new Dictionary<string, string>(settings.DialogOptions, System.StringComparer.OrdinalIgnoreCase);
 			dialogOptions["sync.fetchJobs"] = SelectedFetchJobs().ToString();
-			SaveCheckBox(dialogOptions, "sync.forceSync", ForceSyncCheckBox);
+			dialogOptions.Remove("sync.forceSync");
 			SaveCheckBox(dialogOptions, "sync.detach", DetachCheckBox);
 			SaveCheckBox(dialogOptions, "sync.updateManifest", UpdateManifestCheckBox);
 			SaveCheckBox(dialogOptions, "sync.localOnly", LocalOnlyCheckBox);
@@ -205,9 +222,9 @@ namespace ForkPlus.UI.Dialogs
 			SaveCheckBox(dialogOptions, "sync.allBranches", AllBranchesCheckBox);
 			SaveCheckBox(dialogOptions, "sync.tags", TagsCheckBox);
 			SaveCheckBox(dialogOptions, "sync.fetchSubmodules", FetchSubmodulesCheckBox);
-			SaveCheckBox(dialogOptions, "sync.forceCheckout", ForceCheckoutCheckBox);
-			SaveCheckBox(dialogOptions, "sync.forceFetch", ForceFetchCheckBox);
-			SaveCheckBox(dialogOptions, "sync.forceRemoveDirty", ForceRemoveDirtyCheckBox);
+			dialogOptions.Remove("sync.forceCheckout");
+			dialogOptions.Remove("sync.forceFetch");
+			dialogOptions.Remove("sync.forceRemoveDirty");
 			ForkPlusSettings.Default.GitMm = new ForkPlusSettings.GitMmSettings(
 				settings.Workspaces,
 				settings.ActiveWorkspace,
@@ -274,6 +291,8 @@ namespace ForkPlus.UI.Dialogs
 		{
 			if (CommandPreviewTextBlock != null)
 			{
+				ForceCheckoutCheckBox.IsEnabled = ForceFetchCheckBox.IsEnabled =
+					ForceRemoveDirtyCheckBox.IsEnabled = ForceSyncCheckBox.IsChecked != true;
 				string cmd = GitMmCommandPreviewHelper.Format(CreateArgs());
 				CommandPreviewTextBlock.Text = cmd;
 				// 鼠标悬停显示完整命令文本（预览区可能因 MaxHeight 截断）

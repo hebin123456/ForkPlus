@@ -151,7 +151,8 @@ namespace ForkPlus.Tests
 						Dispatcher.UIThread.RunJobs();
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 
-						// 构造期 merge-tree 预检：无冲突
+						Assert.True(UiClick.WaitFor(() => footer.SubmitButton.IsEnabled));
+						// 异步 merge-tree 预检：无冲突
 						Assert.Equal(E2eMainWindowHarness.Tr("Merge can be done without conflicts"),
 							footer.StatusMessageTextBlock.Text);
 						Assert.True(footer.SubmitButton.IsEnabled, "干净合并应启用提交");
@@ -226,9 +227,11 @@ namespace ForkPlus.Tests
 						Dispatcher.UIThread.RunJobs();
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 
-						// 构造期 merge-tree 预检：警告（两侧改同一行）
+						Assert.True(UiClick.WaitFor(() => footer.SubmitButton.IsEnabled));
+						// 异步 merge-tree 预检：警告（两侧改同一行）
 						Assert.Equal(E2eMainWindowHarness.Tr("Merge will cause conflicts"),
 							footer.StatusMessageTextBlock.Text);
+						Assert.True(dialog.ConflictList.IsVisible);
 						Assert.True(footer.StatusImage.IsVisible, "冲突预检应显示警告图标");
 						Assert.True(footer.StatusMessageTextBlock.IsVisible, "冲突预检消息应可见");
 						Assert.True(footer.SubmitButton.IsEnabled, "冲突预检不禁用提交（git 自会报冲突并中止）");

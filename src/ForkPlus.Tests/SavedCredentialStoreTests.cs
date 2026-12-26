@@ -12,6 +12,8 @@ using Xunit;
 
 namespace ForkPlus.Tests
 {
+	// Both suites replace the process-wide credential store and clear its session cache.
+	[Collection("HeadlessAvalonia")]
 	public class SavedCredentialStoreTests : IDisposable
 	{
 		private readonly string _tempFile;

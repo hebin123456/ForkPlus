@@ -1,5 +1,7 @@
 using System;
 using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup;
@@ -83,18 +85,50 @@ namespace ForkPlus.UI.Dialogs
 			MergeTypeComboBox.ItemsSource = _mergeOptionsComboBoxItems;
 			MergeType mergeTypeToSelect = ForkPlusSettings.Default.MergeType;
 			MergeTypeComboBox.SelectedItem = IReadOnlyListExtensions.FirstItem(_mergeOptionsComboBoxItems, (MergeOptionComboBoxItem x) => x.MergeType == mergeTypeToSelect);
-			GitCommandResult<MergeBranchTestGitCommand.TestResult> gitCommandResult = new MergeBranchTestGitCommand().Execute(repositoryUserControl.GitModule, _source, _destination);
-			if (gitCommandResult.Succeeded)
+			SetStatus(ForkPlusDialogStatus.InProgress, "Checking merge…");
+			Opened += PreviewMerge;
+			Closed += (_, _) => _preview.Cancel();
+		}
+
+		private readonly CancellationTokenSource _preview = new();
+		private bool _stale;
+
+		protected override bool IsSubmitAllowed => !_stale && base.IsSubmitAllowed;
+
+		private async void PreviewMerge(object sender, EventArgs e)
+		{
+			var token = _preview.Token;
+			try
 			{
-				if (gitCommandResult.Result == MergeBranchTestGitCommand.TestResult.Success)
-				{
-					SetStatus(ForkPlusDialogStatus.Success, "Merge can be done without conflicts");
-				}
-				else if (gitCommandResult.Result == MergeBranchTestGitCommand.TestResult.Conflict)
+				string path = _repositoryUserControl.GitModule.Path;
+				var result = await Task.Run(() => MergeBranchTestGitCommand.PreviewAsync(path,
+					_source.Sha.ToString(), _destination.Sha.ToString(), token), token);
+				if (token.IsCancellationRequested || !await CheckTips(path, token)) return;
+				if (result.Result == MergeBranchTestGitCommand.TestResult.Conflict)
 				{
 					SetStatus(ForkPlusDialogStatus.Warning, "Merge will cause conflicts");
+					ConflictPaths.Text = string.Join(Environment.NewLine, result.Paths)
+						+ (result.Count > result.Paths.Length ? Environment.NewLine + "… (+" + (result.Count - result.Paths.Length) + ")" : "");
+					ConflictList.IsVisible = result.Count > 0;
 				}
+				else if (result.Result == MergeBranchTestGitCommand.TestResult.Success)
+					SetStatus(ForkPlusDialogStatus.Success, "Merge can be done without conflicts");
+				else SetStatus(ForkPlusDialogStatus.Warning, "Merge preview unavailable");
 			}
+			catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+		}
+
+		private async Task<bool> CheckTips(string path, CancellationToken token)
+		{
+			bool current = await Task.Run(() => MergeBranchTestGitCommand.StillCurrentAsync(path, _source, _destination, token), token);
+			if (token.IsCancellationRequested) return false;
+			if (!current)
+			{
+				_stale = true;
+				ConflictList.IsVisible = false;
+				SetStatus(ForkPlusDialogStatus.Warning, "Check branches and reopen the merge dialog");
+			}
+			return current;
 		}
 
 		protected override string GetCommandPreview()
@@ -112,8 +146,9 @@ namespace ForkPlus.UI.Dialogs
 			return string.Join(" ", parts);
 		}
 
-		protected override void OnSubmit()
+		protected override async void OnSubmit()
 		{
+			if (!IsSubmitAllowed) return;
 			GitModule gitModule = _repositoryUserControl.GitModule;
 			if (gitModule == null)
 			{
@@ -124,6 +159,12 @@ namespace ForkPlus.UI.Dialogs
 			{
 				return;
 			}
+			SetStatus(ForkPlusDialogStatus.InProgress, "Checking merge…");
+			try
+			{
+				if (!await CheckTips(gitModule.Path, _preview.Token)) return;
+			}
+			catch (OperationCanceledException) when (_preview.IsCancellationRequested) { return; }
 			ForkPlus.Git.Reference source = _source;
 			LocalBranch destination = _destination;
 			MergeType selectedMergeType = SelectedMergeType;

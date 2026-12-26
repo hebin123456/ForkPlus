@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -162,6 +163,7 @@ namespace ForkPlus.UI.UserControls
 	/// <summary>v3.11.0：取消当前 git mm 命令（供主 StatusUserControl Cancel 调用）。</summary>
 	public void CancelGitMmActiveJob()
 	{
+		_preflight?.Cancel();
 		_activeJob?.Monitor.Cancel();
 		SetStatus(Translate("Canceling..."));
 	}
@@ -199,7 +201,7 @@ namespace ForkPlus.UI.UserControls
 				string[] args = ParseCommandHistory(command);
 				if (args.Length > 0)
 				{
-					RunGitMm(args);
+					RunGitMm(args, requireReview: true);
 				}
 			};
 			contextMenu.Items.Add(item);
@@ -515,7 +517,7 @@ namespace ForkPlus.UI.UserControls
 			GitMmSyncWindow window = new GitMmSyncWindow(_workspace.Path);
 			if (window.ShowDialog().GetValueOrDefault())
 			{
-				RunGitMm(window.SyncArgs);
+				RunGitMm(window.SyncArgs, requireReview: window.ReviewRequested);
 			}
 		}
 
@@ -841,13 +843,102 @@ namespace ForkPlus.UI.UserControls
 			return args.ToArray();
 		}
 
-		private void RunGitMm(string[] args, byte[] stdin = null)
+		private CancellationTokenSource _preflight;
+		private SyncChange[] _syncReport;
+		private string _syncOutcome;
+		private string[] _syncArgs;
+
+		private void SyncReport_Click(object sender, RoutedEventArgs e)
+		{
+			if (_syncReport == null) return;
+			ReviewSync(_syncArgs, _syncReport, _syncOutcome);
+		}
+
+		private bool ReviewSync(string[] args, SyncChange[] rows, string outcome = null)
+		{
+			var window = new GitMmSyncReviewWindow(_workspace.Path, args, rows, outcome);
+			bool confirmed = window.ShowDialog().GetValueOrDefault();
+			if (window.OpenPath != null)
+			{
+				if (!SelectOverviewEntry(window.OpenPath))
+					MainWindow.Instance?.TabManager?.OpenRepository(window.OpenPath);
+				else if (window.Comparison != null && ActiveRepositoryUserControl is { } repository &&
+					WorkspaceScanner.PathComparer.Equals(repository.GitModule?.Path, window.OpenPath))
+					RepositoryUserControl.Commands.ShowRevisionInSeparateWindow.Execute(repository, window.Comparison);
+			}
+			return confirmed && window.OpenPath == null;
+		}
+
+		private async void RunGitMm(string[] args, byte[] stdin = null, bool requireReview = false)
+		{
+			if (_isBusy) return;
+			if (!GitMmSyncReview.IsSync(args))
+			{
+				ExecuteGitMm(args, stdin, null);
+				return;
+			}
+			if (GitMmSyncReview.InvalidMode(args))
+			{
+				SetStatus(Translate("Local only and network only cannot be combined"));
+				OpenSyncWindow();
+				return;
+			}
+
+			var hidden = _workspace.Subrepos.Where(x => !IsSubrepoVisible(x)).Select(x => x.Path)
+				.ToHashSet(WorkspaceScanner.PathComparer);
+			var known = _workspace.Subrepos.Select(x => x.Path).ToArray();
+			using var request = new CancellationTokenSource();
+			_preflight = request;
+			SetBusy(true);
+			SetStatus(Translate("Checking local repositories…"));
+			SyncSnapshot[] before;
+			try
+			{
+				string root = _workspace.Path;
+				before = await Task.Run(() =>
+				{
+					var paths = ScanSubrepos(root, SubrepoScanDepth, out _, request.Token);
+					return GitMmSyncReview.CaptureAsync(root, paths.Concat(known), hidden, request.Token);
+				}, request.Token);
+				request.Token.ThrowIfCancellationRequested();
+				// A command recalled from another workspace must be reviewed even if clean.
+				if (requireReview || GitMmSyncReview.IsForced(args) || before.Any(x => x.Attention))
+				{
+					var rows = before.Select(x => new SyncChange(null, x)).ToArray();
+					if (!ReviewSync(args, rows)) return;
+				}
+				request.Token.ThrowIfCancellationRequested();
+			}
+			catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
+			catch (Exception ex)
+			{
+				AppendOutput(ex.Message);
+				new ErrorWindow(ex.Message).ShowDialog();
+				return;
+			}
+			finally
+			{
+				_preflight = null;
+				SetBusy(false);
+				SetStatus("");
+			}
+			ExecuteGitMm(args, stdin, before);
+		}
+
+		private void ExecuteGitMm(string[] args, byte[] stdin, SyncSnapshot[] before)
 		{
 			string commandText = FormatCommand(args);
 			ClearOutput();
 			SetStatus(commandText);
 			SaveCommandHistory(commandText);
-			SetCommandStateForVisibleSubrepos(GitMmSubrepoCommandState.Running);
+			if (before == null) SetCommandStateForVisibleSubrepos(GitMmSubrepoCommandState.Running);
+			else
+			{
+				SyncReportButton.IsVisible = false;
+				_syncReport = null;
+				foreach (var item in _workspace.Subrepos) item.CommandState = GitMmSubrepoCommandState.None;
+				RefreshSubrepoTabHeaders();
+			}
 			RunBackground(commandText, delegate(JobMonitor monitor)
 			{
 				GitCommand command = GitCommand.ForGitMm(stdin != null, args);
@@ -874,6 +965,7 @@ namespace ForkPlus.UI.UserControls
 							},
 							monitor);
 				}
+				bool canceled = monitor.IsCanceled;
 				Dispatcher.Post(delegate
 			{
 				AppendOutput("");
@@ -882,8 +974,8 @@ namespace ForkPlus.UI.UserControls
 				{
 					SaveUploadLinks(ExtractUrls(result.FullReadableOutput()));
 				}
-				SetCommandStateForVisibleSubrepos(result.Success ? GitMmSubrepoCommandState.Success : GitMmSubrepoCommandState.Failed);
-				SetStatus(result.Success ? Translate("git mm command finished") : Translate("git mm command finished with errors"));
+				if (before == null) SetCommandStateForVisibleSubrepos(result.Success ? GitMmSubrepoCommandState.Success : GitMmSubrepoCommandState.Failed);
+				SetStatus(canceled ? Translate("Canceled") : result.Success ? Translate("git mm command finished") : Translate("git mm command finished with errors"));
 				// v3.11.0：命令结束后根据设置自动隐藏覆盖层。
 				if (_autoHideOutputAfterCommand)
 				{
@@ -891,19 +983,34 @@ namespace ForkPlus.UI.UserControls
 				}
 				string commandName = args.FirstItem();
 					string title = PreferencesLocalization.FormatCurrent("git mm {0}", commandName);
-					string body = result.Success
+					string body = canceled ? Translate("Canceled") : result.Success
 						? PreferencesLocalization.Current("Command succeeded")
 						: PreferencesLocalization.Current("Command failed");
 					NotificationManager.SendWindowsNotification(
 						$"<?xml version=\"1.0\" encoding =\"utf-8\" ?>\n<toast>\n<audio silent=\"true\"/>\n<visual>\n    <binding template=\"ToastGeneric\">\n        <text hint-maxLines=\"1\" >{System.Net.WebUtility.HtmlEncode(title)}</text>\n        <text>{System.Net.WebUtility.HtmlEncode(body)}</text>\n    </binding>\n</visual>\n</toast>\n");
 				});
-				if (!monitor.IsCanceled)
+				// A failed or interrupted sync can already have moved some repositories.
+				if (before != null || !canceled)
 				{
-					if (ShouldRescanSubreposAfterCommand(args))
+					if (before != null)
 					{
 						List<string> paths = ScanSubrepos(_workspace.Path, SubrepoScanDepth, out var submodulePaths);
+						var hidden = before.Where(x => x.Hidden).Select(x => x.Path).ToHashSet(WorkspaceScanner.PathComparer);
+						var after = GitMmSyncReview.CaptureAsync(_workspace.Path, paths, hidden, CancellationToken.None)
+							.GetAwaiter().GetResult();
+						var changes = GitMmSyncReview.Changes(before, after);
+						var refreshed = after.ToDictionary(x => x.Path, x => x.Status, WorkspaceScanner.PathComparer);
 						Dispatcher.Post(delegate
 						{
+							_syncArgs = args;
+							_syncReport = changes;
+							_syncOutcome = Translate(canceled ? "Canceled" : result.Success ? "Command succeeded" : "Command failed")
+								+ "  ·  " + PreferencesLocalization.FormatCurrent("Exit code: {0}", result.ExitCode);
+							SyncReportButton.Content = Translate("Sync report") + " · " + changes.Count(x => x.Changed) + "/" + changes.Length;
+							global::Avalonia.Controls.ToolTip.SetTip(SyncReportButton, _syncOutcome);
+							SyncReportButton.IsVisible = true;
+							AppendOutput(SyncReportButton.Content + "  ·  " + _syncOutcome);
+							SetStatus(_syncOutcome);
 							_submoduleSubrepoPaths = submodulePaths;
 							_workspace.PreferredSubrepoPath = _workspace.SelectedSubrepo?.Path ?? _workspace.PreferredSubrepoPath;
 							List<GitMmSubrepoItem> oldSubrepos = _workspace.Subrepos;
@@ -915,7 +1022,7 @@ namespace ForkPlus.UI.UserControls
 							// v4.0.12：sync 重扫后子仓列表已变（0→N 或增减）——立即重算命令按钮三态
 							// （空状态隐藏、Start 解禁；Sync/Upload 待状态刷新带出 CurrentBranch）。
 							RefreshCommandButtonStates();
-							RefreshSubrepoRuntimeState(force: true);
+							RefreshSubrepoRuntimeState(force: true, refreshed: refreshed);
 							SaveSettings();
 						});
 					}
@@ -932,11 +1039,6 @@ namespace ForkPlus.UI.UserControls
 					}
 				}
 			});
-	}
-
-	private static bool ShouldRescanSubreposAfterCommand(string[] args)
-	{
-		return args.FirstItem() == "sync";
 	}
 
 		private void SaveCommandHistory(string commandText)
@@ -2697,7 +2799,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				return;
 			}
-			Dictionary<string, GitMmSubrepoItem> oldByPath = new Dictionary<string, GitMmSubrepoItem>(StringComparer.OrdinalIgnoreCase);
+			Dictionary<string, GitMmSubrepoItem> oldByPath = new Dictionary<string, GitMmSubrepoItem>(WorkspaceScanner.PathComparer);
 			foreach (GitMmSubrepoItem old in oldSubrepos)
 			{
 				string key = old.NormalizedPath;
@@ -2738,7 +2840,7 @@ namespace ForkPlus.UI.UserControls
 
 		internal static List<string> OrderSubrepos(IEnumerable<string> paths, string workspacePath, IEnumerable<string> savedOrder)
 		{
-			var remaining = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+			var remaining = new Dictionary<string, string>(WorkspaceScanner.PathComparer);
 			foreach (string path in paths ?? Array.Empty<string>())
 			{
 				if (NormalizePath(path) is string key)
@@ -2806,11 +2908,11 @@ namespace ForkPlus.UI.UserControls
 			return ScanSubrepos(rootPath, maxDepth, out _);
 		}
 
-		private static List<string> ScanSubrepos(string rootPath, int maxDepth, out HashSet<string> submodulePaths)
+		private static List<string> ScanSubrepos(string rootPath, int maxDepth, out HashSet<string> submodulePaths, CancellationToken token = default)
 		{
 			List<string> result = new List<string>();
-			HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-			HashSet<string> discoveredSubmodulePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			HashSet<string> seen = new HashSet<string>(WorkspaceScanner.PathComparer);
+			HashSet<string> discoveredSubmodulePaths = new HashSet<string>(WorkspaceScanner.PathComparer);
 			if (string.IsNullOrWhiteSpace(rootPath) || !Directory.Exists(rootPath))
 			{
 				submodulePaths = discoveredSubmodulePaths;
@@ -2818,6 +2920,7 @@ namespace ForkPlus.UI.UserControls
 			}
 			bool AddIfGitWorkTree(string path, int depth, bool isSubmodule)
 			{
+				token.ThrowIfCancellationRequested();
 				// .git 既可能是目录，也可能是 worktree 的指针文件。
 				if (!System.IO.Path.Exists(System.IO.Path.Combine(path, ".git")))
 				{
@@ -2860,6 +2963,7 @@ namespace ForkPlus.UI.UserControls
 			}
 			void Walk(string directory, int depth)
 			{
+				token.ThrowIfCancellationRequested();
 				if (depth > maxDepth)
 				{
 					return;
@@ -2886,6 +2990,7 @@ namespace ForkPlus.UI.UserControls
 			}
 			void WalkMmProjects(string directory, int depth)
 			{
+				token.ThrowIfCancellationRequested();
 				if (depth > Math.Max(maxDepth, 8) || !Directory.Exists(directory))
 				{
 					return;

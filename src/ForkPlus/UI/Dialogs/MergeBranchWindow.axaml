@@ -75,5 +75,8 @@
         </ComboBox.ItemTemplate>
       </ComboBox>
     </Grid>
+    <ScrollViewer Grid.Row="2" Grid.Column="1" x:Name="ConflictList" MaxHeight="140" IsVisible="False" Margin="0,10,0,0" HorizontalScrollBarVisibility="Auto">
+      <SelectableTextBlock x:Name="ConflictPaths" FontSize="13" />
+    </ScrollViewer>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

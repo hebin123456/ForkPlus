@@ -1,0 +1,195 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
+using ForkPlus.Git.Commands;
+using ForkPlus.Settings;
+using ForkPlus.UI.Dialogs;
+using ForkPlus.UI.UserControls;
+using Xunit;
+
+namespace ForkPlus.Tests
+{
+	[Collection("HeadlessAvalonia")]
+	public class GitMmSyncReviewTests
+	{
+		[Fact]
+		public void ForceFlagsNeverCarryOverAndModesAreExclusive()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var saved = ForkPlusSettings.Default.GitMm;
+				var settings = ForkPlusSettings.GitMmSettings.CreateDefault();
+				foreach (string key in new[] { "forceSync", "forceCheckout", "forceRemoveDirty", "forceFetch", "localOnly", "networkOnly" })
+					settings.DialogOptions["sync." + key] = "true";
+				ForkPlusSettings.Default.GitMm = settings;
+				try
+				{
+					var first = new GitMmSyncWindow("/workspace-a");
+					first.Show();
+					Assert.False(GitMmSyncReview.IsForced(first.SyncArgs));
+					Assert.False(GitMmSyncReview.InvalidMode(first.SyncArgs));
+					first.LocalOnlyCheckBox.IsChecked = true;
+					first.NetworkOnlyCheckBox.IsChecked = true;
+					Assert.False(first.LocalOnlyCheckBox.IsChecked);
+					first.ForceSyncCheckBox.IsChecked = true;
+					first.FetchJobsComboBox.SelectedIndex = 2;
+					typeof(GitMmSyncWindow).GetMethod("OnSubmit", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(first, null);
+					Assert.Contains("--force-sync", first.SyncArgs);
+					Assert.Contains("-n", first.SyncArgs);
+					Assert.DoesNotContain("-l", first.SyncArgs);
+					var next = new GitMmSyncWindow("/workspace-b");
+					next.Show();
+					Assert.False(GitMmSyncReview.IsForced(next.SyncArgs));
+					Assert.Contains("3", next.SyncArgs);
+					Assert.DoesNotContain(ForkPlusSettings.Default.GitMm.DialogOptions.Keys, key => key.StartsWith("sync.force"));
+					next.Close();
+					Assert.True(GitMmSyncReview.InvalidMode(new[] { "sync", "-l", "--network-only" }));
+					Assert.True(GitMmSyncReview.IsForced(new[] { "sync", "--force-checkout=true" }));
+				}
+				finally { ForkPlusSettings.Default.GitMm = saved; ForkPlusSettings.Default.Save(); }
+			});
+		}
+
+		[Fact]
+		public async Task HiddenDirtyWorktreeAndMissingRepositoryNeedReview()
+		{
+			string root = TestRepoFactory.CreateGitMmWorkspace();
+			try
+			{
+				string a = Path.Combine(root, "repoA"), b = Path.Combine(root, "repoB"), tree = Path.Combine(root, "linked");
+				TestRepoFactory.GitOutput(a, "worktree add -q -b linked ../linked");
+				File.WriteAllText(Path.Combine(b, "local"), "draft");
+				var git = TestRepoFactory.GitOutput(tree, "rev-parse --absolute-git-dir").Trim();
+				Directory.CreateDirectory(Path.Combine(git, "rebase-merge"));
+				var paths = new[] { a, b, tree, b, Path.Combine(root, "missing") };
+				var before = await GitMmSyncReview.CaptureAsync(root, paths, new HashSet<string> { b }, default);
+				Assert.Equal(4, before.Length);
+				Assert.True(before.Single(x => x.Hidden).Attention);
+				Assert.Equal(1, before.Single(x => x.Hidden).Status.Untracked);
+				Assert.True(before.Single(x => x.Path == tree).InProgress);
+				Assert.False(before.Single(x => x.Path == a).Attention);
+				Assert.Single(before, x => x.Unavailable);
+				await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+					GitMmSyncReview.CaptureAsync(root, paths, new(), new CancellationToken(true)));
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var dialog = new GitMmSyncReviewWindow(root, new[] { "sync", "--force-sync" },
+						before.Select(x => new SyncChange(null, x)).ToArray());
+					dialog.Show();
+					Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+					try
+					{
+						var footer = dialog.GetVisualDescendants().OfType<ForkPlusDialogFooter>().Single();
+						Assert.False(footer.SubmitButton.IsEnabled);
+						dialog.Acknowledge.IsChecked = true;
+						Assert.True(footer.SubmitButton.IsEnabled);
+						dialog.HiddenOnly.IsChecked = true;
+						Assert.Single(dialog.Repositories.Items);
+						Assert.Contains("repoB", dialog.RepoName.Text);
+						dialog.HiddenOnly.IsChecked = false;
+						dialog.Repositories.SelectedItem = dialog.Repositories.Items.Cast<SyncChange>().Single(x => x.Current.Hidden);
+						dialog.Acknowledge.IsChecked = false;
+						Assert.False(footer.SubmitButton.IsEnabled);
+						ScreenshotHelper.Snap(dialog, "01-preflight", "git-mm-sync");
+					}
+					finally { dialog.Close(); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(root); }
+		}
+
+		[Fact]
+		public async Task ReportSeparatesFastForwardsRewritesAndUnknownResults()
+		{
+			string root = TestRepoFactory.CreateGitMmWorkspace();
+			try
+			{
+				string a = Path.Combine(root, "repoA"), b = Path.Combine(root, "repoB");
+				Task<SyncSnapshot[]> Scan(params string[] paths) => GitMmSyncReview.CaptureAsync(root, paths, new(), default);
+				var before = await Scan(a, b, Path.Combine(root, "missing"));
+				File.WriteAllText(Path.Combine(a, "new file.txt"), "new");
+				TestRepoFactory.GitOutput(a, "add -A");
+				TestRepoFactory.GitOutput(a, "commit -qm updated");
+				TestRepoFactory.GitOutput(b, "commit --amend -qm rewritten");
+				var after = await Scan(a, b, Path.Combine(root, "missing"));
+				var changes = GitMmSyncReview.Changes(before, after);
+				Assert.Equal(2, changes.Count(x => x.Moved));
+				Assert.Single(changes, x => x.Unknown);
+				var fast = await GitMmSyncReview.CompareAsync(changes.Single(x => x.Current.Path == a), default);
+				Assert.True(fast.FastForward);
+				Assert.Contains("updated", Assert.Single(fast.Commits));
+				Assert.Equal("A  new file.txt", Assert.Single(fast.Files));
+				var rewrite = await GitMmSyncReview.CompareAsync(changes.Single(x => x.Current.Path == b), default);
+				Assert.False(rewrite.FastForward);
+				Assert.Empty(rewrite.Commits);
+				var replaced = GitMmSyncReview.Changes(before.Take(1).ToArray(), after.Skip(1).Take(1).ToArray());
+				Assert.Contains(replaced, x => x.After == null);
+				Assert.Contains(replaced, x => x.Before == null);
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var dialog = new GitMmSyncReviewWindow(root, new[] { "sync" }, changes, E2eMainWindowHarness.Tr("Command failed"));
+					dialog.Show();
+					Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+					try
+					{
+						dialog.Repositories.SelectedItem = changes.Single(x => x.Current.Path == a);
+						Assert.True(UiClick.WaitFor(() => dialog.Changes.Text.Contains("new file.txt")));
+						Assert.True(dialog.Compare.IsVisible);
+						ScreenshotHelper.Snap(dialog, "02-report", "git-mm-sync");
+						dialog.Repositories.SelectedItem = changes.Single(x => x.Current.Path == b);
+						Assert.DoesNotContain("new file.txt", dialog.Changes.Text);
+					}
+					finally { dialog.Close(); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(root); }
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void InterruptedSyncStillReportsOnlyObservedMoves(bool cancel)
+		{
+			if (OperatingSystem.IsWindows()) return;
+			string root = TestRepoFactory.CreateGitMmWorkspace();
+			try
+			{
+				string tool = Path.Combine(root, "git-mm");
+				File.WriteAllText(tool, "#!/bin/sh\nif [ \"$1\" != sync ]; then echo 'git-mm version 3.2.0'; exit 0; fi\n" +
+					"git -C repoA commit -qm partial --allow-empty || exit 2\ntouch .mm/started\n" +
+					(cancel ? "sleep 2\n" : "") + "exit 1\n");
+				File.SetUnixFileMode(tool, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+				HeadlessAppBootstrap.Run(() =>
+				{
+					string saved = ForkPlusSettings.Default.GitMmInstancePath;
+					ForkPlusSettings.Default.GitMmInstancePath = tool;
+					try
+					{
+						E2eMainWindowHarness.OpenTab(root, out var window);
+						try
+						{
+							var mm = window.TabManager.ActiveGitMmUserControl;
+							Assert.True(UiClick.WaitFor(() => mm.OverviewEntries().Length == 2 && !mm.IsGitMmBusy));
+							typeof(GitMmUserControl).GetMethod("RunGitMm", BindingFlags.Instance | BindingFlags.NonPublic)
+								.Invoke(mm, new object[] { new[] { "sync" }, null, false });
+							Assert.True(UiClick.WaitFor(() => File.Exists(Path.Combine(root, ".mm", "started"))));
+							if (cancel) mm.CancelGitMmActiveJob();
+							Assert.True(UiClick.WaitFor(() => !mm.IsGitMmBusy && mm.SyncReportButton.IsVisible));
+							Assert.Contains("1/2", mm.SyncReportButton.Content.ToString());
+							Assert.Contains(E2eMainWindowHarness.Tr(cancel ? "Canceled" : "Command failed"), mm.GitMmStatusText);
+						}
+						finally { E2eMainWindowHarness.CloseRepositoryTab(window, root); }
+					}
+					finally { ForkPlusSettings.Default.GitMmInstancePath = saved; ForkPlusSettings.Default.Save(); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(root); }
+		}
+	}
+}

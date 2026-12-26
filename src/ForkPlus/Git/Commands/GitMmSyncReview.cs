@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using ForkPlus.Git.Interaction;
+
+namespace ForkPlus.Git.Commands
+{
+	// These are observations of local worktrees, not per-project CLI results.
+	internal record SyncSnapshot(WorkspaceStatus Status, bool Hidden, string Operation)
+	{
+		internal string Path => Status.Entry.Path;
+		internal string Head => Status.Commit is { Length: 40 or 64 } ? Status.Commit : null;
+		internal bool Unavailable => !Status.CanOpen || Status.IsGitMmRoot;
+		internal bool InProgress => Status.Conflicts > 0 || Operation != null;
+		internal bool Attention => Unavailable || InProgress || Status.Changed > 0;
+	}
+
+	internal record SyncChange(SyncSnapshot Before, SyncSnapshot After)
+	{
+		internal SyncSnapshot Current => After ?? Before;
+		internal bool Unknown => Before?.Unavailable == true || After?.Unavailable == true ||
+			(Before != null && After != null && (Before.Head == null || After.Head == null));
+		internal bool Moved => Before?.Head != null && After?.Head != null && Before.Head != After.Head;
+		internal bool Changed => Moved || Before == null || After == null;
+	}
+
+	internal record SyncComparison(bool FastForward, string[] Commits, string[] Files, int FileCount);
+
+	internal static class GitMmSyncReview
+	{
+		internal static bool IsSync(string[] args) => args.FirstOrDefault() is "sync" or "pull" or "update";
+		internal static bool IsForced(string[] args) => args.Any(x => x.StartsWith("--force", StringComparison.Ordinal));
+		internal static bool InvalidMode(string[] args) =>
+			args.Any(x => x is "-l" or "--local-only") && args.Any(x => x is "-n" or "--network-only");
+
+		internal static async Task<SyncSnapshot[]> CaptureAsync(string root, IEnumerable<string> paths,
+			HashSet<string> hidden, CancellationToken token)
+		{
+			var results = new ConcurrentBag<SyncSnapshot>();
+			var options = new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = token };
+			await Parallel.ForEachAsync(paths.Distinct(WorkspaceScanner.PathComparer), options, async (path, ct) =>
+			{
+				var entry = new WorkspaceEntry(path, Path.GetRelativePath(root, path));
+				// Never share an in-flight read started before the command boundary.
+				var status = await WorkspaceScanner.ReadStatusAsync(entry, ct);
+				string operation = null;
+				if (status.CanOpen)
+				{
+					var directories = new ReadGitDirectoryGitCommand().Execute(path);
+					if (directories.Succeeded)
+					{
+						string git = directories.Result.worktreeGitDir ?? directories.Result.commonGitDir;
+						if (Directory.Exists(Path.Combine(git, "rebase-merge")) ||
+							Directory.Exists(Path.Combine(git, "rebase-apply"))) operation = "rebase / am";
+						else if (File.Exists(Path.Combine(git, "MERGE_HEAD"))) operation = "merge";
+						else if (File.Exists(Path.Combine(git, "CHERRY_PICK_HEAD"))) operation = "cherry-pick";
+						else if (File.Exists(Path.Combine(git, "REVERT_HEAD"))) operation = "revert";
+						else if (Directory.Exists(Path.Combine(git, "sequencer"))) operation = "sequencer";
+					}
+					else status = new WorkspaceStatus(entry, "Repository unavailable");
+				}
+				results.Add(new SyncSnapshot(status, hidden.Contains(entry.Path), operation));
+			});
+			return results.OrderByDescending(x => x.InProgress).ThenByDescending(x => x.Attention)
+				.ThenBy(x => x.Path, WorkspaceScanner.PathComparer).ToArray();
+		}
+
+		internal static SyncChange[] Changes(SyncSnapshot[] before, SyncSnapshot[] after)
+		{
+			var comparer = WorkspaceScanner.PathComparer;
+			var old = before.ToDictionary(x => x.Path, comparer);
+			var current = after.ToDictionary(x => x.Path, comparer);
+			return old.Keys.Union(current.Keys, comparer)
+				.Select(p => new SyncChange(old.GetValueOrDefault(p), current.GetValueOrDefault(p)))
+				.OrderByDescending(x => x.Changed).ThenByDescending(x => x.Unknown || x.Current.Attention).ToArray();
+		}
+
+		internal static async Task<SyncComparison> CompareAsync(SyncChange change, CancellationToken token)
+		{
+			if (!change.Moved) return null;
+			string path = change.Current.Path, from = change.Before.Head, to = change.After.Head;
+			int exit = await WorkspaceScanner.ReadAsync(path, new GitCommand("merge-base", "--is-ancestor", from, to), _ => { }, token);
+			if (exit is not (0 or 1)) return null;
+			var commits = new List<string>();
+			if (exit == 0 && await WorkspaceScanner.ReadAsync(path,
+				new GitCommand("log", "--no-show-signature", "--format=%h %s", "-z", "-50", from + ".." + to, "--"),
+				field => commits.Add(field.ToString()), token) != 0) return null;
+			var files = new List<string>();
+			int count = 0;
+			string code = null;
+			if (await WorkspaceScanner.ReadAsync(path,
+				new GitCommand("diff", "--no-ext-diff", "--no-textconv", "--name-status", "--no-renames", "-z", from, to, "--"),
+				Accept, token) != 0) return null;
+			return new SyncComparison(exit == 0, commits.ToArray(), files.ToArray(), count);
+
+			void Accept(ReadOnlySpan<char> field)
+			{
+				if (code == null) code = field.ToString();
+				else
+				{
+					if (++count <= 200) files.Add(code + "  " + field.ToString());
+					code = null;
+				}
+			}
+		}
+	}
+}
