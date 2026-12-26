@@ -39,7 +39,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 		public void Initialize(ForkPlusDialogWindow parentWindow)
 		{
 			_parentWindow = parentWindow;
-			LoadCredentials();
+			ApplyLocalization();
 		}
 
 		public void ApplyLocalization()
@@ -161,8 +161,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			Grid.SetColumn(username, 1);
 			PlaceholderTextBox password = new PlaceholderTextBox
 			{
-				Text = entry.Password ?? "",
-				Placeholder = PreferencesLocalization.Current("Password"),
+				Placeholder = entry.HasPassword ? "●●●●●●●●" : PreferencesLocalization.Current("Password"),
 				PasswordChar = '●',
 				FontSize = 13,
 				Margin = new Thickness(0, 0, 8, 0)
@@ -171,13 +170,13 @@ namespace ForkPlus.UI.UserControls.Preferences
 			// "不再弹出"开关（即时生效；先赋 IsChecked 再订阅事件，避免装配期触发 handler）
 			ToggleSwitch neverAsk = new ToggleSwitch
 			{
-				IsChecked = entry.NeverAskAgain,
+				IsChecked = entry.HasPassword || entry.NeverAskAgain,
 				Tag = entry.Host,
 				OnContent = PreferencesLocalization.Current("Never ask"),
 				OffContent = PreferencesLocalization.Current("Ask"),
 				Margin = new Thickness(0, 0, 8, 0)
 			};
-			neverAsk.IsCheckedChanged += NeverAskToggle_Changed;
+			neverAsk.IsCheckedChanged += (_, _) => NeverAskToggleChanged(neverAsk, password);
 			Grid.SetColumn(neverAsk, 3);
 			Button save = new Button
 			{
@@ -230,69 +229,66 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		// ============================ 交互 ============================
 
+		private bool SaveCredential(string originalHost, string input, string user, string password, bool neverAsk)
+		{
+			string host = input?.Trim();
+			if (string.IsNullOrEmpty(host) || host.IndexOfAny(new[] { '/', '@', '?', '#', '\\' }) >= 0 ||
+				!Uri.TryCreate("https://" + host, UriKind.Absolute, out var uri) || string.IsNullOrEmpty(uri.Host) ||
+				host.EndsWith(':') || (originalHost == null && string.IsNullOrEmpty(user) && string.IsNullOrEmpty(password) && !neverAsk))
+			{
+				_parentWindow?.SetStatus(ForkPlusDialogStatus.Warning,
+					PreferencesLocalization.Current("Enter a host, optionally with a port, and a user name or password."));
+				return false;
+			}
+			if (!SavedCredentialStore.Current.TrySaveEdit(originalHost, host, user, password, neverAsk))
+			{
+				_parentWindow?.SetStatus(ForkPlusDialogStatus.Warning,
+					PreferencesLocalization.Current("Check for an existing host. Re-enter the password when changing hosts."));
+				return false;
+			}
+			_parentWindow?.SetStatus(ForkPlusDialogStatus.None, "");
+			LoadCredentials();
+			return true;
+		}
+
 		private void AddButton_Click(object sender, RoutedEventArgs e)
 		{
-			string host = AddHostTextBox.Text?.Trim();
-			if (string.IsNullOrEmpty(host))
-			{
+			if (!SaveCredential(null, AddHostTextBox.Text, AddUsernameTextBox.Text, AddPasswordTextBox.Text,
+				AddNeverAskToggle.IsChecked.GetValueOrDefault()))
 				return;
-			}
-			// 提前录入：账号 + 密码 + "不再弹出"一次落盘（Upsert；空密码=只记账号）
-			SavedCredentialStore.Current.Upsert(host, AddUsernameTextBox.Text, AddPasswordTextBox.Text, AddNeverAskToggle.IsChecked.GetValueOrDefault());
 			AddHostTextBox.Text = "";
 			AddUsernameTextBox.Text = "";
 			AddPasswordTextBox.Text = "";
 			AddNeverAskToggle.IsChecked = false;
-			LoadCredentials();
 		}
 
-		private void NeverAskToggle_Changed(object sender, RoutedEventArgs e)
+		private void NeverAskToggleChanged(ToggleSwitch toggle, PlaceholderTextBox password)
 		{
-			if (sender is ToggleSwitch toggle && toggle.Tag is string host)
+			string host = (string)toggle.Tag;
+			if (toggle.IsChecked == true)
 			{
-				if (toggle.IsChecked.GetValueOrDefault())
-				{
-					// 开=静默（凭据缺失时快速失败）
-					SavedCredentialStore.Current.SetNeverAsk(host, true);
-				}
-				else
-				{
-					// 修复（2026-09-14，"关掉开关仍静默"）：静默语义并入"记住密码"后，
-					// 仅清 NeverAskAgain 不再恢复弹窗——必须连密码一起忘掉才真正重新询问
-					// （账号记忆保留，弹窗仍会预填账号）
-					SavedCredentialStore.Current.ForgetPassword(host);
-					SavedCredentialStore.Current.SetNeverAsk(host, false);
-				}
+				SavedCredentialStore.Current.SetNeverAsk(host, true);
+				return;
 			}
+			password.Text = "";
+			password.Placeholder = PreferencesLocalization.Current("Password");
+			SavedCredentialStore.Current.ForgetPassword(host, askAgain: true);
+			if (SavedCredentialStore.Current.FindEntry(host) == null)
+				LoadCredentials();
 		}
 
 		private void SaveButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (sender is Button button && button.Tag is RowContext row)
-			{
-				// 行内编辑保存：host 可改（改 host 等于重建条目：删旧 host 残留 + 按新 host 落盘）
-				string newHost = row.HostBox.Text?.Trim();
-				if (!string.IsNullOrEmpty(newHost)
-					&& !string.Equals(newHost, row.OriginalHost, StringComparison.OrdinalIgnoreCase))
-				{
-					SavedCredentialStore.Current.Remove(row.OriginalHost);
-				}
-				// 账号/密码 + 开关现状一次写入（空密码=清密码，保留账号）
-				SavedCredentialStore.Current.Upsert(newHost, row.UsernameBox.Text, row.PasswordBox.Text, row.NeverAskToggle.IsChecked.GetValueOrDefault());
-				LoadCredentials();
-			}
+			if (sender is Button { Tag: RowContext row })
+				SaveCredential(row.OriginalHost, row.HostBox.Text, row.UsernameBox.Text, row.PasswordBox.Text,
+					row.NeverAskToggle.IsChecked.GetValueOrDefault());
 		}
 
 		private void RemoveButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (sender is Button button && button.Tag is RowContext row)
+			if (sender is Button { Tag: RowContext row })
 			{
-				string host = row.HostBox.Text?.Trim();
-				if (string.IsNullOrEmpty(host))
-				{
-					host = row.OriginalHost;
-				}
-				SavedCredentialStore.Current.Remove(host);
+				SavedCredentialStore.Current.Remove(row.OriginalHost);
 				LoadCredentials();
 			}
 		}

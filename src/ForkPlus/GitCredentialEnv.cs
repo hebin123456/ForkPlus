@@ -5,21 +5,9 @@ using System.Diagnostics;
 namespace ForkPlus
 {
 	/// <summary>
-	/// 凭据收编（Layer B）：环境级注入 helper。设计见 docs/credential-popup-unification.md。
-	///
-	/// 背景：`-c credential.helper=...` 只作用于当次 git 进程，不随进程树传播；
-	/// git-mm、submodule update、clone --recurse-submodules 等场景下 git 内部再拉起的
-	/// 子 git 进程拿不到覆盖链，回落到用户系统/全局配置里的 helper（Windows 默认 GCM），
-	/// 于是弹出原生凭据窗口。环境变量形式的 GIT_CONFIG_COUNT/KEY_n/VALUE_n（git ≥ 2.31，
-	/// 本仓库要求 git ≥ 2.40）与 `-c` 同语义且随进程树继承，是封堵该泄露路径的关键。
-	///
-	/// 注入内容与语义：
-	/// - GIT_ASKPASS = ForkPlus.AskPass 路径：封住 git askpass 回落链第一环
-	///   （GIT_ASKPASS → core.askPass → SSH_ASKPASS → 终端），防止外部残留的同名变量抢先劫持。
-	/// - GIT_TERMINAL_PROMPT = 0：所有 helper/askpass 落空时快速失败，不挂死在不可见的终端询问上。
-	/// - GIT_CONFIG_KEY_n/VALUE_n 两条：空值重置（清空系统/全局累积的 helper 链）+
-	///   挂 ForkPlus.AskPass helper——与 App.OverrideCredentialHelper 的 -c 覆盖链（Layer A）
-	///   同语义，幂等叠加。
+	/// Keep Git and its descendants on ForkPlus AskPass. Git forwards -c via
+	/// GIT_CONFIG_PARAMETERS, while launchers that drop it can still inherit
+	/// GIT_CONFIG_COUNT. Never change the user's persistent Git configuration.
 	/// </summary>
 	public static class GitCredentialEnv
 	{
@@ -42,26 +30,31 @@ namespace ForkPlus
 			return 0;
 		}
 
-		/// <summary>
-		/// 生成 Layer B 全部注入键值对：GIT_ASKPASS / GIT_TERMINAL_PROMPT /
-		/// GIT_CONFIG_COUNT（新值）+ 两条 credential.helper 配置（KEY/VALUE_从 startIndex 编号）。
-		/// 共 7 对（14 个字符串），Bt 场景直接平铺进 string[] env，psi 场景逐对写字典。
-		/// </summary>
+		// Git classifies helper values BEFORE parsing shell quotes. A quoted absolute
+		// path alone is interpreted as the name of a git-credential-* subcommand.
+		// The ! form runs a shell command. Quote the executable as one literal word.
+		internal static string HelperCommand(string path)
+		{
+			if (OperatingSystem.IsWindows())
+				path = PathHelper.NormalizeUnix(path);
+			return "!'" + path.Replace("'", "'\\''") + "'";
+		}
+
 		public static (string, string)[] BuildAllPairs(int startIndex)
 		{
-			// helper 值带上字面引号 + EscapeSpaces 转义：git 对 credential.helper 值做
-			// shell 词法分词，引号保护含空格的安装路径——与 App.OverrideCredentialHelper
-			// 的 -c 形式保持同一转义约定（该约定已知瑕疵见设计文档"已知权衡"一节）。
-			string helperValue = "\"" + PathHelper.NormalizeUnix(App.ForkCredentialHelperPath).EscapeSpaces() + "\"";
-			return new (string, string)[7]
+			return new (string, string)[]
 			{
 				(GitAskPassKey, App.ForkCredentialHelperPath),
 				(TerminalPromptKey, "0"),
+				// Some external tools explicitly invoke GCM or rebuild their helper
+				// list. Suppress GCM's UI without disabling ForkPlus's own askpass.
+				("GCM_INTERACTIVE", "never"),
+				("GCM_GUI_PROMPT", "false"),
 				(ConfigCountKey, (startIndex + 2).ToString()),
 				("GIT_CONFIG_KEY_" + startIndex, "credential.helper"),
 				("GIT_CONFIG_VALUE_" + startIndex, ""),
 				("GIT_CONFIG_KEY_" + (startIndex + 1), "credential.helper"),
-				("GIT_CONFIG_VALUE_" + (startIndex + 1), helperValue)
+				("GIT_CONFIG_VALUE_" + (startIndex + 1), App.CredentialHelperCommand)
 			};
 		}
 

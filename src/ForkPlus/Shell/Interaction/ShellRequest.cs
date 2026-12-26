@@ -218,7 +218,7 @@ namespace ForkPlus.Shell.Interaction
 			processStartInfo.EnvironmentVariables[Consts.Env.ForkPlusProcessId] = App.ProcessId.ToString();
 			if (WorkingDirectory != null)
 			{
-				processStartInfo.EnvironmentVariables["FORK_REPOSITORY_PATH"] = WorkingDirectory;
+				processStartInfo.EnvironmentVariables[Consts.Env.RepositoryPath] = WorkingDirectory;
 			}
 			string[] sshKeys = ForkPlusSettings.Default.SshKeys;
 			if (sshKeys != null && sshKeys.Length != 0)

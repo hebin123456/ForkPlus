@@ -56,7 +56,7 @@ namespace ForkPlus.Git
 				if (num != -1)
 				{
 					string text4 = text3.Substring(0, num);
-					string text5 = text3.Substring(num + 1);
+					string text5 = text3.Substring(num + 1).TrimEnd('\r');
 					// git 2.39+ 凭据协议 v2：capability[]=xxx / wwwauth[]=xxx 是数组型参数，
 					// 键本身含 '=' 之后的 '[]' 标记。先按前缀识别，避免落 default 打误警。
 					if (text4 == "capability[]")
@@ -90,7 +90,7 @@ namespace ForkPlus.Git
 							password = text5;
 							break;
 						default:
-							Log.Warn("Unknown credentials description parameter: '" + text3 + "'");
+							Log.Warn("Unknown credentials description parameter: '" + text4 + "'");
 							break;
 						}
 					}
@@ -121,6 +121,28 @@ namespace ForkPlus.Git
 			Protocol = protocol;
 			Username = username;
 			Path = path;
+		}
+
+		internal bool TryFillHttpCredential(SavedCredentialStore store)
+		{
+			if (Protocol != "http" && Protocol != "https")
+				return false;
+			var saved = store.FindEntry(Host, Username);
+			if (saved != null)
+			{
+				// A username-only entry means "ask again". A stale Windows entry
+				// must not undo that choice or override a password just edited.
+				if (!saved.HasPassword)
+					return false;
+				Username = saved.Username ?? Username;
+				Password = saved.Password;
+				return true;
+			}
+			if (!GcmCompatibleStore.TryQuery(Protocol, Host, Username, Path, out var user, out var password))
+				return false;
+			Username = user ?? Username;
+			Password = password;
+			return true;
 		}
 
 		public string Export()

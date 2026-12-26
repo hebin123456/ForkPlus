@@ -62,8 +62,16 @@
          build 或子项目尚未构建时不会失败。
          .NET 10 下 .exe 是 native apphost，托管代码在同名 .dll 中：
          反射加载用 .dll，进程启动用 .exe，两者都要拷贝。-->
-    <Copy SourceFiles="..\ForkPlus.AskPass\bin\$(Configuration)\$(TargetFramework)\ForkPlus.AskPass.exe" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('..\ForkPlus.AskPass\bin\$(Configuration)\$(TargetFramework)\ForkPlus.AskPass.exe')" />
-    <Copy SourceFiles="..\ForkPlus.AskPass\bin\$(Configuration)\$(TargetFramework)\ForkPlus.AskPass.dll" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('..\ForkPlus.AskPass\bin\$(Configuration)\$(TargetFramework)\ForkPlus.AskPass.dll')" />
+    <!-- GitCredentialEnvTests launches Git and the actual helper on all platforms. -->
+    <PropertyGroup>
+      <_AskPassTestBase>..\ForkPlus.AskPass\bin\$(Configuration)\$(TargetFramework)\ForkPlus.AskPass</_AskPassTestBase>
+    </PropertyGroup>
+    <ItemGroup>
+      <_AskPassTestFiles Include="$(_AskPassTestBase)" Condition="'$(OS)' != 'Windows_NT'" />
+      <_AskPassTestFiles Include="$(_AskPassTestBase).exe" Condition="'$(OS)' == 'Windows_NT'" />
+      <_AskPassTestFiles Include="$(_AskPassTestBase).dll;$(_AskPassTestBase).runtimeconfig.json;$(_AskPassTestBase).deps.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AskPassTestFiles)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="..\ForkPlus.RI\bin\$(Configuration)\$(TargetFramework)\ForkPlus.RI.exe" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('..\ForkPlus.RI\bin\$(Configuration)\$(TargetFramework)\ForkPlus.RI.exe')" />
     <Copy SourceFiles="..\ForkPlus.RI\bin\$(Configuration)\$(TargetFramework)\ForkPlus.RI.dll" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" Condition="Exists('..\ForkPlus.RI\bin\$(Configuration)\$(TargetFramework)\ForkPlus.RI.dll')" />
     <!-- AutoUpdater 四件套（v4.1.0）：apphost（Windows .exe / Unix 无扩展名双守卫）+ 托管

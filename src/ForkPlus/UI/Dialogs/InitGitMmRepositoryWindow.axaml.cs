@@ -173,8 +173,7 @@ namespace ForkPlus.UI.Dialogs
 				GitRequestResult result = await Task.Run(delegate
 				{
 					return default(GitRequest)
-						.Command(new GitCommand("clone", url, clonePath))
-						.Env(new (string, string)[1] { ("GIT_TERMINAL_PROMPT", "0") })
+						.Command(new GitCommand(App.OverrideCredentialHelper, "clone", "--", url.Quotify(), clonePath.Quotify()))
 						.Execute(new JobMonitor(), silent: true);
 				});
 				if (!result.Success)
@@ -512,12 +511,11 @@ namespace ForkPlus.UI.Dialogs
 
 		private GitRequestResult RunInit(string destinationDirectory, string url, string manifest, string branch, string group)
 		{
-			GitCommand command = new GitCommand("mm");
-			command.AddRange(new string[9] { "init", "-u", url, "-m", manifest, "-b", branch, "-g", group });
+			GitCommand command = GitCommand.ForGitMm(false, "init", "-u", url.Quotify(), "-m", manifest.Quotify(),
+				"-b", branch.Quotify(), "-g", group.Quotify());
 			return default(GitRequest)
 				.CurrentDir(destinationDirectory)
 				.Command(command)
-				.Env(new (string, string)[1] { ("GIT_TERMINAL_PROMPT", "0") })
 				.Execute(new JobMonitor());
 		}
 

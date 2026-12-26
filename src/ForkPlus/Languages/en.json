@@ -166,6 +166,8 @@
     "Command Output": "Command Output",
     "Credentials": "Credentials",
     "Saved HTTP(S) credentials. User names are remembered automatically; 'Remember password' is reused silently without prompting. Add credentials in advance here — turn off a switch to forget its password and be asked again.": "Saved HTTP(S) credentials. User names are remembered automatically; 'Remember password' is reused silently without prompting. Add credentials in advance here — turn off a switch to forget its password and be asked again.",
+    "Enter a host, optionally with a port, and a user name or password.": "Enter a host, optionally with a port, and a user name or password.",
+    "Check for an existing host. Re-enter the password when changing hosts.": "Check for an existing host. Re-enter the password when changing hosts.",
     "Host (e.g. github.com)": "Host (e.g. github.com)",
     "Ask Again for All Hosts": "Ask Again for All Hosts",
     "Never ask": "Never ask",

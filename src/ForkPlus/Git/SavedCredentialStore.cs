@@ -22,8 +22,7 @@ namespace ForkPlus.Git
 	///   全链路静默回填（完全不弹窗）；NeverAskAgain 标记不再参与静默命中，仅保留
 	///   偏好页开关状态 + 密码被 erase 后的快速失败标记两语义。
 	///
-	/// 记录按 host 唯一（与 git credential helper 的 host 级语义对齐；password prompt
-	/// 携带的 username 只作记录内容，不作键的一部分）。密码失效时 git 调 erase
+	/// 记录按 host（含端口）唯一。请求指定账号时不回填其他账号的密码。密码失效时 git 调 erase
 	/// （App IPC mode 5）→ <see cref="ForgetPassword"/> 清密码但保留账号记忆与
 	/// "不再询问"标记，下次弹窗仍预填账号。
 	///
@@ -48,6 +47,12 @@ namespace ForkPlus.Git
 			public string Password { get; set; }
 
 			public bool NeverAskAgain { get; set; }
+
+			internal bool MatchesUser(string username) =>
+				string.IsNullOrEmpty(username) || string.IsNullOrEmpty(Username) ||
+				string.Equals(username, Username, StringComparison.Ordinal);
+
+			internal SavedCredential Snapshot() => (SavedCredential)MemberwiseClone();
 
 			public bool HasPassword
 			{
@@ -85,15 +90,14 @@ namespace ForkPlus.Git
 		[Null]
 		private static SavedCredentialStore _current;
 
+		private static readonly object CurrentLock = new();
+
 		public static SavedCredentialStore Current
 		{
 			get
 			{
-				if (_current == null)
-				{
-					_current = new SavedCredentialStore(Path.Combine(global::ForkPlus.App.ForkDirectoryPath, "credentials.json"));
-				}
-				return _current;
+				lock (CurrentLock)
+					return _current ??= new SavedCredentialStore(Path.Combine(global::ForkPlus.App.ForkDirectoryPath, "credentials.json"));
 			}
 		}
 
@@ -106,18 +110,17 @@ namespace ForkPlus.Git
 		/// <summary>测试注入：替换单例并返回旧实例（还原用）。单线程 xUnit collection 下安全。</summary>
 		internal static SavedCredentialStore SwapForTests(SavedCredentialStore replacement)
 		{
-			SavedCredentialStore previous = _current;
-			_current = replacement;
-			return previous;
+			lock (CurrentLock)
+			{
+				SavedCredentialStore previous = _current;
+				_current = replacement;
+				return previous;
+			}
 		}
 
 		// ============================ 会话级 git-mm 单词提示缓存 ============================
 		// git-mm 经 GIT_ASKPASS 的单词提示（"username"/"password"）不带 URL，无法关联
-		// host 做持久化（也解释了单词密码弹窗为何没有"记住密码"勾选框）；但一次
-		// git mm init/sync 内的所有单词询问几乎必然是同一身份。修复（2026-09-14，
-		//"单词提示反复弹用户名+密码"）：会话内（进程生命周期）首次弹窗询问，之后
-		// 静默复用；标准格式询问（带 URL）在 host 无记忆时也从会话缓存桥接回填并
-		// 顺带落盘 host 记忆（下次会话起永久静默）。
+		// host，只能用于同类提示，不得自动转发到带 URL 的请求或写入该主机的凭据。
 		private static readonly object _sessionSync = new object();
 
 		[Null]
@@ -168,8 +171,8 @@ namespace ForkPlus.Git
 			}
 		}
 
-		/// <summary>测试隔离：清空会话级单词提示缓存（生产不调用）。</summary>
-		internal static void ClearSessionBareCredentialsForTests()
+		/// <summary>清空 git-mm 无主机询问的会话缓存。</summary>
+		internal static void ClearSessionBareCredentials()
 		{
 			lock (_sessionSync)
 			{
@@ -247,15 +250,21 @@ namespace ForkPlus.Git
 			{
 				return false;
 			}
-			host = uri.Host;
+			// git credential passes host:port, including an explicitly specified default port.
+			ReadOnlySpan<char> authority = url.AsSpan(url.IndexOf("://", StringComparison.Ordinal) + 3);
+			int end = authority.IndexOfAny('/', '?', '#');
+			if (end >= 0)
+				authority = authority[..end];
+			var address = authority[(authority.LastIndexOf('@') + 1)..];
+			bool explicitPort = address.LastIndexOf(':') > address.LastIndexOf(']') && address[^1] != ':';
+			host = explicitPort ? uri.Host + ":" + uri.Port : uri.Host;
 			// 修复（2026-09-11，"下次用户名窗口变成之前输过的密码"）：prompt URL 的 userinfo
 			// 可能以 `<用户名>:<密码>@host` 携带密文（旧 git / 细粒度 token 链接），
 			// 若原样整个存进 Username，下一次 Username 询问就会把 `user:secret` 预填进用户名框
 			// （用户感知为"密码串进了用户名窗"）。这里只取第一个 ':' 前的用户名部分，
-			// 与 AskPassRequest.SshUserPassword.ParseUsername 的既有解析口径对齐；密文在后端
-			// 仅作展示冗余剥离，凭据匹配仍按 host 唯一、与 userinfo 无关。
+			// 与 AskPassRequest.SshUserPassword.ParseUsername 的既有解析口径对齐；凭据匹配时还要校验请求指定的账号。
 			username = ParseUserInfoUsername(uri.UserInfo);
-			return true;
+			return username == null || username.AsSpan().IndexOfAny('\n', '\r', '\0') < 0;
 		}
 
 		/// <summary>从 URL userinfo 提取纯用户名：空 → null；含 ':' 时只取冒号前（丢弃密文）。</summary>
@@ -271,14 +280,14 @@ namespace ForkPlus.Git
 			{
 				return null;
 			}
-			return colon < 0 ? userInfo : userInfo.Substring(0, colon);
+			return Uri.UnescapeDataString(colon < 0 ? userInfo : userInfo.Substring(0, colon));
 		}
 
 		// ============================ 查询 ============================
 
 		/// <summary>按 host 查条目（快照）。无记录返回 null。</summary>
 		[Null]
-		public SavedCredential FindEntry([Null] string host)
+		public SavedCredential FindEntry([Null] string host, [Null] string username = null)
 		{
 			if (string.IsNullOrEmpty(host))
 			{
@@ -286,7 +295,10 @@ namespace ForkPlus.Git
 			}
 			lock (_sync)
 			{
-				return _entries.FirstOrDefault((SavedCredential e) => string.Equals(e.Host, host, StringComparison.OrdinalIgnoreCase));
+				var entry = Find(host);
+				if (entry == null || !entry.MatchesUser(username))
+					return null;
+				return entry.Snapshot();
 			}
 		}
 
@@ -310,7 +322,7 @@ namespace ForkPlus.Git
 			}
 			lock (_sync)
 			{
-				SavedCredential entry = _entries.FirstOrDefault((SavedCredential e) => string.Equals(e.Host, host, StringComparison.OrdinalIgnoreCase));
+				SavedCredential entry = Find(host);
 				if (entry == null || !entry.HasPassword)
 				{
 					return false;
@@ -326,7 +338,7 @@ namespace ForkPlus.Git
 		{
 			lock (_sync)
 			{
-				return _entries.OrderBy((SavedCredential e) => e.Host, StringComparer.OrdinalIgnoreCase).ToList();
+				return _entries.OrderBy(e => e.Host, StringComparer.OrdinalIgnoreCase).Select(e => e.Snapshot()).ToList();
 			}
 		}
 
@@ -404,11 +416,44 @@ namespace ForkPlus.Git
 			}
 		}
 
+		// The editor never contains a saved secret. Preserve the current password
+		// only for the same host, under the same lock as authentication failures.
+		internal bool TrySaveEdit(string originalHost, string host, string username, string newPassword, bool neverAsk)
+		{
+			lock (_sync)
+			{
+				var original = Find(originalHost);
+				var target = Find(host);
+				if (string.IsNullOrWhiteSpace(host) || (target != null && target != original) ||
+					(originalHost != null && original == null))
+					return false;
+				if (original != null)
+				{
+					if (original == target)
+					{
+						if (string.IsNullOrEmpty(newPassword))
+							newPassword = original.Password;
+						// The switch displays effective silence, including a remembered
+						// password. Preserve the separate fail-fast preference on save.
+						neverAsk = original.NeverAskAgain;
+					}
+					else
+					{
+						if (original.HasPassword && string.IsNullOrEmpty(newPassword))
+							return false;
+						_entries.Remove(original);
+					}
+				}
+				Upsert(host, username, newPassword, neverAsk);
+				return true;
+			}
+		}
+
 		/// <summary>
 		/// erase 联动：密码失效时清密码，保留账号记忆与"不再询问"标记。
 		/// 密码与标记皆空且无账号记忆的条目顺手删除，避免垃圾条目堆积。
 		/// </summary>
-		public void ForgetPassword([Null] string host)
+		public void ForgetPassword([Null] string host, string username = null, string rejectedPassword = null, bool askAgain = false)
 		{
 			if (string.IsNullOrEmpty(host))
 			{
@@ -416,12 +461,15 @@ namespace ForkPlus.Git
 			}
 			lock (_sync)
 			{
-				SavedCredential entry = _entries.FirstOrDefault((SavedCredential e) => string.Equals(e.Host, host, StringComparison.OrdinalIgnoreCase));
-				if (entry == null)
+				SavedCredential entry = Find(host);
+				if (entry == null || !entry.MatchesUser(username) ||
+					(!string.IsNullOrEmpty(rejectedPassword) && entry.Password != rejectedPassword))
 				{
 					return;
 				}
 				entry.Password = null;
+				if (askAgain)
+					entry.NeverAskAgain = false;
 				if (!entry.NeverAskAgain && string.IsNullOrEmpty(entry.Username))
 				{
 					_entries.Remove(entry);
@@ -439,7 +487,7 @@ namespace ForkPlus.Git
 			}
 			lock (_sync)
 			{
-				SavedCredential entry = _entries.FirstOrDefault((SavedCredential e) => string.Equals(e.Host, host, StringComparison.OrdinalIgnoreCase));
+				SavedCredential entry = Find(host);
 				if (entry != null)
 				{
 					_entries.Remove(entry);
@@ -478,6 +526,7 @@ namespace ForkPlus.Git
 		/// </summary>
 		public void ForgetAllPasswords()
 		{
+			ClearSessionBareCredentials();
 			lock (_sync)
 			{
 				bool changed = false;
@@ -501,9 +550,12 @@ namespace ForkPlus.Git
 			}
 		}
 
+		private SavedCredential Find(string host) =>
+			_entries.FirstOrDefault(e => string.Equals(e.Host, host, StringComparison.OrdinalIgnoreCase));
+
 		private SavedCredential FindOrCreate(string host)
 		{
-			SavedCredential entry = _entries.FirstOrDefault((SavedCredential e) => string.Equals(e.Host, host, StringComparison.OrdinalIgnoreCase));
+			SavedCredential entry = Find(host);
 			if (entry == null)
 			{
 				entry = new SavedCredential

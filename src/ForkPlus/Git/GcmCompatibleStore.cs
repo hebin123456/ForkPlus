@@ -120,9 +120,9 @@ namespace ForkPlus.Git
 			foreach (string targetName in BuildQueryTargetNames(protocol, host, username, path))
 			{
 				Credential credential = WindowsCredentialManager.ReadCredential(targetName);
-				if (credential != null && !string.IsNullOrEmpty(credential.Password))
+				if (MatchesCredential(credential, username) && !string.IsNullOrEmpty(credential.Password))
 				{
-					foundUsername = credential.UserName;
+					foundUsername = string.IsNullOrEmpty(credential.UserName) ? username : credential.UserName;
 					password = credential.Password;
 					return true;
 				}
@@ -171,7 +171,7 @@ namespace ForkPlus.Git
 		/// 调 erase——path 级与 host 级候选键都尝试删，防止失效密码残留在任一键上被反复
 		/// 静默回填（get 命中旧密码 → 永远认证失败）。
 		/// </summary>
-		public static void Erase([Null] string protocol, [Null] string host, [Null] string username, [Null] string path)
+		public static void Erase([Null] string protocol, [Null] string host, [Null] string username, [Null] string path, [Null] string rejectedPassword = null)
 		{
 			if (!OperatingSystem.IsWindows() || string.IsNullOrEmpty(host))
 			{
@@ -179,8 +179,16 @@ namespace ForkPlus.Git
 			}
 			foreach (string targetName in BuildQueryTargetNames(protocol, host, username, path))
 			{
-				WindowsCredentialManager.RemoveCredential(targetName);
+				// Host and path keys can be shared between accounts. A delayed
+				// rejection from another fetch must not erase a newer password.
+				if (MatchesCredential(WindowsCredentialManager.ReadCredential(targetName), username, rejectedPassword))
+					WindowsCredentialManager.RemoveCredential(targetName);
 			}
 		}
+
+		internal static bool MatchesCredential(Credential credential, string username, string rejectedPassword = null) =>
+			credential != null &&
+			(string.IsNullOrEmpty(username) || string.IsNullOrEmpty(credential.UserName) || credential.UserName == username) &&
+			(string.IsNullOrEmpty(rejectedPassword) || credential.Password == rejectedPassword);
 	}
 }

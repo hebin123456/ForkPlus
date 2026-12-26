@@ -2513,6 +2513,8 @@
     "Force push": "強制推送",
     "Credentials": "憑證",
     "Saved HTTP(S) credentials. User names are remembered automatically; 'Remember password' is reused silently without prompting. Add credentials in advance here — turn off a switch to forget its password and be asked again.": "已儲存的 HTTP(S) 憑證。使用者名稱會自動記住；「記住密碼」的密碼將靜默複用、不再彈窗詢問。可在此提前新增憑證；關掉某條開關即忘掉其密碼並恢復詢問。",
+    "Enter a host, optionally with a port, and a user name or password.": "請輸入主機名稱（可含連接埠）及使用者名稱或密碼。",
+    "Check for an existing host. Re-enter the password when changing hosts.": "請檢查主機是否已存在。變更主機時請重新輸入密碼。",
     "Host (e.g. github.com)": "主機（如 github.com）",
     "Ask Again for All Hosts": "對所有主機重新詢問",
     "Never ask": "不再詢問",

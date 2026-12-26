@@ -28,7 +28,7 @@ namespace ForkPlus
 
 		public override string ToString()
 		{
-			return $"CredentialType: {CredentialType}, ApplicationName: {ApplicationName}, UserName: {UserName}, Password: {Password}";
+			return $"CredentialType: {CredentialType}, ApplicationName: {ApplicationName}, UserName: {UserName}";
 		}
 	}
 }

@@ -2510,6 +2510,8 @@
     "Force push": "Push forzado",
     "Credentials": "Credenciales",
     "Saved HTTP(S) credentials. User names are remembered automatically; 'Remember password' is reused silently without prompting. Add credentials in advance here — turn off a switch to forget its password and be asked again.": "Credenciales HTTP(S) guardadas. Los nombres de usuario se recuerdan automáticamente; la contraseña recordada se reutiliza en silencio sin preguntar. Añada credenciales por adelantado aquí; apague un interruptor para olvidar su contraseña y que se le pregunte de nuevo.",
+    "Enter a host, optionally with a port, and a user name or password.": "Introduce un servidor (con puerto opcional) y un nombre de usuario o una contraseña.",
+    "Check for an existing host. Re-enter the password when changing hosts.": "Comprueba si el servidor ya existe. Vuelve a introducir la contraseña al cambiar de servidor.",
     "Host (e.g. github.com)": "Host (p. ej. github.com)",
     "Ask Again for All Hosts": "Volver a preguntar para todos los hosts",
     "Never ask": "No preguntar",

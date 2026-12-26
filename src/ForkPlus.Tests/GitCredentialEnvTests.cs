@@ -1,6 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Threading;
+using System.Threading.Tasks;
+using ForkPlus.Git.Interaction;
+using ForkPlus.IO.Ipc;
 using Xunit;
 
 namespace ForkPlus.Tests
@@ -10,7 +16,7 @@ namespace ForkPlus.Tests
 	/// 见 docs/credential-popup-unification.md。
 	///
 	/// 契约：
-	/// - 注入 7 对键值：GIT_ASKPASS / GIT_TERMINAL_PROMPT / GIT_CONFIG_COUNT（新值）
+	/// - 注入 GIT_ASKPASS / GIT_TERMINAL_PROMPT / GCM 交互策略 / GIT_CONFIG_COUNT（新值）
 	///   + GIT_CONFIG_KEY_n/VALUE_n 两条 credential.helper 配置（n 从 startIndex 编号）；
 	/// - 两条配置 = 空值重置 + 挂 ForkPlus.AskPass helper，与 Layer A 的 -c 覆盖链同语义；
 	/// - 已有 GIT_CONFIG_COUNT 时顺延编号，不覆盖既有注入（父环境/调用方 additionalEnv 共存）；
@@ -18,6 +24,74 @@ namespace ForkPlus.Tests
 	/// </summary>
 	public class GitCredentialEnvTests
 	{
+		// Run actual Git and ForkPlus.AskPass with a private pipe. The git-mm stand-in
+		// drops GIT_CONFIG_COUNT like a child that only forwards git's -c parameters.
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public async Task GitDelegatesCredentialGetToForkPlus(bool nested)
+		{
+			var temp = Directory.CreateTempSubdirectory("forkplus-mm-");
+			string dir = temp.FullName;
+			string id = Guid.NewGuid().ToString("N");
+			using var pipe = new NamedPipeServerStream(NamedPipeHelper.CreatePipeName(NamedPipeHelper.AskPassPipeName, id),
+				PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+			using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+			var ct = timeout.Token;
+			string config = Path.Combine(dir, "gitconfig");
+			File.WriteAllText(config, "[credential]\n\thelper = !echo system >> invoked\n\tuseHttpPath = true\n");
+			var command = nested ? GitCommand.ForGitMm(false, "sync") : new GitCommand("credential", "fill");
+			var start = default(GitRequest).Command(command).CreateGitProcessStartInfo(dir);
+			start.FileName = "git";
+			start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+			start.Environment["GIT_CONFIG_GLOBAL"] = config;
+			start.Environment["FORK_PLUS_PROCESS_ID"] = id;
+			start.Environment["NO_PROMPT"] = "1";
+			start.Environment.Remove("GIT_CONFIG_PARAMETERS");
+			if (nested)
+			{
+				string mm = Path.Combine(dir, "git-mm");
+				File.WriteAllText(mm, "#!/bin/sh\nunset GIT_CONFIG_COUNT\nexec git credential fill\n");
+				if (!OperatingSystem.IsWindows())
+					File.SetUnixFileMode(mm, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+				start.Environment["GIT_EXEC_PATH"] = dir;
+				start.Environment["GIT_CONFIG_PARAMETERS"] = "'credential.helper=!echo inherited >> invoked'";
+			}
+			using var git = Process.Start(start);
+			try
+			{
+				await git.StandardInput.WriteAsync("protocol=https\nhost=example.invalid:8443\npath=repo.git\n\n");
+				git.StandardInput.Close();
+				var output = git.StandardOutput.ReadToEndAsync(ct);
+				var errors = git.StandardError.ReadToEndAsync(ct);
+				var connect = pipe.WaitForConnectionAsync(ct);
+				var exit = git.WaitForExitAsync(ct);
+				if (await Task.WhenAny(connect, exit) == exit)
+					Assert.Fail("Git exited before contacting the helper. " + await errors);
+				await connect;
+				var message = pipe.ReadString().Split('\0', 3);
+				pipe.WriteString("username=local\npassword=fixture\n\n");
+				Assert.Equal("3", message[0]); // helper get, not a fallback askpass prompt
+				await exit;
+				Assert.False(File.Exists(Path.Combine(dir, "invoked")));
+				Assert.Equal(dir, message[1]);
+				Assert.Contains("host=example.invalid:8443", message[2]);
+				Assert.Contains("path=repo.git", message[2]);
+				Assert.True(git.ExitCode == 0, await errors);
+				Assert.Contains("username=local", await output);
+				Assert.Contains("password=fixture", await output);
+			}
+			finally
+			{
+				if (!git.HasExited)
+				{
+					git.Kill(entireProcessTree: true);
+					await git.WaitForExitAsync();
+				}
+				temp.Delete(recursive: true);
+			}
+		}
+
 		[Theory]
 		[InlineData(null)]
 		[InlineData("")]
@@ -39,10 +113,11 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
-		public void BuildAllPairs_ZeroStart_HasSevenPairs()
+		public void BuildAllPairs_ZeroStart_DisablesExternalGcmDialogs()
 		{
 			(string, string)[] pairs = GitCredentialEnv.BuildAllPairs(0);
-			Assert.Equal(7, pairs.Length);
+			Assert.Equal("never", ToDictionary(pairs)["GCM_INTERACTIVE"]);
+			Assert.Equal("false", ToDictionary(pairs)["GCM_GUI_PROMPT"]);
 		}
 
 		[Fact]
@@ -66,11 +141,11 @@ namespace ForkPlus.Tests
 			// 第一条：空值重置（清空系统/全局配置累积的 helper 链）
 			Assert.Equal("credential.helper", env["GIT_CONFIG_KEY_0"]);
 			Assert.Equal("", env["GIT_CONFIG_VALUE_0"]);
-			// 第二条：挂 ForkPlus.AskPass，值带字面引号（git 对 helper 值做 shell 词法分词）
+			// 第二条：挂 ForkPlus.AskPass，使用 Git 的 ! 命令形式
 			Assert.Equal("credential.helper", env["GIT_CONFIG_KEY_1"]);
 			string mounted = env["GIT_CONFIG_VALUE_1"];
-			Assert.StartsWith("\"", mounted);
-			Assert.EndsWith("\"", mounted);
+			Assert.StartsWith("!'", mounted);
+			Assert.EndsWith("'", mounted);
 			Assert.Contains(Consts.ForkPlus.AskPassFilename, mounted, StringComparison.OrdinalIgnoreCase);
 		}
 

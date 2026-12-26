@@ -44,7 +44,7 @@ namespace ForkPlus.Tests
 		private SavedCredentialStore CreateIsolatedStore(out SavedCredentialStore previous)
 		{
 			// 会话级单词提示缓存是进程级静态：每用例前清空，避免串扰
-			SavedCredentialStore.ClearSessionBareCredentialsForTests();
+			SavedCredentialStore.ClearSessionBareCredentials();
 			string path = Path.Combine(Path.GetTempPath(), "fp-creds-ui-" + Guid.NewGuid().ToString("N") + ".json");
 			var store = new SavedCredentialStore(path);
 			previous = SavedCredentialStore.SwapForTests(store);
@@ -504,9 +504,8 @@ namespace ForkPlus.Tests
 					ToggleSwitch neverAsk = UiClick.FindAll<ToggleSwitch>(control)
 						.FirstOrDefault((ToggleSwitch t) => (t.Tag as string) == "github.com");
 					Assert.NotNull(neverAsk);
-					neverAsk.IsChecked = true;
-					RunJobs();
-					Assert.True(store.FindEntry("github.com").NeverAskAgain, "开关打开应即时落盘");
+					Assert.True(neverAsk.IsChecked, "已记住密码时开关应显示静默状态");
+					Assert.DoesNotContain(UiClick.FindAll<TextBox>(control), t => t.Text == "secret123");
 					Assert.True(store.TryGetSilentCredential("github.com", out _, out _), "开开关后应命中第三档静默");
 
 					neverAsk.IsChecked = false;
@@ -517,6 +516,16 @@ namespace ForkPlus.Tests
 					Assert.False(store.FindEntry("github.com").HasPassword, "开关关闭应忘掉已记密码");
 					Assert.Equal("newcat", store.FindEntry("github.com").Username);
 
+					// Re-saving a row must not restore the password from a stale editor.
+					UiClick.Click(FindButton(control, Tr("Save")));
+					RunJobs();
+					Assert.False(store.FindEntry("github.com").HasPassword);
+
+					neverAsk = UiClick.FindAll<ToggleSwitch>(control).Single(t => (t.Tag as string) == "github.com");
+					neverAsk.IsChecked = true;
+					Assert.True(store.FindEntry("github.com").NeverAskAgain);
+					// Remove must use the persisted host, not an unsaved edit.
+					UiClick.FindAll<TextBox>(control).Single(t => t.Text == "github.com").Text = "draft.example";
 					// ===== Remove：整条删除 =====
 					Button remove = UiClick.FindAll<Button>(control)
 						.FirstOrDefault((Button b) => UiClick.ContentText(b) == Tr("Remove"));

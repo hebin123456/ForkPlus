@@ -79,7 +79,7 @@ namespace ForkPlus.Tests
 			Assert.Equal("-c", chain[2]);
 			// BT 变体重置项：`credential.helper=`（裸空值，无引号）
 			Assert.Equal("credential.helper=", chain[1]);
-			// 挂载项：裸路径，指向 ForkPlus.AskPass
+			// 挂载项：原始 argv，指向 ForkPlus.AskPass
 			Assert.StartsWith("credential.helper=", chain[3]);
 			Assert.Contains(Consts.ForkPlus.AskPassFilename, chain[3], StringComparison.OrdinalIgnoreCase);
 		}
@@ -87,14 +87,9 @@ namespace ForkPlus.Tests
 		[Fact]
 		public void BothChains_PointToSameAskPassHelper()
 		{
-			// 两个变体挂载的是同一个 ForkPlus.AskPass（App.ForkCredentialHelperPath），
-			// 只是引号/转义风格不同（前者用于 git 直接参数，后者用于命令行拼接回显）。
-			// 断言与实现同构：EscapeSpaces(NormalizeUnix(path))（构建输出路径通常无空格，
-			// EscapeSpaces 退化为恒等，含空格的本地路径下依然精确匹配）。
-			Assert.NotNull(App.ForkCredentialHelperPath);
-			string escaped = PathHelper.NormalizeUnix(App.ForkCredentialHelperPath).EscapeSpaces();
-			Assert.Contains(escaped, App.OverrideCredentialHelper[3], StringComparison.Ordinal);
-			Assert.Contains(escaped, App.OverrideCredentialHelperBt[3], StringComparison.Ordinal);
+			string helper = GitCredentialEnv.HelperCommand(App.ForkCredentialHelperPath);
+			Assert.Equal("credential.helper=" + helper.Quotify(), App.OverrideCredentialHelper[3]);
+			Assert.Equal("credential.helper=" + helper, App.OverrideCredentialHelperBt[3]);
 		}
 	}
 }

@@ -23,7 +23,7 @@ namespace ForkPlus.Tests
 			_tempFile = Path.Combine(Path.GetTempPath(), "fp-creds-" + Guid.NewGuid().ToString("N") + ".json");
 			_store = new SavedCredentialStore(_tempFile);
 			// 会话级单词提示缓存是进程级静态：每用例前清空，避免串扰
-			SavedCredentialStore.ClearSessionBareCredentialsForTests();
+			SavedCredentialStore.ClearSessionBareCredentials();
 		}
 
 		public void Dispose()
@@ -41,7 +41,9 @@ namespace ForkPlus.Tests
 
 		[Theory]
 		[InlineData("Username for 'https://example.com':", "example.com", null)]
-		[InlineData("Username for 'https://git.corp.local:8443':", "git.corp.local", null)]
+		[InlineData("Password for 'https://user%40corp@[::1]:8443/repo':", "[::1]:8443", "user@corp")]
+		[InlineData("Password for 'https://a@host:443':", "host:443", "a")]
+		[InlineData("Username for 'https://git.corp.local:8443':", "git.corp.local:8443", null)]
 		// 修复（2026-09-14，弹窗适配 git-mm）：regex 加 IgnoreCase，兼容个别工具/旧版
 		// git 的小写提示变体
 		[InlineData("username for 'https://example.com':", "example.com", null)]
@@ -403,7 +405,7 @@ namespace ForkPlus.Tests
 			Assert.Equal("secret-token", password);
 
 			// 空值不写入（清空语义防护）
-			SavedCredentialStore.ClearSessionBareCredentialsForTests();
+			SavedCredentialStore.ClearSessionBareCredentials();
 			SavedCredentialStore.RememberSessionBareUsername("");
 			SavedCredentialStore.RememberSessionBarePassword(null);
 			Assert.False(SavedCredentialStore.TryGetSessionBareUsername(out _));
@@ -446,33 +448,73 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
-		public void Command_StandardPrompts_BridgeFromSessionBareCredentials()
+		public void Command_AnonymousGitMmAnswersAreNotSentToNamedHosts()
 		{
-			// 会话桥接：同会话答过单词提示 → 标准格式询问在 host 无记忆时静默复用并落盘
-			SavedCredentialStore previous = SavedCredentialStore.SwapForTests(_store);
+			var previous = SavedCredentialStore.SwapForTests(_store);
 			try
 			{
-				SavedCredentialStore.RememberSessionBareUsername("h00003968");
-				SavedCredentialStore.RememberSessionBarePassword("secret-token");
+				SavedCredentialStore.RememberSessionBareUsername("local");
+				SavedCredentialStore.RememberSessionBarePassword("fixture");
 				var command = new ShowAskPassWindowCommand();
-
-				command.Execute("Username for 'https://example.com':", noPrompt: false, "", out string username);
-				Assert.Equal("h00003968", username);
-				Assert.Equal("h00003968", _store.FindEntry("example.com").Username);
-
-				command.Execute("Password for 'https://h00003968@example.com':", noPrompt: false, "", out string password);
-				Assert.Equal("secret-token", password);
-				Assert.Equal("secret-token", _store.FindEntry("example.com").Password);
-
-				// 落盘后：清会话缓存仍静默（host 记忆已建立，下次会话起永久静默）
-				SavedCredentialStore.ClearSessionBareCredentialsForTests();
-				command.Execute("Password for 'https://h00003968@example.com':", noPrompt: false, "", out string password2);
-				Assert.Equal("secret-token", password2);
+				command.Execute("Username for 'https://example.com':", true, "", out string username);
+				command.Execute("Password for 'https://local@example.com':", true, "", out string password);
+				Assert.Empty(username);
+				Assert.Empty(password);
+				Assert.Null(_store.FindEntry("example.com"));
+				_store.ForgetAllPasswords();
+				Assert.False(SavedCredentialStore.TryGetSessionBarePassword(out _));
 			}
 			finally
 			{
 				SavedCredentialStore.SwapForTests(previous);
 			}
+		}
+
+		[Fact]
+		public void HelperAndAskPass_MatchPortAndUsernameAndIgnoreStaleRejections()
+		{
+			const string host = "example.invalid:8443";
+			var previous = SavedCredentialStore.SwapForTests(_store);
+			try
+			{
+				_store.RememberPassword(host, "user@org", "new");
+				_store.ForgetPassword(host, "user@org", "old");
+				_store.ForgetPassword(host, "different", "new");
+				var args = CredentialHelperArguments.Parse("protocol=https\r\nhost=example.invalid:8443\r\npath=a.git\r\n");
+				Assert.True(args.TryFillHttpCredential(_store));
+				Assert.Equal("new", args.Password);
+				var command = new ShowAskPassWindowCommand();
+				command.Execute("Password for 'https://user%40org@example.invalid:8443/repo':", true, "", out string value);
+				Assert.Equal("new", value);
+				command.Execute("Password for 'https://other@example.invalid:8443/repo':", true, "", out value);
+				Assert.Empty(value);
+				command.Execute("Password for 'https://example.invalid:9443/repo':", true, "", out value);
+				Assert.Empty(value);
+				_store.ForgetPassword(host, "user@org", "new");
+				Assert.False(_store.FindEntry(host).HasPassword);
+			}
+			finally
+			{
+				SavedCredentialStore.SwapForTests(previous);
+			}
+		}
+
+		[Fact]
+		public void Edit_CannotOverwriteAnotherHostOrRestoreAnErasedPassword()
+		{
+			_store.Upsert("a", "alice", "one", false);
+			_store.Upsert("b", "bob", "two", false);
+			Assert.False(_store.TrySaveEdit("a", "B", "alice", "x", false));
+			Assert.False(_store.TrySaveEdit(null, "a", "other", "x", false));
+			Assert.False(_store.TrySaveEdit("a", "new", "alice", "", false));
+			Assert.Equal("one", _store.FindEntry("a").Password);
+			Assert.Equal("two", _store.FindEntry("b").Password);
+			_store.ForgetPassword("a");
+			Assert.True(_store.TrySaveEdit("a", "a", "alice", "", true));
+			Assert.False(new SavedCredentialStore(_tempFile).FindEntry("a").HasPassword);
+			Assert.True(_store.TrySaveEdit("a", "new", "alice", "new-password", true));
+			Assert.Null(_store.FindEntry("a"));
+			Assert.Equal("new-password", _store.FindEntry("new").Password);
 		}
 
 		[Fact]

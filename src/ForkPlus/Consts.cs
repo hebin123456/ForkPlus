@@ -44,6 +44,8 @@ namespace ForkPlus
 
 			public static readonly string ForkPlusProcessId = "FORK_PLUS_PROCESS_ID";
 
+			public const string RepositoryPath = "FORK_PLUS_REPOSITORY_PATH";
+
 			public static readonly string NoPrompt = "NO_PROMPT";
 
 			public static readonly int ArgumentLengthLimit = 32000;

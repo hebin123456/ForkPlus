@@ -15,6 +15,19 @@ namespace ForkPlus.Tests
 	public class GcmCompatibleStoreTests
 	{
 		[Fact]
+		public void SharedKey_RejectsOtherUsersAndStaleEraseRequests()
+		{
+			var entry = new Credential(CredentialType.Generic, "git:https://example.invalid/repo", "alice", "current-secret");
+			Assert.True(GcmCompatibleStore.MatchesCredential(entry, null));
+			Assert.True(GcmCompatibleStore.MatchesCredential(entry, "alice", "current-secret"));
+			Assert.False(GcmCompatibleStore.MatchesCredential(entry, "bob"));
+			Assert.False(GcmCompatibleStore.MatchesCredential(entry, "bob", "current-secret"));
+			Assert.False(GcmCompatibleStore.MatchesCredential(entry, "alice", "old-secret"));
+			Assert.False(GcmCompatibleStore.MatchesCredential(null, "alice"));
+			Assert.DoesNotContain(entry.Password, entry.ToString());
+		}
+
+		[Fact]
 		public void BuildQueryTargetNames_WithUsername_UserHostKeyFirstThenHostKey()
 		{
 			// 宽容查询顺序：带 username 的键优先（精确命中），host 级键兜底

@@ -75,6 +75,8 @@ namespace ForkPlus
 
 		public static readonly string ForkCredentialHelperPath;
 
+		internal static readonly string CredentialHelperCommand;
+
 		private static readonly string[] _overrideCredentialHelper;
 
 		private static readonly string[] _overrideCredentialHelperBt;
@@ -951,23 +953,15 @@ namespace ForkPlus
 			RepositoriesFilePath = Path.Combine(ForkDataDirectoryPath, "repositories.toml");
 			InstanceDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 			ForkCredentialHelperPath = Path.Combine(AppContext.BaseDirectory, Consts.ForkPlus.AskPassFilename);
-			// 凭据收编（Layer A）：覆盖链显式清空系统/全局配置里的所有 helper 后只挂 ForkPlus 自带的
-			// AskPass helper。链末端原先还显式保留 "manager"（GCM），账号未命中时 git 会继续遍历到它，
-			// 弹出操作系统原生的凭据窗口——与"只感知 ForkPlus 自己的弹窗"目标冲突，故移除。
-			// 无账号命中时 AskPass helper 会经 IPC 弹出 ForkPlus 自己的窗口向用户索要凭据。
-			_overrideCredentialHelper = new string[4]
+			CredentialHelperCommand = GitCredentialEnv.HelperCommand(ForkCredentialHelperPath);
+			// ProcessStartInfo.Arguments needs command-line quoting. Biturbo accepts raw argv.
+			_overrideCredentialHelper = new[]
 			{
-				"-c",
-				"credential.helper=\"\"",
-				"-c",
-				"credential.helper=\"" + PathHelper.NormalizeUnix(ForkCredentialHelperPath).EscapeSpaces() + "\""
+				"-c", "credential.helper=\"\"", "-c", "credential.helper=" + CredentialHelperCommand.Quotify()
 			};
-			_overrideCredentialHelperBt = new string[4]
+			_overrideCredentialHelperBt = new[]
 			{
-				"-c",
-				"credential.helper=",
-				"-c",
-				"credential.helper=" + PathHelper.NormalizeUnix(ForkCredentialHelperPath).EscapeSpaces()
+				"-c", "credential.helper=", "-c", "credential.helper=" + CredentialHelperCommand
 			};
 			EnvironmentGitInstancePath = GetEnvironmentGitInstancePath();
 			string legacyGit = Path.Combine(ForkDirectoryPath, "gitInstance", "2.50.1", "bin", SystemEnvironment.GitExecutableName);
@@ -1844,8 +1838,7 @@ namespace ForkPlus
 			bool noPrompt = text2 == "1" || text2 == "3";
 			if (text2 == "2" || text2 == "3")
 			{
-				// 凭据收编（Layer C）get：账号命中回填；未命中查 GCM 兼容键
-				// （GCM 存量凭据无痛迁移）；仍无 → 空响应，git 回落 askpass 链弹 AskPassWindow。
+				// 凭据收编（Layer C）get：账号命中回填，其次使用偏好设置中的匹配项，最后查询 Windows 凭据。
 				// 修复（2026-09-14，"usehttppath 下查不到 GCM 存量凭据"）：get 描述可能带
 				// path=（credential.usehttppath=true，git-mm workspace 常见配置）——候选键
 				// 含 path 级（GCM 该配置下的存储粒度），否则几十条按路径存的凭据永远查不到，
@@ -1861,23 +1854,11 @@ namespace ForkPlus
 						pipeServer.WriteString(credentialHelperArguments.Export());
 						return;
 					}
-					if (GcmCompatibleStore.TryQuery(credentialHelperArguments.Protocol, credentialHelperArguments.Host, credentialHelperArguments.Username, credentialHelperArguments.Path, out string storedUsername, out string storedPassword))
-				{
-					credentialHelperArguments.Username = storedUsername ?? credentialHelperArguments.Username;
-					credentialHelperArguments.Password = storedPassword;
-					pipeServer.WriteString(credentialHelperArguments.Export());
-					return;
-				}
-				// 凭据记忆（Layer D）第三档（记住密码 + 不再弹出）：静默回填（跨平台，
-				// 非 Windows 上 GCM 兼容键为空操作——这里是 Linux/macOS 不弹窗的主路径）。
-				// 第二档（记住密码未开不再弹出）不命中——回落 askpass 弹窗（密码框预填）。
-				if (SavedCredentialStore.Current.TryGetSilentCredential(credentialHelperArguments.Host, out string rememberedUsername, out string rememberedPassword))
-				{
-					credentialHelperArguments.Username = rememberedUsername ?? credentialHelperArguments.Username;
-					credentialHelperArguments.Password = rememberedPassword;
-					pipeServer.WriteString(credentialHelperArguments.Export());
-					return;
-				}
+					if (credentialHelperArguments.TryFillHttpCredential(SavedCredentialStore.Current))
+					{
+						pipeServer.WriteString(credentialHelperArguments.Export());
+						return;
+					}
 				}
 				pipeServer.WriteString(string.Empty);
 			}
@@ -1902,10 +1883,11 @@ namespace ForkPlus
 				CredentialHelperArguments credentialHelperArguments3 = CredentialHelperArguments.Parse(request);
 				if (credentialHelperArguments3 != null)
 				{
-					GcmCompatibleStore.Erase(credentialHelperArguments3.Protocol, credentialHelperArguments3.Host, credentialHelperArguments3.Username, credentialHelperArguments3.Path);
+					GcmCompatibleStore.Erase(credentialHelperArguments3.Protocol, credentialHelperArguments3.Host,
+						credentialHelperArguments3.Username, credentialHelperArguments3.Path, credentialHelperArguments3.Password);
 					// 凭据记忆（Layer D）联动：密码已失效——清"记住的密码"防死循环
 					// （否则 get 永远命中旧密码、永远认证失败），保留账号记忆与"不再询问"标记。
-					SavedCredentialStore.Current.ForgetPassword(credentialHelperArguments3.Host);
+					SavedCredentialStore.Current.ForgetPassword(credentialHelperArguments3.Host, credentialHelperArguments3.Username, credentialHelperArguments3.Password);
 				}
 				pipeServer.WriteString(string.Empty);
 			}

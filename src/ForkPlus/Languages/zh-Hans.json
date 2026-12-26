@@ -2526,6 +2526,8 @@
     "Force push": "强制推送",
     "Credentials": "凭据",
     "Saved HTTP(S) credentials. User names are remembered automatically; 'Remember password' is reused silently without prompting. Add credentials in advance here — turn off a switch to forget its password and be asked again.": "已保存的 HTTP(S) 凭据。用户名会自动记住；“记住密码”的密码将静默复用、不再弹窗询问。可在此提前添加凭据；关掉某条开关即忘掉其密码并恢复询问。",
+    "Enter a host, optionally with a port, and a user name or password.": "请输入主机名（可带端口）及用户名或密码。",
+    "Check for an existing host. Re-enter the password when changing hosts.": "请检查主机是否已存在。更改主机时请重新输入密码。",
     "Host (e.g. github.com)": "主机（如 github.com）",
     "Ask Again for All Hosts": "对所有主机重新询问",
     "Never ask": "不再询问",

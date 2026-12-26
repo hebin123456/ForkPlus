@@ -2510,6 +2510,8 @@
     "Force push": "強制プッシュ",
     "Credentials": "認証情報",
     "Saved HTTP(S) credentials. User names are remembered automatically; 'Remember password' is reused silently without prompting. Add credentials in advance here — turn off a switch to forget its password and be asked again.": "保存済みの HTTP(S) 認証情報。ユーザー名は自動的に記憶され、記憶したパスワードは確認なしで静黙的に再利用されます。ここで認証情報を事前に追加できます。スイッチをオフにするとそのパスワードを忘れて再度確認するようになります。",
+    "Enter a host, optionally with a port, and a user name or password.": "ホスト名（ポートは任意）とユーザー名またはパスワードを入力してください。",
+    "Check for an existing host. Re-enter the password when changing hosts.": "ホストが既に登録されていないか確認してください。ホストを変更する場合はパスワードを再入力してください。",
     "Host (e.g. github.com)": "ホスト（例: github.com）",
     "Ask Again for All Hosts": "すべてのホストで再確認",
     "Never ask": "確認しない",

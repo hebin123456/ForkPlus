@@ -73,12 +73,6 @@ namespace ForkPlus.UI.Dialogs
 					{
 						InputTextBox.Text = saved.Username;
 					}
-					else if (SavedCredentialStore.TryGetSessionBareUsername(out string sessionUsername))
-					{
-						// 会话桥接：同会话答过 git-mm 单词 username → 预填（正常路径已被
-						// ShowAskPassWindowCommand 静默拦截，此处兜底直构场景）
-						InputTextBox.Text = sessionUsername;
-					}
 				}
 			}
 			else if (_isBareUsernamePrompt)
@@ -133,7 +127,7 @@ namespace ForkPlus.UI.Dialogs
 				InputTextBox.Hide();
 				InputPasswordBox.Show();
 				InputPasswordBox.Focus();
-				SavedCredentialStore.SavedCredential saved = SavedCredentialStore.Current.FindEntry(_httpsPasswordHost);
+				SavedCredentialStore.SavedCredential saved = SavedCredentialStore.Current.FindEntry(_httpsPasswordHost, _httpsPasswordUsername);
 				if (saved != null)
 				{
 					if (saved.HasPassword)
@@ -141,13 +135,6 @@ namespace ForkPlus.UI.Dialogs
 						InputPasswordBox.Text = saved.Password;
 						RememberPasswordCheckBox.IsChecked = true;
 					}
-				}
-				else if (SavedCredentialStore.TryGetSessionBarePassword(out string sessionPassword))
-				{
-					// 会话桥接：同会话答过 git-mm 单词 password → 预填并预勾选（一次 OK
-					// 即落盘 host 记忆，下次会话起静默）
-					InputPasswordBox.Text = sessionPassword;
-					RememberPasswordCheckBox.IsChecked = true;
 				}
 				RememberPasswordCheckBox.Show();
 			}
@@ -211,7 +198,7 @@ namespace ForkPlus.UI.Dialogs
 				else
 				{
 					// 不勾选：停止记住密码（清存量，账号记忆保留）
-					SavedCredentialStore.Current.ForgetPassword(_httpsPasswordHost);
+					SavedCredentialStore.Current.ForgetPassword(_httpsPasswordHost, _httpsPasswordUsername, askAgain: true);
 				}
 			}
 			else

@@ -97,7 +97,7 @@ namespace ForkPlus.Git
 			{
 				return sshUserPassword;
 			}
-			Log.Warn("Cannot parse askpass request '" + requestString + "'");
+			// HTTP(S) and git-mm prompts are handled separately. Never log raw credential URLs.
 			return null;
 		}
 	}

@@ -850,12 +850,10 @@ namespace ForkPlus.UI.UserControls
 			SetCommandStateForVisibleSubrepos(GitMmSubrepoCommandState.Running);
 			RunBackground(commandText, delegate(JobMonitor monitor)
 			{
-				GitCommand command = new GitCommand("mm");
-				command.AddRange(args);
+				GitCommand command = GitCommand.ForGitMm(stdin != null, args);
 				GitRequest request = default(GitRequest)
 					.CurrentDir(_workspace.Path)
-					.Command(command)
-					.Env(new (string, string)[1] { ("GIT_TERMINAL_PROMPT", "0") });
+					.Command(command);
 				GitRequestResult result;
 				if (stdin != null)
 				{

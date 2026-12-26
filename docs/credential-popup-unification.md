@@ -1,6 +1,19 @@
-# 原生凭据弹窗收编方案
+# Git 凭据与弹窗
 
-目标：用户在 ForkPlus 内做任何需要凭据的 git 操作时，只会看到 ForkPlus 自己的 `AskPassWindow`，永远不出现 git 原生链路弹出的窗口（Windows 上典型是 Git Credential Manager 的 GUI，下称 GCM）。本文记录根因分析、已验证的 git 机制、分层实施计划与每一步的落地状态。
+## v6.0.3 的行为
+
+- 普通 Git、清单克隆和 Git MM 使用 ForkPlus.AskPass。Git 的 `credential.helper` 先用空值清空原列表，再用 `!'<可执行文件路径>'` 运行助手。Git 在解析 shell 引号前判断助手的类型，给路径直接套双引号会触发错误的 `git credential-...` 子命令。
+- Git 会把 `-c` 选项放入 `GIT_CONFIG_PARAMETERS` 传给子进程，该变量的优先级高于 `GIT_CONFIG_COUNT`。初始化和同步同时传递两种形式，子 Git 保留其中之一时仍能使用 ForkPlus。在子进程中设置 `GCM_INTERACTIVE=never` 和 `GCM_GUI_PROMPT=false`，不改用户全局配置。自行清空环境或直接调用其他登录程序的外部工具可能有不同表现。
+- HTTP(S) 查询先匹配已登录账号，再检查偏好设置中的主机、端口及指定账号，最后尝试 Windows 凭据存储。仅记住用户名的条目会继续走 ForkPlus 询问流程。手动关闭“不再询问”会清除该条目保存的密码。无主机的 Git MM 提示只复用会话内同类回答。
+- 本地 `credentials.json` 仍以明文保存用户选择记住的密码。请限制其访问权限，不要将此文件附在错误报告中。
+
+`GitCredentialEnvTests` 使用真实 Git、独立命名管道及模拟的 git-mm 子命令验证实际调用的助手。Windows 上可用私有测试仓库检查初始化、同步、取消、失效后重试以及路径中带空格的安装目录。
+
+---
+
+## 历史设计记录（v6.0.3 之前）
+
+下文保留早期方案、实验及修复记录。涉及配置优先级、旧版引号规则和密码复用的描述以本文开头为准。
 
 ## 现状机制
 

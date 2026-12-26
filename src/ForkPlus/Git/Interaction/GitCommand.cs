@@ -28,6 +28,15 @@ namespace ForkPlus.Git.Interaction
 
 		public bool IsEmpty => _buffer.Length == 0;
 
+		// git mm starts nested git processes. Pass the reset through -c as well as
+		// the environment so an inherited helper cannot override our selection.
+		internal static GitCommand ForGitMm(bool biturbo, params string[] arguments)
+		{
+			var command = new GitCommand(biturbo ? App.OverrideCredentialHelperBt : App.OverrideCredentialHelper, "mm");
+			command.AddRange(arguments);
+			return command;
+		}
+
 		public GitCommand()
 		{
 		}

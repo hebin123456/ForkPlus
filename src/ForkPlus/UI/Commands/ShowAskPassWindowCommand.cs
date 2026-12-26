@@ -41,7 +41,7 @@ namespace ForkPlus.UI.Commands
 			bool isUsernamePrompt = !isPasswordPrompt && SavedCredentialStore.TryParseUsernamePrompt(request, out host);
 			if (isPasswordPrompt || isUsernamePrompt)
 			{
-				SavedCredentialStore.SavedCredential entry = SavedCredentialStore.Current.FindEntry(host);
+				SavedCredentialStore.SavedCredential entry = SavedCredentialStore.Current.FindEntry(host, promptUsername);
 				if (entry != null)
 				{
 					if (entry.HasPassword)
@@ -65,24 +65,6 @@ namespace ForkPlus.UI.Commands
 						result = string.Empty;
 						return;
 					}
-				}
-				// 会话桥接（修复（2026-09-14，"单词提示答过又弹标准格式用户名/密码"）：
-				// 同一 git mm 会话内已答过单词提示（git-mm 自有询问，无 URL）→ 标准格式
-				// 询问在 host 无记忆时静默复用会话答案，并顺带落盘 host 记忆——同会话
-				// 的询问几乎必然是同一 SSO 身份，下次会话起永久静默
-				if (isPasswordPrompt && string.IsNullOrEmpty(entry?.Password)
-					&& SavedCredentialStore.TryGetSessionBarePassword(out string sessionPassword))
-				{
-					SavedCredentialStore.Current.RememberPassword(host, promptUsername, sessionPassword);
-					result = sessionPassword;
-					return;
-				}
-				if (isUsernamePrompt && string.IsNullOrEmpty(entry?.Username)
-					&& SavedCredentialStore.TryGetSessionBareUsername(out string sessionUsername))
-				{
-					SavedCredentialStore.Current.RememberUsername(host, sessionUsername);
-					result = sessionUsername;
-					return;
 				}
 			}
 			// git-mm 单词提示（"username"/"password"，无 URL）：会话级缓存——首次弹窗

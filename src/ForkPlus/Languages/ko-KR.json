@@ -2510,6 +2510,8 @@
     "Force push": "강제 푸시",
     "Credentials": "자격 증명",
     "Saved HTTP(S) credentials. User names are remembered automatically; 'Remember password' is reused silently without prompting. Add credentials in advance here — turn off a switch to forget its password and be asked again.": "저장된 HTTP(S) 자격 증명입니다. 사용자 이름은 자동으로 기억되며, 기억된 비밀번호는 확인 없이 자동으로 재사용됩니다. 여기서 자격 증명을 미리 추가할 수 있으며, 스위치를 끄면 해당 비밀번호를 잊고 다시 묻습니다.",
+    "Enter a host, optionally with a port, and a user name or password.": "호스트 이름(포트 선택 사항)과 사용자 이름 또는 비밀번호를 입력하세요.",
+    "Check for an existing host. Re-enter the password when changing hosts.": "이미 등록된 호스트인지 확인하세요. 호스트를 변경할 때는 비밀번호를 다시 입력하세요.",
     "Host (e.g. github.com)": "호스트(예: github.com)",
     "Ask Again for All Hosts": "모든 호스트에 대해 다시 묻기",
     "Never ask": "묻지 않기",

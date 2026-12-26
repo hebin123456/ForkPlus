@@ -596,7 +596,7 @@ namespace ForkPlus.Git.Interaction
 			processStartInfo.EnvironmentVariables[Consts.Env.ForkPlusProcessId] = App.ProcessId.ToString();
 			if (currentDir != null)
 			{
-				processStartInfo.EnvironmentVariables["FORK_REPOSITORY_PATH"] = currentDir;
+				processStartInfo.EnvironmentVariables[Consts.Env.RepositoryPath] = currentDir;
 			}
 			string text = GitSshCommand();
 			if (text != null)
@@ -620,7 +620,7 @@ namespace ForkPlus.Git.Interaction
 			}
 			// 凭据收编（Layer B）：环境级注入（GIT_ASKPASS / GIT_TERMINAL_PROMPT / GIT_CONFIG_*）。
 			// 必须放在 environmentVariables 应用之后：GIT_CONFIG_COUNT 读取的是合并后的值，
-			// 我们的条目顺延编号不覆盖调用方注入。-c 不随进程树传播，env 形式才能让
+			// 我们的条目顺延编号不覆盖调用方注入。部分工具会重置 -c，env 形式让
 			// git-mm / submodule 等内部再拉起的 git 子进程继承同一收编语义。
 			GitCredentialEnv.ApplyToProcessStartInfo(processStartInfo);
 			// git-mm 子命令可见性（2026-09-07，"GUI 报 git: 'mm' is not a git command"）：
@@ -636,9 +636,9 @@ namespace ForkPlus.Git.Interaction
 
 		private static string[] CreateDefaultEnv(string executable, [Null] string currentDir, [Null] (string, string)[] additionalEnv)
 		{
-			// 容量基数 11 = SSH_ASKPASS_REQUIRE/SSH_ASKPASS/FORK_PLUS_PROCESS_ID/FORK_REPOSITORY_PATH
-			// 4 项 + Layer B 凭据收编 7 项（GitCredentialEnv.BuildAllPairs 对数）。
-			List<string> list = new List<string>(2 * (11 + additionalEnv?.Length).GetValueOrDefault());
+			// 容量基数 13 = SSH_ASKPASS_REQUIRE/SSH_ASKPASS/FORK_PLUS_PROCESS_ID/FORK_PLUS_REPOSITORY_PATH
+			// 4 项 + Layer B 凭据收编 9 项（GitCredentialEnv.BuildAllPairs 对数）。
+			List<string> list = new List<string>(2 * (13 + (additionalEnv?.Length ?? 0)));
 			list.Add("SSH_ASKPASS_REQUIRE");
 			list.Add("force");
 			list.Add("SSH_ASKPASS");
@@ -647,7 +647,7 @@ namespace ForkPlus.Git.Interaction
 			list.Add(App.ProcessIdString);
 			if (currentDir != null)
 			{
-				list.Add("FORK_REPOSITORY_PATH");
+				list.Add(Consts.Env.RepositoryPath);
 				list.Add(currentDir);
 			}
 			string text = GitSshCommand();
