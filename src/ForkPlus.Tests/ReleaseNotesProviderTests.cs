@@ -7,6 +7,7 @@
 // 静默缺失——"首次启动不弹窗"这类症状只能靠此契约测试提前拦截。
 using System;
 using System.IO;
+using System.Reflection;
 using ForkPlus;
 using Xunit;
 
@@ -116,6 +117,21 @@ namespace ForkPlus.Tests
 		{
 			string path = Path.Combine(AppContext.BaseDirectory, ReleaseNotesProvider.BundledRelativePath);
 			Assert.True(File.Exists(path), "Docs/RELEASE_NOTE.md 应随包复制到输出目录: " + path);
+		}
+
+		[Fact]
+		public void VersionTag_MatchesClientAndHasBundledNotes()
+		{
+			// Branch builds can be work in progress. In release CI verify the actual tag.
+			string version = typeof(ReleaseNotesProvider).Assembly
+				.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+			Assert.False(string.IsNullOrWhiteSpace(version));
+			if (Environment.GetEnvironmentVariable("GITHUB_REF_TYPE") != "tag") return;
+			string tag = Environment.GetEnvironmentVariable("GITHUB_REF_NAME");
+			if (tag == null || !tag.StartsWith('v') || !Version.TryParse(tag[1..], out _)) return;
+			Assert.Equal(tag, "v" + version);
+			Assert.False(string.IsNullOrWhiteSpace(ReleaseNotesProvider.GetBundledNotesForVersion(version)),
+				"Missing or empty release notes for " + tag);
 		}
 
 		[Fact]
