@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>第 9 章 · 分支操作 · ForkPlus 用户手册</title>
 <link rel="stylesheet" href="assets/manual.css">
+<link rel="icon" href="assets/logo.png">
+<script defer src="assets/catalog.js"></script>
+<script defer src="assets/manual.js"></script>
 </head>
 <body>
 <header class="manual-header">
   <h1>第 9 章 · 分支操作</h1>
-  <p>ForkPlus 用户手册 · 版本 v5.6.5</p>
+  <p>ForkPlus 用户手册</p>
 </header>
 <nav class="manual-nav">
   <a href="index.html">总览</a>
@@ -23,6 +26,9 @@
   <a href="ch-16-patch-snapshot.html">补丁与快照</a>
 </nav>
 <main class="manual-main">
+  <h2 id="merged">预览已合并分支</h2>
+  <p>在「仓库」菜单中预览已合并的本地分支。先确认当前分支及合并目标，再决定是否删除。打开预览不会修改分支。若使用较旧的外部 Git，可在偏好设置中切换到内置 Git。</p>
+
   <h2>分支列表总览</h2>
   <p>打开仓库后，会在侧边栏/提交图区域展示当前仓库的全部分支。主界面会标注当前检出的活跃分支、每个本地分支指向的提交，以及工作区状态，方便你快速掌握仓库拓扑。</p>
 
@@ -67,7 +73,7 @@
     <figcaption>图 9-5　删除本地分支：选择分支并从列表移除</figcaption>
   </figure>
 
-  <h2>检测分支为 Worktree</h2>
+  <h2>检出分支为 Worktree</h2>
   <p>除了在主工作区检出分支，你还可以把某个分支「检出为 Worktree」——在独立目录中检出该分支，实现并行开发互不干扰。对话框会自动派生一个合法的落地路径，也可自行调整。</p>
 
   <figure>

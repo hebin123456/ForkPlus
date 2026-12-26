@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 310" fill="none">
+  <defs>
+    <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#b1ccff" opacity=".34"/></pattern>
+    <linearGradient id="fade"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#fff"/></linearGradient>
+    <mask id="mask"><rect width="490" height="310" fill="url(#fade)"/></mask>
+    <g id="node"><circle r="9" fill="#172e65" stroke="currentColor" stroke-width="3"/><circle r="4" fill="currentColor"/></g>
+  </defs>
+  <rect width="490" height="310" fill="url(#grid)" mask="url(#mask)"/>
+  <g stroke-width="4">
+    <path d="M150 320V-10" stroke="#85c9ff"/>
+    <path d="M150 253C150 208 248 226 248 171V110C248 65 150 90 150 41" stroke="#66edd7"/>
+    <path d="M248 171C248 138 341 160 341 110V-10" stroke="#c8afff"/>
+  </g>
+  <g color="#85c9ff"><use href="#node" x="150" y="253"/><use href="#node" x="150" y="136"/><use href="#node" x="150" y="41"/></g>
+  <g color="#66edd7"><use href="#node" x="248" y="171"/><use href="#node" x="248" y="110"/></g>
+  <g color="#c8afff"><use href="#node" x="341" y="110"/><circle cx="341" cy="51" r="21" fill="#c8afff" opacity=".16"/><use href="#node" x="341" y="51"/></g>
+  <g font-family="monospace" font-size="14" font-weight="bold" text-anchor="middle">
+    <rect x="52" y="120" width="72" height="32" rx="9" fill="#234d93" stroke="#649ee4"/><text x="88" y="141" fill="#d4efff">main</text>
+    <rect x="274" y="183" width="100" height="32" rx="9" fill="#12536b" stroke="#50cabc"/><text x="324" y="204" fill="#a3ffec">feature</text>
+    <rect x="369" y="35" width="70" height="32" rx="9" fill="#524493" stroke="#b398ff"/><text x="404" y="56" fill="#f5eaff">HEAD</text>
+  </g>
+</svg>

@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>第 3 章 · 提交历史与修订列表 · ForkPlus 用户手册</title>
 <link rel="stylesheet" href="assets/manual.css">
+<link rel="icon" href="assets/logo.png">
+<script defer src="assets/catalog.js"></script>
+<script defer src="assets/manual.js"></script>
 </head>
 <body>
 <header class="manual-header">
   <h1>第 3 章 · 提交历史与修订列表</h1>
-  <p>ForkPlus 用户手册 · 版本 v5.6.5</p>
+  <p>ForkPlus 用户手册</p>
 </header>
 <nav class="manual-nav">
   <a href="index.html">总览</a>
@@ -77,8 +80,9 @@
     <figcaption>图 3-4　切换为横向布局：修订详情面板移至右侧，列表与详情并排展示</figcaption>
   </figure>
 
-  <h2>排序</h2>
-  <p>修订列表默认按提交时间从新到旧排列。工具栏/上下文菜单中可调整排序方式，配合搜索可以快速定位目标提交。</p>
+  <h2 id="order">提交排序与轨道图加载</h2>
+  <p>在「偏好设置 → 通用 → 提交排序」选择「按日期」或「拓扑排序」。按日期会按提交者时间交错显示不同分支，始终先显示子提交，再显示父提交。拓扑排序便于连续阅读同一条分支。即使引用没有变化，切换选项后也会重新读取提交。</p>
+  <p>大仓库的提交按页加载，跳回浏览过的位置会复用轨道布局。如果标题读取失败，客户端会自动重试一次。仍未成功时，可在原位置手动重试。</p>
 </main>
 <footer class="manual-footer">
   ForkPlus 用户手册 · 第 3 章 · 提交历史与修订列表

@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>第 2 章 · 主界面总览 · ForkPlus 用户手册</title>
 <link rel="stylesheet" href="assets/manual.css">
+<link rel="icon" href="assets/logo.png">
+<script defer src="assets/catalog.js"></script>
+<script defer src="assets/manual.js"></script>
 </head>
 <body>
 <header class="manual-header">
   <h1>第 2 章 · 主界面总览</h1>
-  <p>ForkPlus 用户手册 · 版本 v5.6.5</p>
+  <p>ForkPlus 用户手册</p>
 </header>
 <nav class="manual-nav">
   <a href="index.html">总览</a>
@@ -23,6 +26,12 @@
   <a href="ch-08-shortcuts.html">键盘快捷键</a>
 </nav>
 <main class="manual-main">
+  <h2 id="workspace">工作区总览与批量获取</h2>
+  <p>打开「窗口 → 工作区总览」，或在快速启动中搜索「工作区总览」。这个标签页能同时查看普通仓库、关联工作树和 Git MM 子仓库。关闭仓库标签页后，仓库仍保留在工作区中。</p>
+  <figure><img loading="lazy" src="screenshots/current/overview.png" alt="工作区总览中的分支、上游差异和本地改动"><figcaption>工作区总览中的分支、上游差异和本地改动</figcaption></figure>
+  <ol><li>点击顶部数字，只看有冲突、本地改动或上游差异的仓库。也可以搜索路径或分支。选中一行查看明细。</li><li>点击「刷新」只读取本机状态。需要最新的远端引用时，勾选仓库，点击「获取所选」，核对目标后再执行。</li><li>可在活动管理器取消，也可在操作完成后只重试失败项。获取不会合并代码。需要更新工作目录时，再到目标仓库执行拉取。</li></ol>
+  <figure><img loading="lazy" src="screenshots/current/fetch.png" alt="获取所选仓库前的目标确认"><figcaption>获取所选仓库前的目标确认</figcaption></figure>
+
   <h2>主窗口整体布局</h2>
   <p>打开任意仓库后进入主界面。窗口自上而下、自左而右分为：工具栏、侧边栏、修订列表、修订详情与状态栏五个区域。</p>
 

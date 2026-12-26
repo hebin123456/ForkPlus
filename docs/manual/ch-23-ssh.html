@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>第 23 章 · SSH 与环境 · ForkPlus 用户手册</title>
 <link rel="stylesheet" href="assets/manual.css">
+<link rel="icon" href="assets/logo.png">
+<script defer src="assets/catalog.js"></script>
+<script defer src="assets/manual.js"></script>
 </head>
 <body>
 <header class="manual-header">
   <h1>第 23 章 · SSH 与环境</h1>
-  <p>ForkPlus 用户手册 · 版本 v5.6.5</p>
+  <p>ForkPlus 用户手册</p>
 </header>
 <nav class="manual-nav">
   <a href="index.html">总览</a>
@@ -20,6 +23,12 @@
 </nav>
 <main class="manual-main">
   <p>本章介绍 ForkPlus 运行所依赖的底层「环境」配置：<strong>SSH 密钥的查看/生成</strong>、<strong>Git 可执行文件的选择</strong>，以及<strong>工作区</strong>的划分。这些大多集中在「偏好设置 → 集成（Integration）」页，或在首次启动/首次需要时自动弹出。</p>
+
+  <h2 id="git">使用内置 Git 或指定系统 Git</h2>
+  <p>正式版自带 Git 2.56.1，首次使用时离线解压。选择「偏好设置 → Git → ForkPlus Git」即可使用。如果设置了环境变量 <code>forkgitinstance</code>，它指向的程序优先于界面所选路径。切换后请核对实际使用的版本。</p>
+  <h2 id="credentials">凭据与 Git MM 登录</h2>
+  <p>在「偏好设置 → 凭据」管理 HTTP(S) 账号。多个账号共用主机时请核对用户名和端口，例如 <code>git.example.com:8443</code>。Git MM 初始化和同步使用 ForkPlus.AskPass。没有主机名的提示只在当前会话复用密码。</p>
+  <div class="warn"><strong>密码存储</strong>　记住密码会在本机 <code>credentials.json</code> 写入明文密码。请限制文件访问权限，不要将它上传到问题报告。关闭「不再询问」可清除保存的密码并保留用户名。</div>
 
   <h2>SSH 密钥管理</h2>
   <p>通过「配置 SSH 密钥」窗口可集中查看与管理用于鉴权到 Git 服务商的 SSH 密钥。窗口顶部给出两步引导：</p>
@@ -48,7 +57,7 @@
     <figcaption>图 23-2　「生成新的 SSH 密钥」：填写密钥文件名 sample-key 与邮箱 user@example.com，并即时预览 <code>ssh-keygen -t ed25519</code> 命令</figcaption>
   </figure>
 
-  <h2>Git 实例配置</h2>
+  <h2>未找到可用的 Git 时</h2>
   <p>当 ForkPlus 无法定位到可用的 Git 可执行文件时，会弹出「配置 Git」窗口要求指定 Git 实例：</p>
   <ul>
     <li><strong>Git 可执行文件</strong>：可直接填写路径，或点击右侧浏览图标手动选择。</li>
@@ -58,7 +67,7 @@
 
   <figure>
     <img src="screenshots/23-ssh-env/03-git-instance.png" alt="配置 Git 窗口" loading="lazy">
-    <figcaption>图 23-3　「配置 Git」窗口：Git 可执行文件路径 + 检测到的 Git 候选列表（环境变量 / 系统 PATH 各为 2.34.1）</figcaption>
+    <figcaption>图 23-3　「配置 Git」窗口：Git 可执行文件路径 + 检测到的 Git 候选列表（旧版界面示例，请使用 Git 2.40 或更新版本）</figcaption>
   </figure>
 
   <h2>工作区</h2>

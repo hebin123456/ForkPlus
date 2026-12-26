@@ -4,323 +4,160 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ForkPlus 用户手册</title>
+<meta name="description" content="搜索 ForkPlus 使用说明，了解提交图、多仓库管理、Git MM、工作树与 AI 辅助提交。">
 <link rel="stylesheet" href="assets/manual.css">
+<link rel="icon" href="assets/logo.png">
+<script defer src="assets/catalog.js"></script>
+<script defer src="assets/manual.js"></script>
 </head>
-<body>
-<header class="manual-header">
-  <h1>ForkPlus 用户手册</h1>
-  <p>跨平台 Git 客户端 · Windows / Linux / macOS · 版本 v5.6.5</p>
-</header>
-<nav class="manual-nav">
-  <a href="index.html" class="active">总览</a>
-</nav>
-<main class="manual-main">
-  <h2>欢迎</h2>
-  <p>本手册介绍 ForkPlus 的安装、界面与全部功能模块。各章节由自动化场景实测截图编写。</p>
-
-  <h2>v5.6.5 更新</h2>
-  <ul>
-    <li><strong>音视频解码防护</strong>：修复个别视频 / 音频文件解码时卡住、甚至拖垮整个 ForkPlus 的问题。大文件对比前的内容指纹不再在 UI 线程做全量哈希（改为长度 + 头/中/尾采样），插件解码异常被隔离并降级为占位提示，慢下发记录耗时日志，音视频插件单侧超过 300MB 时直接跳过解码。均为宿主侧改动，无需更换插件。</li>
-  </ul>
-
-  <h2>v5.6.4 更新</h2>
-  <ul>
-    <li><strong>插件自定义后缀与优先级</strong>：偏好设置 → <strong>插件</strong>页可给选中插件输入<strong>自定义后缀</strong>（如 <code>.foo</code>）覆盖清单声明的匹配范围；每个插件行可<strong>提高 / 降低优先级</strong>或恢复默认，列表按有效优先级重排。添加、移除、调整与<strong>重置为默认</strong>均先弹窗二次确认，配置持久化并在启动 / 重载时自动套用。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-  </ul>
-
-  <h2>v5.6.3 更新</h2>
-  <ul>
-    <li><strong>视图切换按钮移到左上角</strong>：被结构化数据插件认领的文件（如 .json）需要切回文本编辑器以使用「部分暂存」时，点击 Diff 顶部工具栏<strong>左上角</strong>的「Text view / Structured view」按钮即可。该按钮不再复用 16×16 图标按钮样式，改为自动宽度的文本按钮，文字完整可读，并带边框、悬停与选中态。</li>
-  </ul>
-
-  <h2>v5.6.2 更新</h2>
-  <ul>
-    <li><strong>同步弹窗支持根 MR id</strong>：git mm <strong>同步（Sync）</strong>弹窗在「检出任务数」下方新增<strong>「根 MR id」</strong>输入框——填写后命令追加 <code>-s &lt;id&gt;</code>（对应 <code>git mm sync -s &lt;id&gt;</code>），留空则不追加；输入框仅接受正整数（非数字、负数、小数被剔除，前导 0 自动去掉），命令预览实时联动。详见<a href="ch-18-gitmm.html">第 18 章 · Git Mm</a>。</li>
-  </ul>
-
-  <h2>v5.6.1 更新</h2>
-  <ul>
-    <li><strong>.log 强制按文本对比</strong>：.log 本质是文本日志，但程序写入时偶尔夹带 NUL 字节，此前被 git 判为二进制、走十六进制视图而无法使用「部分暂存」。现对 .log 在 diff 命令加 <code>--text</code> 强制按文本输出，文件浏览同步跳过 NUL 检测，部分暂存恢复正常。</li>
-  </ul>
-
-  <h2>v5.6.0 更新</h2>
-  <ul>
-    <li><strong>初始化弹窗增强</strong>：git mm 初始化弹窗清单仓库 URL 后新增「加载」按钮，分支与清单文件改为可搜索下拉、自动从清单仓库读取；被对比视图插件认领的文本文件（如 .json）可切回文本视图以保留「部分暂存」，同时扩大非图片二进制插件的字节供给上限。详见<a href="ch-18-gitmm.html">第 18 章 · Git Mm</a>。</li>
-  </ul>
-
-  <h2>v5.3.1 更新</h2>
-  <ul>
-    <li><strong>插件总开关</strong>：偏好设置 → <strong>插件</strong>页列表右上角（与「全选」同一行）新增<strong>「全部启用/禁用」总开关</strong>——开 = 一键启用全部插件，关 = 一键禁用；部分启用时开关显示「部分启用」，点击一键全部启用，单个插件的启禁用变化实时回同步总开关。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-  </ul>
-
-  <h2>v5.3.0 更新</h2>
-  <ul>
-    <li><strong>轨道图搜索进度</strong>：历史列表 <strong>Ctrl+F</strong> 搜索框显示<strong>「匹配 当前/总数」</strong>（如 匹配 7/45）——按 F3 / Shift+F3 / Enter 跳转时实时更新，一眼掌握导航进度；"N matches" 文案同步本地化（八语言）。详见<a href="ch-03-history.html">第 3 章 · 历史</a>。</li>
-    <li><strong>文件树顶部过滤框</strong>：提交详情 → <strong>文件树</strong> tab 的树状视图顶部新增与变更页同款的过滤框——点 Filter 按钮或 <strong>Ctrl+F</strong> 呼出（Esc 收起），按文件/目录路径子串即时过滤树节点（命中文件保留、父目录连带展开、不相关子树隐藏，大小写不敏感）。懒加载树首次过滤时自动后台拉取全树，无需手动展开。详见<a href="ch-04-revision-details.html">第 4 章 · 修订详情</a>。</li>
-  </ul>
-
-  <h2>v5.2.5 更新</h2>
-  <ul>
-    <li><strong>Blame/Timeline 弹窗滚动条修复</strong>：右键文件 → <strong>Blame/Timeline...</strong> 打开的弹窗中，左侧版本列表（时间轴）的滚动条此前<strong>无法用鼠标按住拖动</strong>——列表与右侧 diff 的双向滚动同步存在回环（拖列表 → 同步 diff → diff 回写列表 → 再触发列表滚动事件，且回写用的是滚动增量而非绝对位置，位置被拉回顶端）。现改为绝对位置同步 + 回写回显守卫，拖动滚动条、拖列表跟 diff、滚 diff 跟列表均正常。详见<a href="ch-06-text-diff.html">第 6 章 · 文本对比</a>。</li>
-  </ul>
-
-  <h2>v5.2.4 更新</h2>
-  <ul>
-    <li><strong>换行符检查拒绝暂存的友好处理</strong>：全局开启了 git 换行符安全检查（<code>core.safecrlf=true</code>）时，暂存行尾会被规范化转换的文件会直接 fatal 失败。现在弹窗改为<strong>人话解释</strong>（暂存只统一提交内容中的换行符，不会修改工作区文件），并提供<strong>「允许转换并暂存」</strong>按钮——一次性放行重跑本次暂存，不修改任何 git 配置；弹窗同时给出永久关闭检查的命令供参考。</li>
-  </ul>
-
-  <h2>v5.2.3 更新</h2>
-  <ul>
-    <li><strong>轨道图悬浮小窗交互修复</strong>：合并节点悬浮小窗的两处缺陷——<strong>①</strong> 在小窗内点击节点展开/收拢后，小窗不再立即消失（此前布局变化产生的假 PointerExited 会误触发 200ms 关闭定时器，现改为「真实鼠标移动」才判定关闭）；<strong>②</strong> 鼠标悬停在小窗上滚动滚轮时，滚动的是<strong>小窗内部内容</strong>，不再穿透到外面的轨道图列表（滚轮事件在小窗内消费并驱动内部 ScrollViewer）。详见<a href="ch-03-history.html">第 3 章 · 修订列表与图表视图</a>。</li>
-  </ul>
-
-  <h2>v5.2.2 更新</h2>
-  <ul>
-    <li><strong>插件页搜索框</strong>：偏好设置 → 插件页新增搜索框，可按<strong>插件名称、插件描述</strong>或<strong>匹配扩展名</strong>过滤插件列表——不区分大小写的子串匹配，扩展名带不带点均可（<code>.png</code> / <code>png</code> 命中同一条）。搜索词在启用/禁用、卸载、重新加载后仍保留；「全选」只作用于过滤后可见行，已勾选项跨过滤保留。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-  </ul>
-
-  <h2>v5.2.1 更新</h2>
-  <ul>
-    <li><strong>macOS x64（Intel Mac）发布平台</strong>：自 v5.2.1 起 CI 产出五平台 zip——Windows x64 / Linux x64 / Linux ARM64 / macOS arm64 / <strong>macOS x64</strong>。macOS x64 包与 macos-arm64 同跑 Apple Silicon runner 交叉发布（.NET 自包含运行时，目标机无需安装任何框架）；原生依赖已对齐——biturbo 自 v1.1.4 起新增 <code>libbiturbo-x64.dylib</code>，SkiaSharp / HarfBuzzSharp / Avalonia.Native 的 macOS dylib 均为 universal fat（x86_64 + arm64 双切片），tokei 使用原生 <code>x86_64-apple-darwin</code> 资产。自动更新按平台标识 <code>macos-x64</code> 自动匹配 <code>ForkPlus-&lt;版本&gt;-macos-x64.zip</code>。</li>
-    <li><strong>文档与插图</strong>：用户手册版本号更新至 v5.2.1。</li>
-  </ul>
-
-  <h2>v5.2.0 更新</h2>
-  <ul>
-    <li><strong>提交签名（GPG/SSH）</strong>：提交面板 <code>⋯</code> 菜单新增<strong>「Sign Commit」</strong>开关（读写本仓库 <code>git config commit.gpgsign</code>）与<strong>「Signing Key」</strong>签名密钥选择；提交详情面板新增<strong>签名徽标</strong>——Verified / Unverified / Bad Signature / Expired / Revoked 等，并显示签名者；创建标签弹窗新增<strong>「Sign」</strong>选项（<code>git tag -s</code>），勾选状态可持久化。详见<a href="ch-05-commit.html">第 5 章 · 提交</a>、<a href="ch-04-revision-details.html">第 4 章 · 提交详情</a>、<a href="ch-10-tags.html">第 10 章 · 标签</a>。</li>
-    <li><strong>空提交</strong>：提交面板新增<strong>「Allow Empty Commit」</strong>（<code>--allow-empty</code>）与<strong>「Skip Commit Hooks」</strong>（<code>--no-verify</code>）复选框，勾选空提交后无暂存文件也可提交。详见<a href="ch-05-commit.html">第 5 章 · 提交</a>。</li>
-    <li><strong>AI 窗口行为统一</strong>：全部 AI 功能（解释 commit / PR 描述 / 检视 / 辅助开发 / 提交编排）窗口统一为非模态 + 统一尺寸 + 任务栏可见 + 跟随主窗口所在屏幕；未配置 AI 时统一提示并附<strong>「打开偏好设置」</strong>直达入口；右上角模型下拉框统一为「占位 + 后台拉取模型列表 + 切换即保存」。详见<a href="ch-24-ai.html">第 24 章 · AI 功能</a>、<a href="ch-21-preferences.html">第 21 章 · 偏好设置</a>。</li>
-    <li><strong>worktree 分支显示修复</strong>：链接 worktree 下不再误显示「detached HEAD」或主 worktree 的分支——refs 改从 common dir 枚举，HEAD 按<strong>本 worktree 自己的 HEAD</strong> 修正，detached 时与 git 一致地显示 detached。详见<a href="ch-15-submodule-worktree.html">第 15 章 · 子模块与 Worktree</a>。</li>
-    <li><strong>打开仓库提速</strong>：HEAD unborn 检测不再 spawn <code>git rev-parse</code> 子进程（在被安全软件拦截进程创建的机器上单次可达 1~2.4 秒），改为纯文件检查——打开仓库首屏（轨道图）明显加快。</li>
-    <li><strong>界面细节修复</strong>：loading 动画补峰前爬升段并提升采样率（不再「突然闪白再淡出」的台阶感）；历史列表作者颜色框中间 4px 断开修复；作者邮箱选色弹窗在详情刷新后自动对账（不再对旧邮箱选色）。详见<a href="ch-03-history.html">第 3 章 · 历史</a>。</li>
-    <li><strong>文档与插图</strong>：用户手册版本号更新至 v5.2.0。</li>
-  </ul>
-
-  <h2>v5.1.3 更新</h2>
-  <ul>
-    <li><strong>提交信息 emoji 自动补全修复</strong>：本次修复两处小问题——① 提交标题框输入 <code>:</code> 弹出的 emoji 选择器<strong>鼠标点击无效</strong>（只有键盘 ↑↓ + 回车/Tab 能选中），现改为<strong>在按下鼠标时即命中生效</strong>；② 提交<strong>描述</strong>框输入 <code>:</code> 此前<strong>不会弹出</strong> emoji 选择器，现同样支持（与 <code>Co-authored-by</code> 补全互不干扰）。详见<a href="ch-05-commit.html">第 5 章 · 提交</a>。</li>
-    <li><strong>文档与插图</strong>：用户手册版本号更新至 v5.1.3。</li>
-  </ul>
-
-  <h2>v5.1.2 更新</h2>
-  <ul>
-    <li><strong>对比视图内容去重</strong>：窗口失去焦点再切回来时，此前对比视图会被<strong>无条件刷新</strong>（重拉变更列表 → 重新选中当前文件 → 重新下发内容），Hex / 图片 / 视频等重内容视图被<strong>全量重建</strong>——重新解码、丢「加载更多」进度、视图模式被重置回并排，既耗性能又打断操作手感。本版做<strong>两层去重</strong>：宿主侧按内容指纹比对、插件侧新增幂等守卫，<strong>只有能证明两份内容对视图渲染等价时才跳过</strong>，任何一项不同都照常重下发，避免漏刷新。详见<a href="ch-07-binary-diff.html">第 7 章 · 二进制对比</a>。</li>
-    <li><strong>文档与插图</strong>：用户手册版本号更新至 v5.1.2。</li>
-  </ul>
-
-  <h2>v5.1.1 更新</h2>
-  <ul>
-    <li><strong>对比视图插件新增 HTML 预览能力</strong>：共享视图组件（<code>ForkPlus.Plugins.Ui</code>）内置<strong>并排双 WebView 预览控件</strong>，走官方 <code>Avalonia.Controls.WebView</code>（Windows=WebView2 / macOS=WKWebView / Linux=WPE WebKit 或 WebKitGTK）。借此能力，<a href="https://github.com/hebin123456/ForkPlus-Plugins/releases">ForkPlus-Plugins</a> 的 <strong>CHM / EPUB 对比视图插件新增「预览」模式</strong>：左右并排渲染容器内的 HTML 页面，页面引用的图片等资源<strong>内联为 data URI</strong> 使文档自包含；WebView 不可用时只显示提示文案。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-    <li><strong>兼容性</strong>：使用「预览」模式的插件（ForkPlus-Plugins 的 CHM / EPUB <strong>1.0.1</strong>）其 <code>plugin.json</code> 已声明 <code>minHostVersion: 5.1.1</code>，要求宿主 ≥ <strong>5.1.1</strong>。应用版本号升至 5.1.1。</li>
-  </ul>
-
-  <h2>v5.1.0 更新</h2>
-  <ul>
-    <li><strong>插件目录化 + 清单校验</strong>：每个插件独占一个目录 <code>plugins/&lt;程序集名&gt;/</code>，目录根带 <code>plugin.json</code> 清单（<code>schemaVersion</code> / <code>id</code> / <code>version</code> / <code>minHostVersion</code> / <code>assembly</code>）。宿主只安装 / 加载<strong>具备清单</strong>、且<strong>主程序版本 ≥ 声明的最低支持主软件版本</strong>的插件；每个插件用独立加载上下文加载，<strong>私有依赖随目录隔离</strong>互不打架，卸载即<strong>整目录删除</strong>、不留残留。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-    <li><strong>内置插件也可卸载</strong>：图片对比（<code>forkplus.image</code>）与 Hex 对比（<code>forkplus.hex</code>）自本版起与第三方插件一视同仁，可勾选卸载；卸载后从插件仓 <strong>1.2.0</strong> 下载对应单插件包即可重装。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-    <li><strong>偏好设置 → 插件页新增两列</strong>：新增<strong>「插件版本」</strong>与<strong>「最低支持主软件版本」</strong>（取自清单，缺失显示 <code>—</code>）；加载失败 / 不兼容的插件条目会单独展示原因。详见<a href="ch-21-preferences.html">第 21 章 · 偏好设置</a>。</li>
-    <li><strong>旧版插件布局不再兼容</strong>：升级到 5.1.0 后，旧版（≤ 5.0.7）平铺在 <code>plugins/</code> 根目录的插件首次启动会被<strong>清空并弹窗告知</strong>，需前往 <a href="https://github.com/hebin123456/ForkPlus-Plugins/releases">ForkPlus-Plugins Releases</a> 下载 <strong>1.2.0</strong> 的插件包（合集包或单插件包）重新安装。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-  </ul>
-
-  <h2>v5.0.5 更新</h2>
-  <ul>
-    <li><strong>文本差异接入对比视图插件</strong>：此前宿主只对<strong>二进制</strong>差异查询插件路由，<code>.json</code> / <code>.dbc</code> / <code>.cer</code> 这类纯文本文件固定走内置文本编辑器，插件声明了扩展名也不会被使用。现在文本差异也会查询插件路由：默认仍是内置文本编辑器，只有当插件被<strong>用户绑定</strong>、或以<strong>精确扩展名</strong>声明认领时才接管（通配兜底不参与）。为文本文件启用专属插件视图<strong>无需修改仓库的 <code>.gitattributes</code></strong>。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-    <li><strong>非图片二进制字节供给阈值 50MB → 100MB</strong>：压缩包 / Office / PDF 等插件视图的字节供给上限提高，常见压缩包不再因超限而整侧「内容不可用」。详见<a href="ch-07-binary-diff.html">第 7 章 · 二进制对比</a>。</li>
-    <li><strong>文档与插图</strong>：用户手册版本号更新至 v5.0.5，第 26 章补充「文本差异的插件接管」规则。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-  </ul>
-
-  <h2>v5.0.3 更新</h2>
-  <ul>
-    <li><strong>插件多语言</strong>：宿主把当前界面语言下发给插件（缺省英文），插件可提供本地化的名称与描述，界面语言切换时插件视图随之刷新；内置的图片对比与 Hex 对比插件已提供 8 种语言的名称/描述。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-    <li><strong>压缩包安装插件</strong>：偏好设置 → 插件页新增<strong>「安装插件...」</strong>，选择从 ForkPlus-Plugins Releases 下载的插件 zip 后自动解压安装到 <code>plugins/</code> 并重新加载，无需手工解压、无需重启。详见<a href="ch-21-preferences.html">第 21 章 · 偏好设置</a>与<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-    <li><strong>批量卸载插件</strong>：偏好设置 → 插件页新增勾选框、「全选」与<strong>「卸载选中」</strong>按钮，可一次卸载多个第三方插件；<strong>内置的图片对比与 Hex 对比插件受保护，不可卸载</strong>（<strong>v5.1.0 起改为同样可卸载</strong>）。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-    <li><strong>文档与插图</strong>：用户手册版本号更新至 v5.0.3，偏好设置各标签页插图按最新界面重新生成。详见<a href="ch-21-preferences.html">第 21 章 · 偏好设置</a>。</li>
-  </ul>
-
-  <h2>v5.0.2 更新</h2>
-  <ul>
-    <li><strong>新手引导新增「对比视图插件」步骤</strong>：向导在「随心定制」与「结束」之间新增一步，介绍对比视图插件化（图片/Hex 对比为独立插件 DLL，启动时从 <code>plugins/</code> 动态加载）、偏好设置 → 插件页的查看/启禁用/重新加载，以及到插件发布页下载更多插件；步骤总数 12 → 13，文案随 8 种界面语言发布。详见<a href="ch-01-welcome.html">第 1 章 · 欢迎页与仓库管理</a>。</li>
-    <li><strong>偏好设置 → 插件页新增插件下载超链接</strong>：在「重新加载插件」「打开插件目录」旁新增超链接，直达 <a href="https://github.com/hebin123456/ForkPlus-Plugins/releases">ForkPlus-Plugins 的 Releases 页面</a>，一键获取最新插件。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-  </ul>
-
-  <h2>v5.0.1 更新</h2>
-  <ul>
-    <li><strong>插件管理器</strong>：偏好设置新增「<strong>插件</strong>」页，集中展示每个对比视图插件的<strong>名称、版本号、描述</strong>、匹配扩展名与优先级，可<strong>即时启用/禁用</strong>（禁用仅退出路由、状态持久化）并<strong>重新加载插件</strong>——放入或删除插件 DLL 后<strong>无需重启</strong> ForkPlus 即可生效。内置图片对比与 Hex 对比插件版本号定为 <strong>1.0.0</strong> 并补充中文名称/描述（元数据国际化留待后续版本）。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-    <li><strong>文档补齐</strong>：偏好设置「<strong>插件</strong>」标签页标题已随界面语言本地化（8 种语言）；<a href="ch-21-preferences.html">第 21 章 · 偏好设置</a>新增「各标签页一览」，为全部设置标签页逐页配图。</li>
-  </ul>
-
-  <h2>v5.0.0 更新</h2>
-  <ul>
-    <li><strong>对比视图插件化</strong>：图片对比与 Hex 对比从主程序拆分为<strong>独立的插件 DLL</strong>，由主程序启动时从 <code>plugins/</code> 目录<strong>动态加载</strong>——不重新编译主程序即可增删对比视图插件。内置图片对比插件（<code>forkplus.image</code>）与 Hex 对比兜底插件（<code>forkplus.hex</code>），对比行为与 v4.3.2 保持一致。文件按「<strong>用户绑定 &gt; 精确扩展名 &gt; 通配兜底</strong>」路由到插件，第三方插件以更高优先级或用户绑定即可覆盖内置插件。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</li>
-  </ul>
-
-  <h2>v4.3.2 更新</h2>
-  <ul>
-    <li><strong>图片对比动图播放</strong>：图片 Diff 的并排视图支持<strong>直接播放动图</strong>（GIF / 动态 WebP / APNG），不再只显示第一帧。每列图片区域底部居中悬浮<strong>播放控制条</strong>：播放/暂停、上一帧/下一帧、播放速度（0.5×/1×/2×）与帧序号；动图自动关闭像素差异高亮，切视图/换文件自动暂停并释放帧内存，超大动图退回首帧。详见<a href="ch-07-binary-diff.html">第 7 章 · 二进制与图片 Diff</a>。</li>
-  </ul>
-
-  <h2>v4.3.1 更新</h2>
-  <ul>
-    <li><strong>图片对比放大查看</strong>：图片 Diff 的并排 / 滑动 / 洋葱皮三种模式支持在图片区域<strong>滚轮缩放</strong>，放大超出可视区域后可<strong>按住拖动平移</strong>；并排两栏与各模式之间共享同一缩放与中心点，<strong>尺寸不同的两张图按中心点对齐</strong>同步平移。只要缩放不为 100%，对比视图中间偏下就会悬浮出现「<strong>还原大小 (N%)</strong>」按钮（与解决冲突页合并按钮一样居中悬浮），一键回到贴合视图的初始状态（各视图同步还原；切到十六进制时隐藏）。详见<a href="ch-07-binary-diff.html">第 7 章 · 二进制与图片 Diff</a>。</li>
-  </ul>
-
-  <h2>v4.3.0 更新</h2>
-  <ul>
-    <li><strong>新手引导（Getting Started）</strong>：首次启动自动弹出 12 步分步向导，先过一遍核心界面（工具栏 / 分支侧栏 / 提交历史与 Diff / 提交变更），再介绍进阶能力（git mm 工作流 / 仓库树图 / 仓库统计 / Reflog 时间轴 / 解决冲突 / 主题与语言定制），每步配示意图。走完或跳过都算已完成并写入设置，之后不再自动弹出；菜单栏「帮助 › 新手引导」可随时重看（重看不会重置完成标记）。全部文案随 8 种界面语言发布。详见<a href="ch-01-welcome.html">第 1 章 · 欢迎页与仓库管理</a>。</li>
-    <li><strong>体验修复</strong>：删除远端弹窗（Remove Remote）此前 logo 图标与文字、内容与命令预览相互重叠，已按通用弹窗布局规范重排（图标列 + 标题行 + 内容行），并移除一个与基类成员重名的死控件。详见<a href="ch-13-remotes.html">第 13 章 · 远程交互</a>。</li>
-  </ul>
-
-  <h2>v4.2.1 更新</h2>
-  <ul>
-    <li><strong>仓库健康检查窗口</strong>：新增「仓库健康检查」独立窗口，分区折叠展示仓库体检结果——概览（对象体积 / 关注项）、陈旧分支、已合并分支、分叉分支（未推送 / 分支独有提交）、最大的文件与 .git 体积明细；陈旧 / 已合并分支可勾选批量删除，删除前二次确认，受保护分支会被拦截。详见<a href="ch-20-viewers.html">第 20 章 · 查看器窗口</a>。</li>
-    <li><strong>提交预览区重做</strong>：Pull / Push / Reset 三处共用的「将包含的提交」预览区，折叠头与摘要行左对齐、SHA 与提交说明同行对齐，列表限高滚动不再把窗口撑高；预览行的短 SHA 变为超链接，点击即可打开该提交的变更详情。详见<a href="ch-13-remotes.html">第 13 章 · 远程交互</a>与<a href="ch-11-history-rewrite.html">第 11 章 · 历史改写</a>。</li>
-    <li><strong>丢弃更改确认窗口</strong>：丢弃更改（含子模块）由消息框升级为专用确认窗口，按「子模块 / 文件」分组列出将丢弃的路径，长列表可滚动、超大列表截断提示（…and N more）。详见<a href="ch-05-commit.html">第 5 章 · 变更与提交</a>。</li>
-    <li><strong>重开已关闭标签页</strong>：新增 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>，按最近关闭顺序重开仓库标签（栈空或路径已失效时静默跳过）；原「新建标签」快捷键改为 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>G</kbd>。详见<a href="ch-08-shortcuts.html">第 8 章 · 键盘快捷键</a>。</li>
-    <li><strong>体验修复</strong>：Reflog 窗口表头随列表行几何实时对齐（滚动条出现 / 消失不再错位）；从非模态 Reflog 窗口弹出的确认框正确归属该窗口，关闭后不再把 Reflog 窗口压到主窗口下面。</li>
-  </ul>
-
-  <h2>v4.2.0 更新</h2>
-  <ul>
-    <li><strong>标签条布局</strong>：主窗口仓库标签条支持<strong>顶部 / 左侧 / 右侧</strong>三种布局；左侧/右侧为 VSCode 风格垂直标签条，可拖拽调宽（120–600px）、可一键收拢，布局与宽度自动记忆。详见<a href="ch-02-main-window.html">第 2 章 · 主界面总览</a>。</li>
-    <li><strong>分支下拉框搜索</strong>：推送 / 拉取 / 跟踪远程 / Worktree / GitFlow 等窗口的分支下拉框内新增搜索框，可即时过滤分支，分支较多时无需逐个翻找。详见<a href="ch-13-remotes.html">第 13 章 · 远程交互</a>。</li>
-    <li><strong>体验修复</strong>：修订详情文本可拖选复制、下拉过滤消除残影、搜索框焦点更稳定、主菜单弹层定位修正。</li>
-  </ul>
-
-  <div class="chapter-grid" id="chapterGrid">
-    <a class="chapter-card" href="ch-01-welcome.html">
-      <span class="num">CH-01</span>
+<body class="home">
+<main class="wrap">
+  <section class="hero">
+    <img src="assets/branches.svg" alt="">
+    <h1>ForkPlus 用户手册</h1>
+    <p>从第一次克隆，到管理多个工作区</p>
+    <button class="search" type="button">搜索操作、命令或快捷键<kbd>Ctrl K</kbd></button>
+    <div class="quick">
+      <a href="ch-02-main-window.html#workspace">工作区总览</a>
+      <a href="ch-05-commit.html#tasks">改动分组</a>
+      <a href="ch-18-gitmm.html#preflight">Git MM 预检</a>
+      <a href="ch-08-shortcuts.html">快捷键</a>
+    </div>
+  </section>
+  <div class="directory"><h2>手册目录</h2><nav aria-label="按主题筛选"></nav></div>
+  <div class="chapter-grid">
+    <a class="chapter-card" data-group="1" href="ch-01-welcome.html">
+      <span class="num">01</span>
       <h3>欢迎页与仓库管理</h3>
-      <p>新手引导向导、欢迎窗口、克隆/新建/添加仓库、仓库列表与多标签页</p>
+      <p>安装应用，克隆、新建或打开仓库</p>
     </a>
-    <a class="chapter-card" href="ch-02-main-window.html">
-      <span class="num">CH-02</span>
+    <a class="chapter-card" data-group="1" href="ch-02-main-window.html">
+      <span class="num">02</span>
       <h3>主界面总览</h3>
-      <p>工具栏、侧边栏、修订列表、修订详情与标签条布局</p>
+      <p>认识工具栏、侧边栏和工作区总览</p>
     </a>
-    <a class="chapter-card" href="ch-03-history.html">
-      <span class="num">CH-03</span>
+    <a class="chapter-card" data-group="2" href="ch-03-history.html">
+      <span class="num">03</span>
       <h3>提交历史与修订列表</h3>
-      <p>图表视图、搜索、排序与变更文件列表</p>
+      <p>阅读提交图，切换排序与搜索历史</p>
     </a>
-    <a class="chapter-card" href="ch-04-revision-details.html">
-      <span class="num">CH-04</span>
+    <a class="chapter-card" data-group="2" href="ch-04-revision-details.html">
+      <span class="num">04</span>
       <h3>修订详情</h3>
-      <p>提交摘要、变更统计、文件树与 Reflog</p>
+      <p>查看提交信息、改动文件和差异</p>
     </a>
-    <a class="chapter-card" href="ch-05-commit.html">
-      <span class="num">CH-05</span>
+    <a class="chapter-card" data-group="2" href="ch-05-commit.html">
+      <span class="num">05</span>
       <h3>变更与提交</h3>
-      <p>工作区状态、文件级与行级暂存、提交消息与 Amend、丢弃更改确认窗口</p>
+      <p>按任务分组，暂存文件并编写提交</p>
     </a>
-    <a class="chapter-card" href="ch-06-text-diff.html">
-      <span class="num">CH-06</span>
+    <a class="chapter-card" data-group="2" href="ch-06-text-diff.html">
+      <span class="num">06</span>
       <h3>文本 Diff</h3>
-      <p>Split / Side-by-side 视图、滚动同步与 Diff 弹窗</p>
+      <p>逐行对比文本，按区块暂存更改</p>
     </a>
-    <a class="chapter-card" href="ch-07-binary-diff.html">
-      <span class="num">CH-07</span>
+    <a class="chapter-card" data-group="2" href="ch-07-binary-diff.html">
+      <span class="num">07</span>
       <h3>二进制与图片 Diff</h3>
-      <p>四模式图片对比（滚轮缩放 / 拖动平移 / 还原大小、动图直接播放）、二进制卡片视图与大文件加载</p>
+      <p>查看图片变化和二进制文件信息</p>
     </a>
-    <a class="chapter-card" href="ch-08-shortcuts.html">
-      <span class="num">CH-08</span>
+    <a class="chapter-card" data-group="1" href="ch-08-shortcuts.html">
+      <span class="num">08</span>
       <h3>键盘快捷键</h3>
-      <p>导航、提交历史、变更视图与仓库操作快捷键表</p>
+      <p>速查导航、搜索和提交快捷键</p>
     </a>
-    <a class="chapter-card" href="ch-09-branches.html">
-      <span class="num">CH-09</span>
+    <a class="chapter-card" data-group="3" href="ch-09-branches.html">
+      <span class="num">09</span>
       <h3>分支操作</h3>
-      <p>创建、检出、重命名、删除分支与跟踪远程分支</p>
+      <p>创建、切换、合并和清理分支</p>
     </a>
-    <a class="chapter-card" href="ch-10-tags.html">
-      <span class="num">CH-10</span>
+    <a class="chapter-card" data-group="3" href="ch-10-tags.html">
+      <span class="num">10</span>
       <h3>标签操作</h3>
-      <p>创建/附注/轻量标签详情、删除与推送标签</p>
+      <p>创建、推送和删除版本标签</p>
     </a>
-    <a class="chapter-card" href="ch-11-history-rewrite.html">
-      <span class="num">CH-11</span>
+    <a class="chapter-card" data-group="3" href="ch-11-history-rewrite.html">
+      <span class="num">11</span>
       <h3>历史改写</h3>
-      <p>合并、拣选、还原、重置、Reflog 与（交互式）变基</p>
+      <p>变基、挑选提交、回退与重置</p>
     </a>
-    <a class="chapter-card" href="ch-12-stash.html">
-      <span class="num">CH-12</span>
+    <a class="chapter-card" data-group="3" href="ch-12-stash.html">
+      <span class="num">12</span>
       <h3>Stash 贮藏</h3>
-      <p>保存、部分保存、应用（Pop）、删除与重命名 Stash</p>
+      <p>临时保存更改并恢复工作进度</p>
     </a>
-    <a class="chapter-card" href="ch-13-remotes.html">
-      <span class="num">CH-13</span>
+    <a class="chapter-card" data-group="3" href="ch-13-remotes.html">
+      <span class="num">13</span>
       <h3>远程交互</h3>
-      <p>Fetch、Pull/Pull--rebase、Push、编辑远程与 Refspec、分支下拉搜索</p>
+      <p>管理远程仓库，获取、拉取和推送</p>
     </a>
-    <a class="chapter-card" href="ch-14-conflicts.html">
-      <span class="num">CH-14</span>
+    <a class="chapter-card" data-group="3" href="ch-14-conflicts.html">
+      <span class="num">14</span>
       <h3>合并冲突解决</h3>
-      <p>冲突视图、选择本地/远程版本与三方合并编辑器</p>
+      <p>预检合并，逐文件解决冲突</p>
     </a>
-    <a class="chapter-card" href="ch-15-submodule-worktree.html">
-      <span class="num">CH-15</span>
+    <a class="chapter-card" data-group="4" href="ch-15-submodule-worktree.html">
+      <span class="num">15</span>
       <h3>子模块与 Worktree</h3>
-      <p>添加/删除子模块、子模块 Diff 与 Worktree 增删</p>
+      <p>更新子模块，在关联工作树间切换</p>
     </a>
-    <a class="chapter-card" href="ch-16-patch-snapshot.html">
-      <span class="num">CH-16</span>
+    <a class="chapter-card" data-group="4" href="ch-16-patch-snapshot.html">
+      <span class="num">16</span>
       <h3>补丁与快照</h3>
-      <p>保存/应用补丁、剪贴板补丁与保存快照</p>
+      <p>导出补丁，保存和恢复快照</p>
     </a>
-    <a class="chapter-card" href="ch-17-gitflow.html">
-      <span class="num">CH-17</span>
+    <a class="chapter-card" data-group="4" href="ch-17-gitflow.html">
+      <span class="num">17</span>
       <h3>GitFlow 工作流</h3>
-      <p>Init、Feature、Release 与 Hotfix 的 start/finish</p>
+      <p>管理功能、发布与热修复分支</p>
     </a>
-    <a class="chapter-card" href="ch-18-gitmm.html">
-      <span class="num">CH-18</span>
-      <h3>Git Mm 工作区</h3>
-      <p>工作区识别、GitMm 标签页与 Init/Start/Sync/Upload</p>
+    <a class="chapter-card" data-group="4" href="ch-18-gitmm.html">
+      <span class="num">18</span>
+      <h3>Git MM 工作区</h3>
+      <p>初始化多仓工作区，预检同步与查看报告</p>
     </a>
-    <a class="chapter-card" href="ch-19-lfs.html">
-      <span class="num">CH-19</span>
+    <a class="chapter-card" data-group="4" href="ch-19-lfs.html">
+      <span class="num">19</span>
       <h3>Git LFS</h3>
-      <p>追踪大文件、LFS 状态、Fetch/Pull 与文件锁定</p>
+      <p>跟踪大文件并检查 LFS 状态</p>
     </a>
-    <a class="chapter-card" href="ch-20-viewers.html">
-      <span class="num">CH-20</span>
+    <a class="chapter-card" data-group="4" href="ch-20-viewers.html">
+      <span class="num">20</span>
       <h3>查看器窗口</h3>
-      <p>Blame、文件/文件夹历史、仓库概览、仓库健康检查与统计</p>
+      <p>浏览文件历史、差异和逐行归属</p>
     </a>
-    <a class="chapter-card" href="ch-21-preferences.html">
-      <span class="num">CH-21</span>
+    <a class="chapter-card" data-group="5" href="ch-21-preferences.html">
+      <span class="num">21</span>
       <h3>偏好设置</h3>
-      <p>切换界面语言(8 种)、切换主题与各设置标签页</p>
+      <p>调整外观、字号和全局操作习惯</p>
     </a>
-    <a class="chapter-card" href="ch-22-repo-settings.html">
-      <span class="num">CH-22</span>
+    <a class="chapter-card" data-group="5" href="ch-22-repo-settings.html">
+      <span class="num">22</span>
       <h3>仓库设置</h3>
-      <p>仓库级各设置标签页</p>
+      <p>配置当前仓库的用户、远程和工具</p>
     </a>
-    <a class="chapter-card" href="ch-23-ssh.html">
-      <span class="num">CH-23</span>
+    <a class="chapter-card" data-group="5" href="ch-23-ssh.html">
+      <span class="num">23</span>
       <h3>SSH 与环境</h3>
-      <p>密钥生成/管理、Git 实例与工作区环境</p>
+      <p>检查内置 Git、SSH 密钥与 HTTPS 凭据</p>
     </a>
-    <a class="chapter-card" href="ch-24-ai.html">
-      <span class="num">CH-24</span>
+    <a class="chapter-card" data-group="5" href="ch-24-ai.html">
+      <span class="num">24</span>
       <h3>AI 功能</h3>
-      <p>提交信息组合、代码审查与 AI 助手</p>
+      <p>配置模型，生成提交信息与分组建议</p>
     </a>
-    <a class="chapter-card" href="ch-25-dialogs.html">
-      <span class="num">CH-25</span>
+    <a class="chapter-card" data-group="5" href="ch-25-dialogs.html">
+      <span class="num">25</span>
       <h3>通用对话框与工具</h3>
-      <p>消息框、AskPass、自定义颜色、关于与通知中心</p>
+      <p>查找常用操作窗口与辅助工具</p>
     </a>
-    <a class="chapter-card" href="ch-26-plugin-mechanism.html">
-      <span class="num">CH-26</span>
+    <a class="chapter-card" data-group="5" href="ch-26-plugin-mechanism.html">
+      <span class="num">26</span>
       <h3>对比视图插件机制</h3>
-      <p>每插件独占目录 + plugin.json 清单（最低支持主软件版本校验）、动态加载与依赖隔离、插件管理器（偏好设置 → 插件）启禁用/安装/卸载、路由规则与第三方插件</p>
+      <p>安装插件，扩展特殊文件的对比方式</p>
     </a>
   </div>
 </main>
-<footer class="manual-footer">
-  ForkPlus 用户手册 · 生成于 2026-10-12
-</footer>
+<footer class="manual-footer">ForkPlus 用户手册</footer>
 </body>
 </html>

@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>第 5 章 · 变更与提交 · ForkPlus 用户手册</title>
 <link rel="stylesheet" href="assets/manual.css">
+<link rel="icon" href="assets/logo.png">
+<script defer src="assets/catalog.js"></script>
+<script defer src="assets/manual.js"></script>
 </head>
 <body>
 <header class="manual-header">
   <h1>第 5 章 · 变更与提交</h1>
-  <p>ForkPlus 用户手册 · 版本 v5.6.5</p>
+  <p>ForkPlus 用户手册</p>
 </header>
 <nav class="manual-nav">
   <a href="index.html">总览</a>
@@ -22,6 +25,17 @@
 </nav>
 <main class="manual-main">
   <p>Commit 视图是日常开发最常用的界面：它把工作区中的改动分成「未暂存」与「已暂存」两组，配合右侧的 Diff，帮你有选择地暂存文件（甚至逐行暂存）并填写提交信息完成提交。</p>
+
+  <h2 id="tasks">按任务整理改动与提交草稿</h2>
+  <p>例如同时修复程序和补写文档时，在「本地更改」中点击「任务」，也可右键选中的文件，打开「改动分组」。输入任务名称，点击「新建任务」，选中文件后点击「移到所选任务」。</p>
+  <figure><img loading="lazy" src="screenshots/current/tasks.png" alt="按任务分配文件并编辑提交草稿"><figcaption>按任务分配文件并编辑提交草稿</figcaption></figure>
+  <p>每个文件只能归入一个任务。任务、路径和草稿保存在当前工作树内，提交后仍保留。要解除关联，选中文件后点「移出任务」。保存分组不会自动暂存、提交或删除文件。</p>
+  <h3 id="ai-group">用 AI 建议分组</h3>
+  <p>点「AI 分组」后，已配置的服务会收到最多 100 个未分组文件的相对路径及改动类型，不含文件内容。核对任务名称、文件与草稿后再保存。点「取消」会放弃本次编辑。</p>
+  <h3 id="stage-scope">核对提交范围</h3>
+  <p>选择任务后，可在提交信息为空时点击「用草稿」。要恢复完整列表，选择「全部改动」。</p>
+  <div class="warn"><strong>任务只筛选未暂存列表。</strong>提交仍包含所有已暂存文件。如果看到组外文件计数，请检查暂存区，先取消暂存不属于这次提交的文件。</div>
+  <figure><img loading="lazy" src="screenshots/current/filter.png" alt="筛选当前任务时，暂存区仍显示其他任务的文件"><figcaption>筛选当前任务时，暂存区仍显示其他任务的文件</figcaption></figure>
 
   <h2>工作区状态与文件级暂存</h2>
   <p>进入 Commit 视图后，中部左侧分为两组：</p>

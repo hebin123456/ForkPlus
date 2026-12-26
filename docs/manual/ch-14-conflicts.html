@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>第 14 章 · 合并冲突解决 · ForkPlus 用户手册</title>
 <link rel="stylesheet" href="assets/manual.css">
+<link rel="icon" href="assets/logo.png">
+<script defer src="assets/catalog.js"></script>
+<script defer src="assets/manual.js"></script>
 </head>
 <body>
 <header class="manual-header">
   <h1>第 14 章 · 合并冲突解决</h1>
-  <p>ForkPlus 用户手册 · 版本 v5.6.5</p>
+  <p>ForkPlus 用户手册</p>
 </header>
 <nav class="manual-nav">
   <a href="index.html">总览</a>
@@ -23,6 +26,10 @@
   <a href="ch-16-patch-snapshot.html">补丁与快照</a>
 </nav>
 <main class="manual-main">
+  <h2 id="preview">合并前预检与解决后暂存</h2>
+  <p>在合并前查看预计的冲突路径。预检在后台比较两个提交，不改变工作区。若 Git 无法给出结果，仍需要人工确认。预检无法预测 Git MM 同步中变基的结果。</p>
+  <p>解决冲突后，在提交面板右键选中的冲突文件，预览并暂存已解决项。若检测到残留的冲突标记，操作会中止。先检查对应文件，再重试。</p>
+
   <h2>冲突视图</h2>
   <p>合并（或拉取、变基、应用 Stash）发生冲突时，ForkPlus 会在「变更与提交」视图中把冲突文件单独列出，并在选中后切入冲突视图。视图顶部提供两种版本（<strong>本地</strong> 与 <strong>远程</strong> 版本，即 <code>--ours</code> 与 <code>--theirs</code>）的勾选，以及一个「合并」按钮，用于直接选用某一侧或打开三方合并编辑器。</p>
 

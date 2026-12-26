@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>第 24 章 · AI 功能 · ForkPlus 用户手册</title>
 <link rel="stylesheet" href="assets/manual.css">
+<link rel="icon" href="assets/logo.png">
+<script defer src="assets/catalog.js"></script>
+<script defer src="assets/manual.js"></script>
 </head>
 <body>
 <header class="manual-header">
   <h1>第 24 章 · AI 功能</h1>
-  <p>ForkPlus 用户手册 · 版本 v5.6.5</p>
+  <p>ForkPlus 用户手册</p>
 </header>
 <nav class="manual-nav">
   <a href="index.html">总览</a>
@@ -19,6 +22,10 @@
 </nav>
 <main class="manual-main">
   <p>ForkPlus 提供三组 AI 增强能力：<strong>提交信息组合（AI 提交编排）</strong>、<strong>代码审查（代码检视）</strong>与<strong>AI 开发助手</strong>。它们共用同一套模型配置（在「偏好设置 → AI」页指定后端与模型）。窗口右上角的模型下拉可随时切换所用模型，供智能分组/检视/对话的模型可动态拉取。</p>
+
+  <h2 id="grouping">选择 AI 提交工具</h2>
+  <p>只想整理文件时，使用<a href="ch-05-commit.html#ai-group">任务里的 AI 分组</a>。它依据文件路径和改动类型提供建议。需要让 AI 分析实际代码差异时，再使用提交编排或代码审查，先确认服务可信且允许向它发送相关代码。</p>
+  <p>使用 git-ai 时，在「偏好设置 → Git」开启 AI 归属及报告检查点，ForkPlus 会为 AI 开发与代码审查中实际应用的改动记录检查点。</p>
 
   <h2>提交信息组合（AI 提交编排）</h2>
   <p>当工作区有批量暂存（Staged）文件时，可用「AI 提交编排」让 AI 把一整批改动<strong>按语义拆分为多个逻辑提交</strong>，并为每组自动生成提交信息。窗口分为三栏：</p>

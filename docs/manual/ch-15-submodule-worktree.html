@@ -5,11 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>第 15 章 · 子模块与 Worktree · ForkPlus 用户手册</title>
 <link rel="stylesheet" href="assets/manual.css">
+<link rel="icon" href="assets/logo.png">
+<script defer src="assets/catalog.js"></script>
+<script defer src="assets/manual.js"></script>
 </head>
 <body>
 <header class="manual-header">
   <h1>第 15 章 · 子模块与 Worktree</h1>
-  <p>ForkPlus 用户手册 · 版本 v5.6.5</p>
+  <p>ForkPlus 用户手册</p>
 </header>
 <nav class="manual-nav">
   <a href="index.html">总览</a>
@@ -23,6 +26,10 @@
   <a href="ch-16-patch-snapshot.html">补丁与快照</a>
 </nav>
 <main class="manual-main">
+  <h2 id="switch">快速切换工作树</h2>
+  <p>有多个工作树时，展开工具栏的「分支」菜单，在「切换工作树」下查看路径、分支、锁定状态和改动数。选择目标后会切换到已有标签页，或为该目录新开标签页。当前目录的分支和未提交改动保持原样。</p>
+  <p>已锁定的工作树仍可打开。裸仓库和可清理条目不可选。要确认各目录归属，可从「仓库」菜单查看当前工作树的专属目录与共享目录。</p>
+
   <h2>添加子模块</h2>
   <p>「添加子模块」对话框通过指定外部仓库 URL 与目标子目录路径，把一个 Git 仓库作为子模块嵌入当前仓库。填妥后预览对应的 <code>git submodule add</code> 命令。</p>
 

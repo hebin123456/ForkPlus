@@ -3,55 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>第 18 章 · Git Mm 工作区 · ForkPlus 用户手册</title>
+<title>第 18 章 · Git MM 工作区 · ForkPlus 用户手册</title>
 <link rel="stylesheet" href="assets/manual.css">
+<link rel="icon" href="assets/logo.png">
+<script defer src="assets/catalog.js"></script>
+<script defer src="assets/manual.js"></script>
 </head>
 <body>
 <header class="manual-header">
-  <h1>第 18 章 · Git Mm 工作区</h1>
-  <p>ForkPlus 用户手册 · 版本 v5.6.5</p>
+  <h1>第 18 章 · Git MM 工作区</h1>
+  <p>ForkPlus 用户手册</p>
 </header>
 <nav class="manual-nav">
   <a href="index.html">总览</a>
   <a href="ch-17-gitflow.html">GitFlow</a>
-  <a href="ch-18-gitmm.html" class="active">Git Mm</a>
+  <a href="ch-18-gitmm.html" class="active">Git MM</a>
   <a href="ch-19-lfs.html">Git LFS</a>
   <a href="ch-20-viewers.html">查看器</a>
   <a href="ch-21-preferences.html">偏好设置</a>
 </nav>
 <main class="manual-main">
-  <p><strong>Git Mm</strong> 是一种以子仓库（sub-repo）为核心的源码管理扩展：一个「工作区」通过 <code>manifest</code> 清单引用若干外部仓库并通过相对路径组合出完整源码树。ForkPlus 可以识别这类工作区（含 <code>.mm</code> / <code>.repo</code> 标记目录），并为其中的子仓库提供 <strong>开始（Start）/ 同步（Sync）/ 上传（Upload）</strong> 等常用操作。</p>
+  <p><strong>Git MM</strong> 是一种以子仓库（sub-repo）为核心的源码管理扩展：一个「工作区」通过 <code>manifest</code> 清单引用若干外部仓库并通过相对路径组合出完整源码树。ForkPlus 可以识别这类工作区（含 <code>.mm</code> / <code>.repo</code> 标记目录），并为其中的子仓库提供 <strong>开始（Start）/ 同步（Sync）/ 上传（Upload）</strong> 等常用操作。</p>
 
-  <div class="tip"><strong>小贴士：</strong>Git Mm 操作依赖单独的 <code>git-mm</code> 命令行工具（3.x）并需要它位于 PATH 中（或在偏好设置里配置其路径）。若未安装，ForkPlus 会弹窗提示 Git Mm 功能不可用，但仓库仍可作为普通仓库浏览。</div>
+  <div class="tip"><strong>小贴士：</strong>Git MM 操作依赖单独的 <code>git-mm</code> 命令行工具（3.x）并需要它位于 PATH 中（或在偏好设置里配置其路径）。若未安装，ForkPlus 会弹窗提示 Git MM 功能不可用，但仓库仍可作为普通仓库浏览。</div>
 
-  <h2>初始化 Git Mm 工作区</h2>
-  <p>打开「初始化 Git Mm」窗口，填写三类信息：</p>
+  <h2>初始化 Git MM 工作区</h2>
+  <p>打开「初始化 Git MM」窗口，填写三类信息：</p>
   <ul>
     <li><strong>清单仓库 URL</strong>：引用子仓库清单的远端仓库地址；右侧「<strong>加载</strong>」按钮会从该仓库读取分支与 XML 清单文件，自动填充下方两个下拉框。</li>
     <li><strong>父目录 Parent Directory</strong>：工作区将被创建在该目录下；可勾选「创建子目录」在其下再建一层。</li>
     <li><strong>仓库名 Repository Name</strong>：工作区目录名。</li>
-    <li><strong>清单分支 / 清单文件 / 清单分组</strong>：均为可搜索下拉框，分别对应 <code>-b</code> / <code>-m</code> / <code>-g</code> 参数（分组默认 <code>default</code>）。</li>
+    <li><strong>清单分支 / 清单文件 / 清单分组</strong>：清单分组支持多选，多个组名以英文逗号连接后传给 <code>-g</code>。检查下方的命令预览，再执行初始化。</li>
   </ul>
   <p>窗口下方实时预览将执行的命令（如 <code>git mm init -u &lt;manifest&gt; -m dependency.xml -b master -g default</code>），确认后提交。</p>
 
   <figure>
-    <img src="screenshots/18-gitmm/01-gitmm-init.png" alt="初始化 Git Mm 工作区窗口" loading="lazy">
-    <figcaption>图 18-1　初始化 Git Mm 工作区：清单仓库 URL + 加载按钮、父目录、名称、可搜索的清单分支/文件/分组下拉，下方为命令预览</figcaption>
+    <img src="screenshots/18-gitmm/01-gitmm-init.png" alt="初始化 Git MM 工作区窗口" loading="lazy">
+    <figcaption>图 18-1　初始化 Git MM 工作区：清单仓库 URL + 加载按钮、父目录、名称、可搜索的清单分支/文件/分组下拉，下方为命令预览</figcaption>
   </figure>
 
-  <h2>Git Mm 工作区标签页</h2>
-  <p>打开一个含 <code>.mm</code>（或 <code>.repo</code>）标记目录的路径，ForkPlus 会识别它是一个 Git Mm 工作区，并以专用的 <strong>Git Mm 标签页</strong>打开：标签标题以 <code>git mm: &lt;工作区名&gt;</code> 标识，并显示工作区根路径。该标签页归纳了工作区内各子仓库的状态。</p>
+  <h2>Git MM 工作区标签页</h2>
+  <p>打开一个含 <code>.mm</code>（或 <code>.repo</code>）标记目录的路径，ForkPlus 会识别它是一个 Git MM 工作区，并以专用的 <strong>Git MM 标签页</strong>打开：标签标题以 <code>git mm: &lt;工作区名&gt;</code> 标识，并显示工作区根路径。该标签页归纳了工作区内各子仓库的状态。</p>
 
   <figure>
-    <img src="screenshots/18-gitmm/02-gitmm-workspace.png" alt="Git Mm 工作区标签页" loading="lazy">
-    <figcaption>图 18-2　Git Mm 工作区标签页：识别 .mm 目录并以 git mm 标识打开，显示工作区路径</figcaption>
+    <img src="screenshots/18-gitmm/02-gitmm-workspace.png" alt="Git MM 工作区标签页" loading="lazy">
+    <figcaption>图 18-2　Git MM 工作区标签页：识别 .mm 目录并以 git mm 标识打开，显示工作区路径</figcaption>
   </figure>
 
   <h2>子仓标签页拖拽重排</h2>
-  <p>Git Mm 工作区内每个子仓库都可作为独立的标签页打开。当你在子仓库之间切换工作时，可以直接<strong>拖拽标签页头部</strong>来调整它们在标签栏中的顺序，把最常用的子仓放到更顺手的位置。释放后标签顺序即时更新，被拖拽的子仓标签会自动选中。</p>
+  <p>Git MM 工作区内每个子仓库都可作为独立的标签页打开。当你在子仓库之间切换工作时，可以直接<strong>拖拽标签页头部</strong>来调整它们在标签栏中的顺序，把最常用的子仓放到更顺手的位置。释放后标签顺序即时更新，被拖拽的子仓标签会自动选中。</p>
 
   <figure>
-    <img src="screenshots/18-gitmm/07-gitmm-subrepo-tabs.png" alt="Git Mm 子仓标签页" loading="lazy">
+    <img src="screenshots/18-gitmm/07-gitmm-subrepo-tabs.png" alt="Git MM 子仓标签页" loading="lazy">
     <figcaption>图 18-6　子仓标签页：repoA 与 repoB 各占一个标签，可拖拽头部调整顺序</figcaption>
   </figure>
 
@@ -71,20 +74,29 @@
   </ul>
 
   <figure>
-    <img src="screenshots/18-gitmm/03-gitmm-start.png" alt="Git Mm 开始子仓库任务" loading="lazy">
+    <img src="screenshots/18-gitmm/03-gitmm-start.png" alt="Git MM 开始子仓库任务" loading="lazy">
     <figcaption>图 18-3　开始（Start）窗口：选择子仓库与目标分支，预览 git mm start 命令</figcaption>
   </figure>
 
   <figure>
-    <img src="screenshots/18-gitmm/04-gitmm-sync.png" alt="Git Mm 同步窗口" loading="lazy">
+    <img src="screenshots/18-gitmm/04-gitmm-sync.png" alt="Git MM 同步窗口" loading="lazy">
     <figcaption>图 18-4　同步（Sync）窗口：把子仓库同步到清单声明的版本，含「根 MR id」与命令预览</figcaption>
   </figure>
+
+  <h2 id="preflight">Git MM 同步预检</h2>
+  <p>在同步窗口勾选「同步预检」，查看本机发现的仓库，包括隐藏的子仓和关联工作树。遇到本地修改、冲突或未完成的变基，先筛选并打开对应仓库。清单中尚未下载的项目可能不在检查范围内。</p>
+  <figure><img loading="lazy" src="screenshots/current/check.png" alt="Git MM 同步前检查本地子仓库"><figcaption>Git MM 同步前检查本地子仓库</figcaption></figure>
+  <div class="warn">强制同步、强制检出和删除有修改的项目等选项需要每次确认。历史命令也会重新检查。选择「仅本地」或「仅网络」时，另一项不能同时启用。</div>
+  <h2 id="report">查看同步报告</h2>
+  <p>同步完成、取消或失败后，从工作区上方打开「同步报告」。选中变化项，对照两端的 HEAD、文件和快进新增提交。报告只保留当前会话最近一次同步的观测结果。即使 HEAD 没有变化，也要查看命令是否成功。</p>
+  <figure><img loading="lazy" src="screenshots/current/report.png" alt="查看同步前后的提交变化"><figcaption>查看同步前后的提交变化</figcaption></figure>
+  <p>如遇认证提示，参阅<a href="ch-23-ssh.html#credentials">凭据与 Git MM 登录</a>。</p>
 
   <h3>同步窗口的「根 MR id」</h3>
   <p>同步（Sync）窗口在「检出任务数」下方提供<strong>「根 MR id」</strong>输入框：填写一个正整数后，命令预览会实时追加 <code>-s &lt;id&gt;</code>（即 <code>git mm sync -s &lt;id&gt;</code>），用于按指定根 MR 同步；<strong>留空则不追加</strong>该参数。输入框仅接受正整数——非数字字符、负数、小数点会被自动剔除，前导 0 会被去掉（如输入 <code>007</code> 归一为 <code>7</code>），纯 <code>0</code> 视为留空。</p>
 
   <figure>
-    <img src="screenshots/18-gitmm/05-gitmm-upload.png" alt="Git Mm 上传窗口" loading="lazy">
+    <img src="screenshots/18-gitmm/05-gitmm-upload.png" alt="Git MM 上传窗口" loading="lazy">
     <figcaption>图 18-5　上传（Upload）窗口：推送子仓库本地改动到远端</figcaption>
   </figure>
 
@@ -92,14 +104,14 @@
   <p>上传（Upload）窗口底部「高级选项」中提供<strong>允许空提交</strong>开关：勾选后，即使子仓库没有任何改动，也会以 <code>--honor-no-changes</code> 参数执行上传——常用于需要一个「空提交」来触发 CI 或驱动评审流程、而无需真实代码改动的场景。命令预览会随勾选实时追加该参数。</p>
 
   <figure>
-    <img src="screenshots/18-gitmm/06-gitmm-upload-honor-no-changes.png" alt="Git Mm 上传窗口允许空提交" loading="lazy">
+    <img src="screenshots/18-gitmm/06-gitmm-upload-honor-no-changes.png" alt="Git MM 上传窗口允许空提交" loading="lazy">
     <figcaption>图 18-8　上传窗口：展开「高级选项」并勾选「允许空提交」，命令预览带 --honor-no-changes</figcaption>
   </figure>
 
-  <div class="warn"><strong>注意：</strong>Git Mm 的真正同步/上传会改写子仓库 <code>HEAD</code> 或推送远端，请在确认当前分支干净、无未提交改动后再执行。为确保版本一致，建议先「同步」再在子仓库内开发，最后「上传」分享改动。</div>
+  <div class="warn"><strong>注意：</strong>Git MM 的真正同步/上传会改写子仓库 <code>HEAD</code> 或推送远端，请在确认当前分支干净、无未提交改动后再执行。为确保版本一致，建议先「同步」再在子仓库内开发，最后「上传」分享改动。</div>
 </main>
 <footer class="manual-footer">
-  ForkPlus 用户手册 · 第 18 章 · Git Mm 工作区
+  ForkPlus 用户手册 · 第 18 章 · Git MM 工作区
 </footer>
 </body>
 </html>
