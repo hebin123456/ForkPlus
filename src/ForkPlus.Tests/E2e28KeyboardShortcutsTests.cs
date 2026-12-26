@@ -384,12 +384,6 @@ namespace ForkPlus.Tests
 		return Git(workDir, "rev-parse HEAD");
 	}
 
-	/// <summary>工作区是否脏（与生产 Redo/Undo 的 IsWorkingTreeDirty 同口径：实时 git status）。</summary>
-	private static bool IsDirty(string workDir)
-	{
-		return Git(workDir, "status --porcelain").Length > 0;
-	}
-
 		private static string ClipboardText()
 		{
 			return global::ForkPlus.Services.ServiceLocator.Clipboard.GetText();
@@ -985,37 +979,31 @@ namespace ForkPlus.Tests
 					string committed = HeadSha(repo);
 					Assert.True(before != committed, "Ctrl+Enter 应产生待撤销的提交");
 
-					// ===== 1) Ctrl+Z → undo（git reset --hard 回退 HEAD）=====
-					// Undo/Redo 是 window 级绑定；压在 repoControl 上（避开 TextBox——
-					// 描述框仍持有焦点，Avalonia TextBox 的 Ctrl+Z 类处理会先消费掉）
-					PressKey(repoControl, Key.Z, KeyModifiers.Control);
-					E2eMainWindowHarness.WaitForRepositoryJobs(repoControl);
-					Assert.True(UiClick.WaitFor(delegate { return HeadSha(repo) == before; }),
-						"Ctrl+Z 应把 HEAD 回退到提交前");
+					// RestoreHistory 先异步预检再入队。HEAD 回退后还会应用暂存快照，
+					// 直到整个恢复成功才移动历史栈。先等栈变化，再检查 HEAD 和工作区。
+					void UndoAndPrepareRedo()
+					{
+						PressKey(repoControl, Key.Z, KeyModifiers.Control);
+						Assert.True(UiClick.WaitFor(() => repoControl.UndoRedoStack.CanRedo && repoControl.JobQueue.IsIdle),
+							"Ctrl+Z 应完成快照恢复并允许重做");
+						Assert.Equal(before, HeadSha(repo));
+						// 仅清理本测试的临时仓库，避免重做时弹出保存改动的确认框。
+						TestRepoFactory.GitOutput(repo, "reset --hard");
+						Assert.Empty(TestRepoFactory.GitOutput(repo, "status --porcelain").Trim());
+					}
 
-					// ===== 2) Ctrl+Y（secondary）→ redo（HEAD 前进回提交）=====
-					// undo 的快照恢复带回提交前的未暂存改动（CreateBasic 的 a.txt）→ Redo 走
-					// ConfirmAndStashBeforeRestore 弹 stash 确认框（模态泵，无 UI 接管会挂死；
-					// dotnet-stack 实证挂点）。改用确定性路径：外部 reset --hard 清掉脏改动，
-					// isDirty（实时 git status）= false → 无弹窗直接 redo
-					Git(repo, "reset --hard");
-					Assert.True(UiClick.WaitFor(delegate { return !IsDirty(repo); }),
-						"reset --hard 后工作区应 clean（redo 不弹 stash 确认框的前提）");
-					PressKey(repoControl, Key.Y, KeyModifiers.Control);
-					E2eMainWindowHarness.WaitForRepositoryJobs(repoControl);
-					Assert.True(UiClick.WaitFor(delegate { return HeadSha(repo) == committed; }),
-						"Ctrl+Y 应重做到提交后的 HEAD");
+					void Redo(Key key, KeyModifiers modifiers)
+					{
+						PressKey(repoControl, key, modifiers);
+						Assert.True(UiClick.WaitFor(() => !repoControl.UndoRedoStack.CanRedo && repoControl.JobQueue.IsIdle),
+							$"{modifiers}+{key} 应完成重做");
+						Assert.Equal(committed, HeadSha(repo));
+					}
 
-					// ===== 3) 再 undo 一次 + Ctrl+Shift+Z（primary）→ redo =====
-					PressKey(repoControl, Key.Z, KeyModifiers.Control);
-					E2eMainWindowHarness.WaitForRepositoryJobs(repoControl);
-					Assert.True(UiClick.WaitFor(delegate { return HeadSha(repo) == before; }));
-					Git(repo, "reset --hard"); // 同上：清掉 undo 恢复的脏改动，redo 免弹窗
-					Assert.True(UiClick.WaitFor(delegate { return !IsDirty(repo); }));
-					PressKey(repoControl, Key.Z, KeyModifiers.Control | KeyModifiers.Shift);
-					E2eMainWindowHarness.WaitForRepositoryJobs(repoControl);
-					Assert.True(UiClick.WaitFor(delegate { return HeadSha(repo) == committed; }),
-						"Ctrl+Shift+Z 应等价 redo");
+					UndoAndPrepareRedo();
+					Redo(Key.Y, KeyModifiers.Control);
+					UndoAndPrepareRedo();
+					Redo(Key.Z, KeyModifiers.Control | KeyModifiers.Shift);
 					ScreenshotHelper.Snap(window, "05-undo-redo-via-shortcuts", ModuleDir);
 				}
 				finally
