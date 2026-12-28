@@ -1,0 +1,37 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Keep the original 20 DIP slot. Coordinates include optical padding, so
+       stretching each path to its ink bounds would change weight and alignment. -->
+  <ControlTheme x:Key="ToolbarGlyph" TargetType="Path">
+    <Setter Property="Width" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Stretch" Value="None" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="Stroke" Value="{DynamicResource ToolbarForeground}" />
+    <Setter Property="StrokeThickness" Value="1.65" />
+    <Setter Property="StrokeLineCap" Value="Round" />
+    <Setter Property="StrokeJoin" Value="Round" />
+  </ControlTheme>
+
+  <StreamGeometry x:Key="Toolbar.QuickLaunch">M2 7 V4.5 Q2 3 3.5 3 H8 L10.5 5.5 H16.5 Q18 5.5 18 7 V15 Q18 16.5 16.5 16.5 H3.5 Q2 16.5 2 15 Z M2 7.5 H18</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.Fetch">M5 13 C0.6 12.5 0.9 6.2 5.3 6.2 C6.9 0.9 14.7 1.7 15 7 C18.9 7.6 19 12.4 15 13 M10 8 V17.5 M6.8 14.4 L10 17.6 L13.2 14.4</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.Pull">M10 2.5 V13 M5.7 8.8 L10 13.1 L14.3 8.8 M3.5 14 V16 A1.5 1.5 0 0 0 5 17.5 H15 A1.5 1.5 0 0 0 16.5 16 V14</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.Push">M10 13 V2.5 M5.7 6.8 L10 2.5 L14.3 6.8 M3.5 14 V16 A1.5 1.5 0 0 0 5 17.5 H15 A1.5 1.5 0 0 0 16.5 16 V14</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.Stash">M3.5 3.5 H16.5 Q17.5 3.5 17.5 4.5 V7 H2.5 V4.5 Q2.5 3.5 3.5 3.5 Z M4 7 V15 A1.5 1.5 0 0 0 5.5 16.5 H14.5 A1.5 1.5 0 0 0 16 15 V7 M8 10.5 H12</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.Undo">M6.8 4.5 L2.5 9 L6.8 13.5 M3 9 Q12 3 17.5 13</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.Redo">M13.2 4.5 L17.5 9 L13.2 13.5 M17 9 Q8 3 2.5 13</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.Reflog">M2.5 4 V8 H6.5 M2.8 8 A7.4 7.4 0 1 1 3.5 13.6 M10 6 V10 L13 12</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.CreateBranch">M10.8 4.5 A1.8 1.8 0 1 1 7.2 4.5 A1.8 1.8 0 1 1 10.8 4.5 Z M10.8 15.5 A1.8 1.8 0 1 1 7.2 15.5 A1.8 1.8 0 1 1 10.8 15.5 Z M17.8 4.5 A1.8 1.8 0 1 1 14.2 4.5 A1.8 1.8 0 1 1 17.8 4.5 Z M9 6.3 V13.7 M16 6.3 V7 Q16 11.5 9 11.5 M1.8 9 H5.6 M3.7 7.1 V10.9</StreamGeometry>
+
+  <StreamGeometry x:Key="Toolbar.OpenIn">M7 17 H6.5 A5 5 0 0 1 6.5 7 H17 M12.8 2.8 L17 7 L12.8 11.2</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.Ai">M8 3 C8.9 8.5 9.5 9.4 14.5 10.5 C9.5 11.6 8.9 12.5 8 18 C7 12.5 6.5 11.6 1.5 10.5 C6.5 9.4 7 8.5 8 3 Z M15.5 2 Q15.5 4.5 18 4.5 Q15.5 4.5 15.5 7 Q15.5 4.5 13 4.5 Q15.5 4.5 15.5 2 Z</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.Console">M4 3.5 H16 Q18 3.5 18 5.5 V14.5 Q18 16.5 16 16.5 H4 Q2 16.5 2 14.5 V5.5 Q2 3.5 4 3.5 Z M5.5 7.5 L8 10 L5.5 12.5 M10.5 12.5 H14</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.Appearance">M4 3 H16 Q18 3 18 5 V15 Q18 17 16 17 H4 Q2 17 2 15 V5 Q2 3 4 3 Z M9 3 V17 M4.8 7 H6.2 M4.8 10 H6.2</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.Workspace">M4 13 H3.5 Q2 13 2 11.5 V4.5 Q2 3 3.5 3 H12 Q13.5 3 13.5 4.5 V5 M8 7 H16.5 Q18 7 18 8.5 V15.5 Q18 17 16.5 17 H8 Q6.5 17 6.5 15.5 V8.5 Q6.5 7 8 7 Z</StreamGeometry>
+
+  <!-- Git MM works across repositories. Keep its actions distinct from Pull and Push. -->
+  <StreamGeometry x:Key="Toolbar.MmStart">M7.8 4.5 A1.8 1.8 0 1 1 4.2 4.5 A1.8 1.8 0 1 1 7.8 4.5 Z M7.8 15.5 A1.8 1.8 0 1 1 4.2 15.5 A1.8 1.8 0 1 1 7.8 15.5 Z M15.8 4.5 A1.8 1.8 0 1 1 12.2 4.5 A1.8 1.8 0 1 1 15.8 4.5 Z M6 6.3 V13.7 M14 6.3 V7 Q14 11.5 6 11.5</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.MmSync">M17.5 3.5 V8 H13 M17.2 7.7 A7.5 7.5 0 0 0 3.2 6.6 M2.5 16.5 V12 H7 M2.8 12.3 A7.5 7.5 0 0 0 16.8 13.4</StreamGeometry>
+  <StreamGeometry x:Key="Toolbar.MmUpload">M5 14 C0.6 13.5 0.9 7.2 5.3 7.2 C6.9 1.9 14.7 2.7 15 8 C18.9 8.6 19 13.4 15 14 M10 17.5 V9 M6.9 12.1 L10 9 L13.1 12.1</StreamGeometry>
+</ResourceDictionary>
