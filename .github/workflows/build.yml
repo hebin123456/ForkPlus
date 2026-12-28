@@ -290,7 +290,11 @@ jobs:
         shell: pwsh
         run: |
           $env:FORKPLUS_TEST_GIT_ARCHIVE = (Resolve-Path 'publish/${{ matrix.rid }}/git.tar.gz' -ErrorAction Stop).Path
-          dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj -c Release --nologo -p:RunAnalyzers=false --filter 'FullyQualifiedName~BundledGitTests.WindowsConsolesStartInRepositoryWithPublishedGit|FullyQualifiedName~ShellToolUnixResolutionTests.WindowsDefault' --logger 'console;verbosity=normal'
+          # The test project also defaults to x64. VSTest uses PlatformTarget to choose its host.
+          dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj -c Release --nologo `
+            -p:PlatformTarget=${{ matrix.platformtarget }} -p:RunAnalyzers=false `
+            --filter 'FullyQualifiedName~BundledGitTests.WindowsConsolesStartInRepositoryWithPublishedGit|FullyQualifiedName~ShellToolUnixResolutionTests.WindowsDefault' `
+            --logger 'console;verbosity=normal'
 
       - name: Verify Mac binaries, runtime targets and bundled Git
         if: startsWith(matrix.rid, 'osx-')
