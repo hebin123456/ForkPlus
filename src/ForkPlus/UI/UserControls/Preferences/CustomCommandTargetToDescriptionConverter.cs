@@ -16,15 +16,15 @@ namespace ForkPlus.UI.UserControls.Preferences
 				switch ((CustomCommandTarget)value)
 				{
 				case CustomCommandTarget.Revision:
-					return "Commit";
+					return PreferencesLocalization.Current("Commit");
 				case CustomCommandTarget.Repository:
-					return "Repository";
+					return PreferencesLocalization.Current("Repository");
 				case CustomCommandTarget.RepositoryFile:
-					return "File";
+					return PreferencesLocalization.Current("File");
 				case CustomCommandTarget.Reference:
-					return "Branch";
+					return PreferencesLocalization.Current("Branch");
 				case CustomCommandTarget.Submodule:
-					return "Submodule";
+					return PreferencesLocalization.Current("Submodule");
 				}
 			}
 			return string.Empty;

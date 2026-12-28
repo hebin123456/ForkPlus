@@ -16,6 +16,17 @@
       </ControlTheme>
     </ResourceDictionary>
   </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="ListBox#CustomCommandsListBox ListBoxItem">
+      <Setter Property="Padding" Value="5,6"/>
+    </Style>
+    <Style Selector="ListBox#CustomCommandsListBox TextBlock.detail">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+    </Style>
+    <Style Selector="ListBox#CustomCommandsListBox ListBoxItem:selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush.Light}"/>
+    </Style>
+  </UserControl.Styles>
   <ScrollViewer Background="Transparent" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
   <Grid Width="900" Height="360" x:Name="CommandBody">
     <Grid.ColumnDefinitions>
@@ -43,49 +54,18 @@
                   </TextBlock.Text>
                 </TextBlock>
               </DockPanel>
-              <TextBlock FontSize="13" Margin="4,0,4,0" Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis" x:Name="DetailsTextBlock">
+              <TextBlock FontSize="13" Margin="4,0,4,0" Classes="detail" TextTrimming="CharacterEllipsis" x:Name="DetailsTextBlock">
                 <TextBlock.Text>
                   <Binding Path="Details" />
                 </TextBlock.Text>
               </TextBlock>
-              <TextBlock FontSize="13" Margin="4,0,4,0" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="TargetTextBlock">
+              <TextBlock FontSize="13" Margin="4,0,4,0" Classes="detail" x:Name="TargetTextBlock">
                 <TextBlock.Text>
                   <Binding Path="Target"><Binding.Converter><local:CustomCommandTargetToDescriptionConverter /></Binding.Converter></Binding>
                 </TextBlock.Text>
               </TextBlock>
             </StackPanel>
-            
-          
-    <!--
-      WPF migration note: DataTemplate.Triggers 内非 DataTrigger 触发器需人工改写。
-      原始片段：
-      <MultiDataTrigger xmlns="https://github.com/avaloniaui">
-                      <MultiDataTrigger.Conditions>
-                        <Condition>
-                          <Condition.Binding>
-                            <Binding Path="IsSelected">
-                              <Binding.RelativeSource>
-                                <RelativeSource Mode="FindAncestor" AncestorType="{x:Type ListBoxItem}" />
-                              </Binding.RelativeSource>
-                            </Binding>
-                          </Condition.Binding>
-                        </Condition>
-                        <Condition>
-                          <Condition.Binding>
-                            <Binding Path="IsFocused">
-                              <Binding.RelativeSource>
-                                <RelativeSource Mode="FindAncestor" AncestorType="{x:Type ListBoxItem}" />
-                              </Binding.RelativeSource>
-                            </Binding>
-                          </Condition.Binding>
-                        </Condition>
-                      </MultiDataTrigger.Conditions>
-                      <MultiDataTrigger.Setters>
-                        <Setter TargetName="DetailsTextBlock" Value="{DynamicResource ForegroundBrush.Light}" Property="Foreground" />
-                        <Setter TargetName="TargetTextBlock" Value="{DynamicResource ForegroundBrush.Light}" Property="Foreground" />
-                      </MultiDataTrigger.Setters>
-                    </MultiDataTrigger>
-    --></DataTemplate>
+          </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
       <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource BackgroundBrush}" BorderThickness="1,0,1,1">
@@ -155,39 +135,18 @@
             </ComboBox>
           </Grid>
           <TextBlock Grid.Row="1" Grid.Column="0" Text="Target:" FontSize="13" Margin="10,4,0,4" VerticalAlignment="Center" HorizontalAlignment="Right" />
-          <ComboBox Grid.Row="1" Grid.Column="1" Margin="10,4,0,4" Width="100" HorizontalAlignment="Left" SelectionChanged="TargetsComboBox_SelectionChanged" x:Name="TargetsComboBox">
-            <ComboBoxItem x:Name="CommitComboBoxItem">
-              <DockPanel Width="280">
-                <TextBlock DockPanel.Dock="Left" Text="Commit" Width="80" FontSize="13" />
-                <TextBlock Text="visible in commit context menu" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource SecondaryLabelBrush}" />
-              </DockPanel>
-            </ComboBoxItem>
-            <ComboBoxItem x:Name="RepositoryComboBoxItem">
-              <DockPanel Width="280">
-                <TextBlock DockPanel.Dock="Left" Text="Repository" Width="80" FontSize="13" />
-                <TextBlock Text="visible in 'Open In' dropdown" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource SecondaryLabelBrush}" />
-              </DockPanel>
-            </ComboBoxItem>
-            <ComboBoxItem x:Name="FileComboBoxItem">
-              <DockPanel Width="280">
-                <TextBlock DockPanel.Dock="Left" Text="File" Width="80" FontSize="13" />
-                <TextBlock Text="visible in file context menu" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource SecondaryLabelBrush}" />
-              </DockPanel>
-            </ComboBoxItem>
-            <ComboBoxItem x:Name="BranchComboBoxItem">
-              <DockPanel Width="280">
-                <TextBlock DockPanel.Dock="Left" Text="Branch" Width="80" FontSize="13" />
-                <TextBlock Text="visible in branch context menu" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource SecondaryLabelBrush}" />
-              </DockPanel>
-            </ComboBoxItem>
-            <ComboBoxItem x:Name="SubmoduleComboBoxItem">
-              <DockPanel Width="280">
-                <TextBlock DockPanel.Dock="Left" Text="Submodule" Width="80" FontSize="13" />
-                <TextBlock Text="visible in submodule context menu" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource SecondaryLabelBrush}" />
-              </DockPanel>
-            </ComboBoxItem>
-          </ComboBox>
-          <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="6,2,0,4" x:Name="ReferenceTargetsContainer">
+          <Grid Grid.Row="1" Grid.Column="1" Margin="10,4,12,4" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <ComboBox MinWidth="128" MinHeight="30" SelectionChanged="TargetsComboBox_SelectionChanged" x:Name="TargetsComboBox">
+              <ComboBoxItem x:Name="CommitComboBoxItem" Content="Commit" ToolTip.Tip="visible in commit context menu"/>
+              <ComboBoxItem x:Name="RepositoryComboBoxItem" Content="Repository" ToolTip.Tip="visible in 'Open In' dropdown"/>
+              <ComboBoxItem x:Name="FileComboBoxItem" Content="File" ToolTip.Tip="visible in file context menu"/>
+              <ComboBoxItem x:Name="BranchComboBoxItem" Content="Branch" ToolTip.Tip="visible in branch context menu"/>
+              <ComboBoxItem x:Name="SubmoduleComboBoxItem" Content="Submodule" ToolTip.Tip="visible in submodule context menu"/>
+            </ComboBox>
+            <TextBlock Grid.Column="1" Text="{Binding #TargetsComboBox.SelectedItem.(ToolTip.Tip)}"
+                       TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+          </Grid>
+          <WrapPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="6,2,0,4" x:Name="ReferenceTargetsContainer">
             <CheckBox Margin="4,2,2,2" Content="Local Branch">
               <CheckBox.IsChecked>
                 <Binding Path="SelectedItem.LocalBranchReferenceTarget" />
@@ -203,7 +162,7 @@
                 <Binding Path="SelectedItem.TagReferenceTarget" />
               </CheckBox.IsChecked>
             </CheckBox>
-          </StackPanel>
+          </WrapPanel>
           <TextBlock Grid.Row="3" Grid.Column="0" Text="Name:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
           <Grid Grid.Row="3" Grid.Column="1" Margin="10,4,0,4">
             <controls:PlaceholderTextBox Padding="4,2,14,2" Placeholder="e.g. '${repo:name}' status" FontSize="13">

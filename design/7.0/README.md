@@ -2,7 +2,7 @@
 
 7.0 保留紧凑的桌面工作区。用户可以在同一屏看清仓库、分支和本次操作的影响范围。颜色用于突出选中项、同步状态、冲突和风险。普通操作以文字和单色图标为主，避免和轨道图的分支色竞争。
 
-[实施路线图](roadmap.md) · [图标使用规范](icons/README.md) · [GitHub 里程碑](https://github.com/hebin123456/ForkPlus/milestones)
+[实施路线图](roadmap.md) · [图标使用规范](icons/README.md) · [验收记录](validation.md) · [GitHub 里程碑](https://github.com/hebin123456/ForkPlus/milestone/1)
 
 ## 工具栏
 
