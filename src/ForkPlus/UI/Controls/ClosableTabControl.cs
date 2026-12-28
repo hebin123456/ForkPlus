@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
 using Avalonia.Threading;
-using ForkPlus.UI.UserControls.Preferences;
 using Avalonia.Styling;
 using Avalonia.Interactivity;
 using ForkPlus.Settings;
@@ -230,31 +229,7 @@ namespace ForkPlus.UI.Controls
 		protected override void OnApplyTemplate(global::Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
 		{
 			base.OnApplyTemplate(e);
-			if (this.GetTemplateChild("PART_TabScroll") is ScrollViewer scroll &&
-				this.GetTemplateChild("PART_TabNavigation") is StackPanel navigation &&
-				this.GetTemplateChild("PART_ScrollLeft") is Button left &&
-				this.GetTemplateChild("PART_ScrollRight") is Button right)
-			{
-				ToolTip.SetTip(left, PreferencesLocalization.Current("Scroll tabs left"));
-				ToolTip.SetTip(right, PreferencesLocalization.Current("Scroll tabs right"));
-				void Move(double delta) => scroll.Offset = new Vector(scroll.Offset.X + delta, 0);
-				left.Click += (_, _) => Move(-Math.Max(134, scroll.Viewport.Width * 0.75));
-				right.Click += (_, _) => Move(Math.Max(134, scroll.Viewport.Width * 0.75));
-				scroll.ScrollChanged += (_, _) =>
-				{
-					double remaining = scroll.Extent.Width - scroll.Viewport.Width;
-					navigation.IsVisible = remaining > (navigation.IsVisible ? navigation.Bounds.Width : 0) + 0.5;
-					left.IsEnabled = scroll.Offset.X > 0.5;
-					right.IsEnabled = remaining - scroll.Offset.X > 0.5;
-				};
-				scroll.AddHandler(PointerWheelChangedEvent, (_, args) =>
-				{
-					if (args.Delta.X != 0 || args.KeyModifiers != 0 || !navigation.IsVisible) return;
-					Move(-args.Delta.Y * 100);
-					args.Handled = true;
-				}, RoutingStrategies.Tunnel);
-				scroll.SizeChanged += (_, _) => RevealSelection();
-			}
+			TabStripNavigation.Attach(e, RevealSelection);
 			RevealSelection();
 			if (this.GetTemplateChild("PART_Add") is Button button)
 			{

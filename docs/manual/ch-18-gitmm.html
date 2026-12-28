@@ -42,13 +42,20 @@
     <figcaption>图 18-1　初始化 Git MM 工作区：清单仓库 URL + 加载按钮、父目录、名称、可搜索的清单分支/文件/分组下拉，下方为命令预览</figcaption>
   </figure>
 
-  <h2>Git MM 工作区标签页</h2>
-  <p>打开一个含 <code>.mm</code>（或 <code>.repo</code>）标记目录的路径，ForkPlus 会识别它是一个 Git MM 工作区，并以专用的 <strong>Git MM 标签页</strong>打开：标签标题以 <code>git mm: &lt;工作区名&gt;</code> 标识，并显示工作区根路径。该标签页归纳了工作区内各子仓库的状态。</p>
+  <h2 id="workspace">Git MM 工作区标签页</h2>
+  <p>打开含 <code>.mm</code> 或 <code>.repo</code> 的目录后，在 <code>git mm: 工作区名</code> 标签下切换子仓。左上角是「开始」「同步」「上传」，右上角的「概览」可查看多个仓库的状态。</p>
 
   <figure>
-    <img src="screenshots/18-gitmm/02-gitmm-workspace.png" alt="Git MM 工作区标签页" loading="lazy">
-    <figcaption>图 18-2　Git MM 工作区标签页：识别 .mm 目录并以 git mm 标识打开，显示工作区路径</figcaption>
+    <img src="screenshots/18-gitmm/02-gitmm-workspace.png" alt="包含 11 个子仓的 Git MM 工作区，选中 Desktop 并显示提交历史" loading="lazy">
+    <figcaption>图 18-2　当前子仓的标签有强调色下划线。主仓和子模块保留身份标记。</figcaption>
   </figure>
+
+  <ul>
+    <li><strong>按状态筛选</strong>　顶部数字表示符合条件的仓库数。例如「领先」表示有多少个子仓领先上游。点击某项只看匹配的子仓，再点一次选中的条件或点「显示全部」即可恢复。</li>
+    <li><strong>按名称或路径查找</strong>　点击右上角的「已展示」打开仓库列表。输入关键字只会缩小候选范围，勾选或取消勾选才会改变可见标签。反选对整个工作区生效。</li>
+    <li><strong>切换子仓</strong>　标签排不下时，把鼠标移到子仓标签栏上滚动滚轮，或使用右端的左右箭头。悬停可查看完整路径。</li>
+  </ul>
+  <p>执行同步前，请在命令预览和同步预检里核对实际操作范围。隐藏标签不会移除本地仓库。</p>
 
   <h2>子仓标签页拖拽重排</h2>
   <p>Git MM 工作区内每个子仓库都可作为独立的标签页打开。当你在子仓库之间切换工作时，可以直接<strong>拖拽标签页头部</strong>来调整它们在标签栏中的顺序，把最常用的子仓放到更顺手的位置。释放后标签顺序即时更新，被拖拽的子仓标签会自动选中。</p>

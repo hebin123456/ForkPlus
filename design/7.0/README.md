@@ -114,6 +114,18 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 
 [项目暂时不可用](screens/manager/manager-offline.png)时先核对完整路径。可以接回磁盘后重试，也能只移除列表中的条目。[空列表](../../docs/manual/screenshots/01-welcome/05-repomanager-empty-fallback.png)提供打开、克隆和初始化入口。
 
+### Git MM 工作区
+
+开始、同步、上传沿用主工具栏的横排按钮和原图标。状态统计跟在操作组右侧，窗口放不下时自动换行。点击「冲突」「非默认」等数字可直接筛选，再点一次取消。点击「已展示」按名称或路径查找子仓，支持勾选和反选。
+
+| [浅色 · 子仓历史](screens/workspace/gitmm-light.png) | [深色 · 切换主题后](screens/workspace/gitmm-dark.png) |
+| --- | --- |
+| [![浅色 Git MM 工作区](screens/workspace/gitmm-light.png)](screens/workspace/gitmm-light.png) | [![深色 Git MM 工作区](screens/workspace/gitmm-dark.png)](screens/workspace/gitmm-dark.png) |
+| [长名称 · 横向滚动](screens/workspace/gitmm-long.png) | [筛选 · 按需加载列表](screens/workspace/gitmm-picker.png) |
+| [![长子仓名称与左右箭头](screens/workspace/gitmm-long.png)](screens/workspace/gitmm-long.png) | [![选择要展示的仓库](screens/workspace/gitmm-picker.png)](screens/workspace/gitmm-picker.png) |
+
+普通子仓显示别名或相对路径，主仓和子模块保留标记。标签选中时有底色、加粗文字和下划线。主标签栏放在左侧或右侧时，子仓标签仍横排。[使用方法](../../docs/manual/ch-18-gitmm.html#workspace)
+
 ### Git MM 手册与同步报告
 
 | 窄窗口的离线手册 | 保留中文界面，切换为英文手册 |

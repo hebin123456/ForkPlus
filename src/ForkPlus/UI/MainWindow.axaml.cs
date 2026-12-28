@@ -274,6 +274,7 @@ namespace ForkPlus.UI
 		global::ForkPlus.Plugins.PluginEnvironment.RaiseLanguageChanged(ForkPlusSettings.Default.UiLanguage);
 		_menuManager?.ApplyLocalization();
 		Toolbar.ApplyLocalization();
+		TabStripNavigation.ApplyLocalization(TabControl);
 		LocalizeNavigation();
 		TabManager?.RefreshTabTitles();
 		if (_templatePartNotificationManagerToggleButton != null)

@@ -9,7 +9,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.VisualTree;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -36,13 +38,11 @@ namespace ForkPlus.UI.UserControls
 	{
 		private const int SubrepoScanDepth = 4;
 
-		private const double SubrepoTabMinWidth = 140.0;
-
 		private static readonly TimeSpan RuntimeStateCacheTtl = TimeSpan.FromSeconds(60.0);
 
 		private readonly DelayedAction<object> _saveSettingsAction;
 
-		private readonly DelayedAction<object> _updateTabWidthsAction;
+		private bool _revealSubrepoPending;
 
 		private readonly JobQueue _jobQueue = new JobQueue();
 
@@ -63,13 +63,6 @@ namespace ForkPlus.UI.UserControls
 	/// <summary>v3.11.0：命令结束后是否自动隐藏覆盖层（替代原 CommandOutputCollapsed 语义）。</summary>
 	private bool _autoHideOutputAfterCommand;
 
-	// ===== Bug 修复（2026-09-03，"git mm 弹窗失焦不消失、堆积后崩溃"）：
-	// WPF 原版三个弹窗均为 StaysOpen=False 的 Popup（OutputPopup/历史 ContextMenu/
-	// 子仓筛选 Popup），点击外部或窗口失活即关闭；迁移版输出弹窗改为树内 Border 覆盖层
-	// （无任何 dismiss 路径）、子仓筛选 Popup 无失活关闭，反复打开还会叠加（每个
-	// SubrepoFilterButton_Click 往 RootGrid 挂一个新 Popup，关闭依赖 Closed 事件，
-	// 失活场景永不触发 → 堆积泄漏，用户报告"弹出来多了软件还会崩溃"）。=====
-
 	/// <summary>输出覆盖层失焦自动关闭：宿主窗口引用（关闭时解绑）。</summary>
 	private Window _outputOverlayOwnerWindow;
 
@@ -82,8 +75,7 @@ namespace ForkPlus.UI.UserControls
 	/// <summary>上一个已打开的命令历史菜单——重复打开前先关闭（防 ContextMenu 堆叠）。</summary>
 	private ContextMenu _lastHistoryMenu;
 
-	/// <summary>上一个已打开的子仓筛选 Popup——重开前先关闭 + 失活即关（防堆积泄漏）。</summary>
-	private Popup _lastSubrepoFilterPopup;
+	private Window _filterPopupOwner;
 
 	/// <summary>上一个子仓筛选 Popup 的关闭时刻（UTC）。
 	/// WPF 原版 StaysOpen=false 的 Popup 捕获鼠标，点击按钮本身关闭弹窗时该次点击
@@ -109,12 +101,6 @@ namespace ForkPlus.UI.UserControls
 		private bool _hasPersistedVisibleSubrepoFilter;
 
 		private HashSet<string> _knownSubrepoPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-		private readonly Dictionary<string, Button> _summaryButtons = new Dictionary<string, Button>(StringComparer.OrdinalIgnoreCase);
-
-		private bool _filterNonDefaultBranchOnly;
-
-		private bool _filterFailedOnly;
 
 		[Null]
 		private string _activeSummaryFilterMode;
@@ -211,7 +197,7 @@ namespace ForkPlus.UI.UserControls
 				},
 				MinHeight = 32
 			};
-			global::Avalonia.Automation.AutomationProperties.SetName(item, display);
+			AutomationProperties.SetName(item, display);
 			global::Avalonia.Controls.ToolTip.SetTip(item, display);
 			item.Click += delegate
 			{
@@ -302,6 +288,7 @@ namespace ForkPlus.UI.UserControls
 				if (ReferenceEquals(tab.Tag, entry))
 				{
 					SubreposTabControl.SelectedItem = tab;
+					RevealSelectedSubrepo();
 					return true;
 				}
 			}
@@ -347,17 +334,19 @@ namespace ForkPlus.UI.UserControls
 			WeakEventManager<NotificationCenter, EventArgs<RepositoryManager.Repository>>.AddHandler(NotificationCenter.Current, "RepositoryColorChanged", RepositoryColorChanged);
 			SubreposTabControl.SelectionChanged += SubreposTabControl_SelectionChanged;
 			_saveSettingsAction = new DelayedAction<object>(delegate { SaveSettingsImmediate(); }, 1.0);
-			_updateTabWidthsAction = new DelayedAction<object>(delegate { UpdateSubrepoTabWidths(); }, 0.1);
-			SubreposTabControl.SizeChanged += delegate
-			{
-				_updateTabWidthsAction.InvokeWithDelay(null);
-			};
+			SubreposTabControl.TemplateApplied += (_, template) =>
+				TabStripNavigation.Attach(template, RevealSelectedSubrepo);
+			SubrepoFilterPopup.PlacementTarget = SubrepoFilterButton;
+			SubrepoChoices.ItemTemplate = new FuncDataTemplate<GitMmSubrepoItem>((item, _) => CreateSubrepoChoice(item));
+			SubrepoSearch.TextChanged += (_, _) => RefreshSubrepoChoices();
+			FailedOnly.IsCheckedChanged += (_, _) => RefreshSubrepoChoices();
+			NonDefaultOnly.IsCheckedChanged += NonDefaultOnly_Changed;
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			RefreshCommandButtonTooltips();
-		SetBusy(isBusy: false);
-		RestoreSettings();
-		WarnIfGitMmUnavailable();
-	}
+			SetBusy(isBusy: false);
+			RestoreSettings();
+			WarnIfGitMmUnavailable();
+		}
 
 		/// <summary>
 		/// 打开 git mm 仓库时检测 git-mm 是否可用；缺失或版本过低才提示，其他场景不打扰。
@@ -495,7 +484,10 @@ namespace ForkPlus.UI.UserControls
 		{
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			RefreshCommandButtonTooltips();
+			TabStripNavigation.ApplyLocalization(SubreposTabControl);
+			RefreshSyncReportButton();
 			RefreshSubreposTitle();
+			RefreshSubrepoChoices();
 			RefreshSubrepoTabHeaders();
 			foreach (GitMmSubrepoItem subrepo in _workspace.Subrepos)
 			{
@@ -580,9 +572,17 @@ namespace ForkPlus.UI.UserControls
 
 		private void RefreshCommandButtonTooltips()
 		{
-			global::Avalonia.Controls.ToolTip.SetTip(StartButton,Translate("Start") + Environment.NewLine + Translate("Hold Ctrl for Quick Start"));
-			global::Avalonia.Controls.ToolTip.SetTip(SyncButton,Translate("Sync") + Environment.NewLine + Translate("Hold Ctrl for Quick Sync"));
-			global::Avalonia.Controls.ToolTip.SetTip(UploadButton,Translate("Upload") + Environment.NewLine + Translate("Hold Ctrl for Quick Upload"));
+			void Describe(ToolbarButton button, string shortcut)
+			{
+				ToolTip.SetTip(button, button.Title + Environment.NewLine + Translate(shortcut));
+				AutomationProperties.SetName(button, button.Title);
+			}
+			Describe(StartButton, "Hold Ctrl for Quick Start");
+			Describe(SyncButton, "Hold Ctrl for Quick Sync");
+			Describe(UploadButton, "Hold Ctrl for Quick Upload");
+			AutomationProperties.SetName(SubrepoSearch, Translate("Search repositories"));
+			AutomationProperties.SetName(ShowAllButton, Translate("Show all repositories"));
+			AutomationProperties.SetName(InvertSelectionButton, Translate("Invert repository selection"));
 		}
 
 		private static string[] CreateQuickStartArgs()
@@ -649,9 +649,10 @@ namespace ForkPlus.UI.UserControls
 		private void RefreshSubreposTitle()
 		{
 			SubreposTitleTextBlock.Text = PreferencesLocalization.FormatCurrent("{0} repositories", _workspace.Subrepos.Count);
-			global::Avalonia.Controls.ToolTip.SetTip(GitMmHelpButton,Translate("Show git mm reference"));
+			string help = Translate("Show git mm reference");
+			ToolTip.SetTip(GitMmHelpButton, help);
+			AutomationProperties.SetName(GitMmHelpButton, help);
 			RefreshSubrepoSummary();
-			RefreshSubrepoFilterButton();
 		}
 
 		private void GitMmHelpButton_Click(object sender, RoutedEventArgs e)
@@ -698,94 +699,59 @@ namespace ForkPlus.UI.UserControls
 				}
 			}
 			int hiddenCount = totalCount - visibleCount;
-			HashSet<string> visibleButtonKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-			AddClearFilterSummaryButton(hiddenCount, visibleButtonKeys);
-			AddSummaryButton("Conflicts: {0}", conflictCount, "conflicts", visibleButtonKeys);
-			AddSummaryButton("Non-default: {0}", nonDefaultBranchCount, "nonDefault", visibleButtonKeys);
-			AddSummaryButton("Ahead: {0}", aheadCount, "ahead", visibleButtonKeys);
-			AddSummaryButton("Behind: {0}", behindCount, "behind", visibleButtonKeys);
-			AddSummaryButton("Loaded: {0}", loadedCount, "loaded", visibleButtonKeys);
-			AddSummaryButton("Hidden: {0}", hiddenCount, "hidden", visibleButtonKeys);
-			foreach (KeyValuePair<string, Button> item in _summaryButtons)
+			SubrepoFilterText.Text = PreferencesLocalization.FormatCurrent("{0}/{1} shown", visibleCount, totalCount);
+			AutomationProperties.SetName(SubrepoFilterButton, SubrepoFilterText.Text);
+			ClearFilterButton.IsVisible = hiddenCount > 0 || _activeSummaryFilterMode != null;
+			if (ClearFilterButton.IsVisible)
 			{
-				item.Value.IsVisible = visibleButtonKeys.Contains(item.Key) ? true : false;
+				ClearFilterButton.Content = Translate("Show all");
+				ToolTip.SetTip(ClearFilterButton, Translate("Clear repository filter"));
 			}
-		}
 
-		private void AddClearFilterSummaryButton(int hiddenCount, HashSet<string> visibleButtonKeys)
-		{
-			if (hiddenCount <= 0)
-			{
-				return;
-			}
-			const string key = "clear";
-			visibleButtonKeys.Add(key);
-			Button button = GetOrCreateSummaryButton(key);
-			button.Tag = key;
-			button.Content = PreferencesLocalization.Current("Show all");
-			button.Foreground = Application.Current.TryFindResource("AccentBrush") as Brush;
-			button.Margin = new Thickness(0.0, 0.0, 8.0, 0.0);
-			global::Avalonia.Controls.ToolTip.SetTip(button,Translate("Clear repository filter"));
-		}
+			string hint = Translate("Click to show matching repositories");
+			UpdateCount(ConflictsButton, "Conflicts: {0}", conflictCount);
+			UpdateCount(NonDefaultButton, "Non-default: {0}", nonDefaultBranchCount);
+			UpdateCount(AheadButton, "Ahead: {0}", aheadCount);
+			UpdateCount(BehindButton, "Behind: {0}", behindCount);
+			UpdateCount(LoadedButton, "Loaded: {0}", loadedCount);
+			UpdateCount(HiddenButton, "Hidden: {0}", hiddenCount);
 
-		private void AddSummaryButton(string format, int value, string filterMode, HashSet<string> visibleButtonKeys)
-		{
-			if (value <= 0)
+			void UpdateCount(Button button, string format, int value)
 			{
-				return;
+				button.IsVisible = value > 0;
+				if (!button.IsVisible) return;
+				bool active = (string)button.Tag == _activeSummaryFilterMode;
+				button.Classes.Set("activeFilter", active);
+				button.Content = PreferencesLocalization.FormatCurrent(format, value);
+				ToolTip.SetTip(button, active ? Translate("Clear repository filter") : hint);
 			}
-			visibleButtonKeys.Add(filterMode);
-			Button button = GetOrCreateSummaryButton(filterMode);
-			button.Tag = filterMode;
-			button.Content = PreferencesLocalization.FormatCurrent(format, value);
-			button.Foreground = Application.Current.TryFindResource("SecondaryLabelBrush") as Brush;
-			button.Margin = new Thickness(0.0, 0.0, 6.0, 0.0);
-			global::Avalonia.Controls.ToolTip.SetTip(button,Translate("Click to show matching repositories"));
-		}
-
-		private Button GetOrCreateSummaryButton(string key)
-		{
-			if (_summaryButtons.TryGetValue(key, out Button button))
-			{
-				return button;
-			}
-			button = global::ForkPlus.UI.WpfCompat.StyleCompat.WithStyle(new Button
-			{
-				FontSize = 12.0,				Padding = new Thickness(3.0, 0.0, 3.0, 0.0)
-			},global::ForkPlus.UI.Theme.TransparentButtonStyle);
-			button.Click += SummaryButton_Click;
-			_summaryButtons[key] = button;
-			SubrepoSummaryPanel.Children.Add(button);
-			return button;
 		}
 
 		private void SummaryButton_Click(object sender, RoutedEventArgs e)
 		{
-			string filterMode = (sender as global::Avalonia.Controls.Control)?.Tag as string;
-			if (filterMode == "clear")
-			{
+			if (sender is not Button { Tag: string filterMode }) return;
+			if (filterMode == "clear" || filterMode == _activeSummaryFilterMode)
 				ClearSubrepoFilter();
-				return;
-			}
-			if (!string.IsNullOrWhiteSpace(filterMode))
-			{
+			else
 				TryApplySummaryFilterMode(filterMode, save: true);
-			}
 		}
 
 		private bool ApplySubrepoSummaryFilter(string filterMode, Func<GitMmSubrepoItem, bool> predicate, bool save)
 		{
-			GitMmSubrepoItem[] matchingSubrepos = _workspace.Subrepos.Where(predicate).ToArray();
-			if (matchingSubrepos.Length == 0)
-			{
-				return false;
-			}
+			var matching = _workspace.Subrepos.Where(predicate)
+				.Select(item => item.NormalizedPath)
+				.Where(path => !string.IsNullOrWhiteSpace(path))
+				.ToHashSet(StringComparer.OrdinalIgnoreCase);
+			if (matching.Count == 0) return false;
+
+			// A background status refresh should not recreate an unchanged tab strip,
+			// dismiss an open menu or reset horizontal scrolling.
+			bool unchanged = _visibleSubrepoPaths != null && _visibleSubrepoPaths.SetEquals(matching);
 			_activeSummaryFilterMode = filterMode;
-			_visibleSubrepoPaths = new HashSet<string>(matchingSubrepos
-				.Select((GitMmSubrepoItem subrepo) => subrepo.NormalizedPath)
-				.Where((string path) => !string.IsNullOrWhiteSpace(path)), StringComparer.OrdinalIgnoreCase);
+			_visibleSubrepoPaths = matching;
 			_hasPersistedVisibleSubrepoFilter = true;
-			RebuildSubrepoTabs();
+			if (unchanged) RefreshSubrepoTabHeaders();
+			else RebuildSubrepoTabs();
 			RefreshSubreposTitle();
 			if (save)
 			{
@@ -820,31 +786,34 @@ namespace ForkPlus.UI.UserControls
 			EnsureVisibleSubrepos();
 			_visibleSubrepoPaths.UnionWith(_knownSubrepoPaths);
 			_hasPersistedVisibleSubrepoFilter = false;
-			_filterNonDefaultBranchOnly = false;
-			_filterFailedOnly = false;
 			_activeSummaryFilterMode = null;
+			NonDefaultOnly.IsChecked = false;
+			FailedOnly.IsChecked = false;
 			RebuildSubrepoTabs();
 			RefreshSubreposTitle();
 			SaveSettings();
 		}
 
-		private void RefreshSubrepoFilterButton()
-		{
-			int totalCount = _workspace.Subrepos.Count;
-			int visibleCount = _workspace.Subrepos.Count(IsSubrepoVisible);
-			SubrepoFilterButton.Content = PreferencesLocalization.FormatCurrent("{0}/{1} shown", visibleCount, totalCount);
-		}
-
 		private CancellationTokenSource _preflight;
 		private SyncChange[] _syncReport;
-		private string _syncOutcome;
+		private string _syncResultKey;
+		private int _syncExitCode;
+		private string SyncOutcome => Translate(_syncResultKey) + "  ·  " + PreferencesLocalization.FormatCurrent("Exit code: {0}", _syncExitCode);
 		private string[] _syncArgs;
 		private (string Query, string Selected, bool Attention, bool Hidden, bool Inspect)? _reportView;
+
+		private void RefreshSyncReportButton()
+		{
+			if (_syncReport == null) return;
+			SyncReportButton.Content = Translate("Sync report") + " · " + _syncReport.Count(x => x.Changed) + "/" + _syncReport.Length;
+			ToolTip.SetTip(SyncReportButton, SyncOutcome);
+			SyncReportButton.IsVisible = true;
+		}
 
 		private void SyncReport_Click(object sender, RoutedEventArgs e)
 		{
 			if (_syncReport == null) return;
-			ReviewSync(_syncArgs, _syncReport, _syncOutcome);
+			ReviewSync(_syncArgs, _syncReport, SyncOutcome);
 		}
 
 		private bool ReviewSync(string[] args, SyncChange[] rows, string outcome = null)
@@ -1028,13 +997,11 @@ namespace ForkPlus.UI.UserControls
 						{
 							_syncArgs = args;
 							_syncReport = changes;
-							_syncOutcome = Translate(canceled ? "Canceled" : result.Success ? "Command succeeded" : "Command failed")
-								+ "  ·  " + PreferencesLocalization.FormatCurrent("Exit code: {0}", result.ExitCode);
-							SyncReportButton.Content = Translate("Sync report") + " · " + changes.Count(x => x.Changed) + "/" + changes.Length;
-							global::Avalonia.Controls.ToolTip.SetTip(SyncReportButton, _syncOutcome);
-							SyncReportButton.IsVisible = true;
-							AppendOutput(SyncReportButton.Content + "  ·  " + _syncOutcome);
-							SetStatus(_syncOutcome);
+							_syncResultKey = canceled ? "Canceled" : result.Success ? "Command succeeded" : "Command failed";
+							_syncExitCode = result.ExitCode;
+							RefreshSyncReportButton();
+							AppendOutput(SyncReportButton.Content + "  ·  " + SyncOutcome);
+							SetStatus(SyncOutcome);
 							if (target != null)
 							{
 								var affected = new HashSet<string>(paths, WorkspaceScanner.PathComparer);
@@ -1459,14 +1426,7 @@ namespace ForkPlus.UI.UserControls
 	protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
 	{
 		base.OnDetachedFromVisualTree(e);
-		if (_lastSubrepoFilterPopup != null)
-		{
-			if (_lastSubrepoFilterPopup.IsOpen)
-			{
-				_lastSubrepoFilterPopup.IsOpen = false;
-			}
-			_lastSubrepoFilterPopup = null;
-		}
+		SubrepoFilterPopup.IsOpen = false;
 		if (_lastHistoryMenu != null)
 		{
 			if (_lastHistoryMenu.IsOpen)
@@ -1702,6 +1662,7 @@ namespace ForkPlus.UI.UserControls
 				// 新的 RefreshSubrepoRuntimeState 启动时会自动取消旧的（入口调 CancelStatusRefresh）。
 				_workspace.SelectedSubrepo = subrepo;
 				EnsureSubrepoContent(tabItem, subrepo);
+				RevealSelectedSubrepo();
 				NotificationCenter.Current.RaiseActiveTabChanged(this, MainWindow.Instance?.TabManager.ActiveTab);
 			}
 			else
@@ -1785,27 +1746,18 @@ namespace ForkPlus.UI.UserControls
 				_workspace.SelectedSubrepo = null;
 				NotificationCenter.Current.RaiseActiveTabChanged(this, MainWindow.Instance?.TabManager.ActiveTab);
 			}
-			UpdateSubrepoTabWidths();
+			RevealSelectedSubrepo();
 		}
 
-		private void UpdateSubrepoTabWidths()
+		private void RevealSelectedSubrepo()
 		{
-			int tabCount = SubreposTabControl.Items.Count;
-			if (tabCount <= 0)
+			if (_revealSubrepoPending) return;
+			_revealSubrepoPending = true;
+			Dispatcher.Post(() =>
 			{
-				return;
-			}
-			double availableWidth = SubreposTabControl.Bounds.Width;
-			if (availableWidth <= 0.0)
-			{
-				return;
-			}
-			double tabWidth = Math.Max(SubrepoTabMinWidth, Math.Floor(availableWidth / tabCount));
-			foreach (TabItem tabItem in SubreposTabControl.Items.OfType<TabItem>())
-			{
-				tabItem.MinWidth = SubrepoTabMinWidth;
-				tabItem.Width = tabWidth;
-			}
+				_revealSubrepoPending = false;
+				(SubreposTabControl.SelectedItem as TabItem)?.BringIntoView();
+			}, DispatcherPriority.Loaded);
 		}
 
 		private void EnsureVisibleSubrepos()
@@ -1863,234 +1815,110 @@ namespace ForkPlus.UI.UserControls
 		}
 
 		private void SubrepoFilterButton_Click(object sender, RoutedEventArgs e)
-	{
-		// Bug 修复（2026-09-03，"已加载 ××/×× 弹窗失焦不消失、堆积后崩溃"）：
-		// WPF 原版 StaysOpen=false 的 Popup 在窗口失活时自动关闭；迁移版只有
-		// IsLightDismissEnabled（仅覆盖窗口内按压），切应用/点其他窗口后旧 Popup
-		// 一直悬浮，再次点击按钮又 new 一个 → 反复打开不断堆积（每个 Popup 一个
-		// 平台浮层窗口，用户报告"弹出来多了软件还会崩溃"）。重开前先关上一个。
-		if (_lastSubrepoFilterPopup != null && _lastSubrepoFilterPopup.IsOpen)
 		{
-			_lastSubrepoFilterPopup.IsOpen = false;
-		}
-		// Bug 修复（toggle 语义）：本次点击的按压若刚通过 light dismiss 关掉了弹窗
-		// （WPF 下该点击被 Popup 捕获吞掉、只关不开），则不再重开——按钮表现为
-		// 开→关的切换，而不是关了又开。300ms 阈值远小于人手点击按压到抬起的间隔，
-		// 不会误吞独立的下一次点击。
-		DateTime? subrepoFilterClosedAt = _subrepoFilterClosedAtUtc;
-		_subrepoFilterClosedAtUtc = null;
-		if (subrepoFilterClosedAt.HasValue
-			&& (DateTime.UtcNow - subrepoFilterClosedAt.Value).TotalMilliseconds < 300.0)
-		{
-			return;
-		}
-		EnsureVisibleSubrepos();
-		Popup popup = new Popup
-		{
-			PlacementTarget = SubrepoFilterButton,
-			Placement = PlacementMode.Bottom,
-			// Migration note：WPF Popup.StaysOpen = false（点击外部关闭）→ Avalonia IsLightDismissEnabled = true。
-			IsLightDismissEnabled = true
-			// Migration note：WPF Popup.AllowsTransparency = true 在 Avalonia 无对应属性
-			//（Popup 永远独立分层渲染，默认支持透明），已移除。
-		};
-		// 本轮25 修复（真机 bug：点击"已展示 ××/××"无反应 + 弹出内容残缺）：
-		// 孤立 Popup（不在逻辑树中）打开走"目标窗口 OverlayLayer/平台 IPopupImpl"的
-		// 兜底路径，一旦失败抛 InvalidOperationException（被全局 UnhandledException
-		// 记日志吞掉 → 点击看起来毫无反应）；同时孤立子控件的资源解析（BackgroundBrush/
-		// BorderBrush/StageAllIcon 等主题资源）不可靠 → 弹出内容无背景无边框（"残缺"）。
-		// 挂进 RootGrid（Popup 不占布局空间）后走正常路径：资源沿逻辑树解析、
-		// 平台 popup 按主窗口创建，关闭时移除避免泄漏。
-		RootGrid.Children.Add(popup);
-		popup.Closed += delegate
-		{
-			RootGrid.Children.Remove(popup);
-			if (ReferenceEquals(_lastSubrepoFilterPopup, popup))
+			if (SubrepoFilterPopup.IsOpen)
 			{
-				_lastSubrepoFilterPopup = null;
+				SubrepoFilterPopup.IsOpen = false;
+				return;
 			}
-			// 记录关闭时刻：供 SubrepoFilterButton_Click 的 toggle 守卫判断
-			// "本次点击的按压是否刚关掉了弹窗"（见字段注释）。
+			// Light dismiss can run during the same press that caused this click.
+			var closed = _subrepoFilterClosedAtUtc;
+			_subrepoFilterClosedAtUtc = null;
+			if (closed.HasValue && (DateTime.UtcNow - closed.Value).TotalMilliseconds < 300) return;
+			EnsureVisibleSubrepos();
+			NonDefaultOnly.IsChecked = _activeSummaryFilterMode == "nonDefault";
+			SubrepoFilterPopup.IsOpen = true;
+		}
+
+		private void FilterPopup_Opened(object sender, EventArgs e)
+		{
+			_filterPopupOwner = TopLevel.GetTopLevel(this) as Window;
+			if (_filterPopupOwner != null) _filterPopupOwner.Deactivated += FilterOwner_Deactivated;
+			RefreshSubrepoChoices();
+			SubrepoSearch.Focus();
+		}
+
+		private void FilterOwner_Deactivated(object sender, EventArgs e) => SubrepoFilterPopup.IsOpen = false;
+
+		private void FilterPopup_Closed(object sender, EventArgs e)
+		{
+			if (_filterPopupOwner != null) _filterPopupOwner.Deactivated -= FilterOwner_Deactivated;
+			_filterPopupOwner = null;
 			_subrepoFilterClosedAtUtc = DateTime.UtcNow;
-		};
-		// Bug 修复（失焦消失）：挂钩宿主窗口 Deactivated → 立即关闭（对齐 WPF
-		// StaysOpen=false 的失活关闭语义）；Closed 时解绑防泄漏。
-		Window subrepoPopupOwnerWindow = TopLevel.GetTopLevel(this) as Window;
-		if (subrepoPopupOwnerWindow != null)
-		{
-			EventHandler subrepoPopupOwnerDeactivated = delegate
-			{
-				popup.IsOpen = false;
-			};
-			subrepoPopupOwnerWindow.Deactivated += subrepoPopupOwnerDeactivated;
-			popup.Closed += delegate
-			{
-				subrepoPopupOwnerWindow.Deactivated -= subrepoPopupOwnerDeactivated;
-			};
+			SubrepoChoices.ItemsSource = null;
+			SubrepoSearch.Text = "";
 		}
-		_lastSubrepoFilterPopup = popup;
-			StackPanel itemsPanel = new StackPanel();
-			TextBox searchTextBox = global::ForkPlus.UI.WpfCompat.ToolTipCompat.WithTip(new TextBox
-			{
-				Width = 210.0,				Height = 30.0,				Margin = new Thickness(8.0),				Padding = new Thickness(6.0, 4.0, 6.0, 4.0)			},Translate("Search repositories")
-);
-			CheckBox nonDefaultBranchCheckBox = CreateSubrepoQuickFilterCheckBox(Translate("Non-default branch"), _filterNonDefaultBranchOnly);
-			CheckBox failedOnlyCheckBox = CreateSubrepoQuickFilterCheckBox(Translate("Failed repositories"), _filterFailedOnly);
-			Button showAllButton = CreateSubrepoFilterIconButton("StageAllIcon", Translate("Show all repositories"), new Thickness(0.0, 8.0, 8.0, 8.0));
-			showAllButton.Click += delegate
-			{
-				_activeSummaryFilterMode = null;
-				EnsureVisibleSubrepos();
-				_visibleSubrepoPaths.UnionWith(_knownSubrepoPaths);
-				_hasPersistedVisibleSubrepoFilter = false;
-				RebuildSubrepoTabs();
-				RefreshSubreposTitle();
-				SaveSettings();
-				RefreshSubrepoFilterMenuItems(itemsPanel, searchTextBox.Text);
-			};
-			Button invertSelectionButton = CreateSubrepoFilterIconButton("SwapIcon", Translate("Invert repository selection"), new Thickness(0.0, 8.0, 4.0, 8.0));
-			invertSelectionButton.Click += delegate
-			{
-				_activeSummaryFilterMode = null;
-				EnsureVisibleSubrepos();
-				_visibleSubrepoPaths.SymmetricExceptWith(_knownSubrepoPaths);
-				_hasPersistedVisibleSubrepoFilter = !_visibleSubrepoPaths.SetEquals(_knownSubrepoPaths);
-				RebuildSubrepoTabs();
-				RefreshSubreposTitle();
-				SaveSettings();
-				RefreshSubrepoFilterMenuItems(itemsPanel, searchTextBox.Text);
-			};
-			DockPanel searchPanel = new DockPanel();
-			DockPanel.SetDock(showAllButton, Dock.Right);
-			DockPanel.SetDock(invertSelectionButton, Dock.Right);
-			searchPanel.Children.Add(showAllButton);
-			searchPanel.Children.Add(invertSelectionButton);
-			searchPanel.Children.Add(searchTextBox);
-			StackPanel quickFiltersPanel = new StackPanel
-			{
-				Margin = new Thickness(8.0, 0.0, 8.0, 8.0)
-			};
-			quickFiltersPanel.Children.Add(nonDefaultBranchCheckBox);
-			quickFiltersPanel.Children.Add(failedOnlyCheckBox);
-			global::ForkPlus.UI.WpfCompat.Events.AddChecked(nonDefaultBranchCheckBox,delegate
-			{
-				_filterNonDefaultBranchOnly = true;
-				_activeSummaryFilterMode = "nonDefault";
+
+		private void ShowAllButton_Click(object sender, RoutedEventArgs e)
+		{
+			ClearSubrepoFilter();
+			RefreshSubrepoChoices();
+		}
+
+		private void InvertSelectionButton_Click(object sender, RoutedEventArgs e)
+		{
+			_activeSummaryFilterMode = null;
+			EnsureVisibleSubrepos();
+			_visibleSubrepoPaths.SymmetricExceptWith(_knownSubrepoPaths);
+			_hasPersistedVisibleSubrepoFilter = !_visibleSubrepoPaths.SetEquals(_knownSubrepoPaths);
+			RebuildSubrepoTabs();
+			RefreshSubreposTitle();
+			SaveSettings();
+			RefreshSubrepoChoices();
+		}
+
+		private void NonDefaultOnly_Changed(object sender, RoutedEventArgs e)
+		{
+			if (!SubrepoFilterPopup.IsOpen) return;
+			if (NonDefaultOnly.IsChecked == true)
 				TryApplySummaryFilterMode("nonDefault", save: true);
-				RefreshSubrepoFilterMenuItems(itemsPanel, searchTextBox.Text);
-			});
-			global::ForkPlus.UI.WpfCompat.Events.AddUnchecked(nonDefaultBranchCheckBox,delegate
+			else if (_activeSummaryFilterMode == "nonDefault")
+				ClearSubrepoFilter();
+			RefreshSubrepoChoices();
+		}
+
+		private void RefreshSubrepoChoices()
+		{
+			if (!SubrepoFilterPopup.IsOpen) return;
+			var rows = FilterSubrepos(SubrepoSearch.Text?.Trim()).ToArray();
+			SubrepoChoices.ItemsSource = rows;
+			SubrepoChoices.IsVisible = rows.Length != 0;
+			NoMatchingSubrepos.IsVisible = rows.Length == 0;
+		}
+
+		private Control CreateSubrepoChoice(GitMmSubrepoItem item)
+		{
+			// Avalonia clears the content while recycling a row or closing the popup.
+			if (item == null) return null;
+			string label = item.DisplayName;
+			var box = new CheckBox
 			{
-				_filterNonDefaultBranchOnly = false;
-				if (_activeSummaryFilterMode == "nonDefault")
-				{
-					_activeSummaryFilterMode = null;
-				}
-				RefreshSubrepoFilterMenuItems(itemsPanel, searchTextBox.Text);
+				Tag = item,
+				Content = new TextBlock { Text = label, TextTrimming = TextTrimming.CharacterEllipsis },
+				HorizontalAlignment = HorizontalAlignment.Stretch,
+				IsChecked = IsSubrepoVisible(item)
+			};
+			ToolTip.SetTip(box, item.Path);
+			AutomationProperties.SetName(box, label);
+			box.IsCheckedChanged += (_, _) =>
+			{
+				_activeSummaryFilterMode = null;
+				SetSubrepoVisible(item, box.IsChecked == true);
+				RebuildSubrepoTabs();
+				RefreshSubreposTitle();
 				SaveSettings();
-			});
-			global::ForkPlus.UI.WpfCompat.Events.AddChecked(failedOnlyCheckBox,delegate { _filterFailedOnly = true; RefreshSubrepoFilterMenuItems(itemsPanel, searchTextBox.Text); });
-			global::ForkPlus.UI.WpfCompat.Events.AddUnchecked(failedOnlyCheckBox,delegate { _filterFailedOnly = false; RefreshSubrepoFilterMenuItems(itemsPanel, searchTextBox.Text); });
-			Border popupContent = new Border
-			{
-				Child = new StackPanel
-				{
-					Children =
-					{
-						searchPanel,
-						quickFiltersPanel,
-						new Separator(),
-						new ScrollViewer
-						{
-							MaxHeight = 360.0,
-							VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-							Content = itemsPanel
-						}
-					}
-				},
-				BorderThickness = new Thickness(1.0),
-				Padding = new Thickness(0.0)
 			};
-			popupContent.SetResourceReference(Border.BackgroundProperty, "BackgroundBrush");
-			popupContent.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
-			popup.Child = popupContent;
-			searchTextBox.TextChanged += delegate
-			{
-				RefreshSubrepoFilterMenuItems(itemsPanel, searchTextBox.Text);
-			};
-			popup.Opened += delegate
-			{
-				searchTextBox.Focus();
-			};
-			RefreshSubrepoFilterMenuItems(itemsPanel, "");
-			popup.IsOpen = true;
-		}
-
-		private static CheckBox CreateSubrepoQuickFilterCheckBox(string text, bool isChecked)
-		{
-			return new CheckBox
-			{
-				Content = text,
-				IsChecked = isChecked,
-				Margin = new Thickness(0.0, 2.0, 0.0, 2.0)
-			};
-		}
-
-		private static Button CreateSubrepoFilterIconButton(string iconResourceKey, string tooltip, Thickness margin)
-		{
-			Image image = new Image
-			{
-				Width = 16.0,
-				Height = 16.0,
-				VerticalAlignment = VerticalAlignment.Center
-			};
-			image.SetResourceReference(Image.SourceProperty, iconResourceKey);
-			return global::ForkPlus.UI.WpfCompat.StyleCompat.WithStyle(global::ForkPlus.UI.WpfCompat.ToolTipCompat.WithTip(new Button
-			{
-				Content = image,				Width = 28.0,				Height = 30.0,				Margin = margin,				Padding = new Thickness(4.0)			},tooltip),global::ForkPlus.UI.Theme.TransparentButtonStyle
-);
-		}
-
-		private void RefreshSubrepoFilterMenuItems(StackPanel itemsPanel, string filterText)
-		{
-			itemsPanel.Children.Clear();
-			foreach (GitMmSubrepoItem subrepo in FilterSubrepos(filterText))
-			{
-				CheckBox checkBox = global::ForkPlus.UI.WpfCompat.ToolTipCompat.WithTip(new CheckBox
-				{
-					Content = new TextBlock
-					{
-						Text = subrepo.DisplayName
-					},					IsChecked = IsSubrepoVisible(subrepo),					Margin = new Thickness(8.0, 3.0, 8.0, 3.0)
-				},subrepo.Path);
-				global::ForkPlus.UI.WpfCompat.Events.AddChecked(checkBox,delegate
-				{
-					_activeSummaryFilterMode = null;
-					SetSubrepoVisible(subrepo, isVisible: true);
-					RebuildSubrepoTabs();
-					RefreshSubreposTitle();
-					SaveSettings();
-				});
-				global::ForkPlus.UI.WpfCompat.Events.AddUnchecked(checkBox,delegate
-				{
-					_activeSummaryFilterMode = null;
-					SetSubrepoVisible(subrepo, isVisible: false);
-					RebuildSubrepoTabs();
-					RefreshSubreposTitle();
-					SaveSettings();
-				});
-				itemsPanel.Children.Add(checkBox);
-			}
+			return box;
 		}
 
 		private IEnumerable<GitMmSubrepoItem> FilterSubrepos(string filterText)
 		{
 			IEnumerable<GitMmSubrepoItem> subrepos = _workspace.Subrepos;
-			if (_filterNonDefaultBranchOnly)
+			if (NonDefaultOnly.IsChecked == true)
 			{
 				subrepos = subrepos.Where((GitMmSubrepoItem subrepo) => subrepo.IsNonDefaultBranch);
 			}
-			if (_filterFailedOnly)
+			if (FailedOnly.IsChecked == true)
 			{
 				subrepos = subrepos.Where((GitMmSubrepoItem subrepo) => subrepo.CommandState == GitMmSubrepoCommandState.Failed);
 			}
@@ -2155,22 +1983,8 @@ namespace ForkPlus.UI.UserControls
 			{
 				Text = subrepo.DisplayName,
 				Margin = new Thickness(10.0),
-				Foreground = Application.Current.TryFindResource("SecondaryLabelBrush") as Brush
+				Classes = { "workspaceHint" }
 			};
-		}
-
-		private void SubreposTabControl_PreviewMouseWheel(object sender, global::Avalonia.Input.PointerWheelEventArgs e)
-		{
-			ScrollViewer scrollViewer = FindVisualChild<ScrollViewer>(SubreposTabControl);
-		// Migration note：WPF ScrollViewer.ScrollableWidth → Avalonia 的 Extent.Width - Viewport.Width。
-		if (scrollViewer == null || scrollViewer.Extent.Width - scrollViewer.Viewport.Width <= 0.0)
-		{
-			return;
-		}
-		// Migration note：Avalonia PointerWheelEventArgs.Delta 是 Vector（WPF 是 double），取 Y 分量
-		//（滚轮向上为正，原 WPF 语义是 offset - Delta，即向上滚向左滚动）。
-		scrollViewer.ScrollToHorizontalOffsetCompat(scrollViewer.Offset.X - e.Delta.Y);
-		e.Handled = true;
 		}
 
 		[Null]
@@ -2349,7 +2163,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				Width = 8.0,
 				Height = 8.0,
-				Margin = new Thickness(0.0, 0.0, 6.0, -2.0),
+				Margin = new Thickness(0.0, 0.0, 6.0, 0.0),
 				VerticalAlignment = VerticalAlignment.Center,
 				StrokeThickness = 2.0,
 				Tag = "ColorEllipse"
@@ -2359,7 +2173,7 @@ namespace ForkPlus.UI.UserControls
 			StackPanel statusPanel = new StackPanel
 			{
 				Height = 22.0,
-				Margin = new Thickness(6.0, 2.0, 0.0, 0.0),
+				Margin = new Thickness(4.0, 0.0, 0.0, 0.0),
 				VerticalAlignment = VerticalAlignment.Center,
 				Orientation = Orientation.Horizontal,
 				Tag = "StatusIcons"
@@ -2431,6 +2245,7 @@ namespace ForkPlus.UI.UserControls
 			};
 			hideMenuItem.Click += delegate
 			{
+				_activeSummaryFilterMode = null;
 				SetSubrepoVisible(subrepo, isVisible: false);
 				RebuildSubrepoTabs();
 				RefreshSubreposTitle();
@@ -2480,27 +2295,27 @@ namespace ForkPlus.UI.UserControls
 			if (title != null)
 			{
 				title.Value = subrepo.DisplayName;
-				title.FontWeight = subrepo.IsRootRepository ? FontWeights.Bold : FontWeights.Normal;
+				if (subrepo.IsRootRepository) title.FontWeight = FontWeights.Bold;
 			}
 			Ellipse colorEllipse = panel.Children.OfType<Ellipse>().FirstOrDefault();
-		if (colorEllipse != null)
-		{
-			SolidColorBrush brush = RepositoryColorsUserControl.GetBrush(EnsureRepositoryManagerEntry(subrepo.Path).Color);
-			// Migration note：Brushes.* 在 Avalonia 12 返回 IImmutableSolidColorBrush，不能与
-			// SolidColorBrush 直接做 ?? 运算，改用 IBrush 变量承接（Stroke/Fill 均接受 IBrush）。
-			global::Avalonia.Media.IBrush effectiveBrush = brush;
-			if (effectiveBrush == null && subrepo.IsRootRepository)
+			if (colorEllipse != null)
 			{
-				effectiveBrush = (Application.Current.TryFindResource("SystemAccentBrush") as global::Avalonia.Media.IBrush) ?? Brushes.DodgerBlue;
+				var brush = RepositoryColorsUserControl.GetBrush(EnsureRepositoryManagerEntry(subrepo.Path).Color);
+				colorEllipse.Classes.Set("mainRepository", subrepo.IsRootRepository);
+				colorEllipse.IsVisible = brush != null || subrepo.IsRootRepository;
+				colorEllipse.Width = colorEllipse.Height = subrepo.IsRootRepository ? 11.0 : 8.0;
+				colorEllipse.StrokeThickness = subrepo.IsRootRepository ? 1.0 : 2.0;
+				if (brush == null)
+				{
+					colorEllipse.ClearValue(Ellipse.StrokeProperty);
+					colorEllipse.ClearValue(Ellipse.FillProperty);
+				}
+				else
+				{
+					colorEllipse.Stroke = colorEllipse.Fill = brush;
+				}
+				ToolTip.SetTip(colorEllipse, subrepo.IsRootRepository ? Translate("Main repository") : null);
 			}
-			colorEllipse.IsVisible = effectiveBrush != null;
-			colorEllipse.Width = subrepo.IsRootRepository ? 11.0 : 8.0;
-			colorEllipse.Height = subrepo.IsRootRepository ? 11.0 : 8.0;
-			colorEllipse.StrokeThickness = subrepo.IsRootRepository ? 1.0 : 2.0;
-			colorEllipse.Stroke = effectiveBrush;
-			colorEllipse.Fill = effectiveBrush;
-			global::Avalonia.Controls.ToolTip.SetTip(colorEllipse,subrepo.IsRootRepository ? Translate("Main repository") : null);
-		}
 			StackPanel statusPanel = panel.Children.OfType<StackPanel>().FirstOrDefault((StackPanel stackPanel) => (stackPanel.Tag as string) == "StatusIcons");
 			if (statusPanel != null)
 			{
@@ -2769,33 +2584,49 @@ namespace ForkPlus.UI.UserControls
 
 		private static void RefreshSubrepoStatusIcons(StackPanel statusPanel, GitMmSubrepoItem subrepo)
 		{
-			statusPanel.Children.Clear();
+			int used = 0;
 			switch (subrepo.CommandState)
 			{
 				case GitMmSubrepoCommandState.Running:
-					AddSubrepoStatusIcon(statusPanel, "RefreshIcon", Translate("Command running"));
+					Show("RefreshIcon", Translate("Command running"));
 					break;
 				case GitMmSubrepoCommandState.Success:
-					AddSubrepoStatusIcon(statusPanel, "BisectGoodIcon", Translate("Command succeeded"));
+					Show("BisectGoodIcon", Translate("Command succeeded"));
 					break;
 				case GitMmSubrepoCommandState.Failed:
-					AddSubrepoStatusIcon(statusPanel, "ErrorIcon", Translate("Command failed"));
+					Show("ErrorIcon", Translate("Command failed"));
 					break;
 			}
-			if (subrepo.HasConflicts)
+
+			string icon = subrepo.HasConflicts ? "WarningIcon" :
+				subrepo.HasLocalChanges ? "ChangesIcon" :
+				subrepo.IsNonDefaultBranch || subrepo.AheadCount > 0 || subrepo.BehindCount > 0 ? "BranchIcon" : null;
+			string details = icon != null || used > 0 ? BuildSubrepoStatusToolTip(subrepo) : null;
+			if (icon != null) Show(icon, details);
+			while (statusPanel.Children.Count > used) statusPanel.Children.RemoveAt(used);
+			ToolTip.SetTip(statusPanel, details);
+			statusPanel.IsVisible = used > 0;
+
+			void Show(string key, string tip)
 			{
-				AddSubrepoStatusIcon(statusPanel, "WarningIcon", BuildSubrepoStatusToolTip(subrepo));
+				// Bind a resource only once per image. Rebinding on every status
+				// update would accumulate resource-change handlers.
+				var icons = statusPanel.Children;
+				var image = used < icons.Count ? icons[used] as Image : null;
+				if (image?.Tag as string != key)
+				{
+					image = new Image
+					{
+						Tag = key, Width = 13, Height = 13, Margin = new Thickness(2, 0, 0, 0),
+						VerticalAlignment = VerticalAlignment.Center
+					};
+					image.SetResourceReference(Image.SourceProperty, key);
+					if (used < icons.Count) icons[used] = image;
+					else icons.Add(image);
+				}
+				ToolTip.SetTip(image, tip);
+				used++;
 			}
-			else if (subrepo.HasLocalChanges)
-			{
-				AddSubrepoStatusIcon(statusPanel, "ChangesIcon", BuildSubrepoStatusToolTip(subrepo));
-			}
-			else if (subrepo.IsNonDefaultBranch || subrepo.AheadCount > 0 || subrepo.BehindCount > 0)
-			{
-				AddSubrepoStatusIcon(statusPanel, "BranchIcon", BuildSubrepoStatusToolTip(subrepo));
-			}
-			global::Avalonia.Controls.ToolTip.SetTip(statusPanel,statusPanel.Children.Count == 0 ? null : BuildSubrepoStatusToolTip(subrepo));
-			statusPanel.IsVisible = statusPanel.Children.Count == 0 ? false : true;
 		}
 
 		private static string BuildSubrepoStatusToolTip(GitMmSubrepoItem subrepo)
@@ -2833,16 +2664,6 @@ namespace ForkPlus.UI.UserControls
 				lines.Add($"+{subrepo.StagedAdded} -{subrepo.StagedDeleted}");
 			}
 			return string.Join(Environment.NewLine, lines);
-		}
-
-		private static void AddSubrepoStatusIcon(StackPanel statusPanel, string iconResourceKey, string tooltip)
-		{
-			Image image = global::ForkPlus.UI.WpfCompat.ToolTipCompat.WithTip(new Image
-			{
-				Width = 13.0,				Height = 13.0,				Margin = new Thickness(2.0, 0.0, 0.0, 0.0),				VerticalAlignment = VerticalAlignment.Center			},tooltip
-);
-			image.SetResourceReference(Image.SourceProperty, iconResourceKey);
-			statusPanel.Children.Add(image);
 		}
 
 		[Null]
@@ -3165,30 +2986,6 @@ namespace ForkPlus.UI.UserControls
 			return PathHelper.Normalize(path).TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar, '\\', '/');
 		}
 
-		[Null]
-		private static T FindVisualChild<T>(global::Avalonia.AvaloniaObject parent) where T : global::Avalonia.AvaloniaObject
-		{
-			if (parent == null)
-			{
-				return null;
-			}
-			int childCount = VisualTreeHelper.GetChildrenCount(parent);
-			for (int i = 0; i < childCount; i++)
-			{
-				global::Avalonia.AvaloniaObject child = VisualTreeHelper.GetChild(parent, i);
-				if (child is T result)
-				{
-					return result;
-				}
-				T nested = FindVisualChild<T>(child);
-				if (nested != null)
-				{
-					return nested;
-				}
-			}
-			return null;
-		}
-
 		private static string Translate(string text)
 		{
 			return PreferencesLocalization.Translate(text, ForkPlusSettings.Default.UiLanguage);
@@ -3328,7 +3125,7 @@ namespace ForkPlus.UI.UserControls
 
 		public string BaseDisplayName => FindRepositoryAlias(Path) ?? Name;
 
-		public string DisplayName => BaseDisplayName + (IsRootRepository ? PreferencesLocalization.Current("[Main]") : IsSubmodule ? PreferencesLocalization.Current("[Submodule]") : PreferencesLocalization.Current("[Sub]"));
+		public string DisplayName => BaseDisplayName + (IsRootRepository ? PreferencesLocalization.Current("[Main]") : IsSubmodule ? PreferencesLocalization.Current("[Submodule]") : string.Empty);
 
 		[Null]
 		public global::Avalonia.Controls.Control RepositoryControl { get; set; }

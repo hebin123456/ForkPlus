@@ -409,11 +409,6 @@ namespace ForkPlus.Tests
 						{
 							return tabA.Bounds.Width > 0 && tabB.Bounds.Width > 0;
 						}), "子仓 tab 应完成布局（bounds 非零）");
-						// UpdateSubrepoTabWidths 经 0.1s 延迟动作改写 Width——等它跑完再取落点坐标，
-						// 防止"按旧坐标取点、布局又变了"的竞态（取点与手势之间同步无泵，无新竞态）。
-						System.Threading.Tasks.Task.Delay(400).GetAwaiter().GetResult();
-						Dispatcher.UIThread.RunJobs();
-
 						// GetVisualRoot 在 Avalonia 12 已移除，等价改判"窗口在被测 tab 的视觉祖先链上"。
 						Assert.True(tabA.GetVisualAncestors().Contains(window), "拖拽发起前 repoA tab 应仍挂在窗口上（未被重建）");
 						Assert.True(tabB.GetVisualAncestors().Contains(window), "拖拽发起前 repoB tab 应仍挂在窗口上（未被重建）");
