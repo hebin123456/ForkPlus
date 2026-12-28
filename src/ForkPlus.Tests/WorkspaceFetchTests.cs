@@ -93,6 +93,8 @@ namespace ForkPlus.Tests
 				string local = GitOutput(work, "rev-parse HEAD");
 				var approved = await WorkspaceOperations.PlanAsync(entry, default);
 				Assert.Null(approved.Skip);
+				Assert.Equal(WorkspaceFetchState.Current, await WorkspaceOperations.PullAsync(entry, approved, default));
+				Assert.Equal(local, GitOutput(work, "rev-parse HEAD"));
 				AdvanceRemote(work);
 				Assert.Equal(WorkspaceFetchState.Skipped, await WorkspaceOperations.PullAsync(entry, approved, default));
 				Assert.Equal(local, GitOutput(work, "rev-parse HEAD"));

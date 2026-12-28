@@ -19,6 +19,57 @@ namespace ForkPlus.Tests
 	public class GitMmSyncReviewTests
 	{
 		[Fact]
+		public async Task SameCounts_DetectsReplacedPathsAndIndexChanges()
+		{
+			string repo = TestRepoFactory.CreateClean();
+			try
+			{
+				async Task<SyncSnapshot> Scan() =>
+					(await GitMmSyncReview.CaptureAsync(repo, [repo], new(), default)).Single();
+				string first = Path.Combine(repo, "new a.txt");
+				string second = Path.Combine(repo, "文件 b.txt");
+				File.WriteAllText(first, "one");
+				var before = await Scan();
+				Assert.Equal(1, before.Status.Untracked);
+				Assert.False(new SyncChange(before, await Scan()).Changed);
+				File.Move(first, second);
+				var renamed = await Scan();
+				Assert.Equal(before.Status.Changed, renamed.Status.Changed);
+				Assert.True(new SyncChange(before, renamed).Changed);
+				TestRepoFactory.GitOutput(repo, "add --all");
+				var staged = await Scan();
+				File.WriteAllText(second, "two");
+				TestRepoFactory.GitOutput(repo, "add --all");
+				var updated = await Scan();
+				Assert.Equal(1, staged.Status.Staged);
+				Assert.Equal(staged.Status.Staged, updated.Status.Staged);
+				Assert.True(new SyncChange(staged, updated).Changed);
+				Assert.False(new SyncChange(updated, await Scan()).Changed);
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
+		public void SyncSignature_IncludesRenameSourceButIgnoresTrackingHeaders()
+		{
+			string Signature(string source, string counts)
+			{
+				var status = new WorkspaceStatus(new WorkspaceEntry("."));
+				using var digest = System.Security.Cryptography.IncrementalHash.CreateHash(
+					System.Security.Cryptography.HashAlgorithmName.SHA256);
+				status.Accept("# branch.ab " + counts, digest);
+				status.Accept("2 R. N... 100644 100644 100644 aaa aaa R100 target", digest);
+				status.Accept(source, digest);
+				Assert.Equal(1, status.Changed);
+				Assert.Null(status.Branch);
+				return Convert.ToHexString(digest.GetHashAndReset());
+			}
+			string original = Signature("# branch.head old", "+0 -0");
+			Assert.Equal(original, Signature("# branch.head old", "+2 -1"));
+			Assert.NotEqual(original, Signature("# branch.head other", "+0 -0"));
+		}
+
+		[Fact]
 		public void SameCommit_BranchAndLocalChangesRemainVisibleInReport()
 		{
 			SyncSnapshot Snapshot(string branch, bool dirty)

@@ -36,6 +36,13 @@ namespace ForkPlus.Tests
 				TestRepoFactory.GitOutput(repo, "update-ref refs/remotes/origin/twin twin");
 				Assert.Equal(0, (await GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, [], false, default)).Count);
 				Assert.Equal(both.Count, (await GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, ["refs/remotes/origin/twin"], false, default)).Count);
+				TestRepoFactory.GitOutput(repo, "symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/twin");
+				string[] removed = ["refs/remotes/origin/twin"];
+				Assert.Equal(0, (await GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, [], false, default)).Count);
+				Assert.Equal(both.Count, (await GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, removed, false, default)).Count);
+				Assert.Equal(log.Preview, (await GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, removed, true, default)).Preview);
+				TestRepoFactory.GitOutput(repo, "update-ref refs/remotes/backup/twin twin");
+				Assert.Equal(0, (await GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, removed, false, default)).Count);
 				await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
 					GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, [], false, new System.Threading.CancellationToken(true)));
 			}

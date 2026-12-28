@@ -27,9 +27,23 @@ namespace ForkPlus.Git.Commands
 			command.Add("--not");
 			foreach (string name in refs) command.Add("--exclude=" + name["refs/heads/".Length..]);
 			command.Add("--branches");
-			foreach (string name in removedRemotes)
-				if (name.StartsWith("refs/remotes/", StringComparison.Ordinal))
-					command.Add("--exclude=" + name["refs/remotes/".Length..]);
+			if (removedRemotes.Length > 0)
+			{
+				var removed = new HashSet<string>(removedRemotes, StringComparer.Ordinal);
+				// origin/HEAD is usually a symbolic alias. Once its target is removed it
+				// no longer protects a commit. Independent refs at the same SHA still do.
+				var aliases = new GitCommand("for-each-ref", "--format=%(symref)%09%(refname)", "refs/remotes/");
+				if (await WorkspaceScanner.ReadAsync(path, aliases, field =>
+				{
+					int tab = field.IndexOf('\t');
+					if (tab > 0 && removed.Contains(field[..tab].ToString()))
+						removed.Add(field[(tab + 1)..].ToString());
+				}, token, legacyLines: true) != 0)
+					throw new IOException("Remote branch preview failed");
+				foreach (string name in removed)
+					if (name.StartsWith("refs/remotes/", StringComparison.Ordinal))
+						command.Add("--exclude=" + name["refs/remotes/".Length..]);
+			}
 			command.Add("--remotes", "--");
 			var lines = new List<string>();
 			if (await WorkspaceScanner.ReadAsync(path, command, line => lines.Add(line.ToString()), token, legacyLines: !preview) != 0)

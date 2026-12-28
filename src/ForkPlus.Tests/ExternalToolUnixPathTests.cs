@@ -17,6 +17,9 @@
 using System;
 using System.IO;
 using System.Linq;
+using ForkPlus.Git;
+using ForkPlus.Git.Commands;
+using ForkPlus.Jobs;
 using Xunit;
 
 namespace ForkPlus.Tests
@@ -51,6 +54,35 @@ namespace ForkPlus.Tests
 			File.WriteAllText(path, "not a tool");
 			File.SetUnixFileMode(path, System.IO.UnixFileMode.UserRead | System.IO.UnixFileMode.UserWrite);
 			return path;
+		}
+
+		[Theory]
+		[InlineData("plain")]
+		[InlineData("export with spaces")]
+		public void RevisionTree_PreservesNestedPathsAndCommittedContent(string folder)
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string repo = TestRepoFactory.CreateClean();
+			string temp = MakeTempRoot();
+			try
+			{
+				string relative = Path.Combine("source files", "中文.cs");
+				string source = Path.Combine(repo, relative);
+				Directory.CreateDirectory(Path.GetDirectoryName(source));
+				File.WriteAllText(source, "snapshot");
+				TestRepoFactory.GitOutput(repo, "add --all");
+				TestRepoFactory.GitOutput(repo, "commit -qm snapshot");
+				var sha = Sha.Parse(TestRepoFactory.GitOutput(repo, "rev-parse HEAD").Trim()).Value;
+				File.WriteAllText(source, "local");
+				var module = new GitModule(repo, Path.Combine(repo, ".git"), null, null);
+				string root = Path.Combine(temp, folder);
+				string destination = Path.Combine(root, "tree");
+				var result = new ExportRevisionTreeGitCommand().Execute(module, sha, destination, new JobMonitor());
+				Assert.True(result.Succeeded);
+				Assert.Equal("snapshot", File.ReadAllText(Path.Combine(destination, relative)));
+				Assert.Empty(Directory.GetFiles(root, "*.zip"));
+			}
+			finally { TestRepoFactory.Cleanup(repo); TestRepoFactory.Cleanup(temp); }
 		}
 
 		[Fact]

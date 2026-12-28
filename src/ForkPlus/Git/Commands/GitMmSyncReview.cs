@@ -29,7 +29,8 @@ namespace ForkPlus.Git.Commands
 			(Before.Status.Branch != After.Status.Branch || Before.Operation != After.Operation ||
 			 Before.Status.Staged != After.Status.Staged || Before.Status.Unstaged != After.Status.Unstaged ||
 			 Before.Status.Untracked != After.Status.Untracked || Before.Status.Conflicts != After.Status.Conflicts ||
-			 Before.Status.Changed != After.Status.Changed || Before.Unavailable != After.Unavailable);
+			 Before.Status.Changed != After.Status.Changed || Before.Unavailable != After.Unavailable ||
+			 Before.Status.ChangeSignature != After.Status.ChangeSignature);
 		internal bool Changed => Moved || Before == null || After == null || StateChanged;
 	}
 
@@ -51,7 +52,7 @@ namespace ForkPlus.Git.Commands
 			{
 				var entry = new WorkspaceEntry(path, Path.GetRelativePath(root, path));
 				// Never share an in-flight read started before the command boundary.
-				var status = await WorkspaceScanner.ReadStatusAsync(entry, ct);
+				var status = await WorkspaceScanner.ReadStatusAsync(entry, ct, trackChanges: true);
 				string operation = null;
 				if (status.CanOpen)
 				{

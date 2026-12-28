@@ -111,8 +111,12 @@ namespace ForkPlus.Git.Commands
 				return WorkspaceFetchState.Failed;
 			if (await PlanAsync(entry, token) != plan) return WorkspaceFetchState.Skipped;
 			if (target == plan.Commit) return WorkspaceFetchState.Current;
-			var ff = await WorkspaceFetch.GitAsync(path, new GitCommand("merge-base", "--is-ancestor", plan.Commit, target), token, raw: true);
-			if (ff.ExitCode != 0) return ff.ExitCode == 1 ? WorkspaceFetchState.Skipped : WorkspaceFetchState.Failed;
+			// One ancestry check distinguishes a fast-forward from a local-only lead.
+			var mergeBase = await WorkspaceFetch.GitAsync(path, new GitCommand("merge-base", plan.Commit, target), token, raw: true);
+			if (mergeBase.ExitCode != 0) return mergeBase.ExitCode == 1 ? WorkspaceFetchState.Skipped : WorkspaceFetchState.Failed;
+			string ancestor = mergeBase.Output.Trim();
+			if (ancestor == target) return WorkspaceFetchState.Current;
+			if (ancestor != plan.Commit) return WorkspaceFetchState.Skipped;
 			token.ThrowIfCancellationRequested();
 			// Don't interrupt checkout halfway through index/worktree updates when Stop is pressed.
 			var merge = await WorkspaceFetch.GitAsync(path, new GitCommand("-c", "submodule.recurse=false",

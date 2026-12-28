@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -68,6 +70,7 @@ namespace ForkPlus.Git.Commands
 		internal bool CanFetch => CanOpen && !IsGitMmRoot;
 		internal bool CanOpen => Error == null && !Entry.IsBare && !Entry.IsPrunable;
 		internal int Priority => Conflicts > 0 ? 0 : !CanOpen ? 1 : Changed > 0 ? 2 : Ahead + Behind > 0 ? 3 : 4;
+		internal string ChangeSignature { get; set; }
 		private bool _skipSource;
 
 		internal WorkspaceStatus(WorkspaceEntry entry, string error = null)
@@ -78,11 +81,14 @@ namespace ForkPlus.Git.Commands
 
 		// Porcelain v2 -z emits one path per record except renames/copies, whose
 		// second path is a separate, unprefixed field (even if it looks like a header).
-		internal void Accept(ReadOnlySpan<char> field)
+		internal void Accept(ReadOnlySpan<char> field) => Accept(field, null);
+
+		internal void Accept(ReadOnlySpan<char> field, IncrementalHash signature)
 		{
 			if (_skipSource)
 			{
 				_skipSource = false;
+				AppendField(signature, field);
 				return;
 			}
 			if (field.StartsWith("# branch.head ", StringComparison.Ordinal))
@@ -122,7 +128,17 @@ namespace ForkPlus.Git.Commands
 					default: return;
 				}
 				Changed++;
+				AppendField(signature, field);
 			}
+		}
+
+		// Only sync reviews compare file records. Preserve NUL boundaries, including
+		// the second path of a rename, without retaining paths or reading file contents.
+		private static void AppendField(IncrementalHash signature, ReadOnlySpan<char> field)
+		{
+			if (signature == null) return;
+			signature.AppendData(MemoryMarshal.AsBytes(field));
+			signature.AppendData("\0\0"u8);
 		}
 
 		internal bool Matches(string search) =>
@@ -237,7 +253,7 @@ namespace ForkPlus.Git.Commands
 			}
 		}
 
-		internal static async Task<WorkspaceStatus> ReadStatusAsync(WorkspaceEntry entry, CancellationToken token, bool strict = false)
+		internal static async Task<WorkspaceStatus> ReadStatusAsync(WorkspaceEntry entry, CancellationToken token, bool strict = false, bool trackChanges = false)
 		{
 			try
 			{
@@ -255,7 +271,9 @@ namespace ForkPlus.Git.Commands
 					"--no-optional-locks", "status", "--porcelain=v2", "-z", "--branch", "--ahead-behind",
 					"--untracked-files=all");
 				if (strict) command.Add("--ignore-submodules=none");
-				int exit = await ReadAsync(entry.Path, command, status.Accept, token);
+				using var signature = trackChanges ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : null;
+				int exit = await ReadAsync(entry.Path, command, field => status.Accept(field, signature), token);
+				if (signature != null) status.ChangeSignature = Convert.ToHexString(signature.GetHashAndReset());
 				return exit != 0 || status.Branch == null ? new WorkspaceStatus(entry, "Status unavailable") : status;
 			}
 			catch (OperationCanceledException) when (!token.IsCancellationRequested)
