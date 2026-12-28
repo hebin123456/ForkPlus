@@ -8,7 +8,19 @@
 
 从 [Actions 的 build 记录](https://github.com/hebin123456/ForkPlus/actions/workflows/build.yml?query=branch%3Afeature%2F7.0-ui) 选择 `feature/7.0-ui` 的手动构建，在 Artifacts 下载对应平台。预览版在「关于」标明版本，正式发布仍走标签流程。
 
-![历史工作区](screens/workspace/history.png)
+### 提交历史
+
+以下截图取自客户端加载的 Git 示例仓库。两条并行分支、一次合并、两个标签和三位作者用于检查轨道、引用、作者和提交内容的相对位置。[深色截图](screens/workspace/atlas-history-dark.png) · [760 像素宽窗口](screens/workspace/atlas-small.png)
+
+![浅色提交历史](screens/workspace/atlas-history-light.png)
+
+### 本地变更
+
+![深色本地变更](screens/workspace/atlas-changes-dark.png)
+
+[浅色本地变更](screens/workspace/atlas-changes-light.png) · [切换分支与布局](screens/workspace/history.png)
+
+### 工作区操作
 
 - 左侧深色导航栏负责仓库管理、跨仓总览、打开、克隆、使用引导和偏好设置。宽度不足 930 时自动收起，也能从「外观」关闭。
 - 顶部工具栏按本地化后的文字宽度分组显示。窗口变窄时先收起次要文字，菜单、快捷键和悬停说明保持可用。

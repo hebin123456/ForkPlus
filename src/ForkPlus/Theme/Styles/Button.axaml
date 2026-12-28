@@ -426,6 +426,16 @@
       <Setter Property="Foreground" Value="{DynamicResource LinkTextBrush}"/>
       <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <Style Selector="^.detailMode">
+      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="Margin" Value="4,4,0,3"/>
+      <Setter Property="Padding" Value="14,3"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="^.detailMode:checked">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}"/>
+    </Style>
     <Style Selector="^.binaryMode:checked">
       <Setter Property="Background" Value="{DynamicResource TextBox.Selection.Background}"/>
       <Setter Property="Foreground" Value="{DynamicResource TextBox.Selection.Foreground}"/>
@@ -761,7 +771,7 @@
         <Setter Value="{DynamicResource Button.Disabled.Background}" Property="Background" />
     </Style></ControlTheme>
   <ControlTheme x:Key="CommitButtonVisibleDropdownStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-    <Setter Property="CornerRadius" Value="6,0,0,6" />
+    <Setter Property="CornerRadius" Value="8,0,0,8" />
   </ControlTheme>
   <ControlTheme x:Key="CommitButtonHiddenDropdownStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="CornerRadius" Value="6" />

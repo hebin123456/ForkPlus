@@ -2,6 +2,11 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "Working tree clean": "Árbol de trabajo limpio",
+    "1 changed file": "1 archivo modificado",
+    "{0} changed files": "{0} archivos modificados",
+    "Commit history": "Historial de commits",
+    "Date": "Fecha",
     "Show navigation rail": "Mostrar la barra de navegación",
     "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  Navegar     Intro  Seleccionar     Esc  Cerrar",
     "No matching results": "No hay resultados coincidentes",

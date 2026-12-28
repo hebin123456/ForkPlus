@@ -24,7 +24,7 @@ namespace ForkPlus.UI
 			return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
 		}
 
-		private static Color Mix(Color from, Color to, double amount)
+		internal static Color Mix(Color from, Color to, double amount)
 		{
 			byte Blend(byte a, byte b) => (byte)Math.Round(a + (b - a) * amount);
 			return Color.FromRgb(Blend(from.R, to.R), Blend(from.G, to.G), Blend(from.B, to.B));
@@ -101,6 +101,7 @@ namespace ForkPlus.UI
 			Color onPrimary = Ratio(Colors.White, primary) >= 4.5 ? Colors.White : Colors.Black;
 			void Brush(string name, Color color) => overrides[name] = new SolidColorBrush(color);
 			var rail = Mix(Color.FromRgb(17, 29, 51), primary, dark ? 0.055 : 0.19);
+			Brush("WorkspaceCanvas", Surface("ClosableTabItem.Static.BackgroundColor"));
 			Brush("RailBackground", rail);
 			Brush("RailForeground", Color.FromRgb(230, 238, 255));
 			Brush("RailActive", Mix(rail, primary, dark ? 0.36 : 0.56));

@@ -64,6 +64,7 @@ namespace ForkPlus.UI.UserControls
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			CommitUserControl.ApplyLocalization();
 			RevisionDetails.ApplyLocalization();
+			RevisionListViewUserControl.LocalizeHistoryColumns();
 			RevisionListStatusBarUserControl.Refresh();
 		}
 

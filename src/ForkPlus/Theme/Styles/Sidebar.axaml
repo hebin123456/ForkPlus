@@ -47,7 +47,7 @@
   <ControlTheme x:Key="SidebarPathImageRadioButtonStyle" TargetType="RadioButton">
     <Setter Property="Margin" Value="0,1,0,1" />
     <Setter Property="Padding" Value="5,2,5,2" />
-    <Setter Property="Width" Value="42" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Height" Value="30" />
     <Setter Property="Background" Value="#00FFFFFF" />
     <Setter Property="BorderThickness" Value="0" />
@@ -59,7 +59,12 @@
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
           <Border CornerRadius="{TemplateBinding CornerRadius}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" x:Name="border">
-            <Path Height="16" Width="16" Margin="{TemplateBinding Padding}" Focusable="False" Data="{TemplateBinding Content}" Fill="{DynamicResource IconBrush}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="ImagePath" />
+            <Grid HorizontalAlignment="Center" VerticalAlignment="Center" ColumnDefinitions="Auto,*" ClipToBounds="True">
+              <Path Height="16" Width="16" Margin="5,0" Data="{TemplateBinding Content}" Fill="{DynamicResource IconBrush}"
+                    VerticalAlignment="Center" x:Name="ImagePath"/>
+              <TextBlock Grid.Column="1" Margin="0,0,4,0" VerticalAlignment="Center" FontSize="12" FontWeight="Medium"
+                         Foreground="{TemplateBinding Foreground}" TextTrimming="CharacterEllipsis" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+            </Grid>
           </Border>
           
         </ControlTemplate>
@@ -67,6 +72,7 @@
     </Setter>
   
     <Style Selector="^:checked">
+        <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}"/>
         <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
     </Style>
     <Style Selector="^:checked /template/ Path#ImagePath">

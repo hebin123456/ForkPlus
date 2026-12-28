@@ -125,6 +125,7 @@ namespace ForkPlus.UI.UserControls
 
 		{
 			InitializeComponent();
+			Preferences.PreferencesLocalization.PreserveText(UnstagedTotal, StagedTotal);
 			ApplyLocalization();
 			_refreshFilterAction = new DelayedAction<string>(UpdateFilter, 0.1);
 			UnstagedFilesFileListUserControl.TreeView.AllowDragDrop = true;
@@ -225,6 +226,10 @@ namespace ForkPlus.UI.UserControls
 		// the whole workspace. Filenames can themselves contain the old separators.
 		private void RaiseListDataChangedIfNeeded(ChangedFile[] unstagedFiles, ChangedFile[] stagedFiles)
 		{
+			if (UnstagedItemsCount != unstagedFiles.Length)
+				UnstagedTotal.Text = unstagedFiles.Length.ToString();
+			if (StagedItemsCount != stagedFiles.Length)
+				StagedTotal.Text = stagedFiles.Length.ToString();
 			UnstagedItemsCount = unstagedFiles.Length;
 			StagedItemsCount = stagedFiles.Length;
 			bool changed = UpdateSnapshot(ref _lastUnstaged, unstagedFiles);

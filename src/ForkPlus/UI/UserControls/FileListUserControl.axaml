@@ -1,10 +1,28 @@
 <UserControl xmlns:userControls="clr-namespace:ForkPlus.UI.UserControls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.FileListUserControl" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls">
   <UserControl.Styles>
+    <Style Selector="controls|TreeViewControlItem">
+      <Setter Property="Height" Value="{DynamicResource SidebarRowHeight}"/>
+      <Setter Property="Margin" Value="4,0"/>
+    </Style>
+    <Style Selector="controls|TreeViewControlItem /template/ Border#Bd">
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <Style Selector="controls|TreeViewControlItem:pointerover /template/ Border#Bd">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceHover}" />
+    </Style>
+    <Style Selector="controls|TreeViewControlItem:selected /template/ Border#Bd">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceTint}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}" />
+    </Style>
+    <Style Selector="controls|TreeViewControlItem:selected">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceSelectionText}" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
     <Style Selector="controls|AutoTooltipTextBlock.fileLocation">
       <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}" />
     </Style>
     <Style Selector="controls|TreeViewControlItem:selected controls|AutoTooltipTextBlock.fileLocation">
-      <Setter Property="Foreground" Value="{DynamicResource TreeViewItem.SelectedActive.Foreground}" />
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceSelectionText}" />
     </Style>
   </UserControl.Styles>
   <UserControl.Resources>

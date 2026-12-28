@@ -8,7 +8,7 @@
       </Grid.RowDefinitions>
       <Grid Grid.Row="0" Background="{DynamicResource PanelBackgroundBrush}" SizeChanged="TabControl_SizeChanged" x:Name="TabHeaderContainer">
         <Grid.RowDefinitions>
-          <RowDefinition Height="30" />
+          <RowDefinition Height="38" />
           <RowDefinition Height="1.5" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
@@ -18,9 +18,9 @@
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="40" />
         </Grid.ColumnDefinitions>
-        <RadioButton Grid.Column="0" Grid.Row="0" Content="Commit" FontWeight="Medium" GroupName="RevisionDetailsTabs" IsCheckedChanged="TabRadioButton_Checked" x:Name="CommitRadioButton" Theme="{StaticResource RevisionDetailsBarButton}" />
-        <RadioButton Grid.Column="1" Grid.Row="0" Content="Changes" FontWeight="Medium" GroupName="RevisionDetailsTabs" IsCheckedChanged="TabRadioButton_Checked" x:Name="ChangesRadioButton" Theme="{StaticResource RevisionDetailsBarButton}" />
-        <RadioButton Grid.Column="2" Grid.Row="0" Content="File Tree" FontWeight="Medium" GroupName="RevisionDetailsTabs" IsCheckedChanged="TabRadioButton_Checked" x:Name="FileTreeRadioButton" Theme="{StaticResource RevisionDetailsBarButton}" />
+        <RadioButton Classes="detailMode" Grid.Column="0" Grid.Row="0" Content="Commit" FontWeight="Medium" GroupName="RevisionDetailsTabs" IsCheckedChanged="TabRadioButton_Checked" x:Name="CommitRadioButton" Theme="{StaticResource RevisionDetailsBarButton}" />
+        <RadioButton Classes="detailMode" Grid.Column="1" Grid.Row="0" Content="Changes" FontWeight="Medium" GroupName="RevisionDetailsTabs" IsCheckedChanged="TabRadioButton_Checked" x:Name="ChangesRadioButton" Theme="{StaticResource RevisionDetailsBarButton}" />
+        <RadioButton Classes="detailMode" Grid.Column="2" Grid.Row="0" Content="File Tree" FontWeight="Medium" GroupName="RevisionDetailsTabs" IsCheckedChanged="TabRadioButton_Checked" x:Name="FileTreeRadioButton" Theme="{StaticResource RevisionDetailsBarButton}" />
         <Canvas Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3">
           <Border Height="1.5" Margin="0" BorderThickness="0" HorizontalAlignment="Left" Background="{DynamicResource SystemAccentBrush}" Canvas.Left="0" x:Name="IndicatorBorder" />
         </Canvas>

@@ -1005,6 +1005,69 @@ namespace ForkPlus.Tests
 			}
 		}
 
+		// A compact, deterministic topology for reviewing the complete desktop
+		// layout with real authors, diverging branches, merges, tags and edits.
+		internal static string CreateWorkspaceSample()
+		{
+			var folder = NewTempDir("workspace");
+			string repo = Path.Combine(folder, "Atlas.Desktop");
+			Directory.CreateDirectory(repo);
+			try
+			{
+				Init(repo);
+				void Author(string name, string email)
+				{
+					Run(repo, "config user.name " + Quote(name));
+					Run(repo, "config user.email " + email + "@example.org");
+				}
+
+				Author("Maya Chen", "maya");
+				Commit(repo, ".gitignore", "bin/\nobj/\n", "chore: 初始化桌面应用");
+				Commit(repo, "README.md", "# Atlas\n", "docs: 更新本地开发说明");
+				Commit(repo, "src/Map.cs", "public class Map { }\n", "feat: 按缩放等级加载地图");
+				Run(repo, "tag v2.3.0");
+				Run(repo, "checkout -q -b feature/offline");
+				Author("Alex Wu", "alex");
+				Commit(repo, "src/Offline.cs", "public class Offline { }\n", "feat: 支持离线查看最近访问的区域");
+				Run(repo, "checkout -q main");
+				Author("Maya Chen", "maya");
+				Commit(repo, "src/Layers.cs", "public enum Layer { Terrain, Transit }\n", "feat: 支持切换地形与交通图层");
+				Run(repo, "checkout -q -b feature/search");
+				Author("Sam Lee", "sam");
+				Commit(repo, "src/Search.cs", "public class Search { }\n", "perf: 缓存最近的搜索建议");
+				Run(repo, "checkout -q main");
+				Author("Alex Wu", "alex");
+				Commit(repo, "tests/MapTests.cs", "class MapTests { }\n", "test: 增加地图缩放边界测试");
+				Run(repo, "merge --no-ff -q feature/search -m " + Quote("Merge branch 'feature/search'"));
+				Run(repo, "tag v2.4.0");
+				Author("Maya Chen", "maya");
+				Commit(repo, "src/Map.cs", "public class Map { public double Zoom { get; set; } }\n", "fix: 切换工作区后保留上次缩放比例");
+				Run(repo, "checkout -q -b fix/retina");
+				Author("Sam Lee", "sam");
+				Commit(repo, "src/Scale.cs", "class Scale { }\n", "fix: 高分屏下保持路线图标清晰");
+				Run(repo, "checkout -q main");
+				Author("Alex Wu", "alex");
+				Commit(repo, "docs/shortcuts.md", "Keyboard controls\n", "docs: 补充键盘导航快捷键");
+				Author("Maya Chen", "maya");
+				string path = Path.Combine(repo, "src/History.cs");
+				File.WriteAllText(path, "namespace Atlas;\n\npublic sealed class History\n{\n    public int Capacity { get; } = 10;\n\n    public void Add(string city)\n    {\n        _items.Add(city);\n    }\n\n    private readonly List<string> _items = new();\n}\n");
+				Run(repo, "add src/History.cs");
+				Commit(repo, "tests/HistoryTests.cs", "class HistoryTests { }\n", "feat: 在搜索面板展示最近访问的地点");
+				File.WriteAllText(path, File.ReadAllText(path).Replace("= 10;", "= 20;")
+					.Replace("_items.Add(city);", "_items.Remove(city);\n        _items.Insert(0, city);\n        if (_items.Count > Capacity)\n            _items.RemoveAt(Capacity);"));
+				File.AppendAllText(Path.Combine(repo, "tests/HistoryTests.cs"), "// Cover duplicates\n");
+				File.AppendAllText(Path.Combine(repo, "docs/shortcuts.md"), "Ctrl + K\n");
+				File.WriteAllText(Path.Combine(repo, "src/RecentPlaces.cs"), "record RecentPlace(string Name);\n");
+				Run(repo, "add docs/shortcuts.md src/RecentPlaces.cs");
+				return repo;
+			}
+			catch
+			{
+				Cleanup(folder);
+				throw;
+			}
+		}
+
 		private static string NewTempDir(string kind)
 		{
 			string root = Path.Combine(Path.GetTempPath(), "fpe2e_" + kind + "_" + Guid.NewGuid().ToString("N").Substring(0, 8));

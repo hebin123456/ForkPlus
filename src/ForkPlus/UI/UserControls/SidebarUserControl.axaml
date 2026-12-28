@@ -14,7 +14,7 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
     <StackPanel Grid.Row="0">
-      <DockPanel MinHeight="38" Margin="14,5,10,4">
+      <DockPanel MinHeight="40" Margin="15,7,10,6">
         <Border DockPanel.Dock="Left" VerticalAlignment="Center" CornerRadius="7" Margin="0,0,8,0"
                 Width="26" Height="26" Background="{DynamicResource WorkspaceTint}">
           <Path Theme="{DynamicResource ToolbarGlyph}" Data="M2.5 5.5 Q2.5 4 4 4 H8 L10 6 H16 Q17.5 6 17.5 7.5 V14.5 Q17.5 16 16 16 H4 Q2.5 16 2.5 14.5 Z M3 8.5 H17"
@@ -31,7 +31,7 @@
             <TextBlock HorizontalAlignment="Center" Margin="0" x:Name="RepositoryParentNameTextBlock" />
           </HyperlinkButton>
         </TextBlock>
-        <controls:EditableTextBlock Margin="0" FontWeight="SemiBold" FontSize="{DynamicResource InterfaceSidebarFontSize}" Foreground="{DynamicResource ForegroundBrush}" x:Name="RepositoryNameTextBlock" />
+        <controls:EditableTextBlock Margin="0" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource ForegroundBrush}" x:Name="RepositoryNameTextBlock" />
       </DockPanel>
       <RadioButton Click="Changes_Selected" x:Name="ChangesRadioButton" Theme="{DynamicResource SidebarButton}">
         <Grid>
@@ -62,26 +62,31 @@
         </Grid>
       </RadioButton>
       <Border Margin="10,8,10,0" Padding="0,5,0,0" HorizontalAlignment="Stretch" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}">
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+        <Grid ColumnDefinitions="*,*,Auto" Margin="0,2,0,0">
           <RadioButton ToolTip.Tip="Branches" Content="{DynamicResource SidebarBranchGeometry}" x:Name="BranchesRadioButton" Theme="{DynamicResource SidebarPathImageRadioButtonStyle}">
             <RadioButton.IsChecked>
               <Binding ElementName="BranchesTabItem" Path="IsSelected" Mode="TwoWay" />
             </RadioButton.IsChecked>
           </RadioButton>
-          <RadioButton ToolTip.Tip="Search Commits" Content="{DynamicResource SidebarSearchGeometry}" x:Name="SearchRadioButton" Theme="{DynamicResource SidebarPathImageRadioButtonStyle}">
+          <RadioButton Grid.Column="1" ToolTip.Tip="Search Commits" Content="{DynamicResource SidebarSearchGeometry}" x:Name="SearchRadioButton" Theme="{DynamicResource SidebarPathImageRadioButtonStyle}">
             <RadioButton.IsChecked>
               <Binding ElementName="SearchTabItem" Path="IsSelected" Mode="TwoWay" />
             </RadioButton.IsChecked>
           </RadioButton>
-          <RadioButton ToolTip.Tip="Pull Requests" Content="{DynamicResource GenericRemoteGeometry}" x:Name="ServiceRadioButton" Theme="{DynamicResource SidebarPathImageRadioButtonStyle}" IsVisible="False">
+          <RadioButton Grid.Column="2" Width="32" ToolTip.Tip="Pull Requests" Content="{DynamicResource GenericRemoteGeometry}" x:Name="ServiceRadioButton" Theme="{DynamicResource SidebarPathImageRadioButtonStyle}" IsVisible="False">
             <RadioButton.IsChecked>
               <Binding ElementName="ServiceTabItem" Path="IsSelected" Mode="TwoWay" />
             </RadioButton.IsChecked>
           </RadioButton>
-        </StackPanel>
+        </Grid>
       </Border>
     </StackPanel>
     <controls:GuardedTabControl Grid.Row="1" Background="{DynamicResource Sidebar.Static.Background}" Padding="0" SelectionChanged="TabControl_SelectionChanged">
+      <controls:GuardedTabControl.Styles>
+        <Style Selector="controls|GuardedTabControl /template/ ItemsPresenter#PART_ItemsPresenter">
+          <Setter Property="IsVisible" Value="False"/>
+        </Style>
+      </controls:GuardedTabControl.Styles>
       <TabItem x:Name="BranchesTabItem">
         <Grid>
           <Grid.RowDefinitions>
@@ -90,7 +95,7 @@
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
           <TextBlock Margin="8,2,0,2" FontSize="15" FontWeight="Medium" Text="Branches" IsVisible="False" />
-          <controls:FilterTextBox Grid.Row="1" Margin="11,6,11,9" MinHeight="30" UseSecondaryTextBoxBackground="False" x:Name="FilterTextBox" />
+          <controls:FilterTextBox Grid.Row="1" Margin="12,8,12,10" Height="34" CornerRadius="8" Padding="6,2" UseSecondaryTextBoxBackground="False" x:Name="FilterTextBox" />
           <Grid Grid.Row="2">
             <controls:MultiselectionTreeView Grid.Row="1" SelectionMode="Toggle" x:Name="SidebarTreeView" Theme="{DynamicResource SideBarMultiselectionTreeViewStyle}">
               <controls:MultiselectionTreeView.ItemTemplate>

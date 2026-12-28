@@ -31,6 +31,8 @@ namespace ForkPlus.UI.UserControls
 
 		private readonly DispatcherTimer _refreshTimer = new DispatcherTimer();
 
+		private int _displayedChanges = -1;
+
 		private bool _hovered;
 
 		private bool _isJobManagerPopopOpen;
@@ -51,11 +53,13 @@ namespace ForkPlus.UI.UserControls
 		public StatusUserControl()
 		{
 			InitializeComponent();
+			Preferences.PreferencesLocalization.PreserveText(WorkingStatusText, TitleTextBlock, SecondaryTitleTextBlock, DescriptionTextBlock);
 			TitleContainerTranslateTransform = (global::Avalonia.Media.TranslateTransform)TitleContainer.RenderTransform;
 			ApplyLocalization();
 			_refreshTimer.Interval = TimeSpan.FromMilliseconds(200.0);
 			_refreshTimer.Tick += _refreshTimer_Tick;
-			_refreshTimer.Start();
+			AttachedToVisualTree += (_, _) => { Refresh(); _refreshTimer.Start(); };
+			DetachedFromVisualTree += (_, _) => _refreshTimer.Stop();
 			ActivityManagerPopup.Opened += delegate
 			{
 				/* Migration note: PopupAnimation 已删除 */;
@@ -195,7 +199,11 @@ namespace ForkPlus.UI.UserControls
 
 		// v3.11.0：git mm 激活时显示 History 按钮
 		bool isGitMmActive = activeGitMmUserControl != null;
-		GitMmHistoryButton.IsVisible = isGitMmActive ? true : false;
+		GitMmHistoryButton.IsVisible = isGitMmActive;
+		var status = activeRepositoryUserControl?.RepositoryStatus;
+		bool showStatus = !isGitMmActive && status?.RepositoryState is RepositoryState.OK
+			&& activeRepositoryUserControl.RepositoryData != null && activeRepositoryUserControl.JobQueue.IsIdle;
+		UpdateWorkingStatus(showStatus ? status.FilesCount : -1);
 		// 2026-09-10：git mm 命令输出已收编到活动管理器"git-mm"标签页，git mm 窗口不再有命令输出覆盖层，
 		// 原 Output 切换按钮已无作用，隐藏。
 		GitMmOutputButton.IsVisible = false;
@@ -281,7 +289,8 @@ namespace ForkPlus.UI.UserControls
 			CancelButton.Hide();
 			StatusProgressBar.Hide();
 			string repositoryTitle = activeRepositoryUserControl.RepositoryTitle;
-			UpdateTitle(activeRepositoryUserControl, !string.IsNullOrWhiteSpace(repositoryTitle) ? repositoryTitle : activeGitMmUserControl?.SelectedSubrepoTitle);
+			if (!showStatus)
+				UpdateTitle(activeRepositoryUserControl, !string.IsNullOrWhiteSpace(repositoryTitle) ? repositoryTitle : activeGitMmUserControl?.SelectedSubrepoTitle);
 			RepositoryData repositoryData = activeRepositoryUserControl.RepositoryData;
 			if (repositoryData == null)
 			{
@@ -295,6 +304,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				DescriptionTextBlock.Text = Translate("detached HEAD");
 				DescriptionIcon.Hide();
+				FilterButton.Collapse();
 				return;
 			}
 			DescriptionIcon.Show();
@@ -318,6 +328,33 @@ namespace ForkPlus.UI.UserControls
 			_oldRepositoryUserControl = activeRepositoryUserControl;
 		}
 
+		// This control refreshes five times a second. Reformat only on a count or locale change.
+		internal void UpdateWorkingStatus(int count)
+		{
+			bool idle = count >= 0;
+			if (idle != WorkingStatus.IsVisible)
+			{
+				WorkingStatus.IsVisible = idle;
+				JobTitle.IsVisible = !idle;
+				Grid.SetRow(DetailDock, idle ? 0 : 1);
+				Grid.SetRowSpan(DetailDock, idle ? 3 : 1);
+				DetailContent.Margin = idle ? new Thickness(6, 0, 6, 0) : default;
+			}
+			DetailContent.IsVisible = !idle || Bounds.Width >= 250;
+			if (_displayedChanges == count) return;
+			_displayedChanges = count;
+			if (!idle) return;
+			ModifiedMark.IsVisible = count > 0;
+			CleanMark.IsVisible = count == 0;
+			WorkingStatusText.Text = count switch
+			{
+				0 => Translate("Working tree clean"),
+				1 => Translate("1 changed file"),
+				_ => PreferencesLocalization.FormatCurrent("{0} changed files", count.ToString())
+			};
+			ToolTip.SetTip(WorkingStatus, WorkingStatusText.Text + " · " + Translate("Activity Manager"));
+		}
+
 		private static string GitMmDescription(GitMmUserControl gitMmUserControl, string baseDescription)
 		{
 			string summary = gitMmUserControl?.StagedDiffSummary;
@@ -330,6 +367,11 @@ namespace ForkPlus.UI.UserControls
 
 		public void ApplyLocalization()
 	{
+		var count = _displayedChanges;
+		_displayedChanges = -1;
+		UpdateWorkingStatus(count);
+		ToolTip.SetTip(CancelButton, Translate("Cancel"));
+		ToolTip.SetTip(DescriptionIcon, Translate("Activity Manager"));
 		global::Avalonia.Controls.ToolTip.SetTip(ShowActivityManagerToggleButton,PreferencesLocalization.Translate("Activity Manager", ForkPlusSettings.Default.UiLanguage));
 		global::Avalonia.Controls.ToolTip.SetTip(GitMmHistoryButton,PreferencesLocalization.Translate("Command History", ForkPlusSettings.Default.UiLanguage));
 		global::Avalonia.Controls.ToolTip.SetTip(GitMmOutputButton,PreferencesLocalization.Translate("Command Output", ForkPlusSettings.Default.UiLanguage));

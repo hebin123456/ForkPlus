@@ -34,11 +34,12 @@
     <Setter Property="MinHeight" Value="30"/>
   </Style>
   <Style Selector="Border.workspaceBar">
-    <Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
+    <Setter Property="CornerRadius" Value="12,12,0,0"/>
+    <Setter Property="Background" Value="{DynamicResource ListBox.Static.Background}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
     <Setter Property="BorderThickness" Value="0,0,0,1"/>
-    <Setter Property="Padding" Value="10,5,12,5"/>
-    <Setter Property="MinHeight" Value="44"/>
+    <Setter Property="Padding" Value="10,7,14,7"/>
+    <Setter Property="MinHeight" Value="48"/>
   </Style>
   <Style Selector="TextBlock.workspaceHint">
     <Setter Property="FontSize" Value="12"/>
@@ -140,5 +141,30 @@
   </Style>
   <Style Selector="Button.rail:pressed">
     <Setter Property="Background" Value="{DynamicResource RailActive}"/>
+  </Style>
+  <Style Selector="Border.inspector">
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="Border.numberChip">
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Padding" Value="7,2"/>
+    <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+  </Style>
+  <Style Selector="Button.workspaceLink.quiet">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="Button.workspaceLink.quiet:pointerover">
+    <Setter Property="Background" Value="{DynamicResource WorkspaceHover}"/>
+  </Style>
+  <Style Selector="Button.workspaceLink.branchSelector">
+    <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="MaxWidth" Value="300"/>
   </Style>
 </Styles>

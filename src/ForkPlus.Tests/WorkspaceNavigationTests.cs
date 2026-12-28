@@ -9,9 +9,11 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ForkPlus.Git;
+using ForkPlus.Settings;
 using ForkPlus.UI;
 using ForkPlus.UI.Controls;
 using ForkPlus.UI.UserControls;
+using ForkPlus.UI.UserControls.Preferences;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -52,6 +54,33 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void LanguageChanges_LeaveUserTextAndLiveCountersAlone()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var stage = new StageFileUserControl();
+				var summary = new RevisionSummaryUserControl();
+				PreferencesLocalization.ApplyElement(stage.StagedTotal, "en");
+				PreferencesLocalization.ApplyElement(stage.UnstagedTotal, "en");
+				stage.SetData(new[] { new ChangedFile("README.md", StatusType.Modified, StatusType.None) },
+					Array.Empty<ChangedFile>(), selectFirstAvailableFile: false);
+				summary.SubjectTextBlock.Text = "Open";
+				summary.AuthorTextBlock.Text = "Cancel";
+				foreach (var locale in new[] { "zh-Hans", "de-DE", "en" })
+				{
+					PreferencesLocalization.ApplyElement(stage.StagedTotal, locale);
+					PreferencesLocalization.ApplyElement(stage.UnstagedTotal, locale);
+					PreferencesLocalization.ApplyElement(summary.SubjectTextBlock, locale);
+					PreferencesLocalization.ApplyElement(summary.AuthorTextBlock, locale);
+					Assert.Equal("1", stage.UnstagedTotal.Text);
+					Assert.Equal("0", stage.StagedTotal.Text);
+					Assert.Equal("Open", summary.SubjectTextBlock.Text);
+					Assert.Equal("Cancel", summary.AuthorTextBlock.Text);
+				}
+			});
+		}
+
+		[Fact]
 		public void DiffHeader_ModesAndLongPathsSurviveNarrowSplitPaneAndResize()
 		{
 			HeadlessAppBootstrap.Run(() =>
@@ -82,6 +111,96 @@ namespace ForkPlus.Tests
 				}
 				finally { window.Close(); }
 			});
+		}
+
+		[Fact]
+		public void WorkspaceSample_ThemesAndNavigationPreserveRevisionAndDraft()
+		{
+			string repo = TestRepoFactory.CreateWorkspaceSample();
+			try
+			{
+				string head = TestRepoFactory.GitOutput(repo, "rev-parse HEAD").Trim();
+				int count = int.Parse(TestRepoFactory.GitOutput(repo, "rev-list --count --all").Trim());
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var settings = ForkPlusSettings.Default;
+					var previous = (settings.Theme, settings.FollowSystemTheme, settings.UseCustomColors, settings.ShowNavigationRail,
+						settings.UiLanguage, window.Width, window.Height);
+					var tab = window.TabManager.ActiveTab;
+					try
+					{
+						settings.ShowNavigationRail = true;
+						settings.UiLanguage = "zh-Hans";
+						window.ApplyLocalization();
+						window.Width = 1440;
+						window.Height = 900;
+						Dispatcher.UIThread.RunJobs();
+						window.UpdateRailVisibility();
+						Assert.True(window.NavigationRail.IsVisible);
+						var graph = control.Content.RevisionListViewUserControl;
+						var summary = control.Content.RevisionDetails.SummaryUserControl;
+						var commit = control.Content.CommitUserControl;
+						Assert.True(UiClick.WaitFor(() => graph.RevisionsDataSource.Count >= count && control.LocateHead.IsVisible),
+							$"Loaded {graph.RevisionsDataSource.Count}/{count} commits");
+						UiClick.Click(control.LocateHead);
+						Assert.True(UiClick.WaitFor(() => summary.ShaTextBlock.Text == head && summary.DiffList.ItemCount == 2));
+						foreach (var theme in new[] { ThemeType.Light, ThemeType.Dark })
+						{
+							MainWindow.Commands.SwitchApplicationTheme.Execute(theme);
+							Dispatcher.UIThread.RunJobs();
+							string mode = theme == ThemeType.Dark ? "dark" : "light";
+							Assert.True(UiClick.WaitFor(() => summary.ShaTextBlock.Text == head && graph.ColumnHeader.IsVisible));
+							Assert.Contains("最近访问", summary.SubjectTextBlock.Text);
+							var activity = window.Toolbar.StatusUserControl;
+							Assert.True(UiClick.WaitFor(() => activity.WorkingStatus.IsVisible && activity.WorkingStatusText.Text.Contains("4")));
+							Assert.True(activity.ModifiedMark.IsVisible);
+							Assert.False(activity.JobTitle.IsVisible);
+							Assert.Equal("main", activity.DescriptionTextBlock.Text);
+							Assert.Equal("2", summary.FilesTotal.Text);
+							SaveWorkspace(window, "atlas-history-" + mode);
+							UiClick.Click(summary.CopySha);
+							Assert.Equal(head, global::ForkPlus.Services.ServiceLocator.Clipboard.GetText());
+							control.ActivateCommitView();
+							Assert.True(UiClick.WaitFor(() => commit.StageFileUserControl.AllStagedFiles.Length == 2 &&
+								commit.StageFileUserControl.AllUnstagedFiles.Length == 2 && commit.FileDiffControl.Content?.Succeeded == true));
+							if (theme == ThemeType.Light)
+								commit.FullCommitMessage = "fix: 合并重复的地点记录\n\n最近使用的地点排在前面，最多保留 20 条。";
+							Assert.Contains("重复", commit.FullCommitMessage);
+							Dispatcher.UIThread.RunJobs();
+							Assert.Equal("2", commit.StageFileUserControl.UnstagedTotal.Text);
+							Assert.Equal("2", commit.StageFileUserControl.StagedTotal.Text);
+							SaveWorkspace(window, "atlas-changes-" + mode);
+							control.ActivateRevisionView();
+							Dispatcher.UIThread.RunJobs();
+						}
+						window.Width = 760;
+						Assert.True(UiClick.WaitFor(() => !window.NavigationRail.IsVisible && !control.RepositorySidebarContainer.IsVisible));
+						SaveWorkspace(window, "atlas-small");
+						window.Width = 1440;
+						Assert.True(UiClick.WaitFor(() => window.NavigationRail.IsVisible && control.RepositorySidebarContainer.IsVisible));
+						UiClick.Click(window.RailRepositories);
+						Assert.Equal(TabItemMode.RepositoryManager, window.TabManager.ActiveTab.Mode);
+						Assert.True(window.RailRepositories.Classes.Contains("current"));
+						window.TabControl.SelectTab(tab);
+						Assert.Same(control, window.TabManager.ActiveRepositoryUserControl);
+						Assert.Equal(head, graph.SelectedRevision?.Sha.ToString());
+						Assert.Contains("重复", commit.FullCommitMessage);
+					}
+					finally
+					{
+						settings.ShowNavigationRail = previous.ShowNavigationRail;
+						settings.UiLanguage = previous.UiLanguage;
+						MainWindow.Commands.SwitchApplicationTheme.Execute(previous.Theme, previous.FollowSystemTheme);
+						settings.UseCustomColors = previous.UseCustomColors;
+						window.Width = previous.Width;
+						window.Height = previous.Height;
+						window.ApplyLocalization();
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally { TestRepoFactory.Cleanup(Path.GetDirectoryName(repo)!); }
 		}
 
 		[Theory]

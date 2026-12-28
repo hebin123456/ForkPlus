@@ -1,105 +1,93 @@
 <UserControl xmlns:UserControls="clr-namespace:ForkPlus.UI.UserControls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.RevisionSummaryUserControl" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls">
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <controls:TouchpadAwareScrollViewer Grid.Row="0" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-      <Grid>
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="82" />
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="48" />
-        <ColumnDefinition Width="*" />
-      </Grid.ColumnDefinitions>
-      <Grid Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" x:Name="AuthorDetailsContainer">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="25" />
-          <RowDefinition Height="30" />
-          <RowDefinition Height="32" />
-        </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="82" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <controls:AvatarImage Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" Margin="0,0,0,5" Width="42" Height="42" HorizontalAlignment="Right" x:Name="AuthorAvatarImage" />
-        <TextBlock Grid.Row="0" Grid.Column="1" Margin="16,10,0,0" FontSize="11" Foreground="{DynamicResource SecondaryLabelBrush}" Text="AUTHOR" />
-        <DockPanel Grid.Row="1" Grid.Column="1" Margin="16,8,4,4" LastChildFill="False">
-          <controls:SelectableTextBlock DockPanel.Dock="Left" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" x:Name="AuthorTextBlock" />
-          <Grid DockPanel.Dock="Left">
-            <controls:SelectableTextBlock Margin="8,0,14,-1" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="AuthorEmailTextBlock" />
-            <ToggleButton Height="12" Width="12" Margin="2,2,2,0" HorizontalAlignment="Right" IsCheckedChanged="AuthorColorsToggleButton_Changed" x:Name="AuthorColorsToggleButton" Theme="{DynamicResource CodeEditorHeaderToggleButtonStyle}" IsVisible="False">
-<!-- Migration note：WPF ToggleButton.FocusVisualStyle 块已删（Avalonia 无 FocusVisualStyle） -->
-
-              <Path Margin="0,2,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource ComboBox.Static.Glyph}" Data="{DynamicResource ArrowGeometry}" />
-            </ToggleButton>
+  <controls:TouchpadAwareScrollViewer ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+    <Grid Margin="18,14,18,16" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+      <Grid x:Name="CommitSummaryGrid" RowDefinitions="Auto,Auto" ColumnDefinitions="*,0.93*" SizeChanged="SummarySizeChanged">
+        <StackPanel x:Name="MessageAndAuthor" Margin="0,0,12,0" VerticalAlignment="Center">
+          <controls:SelectableTextBlock Margin="0,0,0,3" FontWeight="SemiBold" FontSize="17" TextWrapping="Wrap" x:Name="SubjectTextBlock" />
+          <controls:SelectableTextBlock Margin="0,4,0,6" TextWrapping="Wrap" x:Name="DescriptionTextBlock" />
+          <Grid ColumnDefinitions="*,0,*,0" RowDefinitions="Auto,Auto" x:Name="Contributors">
+            <Grid Grid.Column="0" Grid.ColumnSpan="2" Grid.Row="0" ColumnDefinitions="34,*" RowDefinitions="Auto,Auto,Auto"
+                  ColumnSpacing="10" x:Name="AuthorDetailsContainer" Margin="0,6,6,2">
+              <controls:AvatarImage Grid.RowSpan="3" Width="34" Height="34" VerticalAlignment="Center" x:Name="AuthorAvatarImage">
+                <controls:AvatarImage.Clip>
+                  <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17"/>
+                </controls:AvatarImage.Clip>
+              </controls:AvatarImage>
+              <TextBlock Grid.Column="1" Text="AUTHOR" Classes="workspaceHint" FontSize="11" x:Name="AuthorTitleTextBlock"/>
+              <Grid Grid.Column="1" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                <controls:SelectableTextBlock FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="185"
+                                               VerticalAlignment="Center" x:Name="AuthorTextBlock" />
+                <controls:SelectableTextBlock Grid.Column="1" FontSize="12" TextTrimming="CharacterEllipsis"
+                    VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="AuthorEmailTextBlock" />
+                <ToggleButton Grid.Column="2" Height="20" Width="20" Padding="0" HorizontalAlignment="Left" IsVisible="False"
+                    IsCheckedChanged="AuthorColorsToggleButton_Changed" x:Name="AuthorColorsToggleButton" Theme="{DynamicResource CodeEditorHeaderToggleButtonStyle}">
+                  <Path Margin="0,2,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Fill="{DynamicResource ComboBox.Static.Glyph}" Data="{DynamicResource ArrowGeometry}" />
+                </ToggleButton>
+              </Grid>
+              <controls:SelectableTextBlock Grid.Row="2" Grid.Column="1" Foreground="{DynamicResource SecondaryLabelBrush}"
+                   FontSize="11.5" x:Name="AuthorDateTextBlock" TextTrimming="CharacterEllipsis" />
+            </Grid>
+            <Grid Grid.Column="2" Grid.ColumnSpan="2" Grid.Row="0" ColumnDefinitions="34,*" RowDefinitions="Auto,Auto,Auto"
+                  ColumnSpacing="10" x:Name="CommitterDetailsContainer" Margin="0,6,6,2">
+              <controls:AvatarImage Grid.RowSpan="3" Width="34" Height="34" VerticalAlignment="Center" x:Name="CommitterAvatarImage">
+                <controls:AvatarImage.Clip>
+                  <EllipseGeometry Center="17,17" RadiusX="17" RadiusY="17"/>
+                </controls:AvatarImage.Clip>
+              </controls:AvatarImage>
+              <TextBlock Grid.Column="1" Text="COMMITTER" Classes="workspaceHint" FontSize="11" x:Name="CommitterTitleTextBlock"/>
+              <Grid Grid.Column="1" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                <controls:SelectableTextBlock FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="185"
+                                               VerticalAlignment="Center" x:Name="CommitterTextBlock" />
+                <controls:SelectableTextBlock Grid.Column="1" FontSize="12" TextTrimming="CharacterEllipsis"
+                    VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="CommitterEmailTextBlock" />
+                <ToggleButton Grid.Column="2" Height="20" Width="20" Padding="0" HorizontalAlignment="Left" IsVisible="False"
+                    IsCheckedChanged="CommitterColorsToggleButton_Changed" x:Name="CommitterColorsToggleButton" Theme="{DynamicResource CodeEditorHeaderToggleButtonStyle}">
+                  <Path Margin="0,2,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Fill="{DynamicResource ComboBox.Static.Glyph}" Data="{DynamicResource ArrowGeometry}" />
+                </ToggleButton>
+              </Grid>
+              <controls:SelectableTextBlock Grid.Row="2" Grid.Column="1" Foreground="{DynamicResource SecondaryLabelBrush}"
+                   FontSize="11.5" x:Name="CommitterDateTextBlock" TextTrimming="CharacterEllipsis" />
+            </Grid>
           </Grid>
-        </DockPanel>
-        <controls:SelectableTextBlock Grid.Row="2" Grid.Column="1" Margin="16,0,4,15" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="AuthorDateTextBlock" />
-      </Grid>
-      <Grid Grid.Row="0" Grid.Column="2" Grid.ColumnSpan="2" x:Name="CommitterDetailsContainer">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="25" />
-          <RowDefinition Height="30" />
-          <RowDefinition Height="32" />
-        </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="42" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <controls:AvatarImage Grid.Row="1" Grid.RowSpan="2" Margin="0,0,0,5" Width="42" Height="42" HorizontalAlignment="Right" x:Name="CommitterAvatarImage" />
-        <TextBlock Grid.Row="0" Grid.Column="1" Margin="16,10,0,0" FontSize="11" Foreground="{DynamicResource SecondaryLabelBrush}" Text="COMMITTER" x:Name="CommitterTitleTextBlock" />
-        <DockPanel Grid.Row="1" Grid.Column="1" Margin="16,8,10,4" LastChildFill="False">
-          <controls:SelectableTextBlock DockPanel.Dock="Left" FontSize="14" FontWeight="Medium" VerticalAlignment="Center" x:Name="CommitterTextBlock" />
-          <Grid DockPanel.Dock="Left">
-            <controls:SelectableTextBlock Margin="8,0,14,-1" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="CommitterEmailTextBlock" />
-            <ToggleButton Height="12" Width="12" Margin="2,2,2,0" HorizontalAlignment="Right" IsCheckedChanged="CommitterColorsToggleButton_Changed" x:Name="CommitterColorsToggleButton" Theme="{DynamicResource CodeEditorHeaderToggleButtonStyle}" IsVisible="False">
-<!-- Migration note：WPF ToggleButton.FocusVisualStyle 块已删（Avalonia 无 FocusVisualStyle） -->
-
-              <Path Margin="0,2,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource ComboBox.Static.Glyph}" Data="{DynamicResource ArrowGeometry}" />
-            </ToggleButton>
+        </StackPanel>
+        <Border Grid.Column="1" x:Name="CommitMetadata" Classes="inspector" Padding="12,9" VerticalAlignment="Center">
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="3">
+            <TextBlock Classes="workspaceHint" Text="SHA" />
+            <Grid Grid.Column="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+              <controls:SelectableTextBlock x:Name="ShaTextBlock" TextTrimming="CharacterEllipsis" FontSize="11.5"
+                     Foreground="{DynamicResource WorkspaceTintText}" VerticalAlignment="Center"/>
+              <Button Classes="workspaceLink" Grid.Column="1" Padding="2" MinHeight="22" MinWidth="24" Background="Transparent"
+                      BorderThickness="0" Click="CopySha_Click" x:Name="CopySha">
+                <Path Theme="{DynamicResource ToolbarGlyph}" Data="M7 7 H16 V17 H7 Z M4 13 H3 V3 H12 V4" />
+              </Button>
+              <controls:AiActionButton Grid.Column="2" ActionVerb="Explain" Click="AiExplainCommitButton_Click"
+                       ToolTip.Tip="Use AI to explain this commit" x:Name="AiExplainCommitButton" />
+            </Grid>
+            <TextBlock Grid.Row="1" Classes="workspaceHint" Text="REFS" x:Name="ReferencesTextBlock" />
+            <controls:ReferencePanel Grid.Row="1" Grid.Column="1" x:Name="ReferencePanel" Theme="{DynamicResource MultilineReferencePanelStyle}" />
+            <TextBlock Grid.Row="2" Classes="workspaceHint" Text="PARENTS" x:Name="ParentsLabel" />
+            <WrapPanel Grid.Column="1" Grid.Row="2" Orientation="Horizontal">
+              <WrapPanel Orientation="Horizontal" x:Name="ParentsContainer" />
+              <TextBlock Margin="8,0" FontSize="11" FontWeight="Medium" VerticalAlignment="Center" IsVisible="False" x:Name="SignatureBadgeTextBlock" />
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" x:Name="RevisionRemoteButtonsContainer" />
+            </WrapPanel>
           </Grid>
-        </DockPanel>
-        <controls:SelectableTextBlock Grid.Row="2" Grid.Column="1" Margin="16,0,10,15" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="CommitterDateTextBlock" />
+        </Border>
       </Grid>
-      <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="4">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="18" />
-          <RowDefinition Height="28" />
-          <RowDefinition Height="16" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="14" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="82" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <TextBlock Grid.Row="0" HorizontalAlignment="Right" Margin="16,2,0,0" Foreground="{DynamicResource SecondaryLabelBrush}" Text="REFS" x:Name="ReferencesTextBlock" />
-        <controls:ReferencePanel Grid.Row="0" Grid.Column="1" Margin="16,0,0,0" x:Name="ReferencePanel" Theme="{DynamicResource MultilineReferencePanelStyle}" />
-        <TextBlock Grid.Row="1" HorizontalAlignment="Right" Margin="16,2,0,0" Foreground="{DynamicResource SecondaryLabelBrush}" Text="SHA" />
-        <DockPanel Grid.Row="1" Grid.Column="1" Margin="16,2,0,0" HorizontalAlignment="Left">
-          <controls:SelectableTextBlock DockPanel.Dock="Left" Margin="0" x:Name="ShaTextBlock" />
-          <!-- WS：提交签名徽标（Verified / Bad Signature / Unverified / Unknown），未签名隐藏 -->
-          <TextBlock DockPanel.Dock="Left" Margin="8,0,0,0" FontSize="11" FontWeight="Medium" VerticalAlignment="Center" IsVisible="False" x:Name="SignatureBadgeTextBlock" />
-          <controls:AiActionButton ActionVerb="Explain" DockPanel.Dock="Left" Margin="8,0,0,0" Click="AiExplainCommitButton_Click" ToolTip.Tip="Use AI to explain this commit" x:Name="AiExplainCommitButton" />
-          <StackPanel Orientation="Horizontal" x:Name="RevisionRemoteButtonsContainer" />
-        </DockPanel>
-        <TextBlock Grid.Row="2" HorizontalAlignment="Right" Margin="16,4,0,5" Foreground="{DynamicResource SecondaryLabelBrush}" Text="PARENTS" />
-        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,5" x:Name="ParentsContainer" />
-        <Separator Grid.Row="3" Grid.ColumnSpan="2" Margin="20,10,20,5" />
-        <controls:SelectableTextBlock Grid.Row="4" Grid.Column="1" Margin="16,5,10,5" FontWeight="Medium" FontSize="15" TextWrapping="Wrap" x:Name="SubjectTextBlock" />
-        <controls:SelectableTextBlock Grid.Row="5" Grid.Column="1" Margin="16,0,10,0" TextWrapping="Wrap" x:Name="DescriptionTextBlock" />
-        <Separator Grid.Row="6" Grid.ColumnSpan="2" Margin="20,8,20,4" />
-        <Grid Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="2">
-          <ItemsControl Margin="0,16,0,0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" x:Name="DiffList">
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8" MinHeight="34" Margin="0,10,0,4">
+        <TextBlock FontWeight="SemiBold" FontSize="13" Text="Changed files" x:Name="FilesTitle" VerticalAlignment="Center" />
+        <Border Grid.Column="1" Classes="numberChip">
+          <TextBlock FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource WorkspaceTintText}" x:Name="FilesTotal"/>
+        </Border>
+        <Button Grid.Column="3" Classes="workspaceLink" Content="Expand All" HorizontalAlignment="Right"
+                Click="ExpandAllButton_Click" x:Name="ExpandAllButton" />
+      </Grid>
+      <Border Grid.Row="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="9" Padding="4,3"
+              Background="{DynamicResource ListBox.Static.Background}" x:Name="FilesFrame">
+        <ItemsControl HorizontalAlignment="Stretch" x:Name="DiffList">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <!-- Migration note（v3.13 修复）：原版 ListBoxItem 绑定了 ContextMenuOpening（WPF）
@@ -120,7 +108,7 @@
                     </Expander.IsExpanded>
                     <Expander.HeaderTemplate>
                       <DataTemplate>
-                        <Grid>
+                        <Grid MinHeight="27">
                           <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="18" />
                             <ColumnDefinition Width="18" />
@@ -144,12 +132,10 @@
                 </ListBoxItem>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Button Margin="8,0,20,0" Width="80" HorizontalAlignment="Right" VerticalAlignment="Top" Click="ExpandAllButton_Click" x:Name="ExpandAllButton" Theme="{DynamicResource TransparentButtonStyle}" />
-        </Grid>
-        <TextBlock Grid.Row="8" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,5,0,10" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="DiffListLimitTextBlock" IsVisible="False" />
-      </Grid>
-      </Grid>
-    </controls:TouchpadAwareScrollViewer>
-  </Grid>
+        </ItemsControl>
+      </Border>
+      <TextBlock Grid.Row="3" Margin="0,5,0,10" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}"
+                 x:Name="DiffListLimitTextBlock" IsVisible="False" />
+    </Grid>
+  </controls:TouchpadAwareScrollViewer>
 </UserControl>

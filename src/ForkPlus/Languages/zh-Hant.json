@@ -2,6 +2,11 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "Working tree clean": "工作區乾淨",
+    "1 changed file": "1 個檔案有變更",
+    "{0} changed files": "{0} 個檔案有變更",
+    "Commit history": "提交歷史",
+    "Date": "日期",
     "Show navigation rail": "顯示應用程式導覽列",
     "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  移動     Enter  選取     Esc  關閉",
     "No matching results": "查無相符結果",

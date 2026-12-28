@@ -19,8 +19,12 @@
                       <RowDefinition Height="Auto" />
                       <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Border Grid.Row="0" Background="{DynamicResource Window.TitleBar.Background}" BorderThickness="0" Padding="0" MinHeight="32" x:Name="PART_WindowHeader">
+                    <Border Grid.Row="0" Background="{DynamicResource Window.TitleBar.Background}" BorderThickness="0" Padding="0" MinHeight="36" x:Name="PART_WindowHeader">
                       <DockPanel>
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="14,0,7,0" Spacing="12" IsHitTestVisible="False">
+                          <TextBlock Text="ForkPlus" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                          <Border Width="1" Height="16" Background="{DynamicResource BorderBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                           <ToggleButton ToolTip.Tip="Notifications" x:Name="Part_NotificationManagerToggleButton" Theme="{DynamicResource WindowRoundedToggleButton}">
 <!-- Migration note：WPF ToggleButton.FocusVisualStyle 块已删（Avalonia 无 FocusVisualStyle） -->
@@ -52,13 +56,10 @@
                             </Grid.ColumnDefinitions>
                             <Menu Grid.Column="0" Margin="6,0,0,0" HorizontalAlignment="Left" Background="{DynamicResource Window.TitleBar.Background}" x:Name="PART_MainMenu" />
                             <Border Grid.Column="1" x:Name="PART_TitleDragArea" Background="Transparent" Margin="0,6,0,0" />
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,90,0" IsHitTestVisible="False">
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Margin="0,0,80,0" IsVisible="{TemplateBinding IsTitleVisible}" IsHitTestVisible="False" ClipToBounds="True">
                               <Image Source="{TemplateBinding Icon}" />
-                              <ContentControl Content="{TemplateBinding Title}" Foreground="{TemplateBinding Foreground}">
-                                <Label.IsVisible>
-                                  <Binding Path="IsTitleVisible" RelativeSource="{RelativeSource TemplatedParent}" />
-                                </Label.IsVisible>
-                              </ContentControl>
+                              <ContentControl Content="{TemplateBinding Title}" Foreground="{DynamicResource SecondaryLabelBrush}" FontSize="12"/>
                             </StackPanel>
                           </Grid>
                         </Border>
@@ -92,7 +93,17 @@
       <Grid RowDefinitions="Auto,*,Auto" Margin="0,9">
         <StackPanel Spacing="5">
           <Button Classes="rail" x:Name="RailRepositories" Click="RailRepositories_Click">
-            <Image Width="29" Height="29" Source="avares://ForkPlus/Assets/ForkPlusIcon.png" />
+            <Border Width="34" Height="34" CornerRadius="10">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="85%,100%">
+                  <GradientStop Color="#3FC4F2" Offset="0"/>
+                  <GradientStop Color="#4279ED" Offset="0.55"/>
+                  <GradientStop Color="#8E61ED" Offset="1"/>
+                </LinearGradientBrush>
+              </Border.Background>
+              <Path Width="24" Height="24" Stretch="None" Stroke="White" StrokeLineCap="Round" StrokeJoin="Round" StrokeThickness="2"
+                    Data="M6 4 V9 C6 13 11 12 11 16 V21 M11 4 V10 M16 4 V9 C16 13 11 12 11 16 M16 17 H22 M19 14 V20"/>
+            </Border>
           </Button>
           <Border Classes="railRule"/>
           <Button Classes="rail" x:Name="RailOverview" Click="RailOverview_Click">

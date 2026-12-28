@@ -56,8 +56,8 @@ namespace ForkPlus.Tests
 					Assert.Equal(15.0, resources["InterfaceMenuFontSize"]);
 					Assert.Equal(16.0, resources["InterfaceSidebarFontSize"]);
 					Assert.Equal(18.0, resources["InterfaceRevisionFontSize"]);
-					Assert.Equal(35.0, resources["SingleRevisionHeight"]);
-					Assert.Equal(66.0, resources["DoubleRevisionHeight"]);
+					Assert.Equal(40.0, resources["SingleRevisionHeight"]);
+					Assert.Equal(72.0, resources["DoubleRevisionHeight"]);
 					Assert.Equal(editor, (settings.CodeEditorFontSize, settings.LayoutScaling));
 				}
 				finally

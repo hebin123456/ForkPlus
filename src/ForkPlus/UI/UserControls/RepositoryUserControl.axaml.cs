@@ -116,6 +116,7 @@ namespace ForkPlus.UI.UserControls
 		public RepositoryUserControl()
 		{
 			InitializeComponent();
+			Preferences.PreferencesLocalization.PreserveText(CheckedOutBranch, WorkspaceSelection, UpstreamSummary);
 			SizeChanged += (_, _) => AdaptNavigation();
 			WeakEventManager<NotificationCenter, EventArgs<string>>.AddHandler(NotificationCenter.Current, "RepositoryNameChanged", RepositoryNameChanged);
 			WeakEventManager<NotificationCenter, EventArgs<RepositoryManager.Repository>>.AddHandler(NotificationCenter.Current, "RepositoryColorChanged", RepositoryColorChanged);
@@ -312,7 +313,11 @@ namespace ForkPlus.UI.UserControls
 			BranchKind.Text = PreferencesLocalization.Current(active != null ? "Current Branch"
 				: head.HasValue ? "Detached HEAD" : "History");
 			CheckedOutBranch.Text = branch;
-			ToolTip.SetTip(CheckedOutBranch, branch + Environment.NewLine + GitModule?.Path);
+			ChooseBranch.IsEnabled = head.HasValue;
+			global::Avalonia.Automation.AutomationProperties.SetName(ChooseBranch, BranchKind.Text + " " + branch);
+			ToolTip.SetTip(ChooseBranch, BranchKind.Text + " · " + branch + Environment.NewLine +
+				PreferencesLocalization.Current("Checkout Branch") + "  (Ctrl+B)");
+			ToolTip.SetTip(FindInHistory, PreferencesLocalization.Current("Search Commits") + "  (Ctrl+F)");
 
 			UpstreamStatus? tracking = active == null ? null : RepositoryData.UpstreamStatus?.GetUpstreamStatus(active);
 			UpstreamSummary.Text = tracking is { IsValid: true } status
@@ -328,6 +333,8 @@ namespace ForkPlus.UI.UserControls
 			if (Content == null || !HistoryContext.IsVisible) return;
 			var graph = Content.RevisionListViewUserControl;
 			bool history = ViewMode == RepositoryViewMode.RevisionViewMode;
+			WorkspaceTitle.Text = PreferencesLocalization.Current(history ? "Commit history" : "Local Changes");
+			FindInHistory.IsVisible = history && HistoryContext.Bounds.Width >= 480;
 			LocateHead.IsVisible = history && graph.RevisionsDataSource.HeadRow.HasValue;
 			if (history)
 			{
@@ -352,10 +359,20 @@ namespace ForkPlus.UI.UserControls
 		private void HistoryContext_SizeChanged(object sender, SizeChangedEventArgs e)
 		{
 			double width = e.NewSize.Width;
-			BranchKind.IsVisible = width >= 540;
-			UpstreamSummary.IsVisible = width >= 470;
-			WorkspaceSelection.IsVisible = width >= 360;
-			WorkspaceSelection.MaxWidth = Math.Clamp(width * 0.35, 50, 300);
+			WorkspaceTitle.IsVisible = width >= 730;
+			UpstreamSummary.IsVisible = width >= 670;
+			WorkspaceSelection.IsVisible = width >= 490;
+			WorkspaceSelection.MaxWidth = Math.Clamp(width * 0.24, 50, 300);
+			FindInHistory.IsVisible = width >= 480 && ViewMode == RepositoryViewMode.RevisionViewMode;
+		}
+
+		private void FindInHistory_Click(object sender, global::Avalonia.Interactivity.RoutedEventArgs e)
+			=> Content?.RevisionListViewUserControl.RevisionSearchPanelUserControl.ShowSearchBar();
+
+		private void ChooseBranch_Click(object sender, global::Avalonia.Interactivity.RoutedEventArgs e)
+		{
+			if (MainWindow.ActiveRepositoryUserControl == this)
+				MainWindow.Commands.ShowQuickLaunchCheckoutWindow.Execute();
 		}
 
 		private void LocateHead_Click(object sender, global::Avalonia.Interactivity.RoutedEventArgs e)
@@ -950,6 +967,8 @@ namespace ForkPlus.UI.UserControls
 		private void AdaptNavigation()
 		{
 			if (_expandedSidebarWidth <= 0 || Bounds.Width <= 0) return;
+			RepositoryUserControlGrid.Margin = Bounds.Width < 1100 || Bounds.Height < 550
+				? new Thickness(5, 1, 5, 5) : new Thickness(10, 3, 10, 10);
 			bool visible = !HistoryContext.IsVisible || (_navigationPreference ?? Bounds.Width >= 800);
 			var column = RepositoryUserControlGrid.ColumnDefinitions[0];
 			// Clamp only the visible pane. Keep the last user width when returning

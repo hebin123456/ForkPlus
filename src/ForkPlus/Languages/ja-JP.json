@@ -2,6 +2,11 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "Working tree clean": "作業ツリーはクリーンです",
+    "1 changed file": "1 ファイルに変更",
+    "{0} changed files": "{0} ファイルに変更",
+    "Commit history": "コミット履歴",
+    "Date": "日付",
     "Show navigation rail": "ナビゲーションバーを表示",
     "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  移動     Enter  選択     Esc  閉じる",
     "No matching results": "一致する結果がありません",

@@ -18,9 +18,10 @@ namespace ForkPlus.Tests
 	public class RevisionGraphScrollTests
 	{
 		[Theory]
-		[InlineData(false)]
-		[InlineData(true)]
-		public void WorktreeRefresh_DuringThumbDrag_PreservesScrollPosition(bool linked)
+		[InlineData(false, false)]
+		[InlineData(true, false)]
+		[InlineData(true, true)]
+		public void WorktreeRefresh_DuringThumbDrag_PreservesScrollPosition(bool linked, bool edgeToEdge)
 		{
 			string repo = TestRepoFactory.CreateWithWorktree();
 			string root = Path.GetDirectoryName(repo);
@@ -44,6 +45,12 @@ namespace ForkPlus.Tests
 						var graph = control.Content.RevisionListViewUserControl;
 						Assert.True(UiClick.WaitFor(() => graph.RevisionsDataSource.Count >= 48));
 						Dispatcher.UIThread.RunJobs();
+						// Run the extra case flush with the resize zone after the responsive margin was applied.
+						if (edgeToEdge)
+						{
+							control.RepositoryUserControlGrid.Margin = new Thickness(0);
+							window.UpdateLayout();
+						}
 						var list = graph.RevisionListView;
 						var viewer = list.GetVisualDescendants().OfType<ScrollViewer>().First();
 						var bar = viewer.GetVisualDescendants().OfType<ScrollBar>().First(b => b.Name == "PART_VerticalScrollBar");
@@ -58,7 +65,7 @@ namespace ForkPlus.Tests
 						// 分别从中间、距离窗口右边缘不足 6px 的滑块区域起拖。
 						double x = linked ? thumb.Bounds.Width - 3 : thumb.Bounds.Width / 2;
 						var start = thumb.TranslatePoint(new Point(x, thumb.Bounds.Height / 2), window).Value;
-						if (linked)
+						if (edgeToEdge)
 						{
 							Assert.InRange(window.Bounds.Width - start.X, 0, 6);
 						}

@@ -14,12 +14,16 @@
         <Setter Property="FontWeight" Value="{Binding IsHead, Converter={StaticResource BoolToFontWeightConverter}}" />
 <!-- Migration note：WPF Setter Property=AllowDrop 已删（Avalonia 无该属性/值） -->
     <!-- Migration note：WPF EventSetter 已删（事件在 code-behind 中 AddHandler/+= 接线） -->
+        <Style Selector="^:pointerover /template/ Border#Bd">
+          <Setter Property="Background" Value="{DynamicResource WorkspaceHover}" />
+          <Setter Property="CornerRadius" Value="6"/>
+        </Style>
         <Style Selector="^:selected /template/ Border#Bd">
-          <Setter Value="{DynamicResource Item.SelectedActive.Background}" Property="Background" />
-          <Setter Value="{DynamicResource Item.SelectedActive.Border}" Property="BorderBrush" />
+          <Setter Value="{DynamicResource WorkspaceTint}" Property="Background" />
+          <Setter Value="{DynamicResource WorkspaceStroke}" Property="BorderBrush" />
         </Style>
         <Style Selector="^:selected">
-          <Setter Value="{DynamicResource Item.SelectedActive.Foreground}" Property="Foreground" />
+          <Setter Value="{DynamicResource WorkspaceSelectionText}" Property="Foreground" />
         </Style>
     <!--
       WPF migration note: Style 内 DataTrigger（DataContext 属性条件）无选择器等价物：建议 VM 计算布尔属性 + Classes，或属性匹配器 [Prop=值]。
@@ -429,7 +433,7 @@
                 <TextBlock VerticalAlignment="Center" Text="{Binding WorktreeLabel}" />
               </StackPanel>
             </Button>
-            <ItemsControl Grid.Column="3" HorizontalAlignment="Left" VerticalAlignment="Center" ClipToBounds="True" MaxWidth="{DynamicResource HistoryReferencesWidth}" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
+            <ItemsControl Grid.Column="3" IsVisible="{Binding HasReferences}" HorizontalAlignment="Left" VerticalAlignment="Center" ClipToBounds="True" MaxWidth="{DynamicResource HistoryReferencesWidth}" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
               <ItemsControl.ItemsSource>
                 <Binding Path="References" />
               </ItemsControl.ItemsSource>
@@ -439,7 +443,7 @@
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
             </ItemsControl>
-            <controls:RevisionSubjectTextField Grid.Column="4" VerticalAlignment="Center" Margin="2,0,0,2" TextTrimming="CharacterEllipsis" IsParentSelected="False">
+            <controls:RevisionSubjectTextField Grid.Column="4" VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" IsParentSelected="False">
               <controls:RevisionSubjectTextField.StringValue>
                 <Binding Path="Subject" />
               </controls:RevisionSubjectTextField.StringValue>
@@ -461,7 +465,7 @@
             <Border.BorderBrush>
               <Binding Path="UserBackgroundBrush" />
             </Border.BorderBrush>
-            <controls:AvatarImage Width="16" Height="16" HorizontalAlignment="Center">
+            <controls:AvatarImage Width="16" Height="16" HorizontalAlignment="Center" Clip="M8 0 A8 8 0 1 1 7.99 0 Z">
               <controls:AvatarImage.UserIdentity>
                 <Binding Path="Author" />
               </controls:AvatarImage.UserIdentity>
@@ -480,7 +484,7 @@
               </controls:HighlightableTextBlock.HighlightString>
             </controls:HighlightableTextBlock>
           </Border>
-          <controls:HighlightableTextBlock Grid.Column="3" VerticalAlignment="Center" Margin="5,0,0,0" Width="70" TextTrimming="CharacterEllipsis">
+          <controls:HighlightableTextBlock Grid.Column="3" VerticalAlignment="Center" Margin="5,0,0,0" Width="70" FontSize="11.5" Foreground="{DynamicResource WorkspaceTintText}" TextTrimming="CharacterEllipsis">
             <controls:HighlightableTextBlock.Text>
               <Binding Path="AbbreviatedSha" />
             </controls:HighlightableTextBlock.Text>
@@ -488,7 +492,7 @@
               <Binding Path="SearchString" />
             </controls:HighlightableTextBlock.HighlightString>
           </controls:HighlightableTextBlock>
-          <TextBlock Grid.Column="4" VerticalAlignment="Center" Margin="5,0,5,0" Width="130" TextTrimming="CharacterEllipsis">
+          <TextBlock Grid.Column="4" VerticalAlignment="Center" Margin="5,0,5,0" Width="130" FontSize="11.5" Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis">
             <TextBlock.Text>
               <Binding Path="AuthorDateLongString" />
             </TextBlock.Text>
@@ -506,7 +510,7 @@
               <Border.BorderBrush>
                 <Binding Path="UserBackgroundBrush" />
               </Border.BorderBrush>
-              <controls:AvatarImage Width="16" Height="16" HorizontalAlignment="Center">
+              <controls:AvatarImage Width="16" Height="16" HorizontalAlignment="Center" Clip="M8 0 A8 8 0 1 1 7.99 0 Z">
                 <controls:AvatarImage.UserIdentity>
                   <Binding Path="Author" />
                 </controls:AvatarImage.UserIdentity>
@@ -556,7 +560,7 @@
                 <TextBlock VerticalAlignment="Center" Text="{Binding WorktreeLabel}" />
               </StackPanel>
             </Button>
-            <ItemsControl DockPanel.Dock="Left" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True" MaxWidth="{DynamicResource HistoryReferencesWidth}" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
+            <ItemsControl DockPanel.Dock="Left" IsVisible="{Binding HasReferences}" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True" MaxWidth="{DynamicResource HistoryReferencesWidth}" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
               <ItemsControl.ItemsSource>
                 <Binding Path="References" />
               </ItemsControl.ItemsSource>
@@ -587,21 +591,31 @@
   <Grid ClipToBounds="True">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
       <RowDefinition />
     </Grid.RowDefinitions>
     <Grid Grid.Row="0" x:Name="SearchPanelPlaceholder" />
+    <Border Grid.Row="1" x:Name="ColumnHeader" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource BorderBrush}"
+            Background="{DynamicResource PanelBackgroundBrush}" IsVisible="False" Height="32">
+      <Grid Margin="4,0,12,0" ColumnDefinitions="*,142,75,140">
+        <TextBlock Classes="workspaceHint" Margin="12,0,0,0" FontWeight="SemiBold" x:Name="HistoryColumn"/>
+        <TextBlock Classes="workspaceHint" Grid.Column="1" x:Name="AuthorColumn" TextTrimming="CharacterEllipsis" />
+        <TextBlock Classes="workspaceHint" Grid.Column="2" Margin="5,0,0,0" Text="SHA" />
+        <TextBlock Classes="workspaceHint" Grid.Column="3" Margin="5,0,0,0" x:Name="DateColumn" TextTrimming="CharacterEllipsis"/>
+      </Grid>
+    </Border>
     <!-- Bug 修复（轨道图宽度 100%）：HorizontalScrollBarVisibility=Disabled 对齐 WPF 原版
          UpdateResizableColumnWidth(0) 的列宽钳制语义——行宽恒等于视口宽（100% 填充），
          多 lane 轨道图/超长 refs 徽章超宽时裁剪显示，横向滚动条永不出现。 -->
     <!-- 后台刷新恢复选中项时保留视口，主动导航由 SelectOptions.ScrollIntoView 负责。 -->
-    <controls:DragAndDropListView FontSize="{DynamicResource InterfaceRevisionFontSize}" AutoScrollToSelectedItem="False" SizeChanged="RevisionListView_SizeChanged" SelectionChanged="RevisionListView_SelectionChanged" ContextRequested="RevisionListView_ContextMenuOpening" Grid.Row="1" BorderThickness="0" SelectionMode="Multiple" Margin="0,0,0,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="RevisionListView" DoubleTapped="RevisionListView_MouseDoubleClick" Theme="{DynamicResource ListViewWithGridViewStyle}" ItemContainerTheme="{DynamicResource ItemContainerStyle}" ItemTemplate="{StaticResource SingleRowRevisionTemplate}">
+    <controls:DragAndDropListView FontSize="{DynamicResource InterfaceRevisionFontSize}" AutoScrollToSelectedItem="False" SizeChanged="RevisionListView_SizeChanged" SelectionChanged="RevisionListView_SelectionChanged" ContextRequested="RevisionListView_ContextMenuOpening" Grid.Row="2" BorderThickness="0" SelectionMode="Multiple" Margin="0,0,0,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="RevisionListView" DoubleTapped="RevisionListView_MouseDoubleClick" Theme="{DynamicResource ListViewWithGridViewStyle}" ItemContainerTheme="{DynamicResource ItemContainerStyle}" ItemTemplate="{StaticResource SingleRowRevisionTemplate}">
       <controls:DragAndDropListView.ContextMenu>
         <ContextMenu />
       </controls:DragAndDropListView.ContextMenu>
     </controls:DragAndDropListView>
-    <Button Grid.Row="1" x:Name="RetryHeadersButton" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+    <Button Grid.Row="2" x:Name="RetryHeadersButton" HorizontalAlignment="Right" VerticalAlignment="Bottom"
             Margin="16,12" Padding="10,5" IsVisible="False" />
-    <usercontrols:RevisionSearchPanelUserControl Grid.RowSpan="2" x:Name="RevisionSearchPanelUserControl">
+    <usercontrols:RevisionSearchPanelUserControl Grid.RowSpan="3" x:Name="RevisionSearchPanelUserControl">
       <usercontrols:RevisionSearchPanelUserControl.SearchPanelPlaceholder>
         <Binding ElementName="SearchPanelPlaceholder" />
       </usercontrols:RevisionSearchPanelUserControl.SearchPanelPlaceholder>

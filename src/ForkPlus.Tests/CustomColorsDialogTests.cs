@@ -64,8 +64,8 @@ namespace ForkPlus.Tests
 
 					// 修复前：全部 "#FFFFFF"（索引器查不到合并字典 → fallback）。
 					// headless App 合并的是 Generic.Light.axaml → Colors.Light.axaml 的预设原色。
-					Assert.Equal("#007ACC", FindHex(items, "AccentColor"));
-					Assert.Equal("#222222", FindHex(items, "ForegroundColor"));
+					Assert.Equal("#215FDC", FindHex(items, "AccentColor"));
+					Assert.Equal("#182742", FindHex(items, "ForegroundColor"));
 					Assert.Equal("#C14047", FindHex(items, "Syntax.KeywordColor"));
 					// 至少一项不是 #FFFFFF（直接反证用户报告的"全是 #FFFFFF"）。
 					Assert.Contains(items, i => i.HexValue != "#FFFFFF");
@@ -150,7 +150,7 @@ namespace ForkPlus.Tests
 
 				// 移除覆盖后回落主题原色（headless 合并 Generic.Light → Colors.Light）。
 				object theme = ResourceCompat.TryFindResource(Application.Current, "AccentColor");
-				Assert.True(theme is Color c2 && c2 == Color.Parse("#007ACC"));
+				Assert.True(theme is Color c2 && c2 == Color.Parse("#215FDC"));
 				return 0;
 			}).GetAwaiter().GetResult();
 		}

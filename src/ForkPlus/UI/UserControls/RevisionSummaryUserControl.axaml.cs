@@ -47,8 +47,41 @@ namespace ForkPlus.UI.UserControls
 		public RevisionSummaryUserControl()
 		{
 			InitializeComponent();
+			Preferences.PreferencesLocalization.PreserveText(SubjectTextBlock, DescriptionTextBlock, ShaTextBlock, FilesTotal,
+				AuthorTextBlock, AuthorEmailTextBlock, AuthorDateTextBlock, CommitterTextBlock, CommitterEmailTextBlock, CommitterDateTextBlock);
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			DescriptionTextBlock.FontFamily = FontConstants.MonospaceFontFamily;
+			ShaTextBlock.FontFamily = FontConstants.MonospaceFontFamily;
+		}
+
+		private void SummarySizeChanged(object sender, SizeChangedEventArgs e)
+		{
+			if (Math.Abs(e.PreviousSize.Width - e.NewSize.Width) < 0.1) return;
+			UpdateSummaryLayout();
+		}
+
+		internal void UpdateSummaryLayout()
+		{
+			bool separate = CommitterDetailsContainer.IsVisible;
+			bool wide = CommitSummaryGrid.Bounds.Width >= 820;
+			Grid.SetColumnSpan(MessageAndAuthor, wide ? 1 : 2);
+			Grid.SetColumn(CommitMetadata, wide ? 1 : 0);
+			Grid.SetColumnSpan(CommitMetadata, wide ? 1 : 2);
+			Grid.SetRow(CommitMetadata, wide ? 0 : 1);
+			CommitMetadata.Margin = wide ? default : new Thickness(0, 10, 0, 0);
+
+			bool stack = (wide ? CommitSummaryGrid.Bounds.Width * 0.5 : CommitSummaryGrid.Bounds.Width) < 570;
+			AuthorTitleTextBlock.IsVisible = separate;
+			Grid.SetColumnSpan(AuthorDetailsContainer, separate && !stack ? 2 : 4);
+			Grid.SetRow(CommitterDetailsContainer, stack ? 1 : 0);
+			Grid.SetColumn(CommitterDetailsContainer, stack ? 0 : 2);
+			Grid.SetColumnSpan(CommitterDetailsContainer, stack ? 4 : 2);
+		}
+
+		private void CopySha_Click(object sender, RoutedEventArgs e)
+		{
+			if (_sha is { } sha)
+				global::ForkPlus.Services.ServiceLocator.Clipboard.SetText(sha.ToString());
 		}
 
 		public void Refresh(Sha sha, BugtrackerLinkDefinition[] bugtrackers, UserColors userColors)
@@ -68,7 +101,6 @@ namespace ForkPlus.UI.UserControls
 			AuthorColorsToggleButton.Show();
 			if (IsCommitterSectionVisible(revisionDetails))
 			{
-				Grid.SetColumnSpan(AuthorDetailsContainer, 2);
 				CommitterDetailsContainer.Show();
 				CommitterAvatarImage.UserIdentity = revisionDetails.Committer;
 				CommitterTextBlock.Text = revisionDetails.Committer.Name;
@@ -78,11 +110,13 @@ namespace ForkPlus.UI.UserControls
 			}
 			else
 			{
-				Grid.SetColumnSpan(AuthorDetailsContainer, 4);
 				CommitterDetailsContainer.Collapse();
 			}
-		UpdateReferences(revisionDetails.Sha);
-		ShaTextBlock.Text = revisionDetails.Sha.ToString();
+			UpdateSummaryLayout();
+			UpdateReferences(revisionDetails.Sha);
+			ShaTextBlock.Text = revisionDetails.Sha.ToString();
+			global::Avalonia.Controls.ToolTip.SetTip(ShaTextBlock, ShaTextBlock.Text);
+			global::Avalonia.Controls.ToolTip.SetTip(CopySha, PreferencesLocalization.Current("Copy Commit SHA"));
 		UpdateSignatureBadge(revisionDetails);
 			RevisionRemoteButtonsContainer.Children.Clear();
 			RepositoryData repositoryData = RepositoryUserControl.RepositoryData;
@@ -100,6 +134,7 @@ namespace ForkPlus.UI.UserControls
 			}
 			ParentsContainer.Children.Clear();
 			Sha[] parents = revisionDetails.Parents;
+			ParentsLabel.IsVisible = parents.Length != 0;
 			foreach (Sha parent in parents)
 			{
 				ParentsContainer.Children.Add(CreateParentButton(RepositoryUserControl, parent, delegate
@@ -148,6 +183,7 @@ namespace ForkPlus.UI.UserControls
 		public void ApplyLocalization()
 		{
 			Preferences.PreferencesLocalization.ApplyCurrent(this);
+			global::Avalonia.Controls.ToolTip.SetTip(CopySha, PreferencesLocalization.Current("Copy Commit SHA"));
 			UpdateExpandAllButtonTitle();
 			var fullRevisionDetails = RevisionDetailsUserControl?.FullRevisionDetails;
 			if (fullRevisionDetails != null)
@@ -158,7 +194,10 @@ namespace ForkPlus.UI.UserControls
 
 		private void UpdateDiffListLimitText(int changedFilesCount, int limit)
 		{
-			if (changedFilesCount >= limit)
+			FilesTitle.Text = PreferencesLocalization.Current("Changed files");
+			FilesTotal.Text = changedFilesCount.ToString();
+			FilesFrame.IsVisible = ExpandAllButton.IsVisible = changedFilesCount > 0;
+			if (changedFilesCount > limit)
 			{
 				DiffListLimitTextBlock.Text = Preferences.PreferencesLocalization.FormatCurrent("See full list of changed files ({0}) in the Changes tab", changedFilesCount);
 				DiffListLimitTextBlock.Show();

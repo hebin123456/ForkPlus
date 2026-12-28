@@ -17,7 +17,7 @@
           <RowDefinition Height="2" />
         </Grid.RowDefinitions>
         <Grid.Children>
-          <Grid Grid.Row="0" Grid.RowSpan="2" Grid.ColumnSpan="3" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,2,0,2" ClipToBounds="True">
+          <Grid x:Name="JobTitle" Grid.Row="0" Grid.RowSpan="2" Grid.ColumnSpan="3" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,2,0,2" ClipToBounds="True">
             <Grid.Children>
               <Grid Height="32" Margin="0,-8,0,-8" VerticalAlignment="Stretch" HorizontalAlignment="Center" x:Name="TitleContainer">
                 <Grid.RowDefinitions>
@@ -76,8 +76,8 @@
               </Image.Source>
             </Image>
           </Button>
-          <fuc:CenteredDockPanel Grid.Row="1" Grid.ColumnSpan="3">
-            <ToggleButton DockPanel.Dock="Left" Margin="2,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Bottom" x:Name="ShowActivityManagerToggleButton" ToolTip.Tip="Activity Manager">
+          <fuc:CenteredDockPanel Grid.Row="1" Grid.ColumnSpan="3" x:Name="DetailDock">
+            <ToggleButton DockPanel.Dock="Left" Margin="2,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" x:Name="ShowActivityManagerToggleButton" ToolTip.Tip="Activity Manager">
               <ToggleButton.Theme>
                 <DynamicResource ResourceKey="CodeEditorHeaderToggleButtonStyle" />
               </ToggleButton.Theme>
@@ -117,7 +117,7 @@
                 </Image.Source>
               </Image>
             </Button>
-            <Button DockPanel.Dock="Right" Margin="0,0,2,2" Height="14" Width="14" VerticalAlignment="Bottom" Click="FilterButton_Click" x:Name="FilterButton">
+            <Button DockPanel.Dock="Right" Margin="0,0,2,2" Height="14" Width="14" VerticalAlignment="Center" Click="FilterButton_Click" x:Name="FilterButton">
               <Button.Theme>
                 <DynamicResource ResourceKey="BranchOptionButton" />
               </Button.Theme>
@@ -127,7 +127,16 @@
                 </Image.Source>
               </Image>
             </Button>
-            <Grid HorizontalAlignment="Left">
+            <Grid HorizontalAlignment="Center" VerticalAlignment="Center" ColumnDefinitions="Auto,*">
+              <Grid x:Name="WorkingStatus" IsVisible="False" Margin="6,0" ColumnDefinitions="Auto,*" ColumnSpacing="8"
+                    PointerPressed="TitleTextBlock_MouseUp" Cursor="Hand">
+                <Ellipse x:Name="ModifiedMark" Width="8" Height="8" Fill="{DynamicResource WorkspaceAccent}" />
+                <Path x:Name="CleanMark" IsVisible="False" Stroke="{DynamicResource WorkspacePositive}" StrokeThickness="1.8"
+                      StrokeLineCap="Round" StrokeJoin="Round" Data="M1 6 L5 10 L13 2" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" x:Name="WorkingStatusText" FontWeight="Medium" FontSize="12.5"
+                           TextTrimming="CharacterEllipsis" MaxWidth="160" VerticalAlignment="Center" />
+              </Grid>
+              <Grid Grid.Column="1" x:Name="DetailContent" VerticalAlignment="Center">
               <Grid.Children>
                 <Image Margin="0" Width="12" Height="12" x:Name="DescriptionIcon">
                   <Image.Source>
@@ -136,7 +145,6 @@
                   <Image.IsVisible>False</Image.IsVisible>
                   <Image.HorizontalAlignment>Left</Image.HorizontalAlignment>
                   <Image.VerticalAlignment>Center</Image.VerticalAlignment>
-                  <ToolTip.Tip>Cancel</ToolTip.Tip>
                 </Image>
                 <TextBlock Margin="14,-2,0,0" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" x:Name="DescriptionTextBlock" PointerPressed="DescriptionTextBlock_MouseUp">
                   <TextBlock.Foreground>
@@ -145,6 +153,7 @@
                   <TextBlock.FontSize>12</TextBlock.FontSize>
                 </TextBlock>
               </Grid.Children>
+              </Grid>
             </Grid>
           </fuc:CenteredDockPanel>
           <ProgressBar Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" VerticalAlignment="Bottom" Minimum="0" Maximum="100" Margin="0" x:Name="StatusProgressBar" IsVisible="True">

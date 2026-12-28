@@ -2,6 +2,11 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Working tree clean": "工作区干净",
+    "1 changed file": "1 个文件有改动",
+    "{0} changed files": "{0} 个文件有改动",
+    "Commit history": "提交历史",
+    "Date": "日期",
     "Show navigation rail": "显示应用导航栏",
     "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  移动     Enter  选择     Esc  关闭",
     "No matching results": "没有匹配的结果",

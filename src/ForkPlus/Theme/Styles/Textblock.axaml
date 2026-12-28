@@ -7,7 +7,9 @@
   <ControlTheme x:Key="ReferenceLabelTextBlockStyle" TargetType="TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource ReferenceForeground}" />
     <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="Margin" Value="2,-1,2,1" />
+    <Setter Property="Margin" Value="3,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="11" />
   </ControlTheme>
   <ControlTheme x:Key="ToolbarButtonTitle" TargetType="TextBlock">
     <Setter Property="HorizontalAlignment" Value="Center" />

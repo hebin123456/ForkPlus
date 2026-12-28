@@ -2,6 +2,11 @@
   "code": "ko-KR",
   "name": "한국어",
   "translations": {
+    "Working tree clean": "작업 트리가 깨끗함",
+    "1 changed file": "변경된 파일 1개",
+    "{0} changed files": "변경된 파일 {0}개",
+    "Commit history": "커밋 내역",
+    "Date": "날짜",
     "Show navigation rail": "탐색 모음 표시",
     "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  이동     Enter  선택     Esc  닫기",
     "No matching results": "일치하는 결과 없음",

@@ -2,6 +2,11 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "Working tree clean": "Arbeitsverzeichnis sauber",
+    "1 changed file": "1 Datei geändert",
+    "{0} changed files": "{0} Dateien geändert",
+    "Commit history": "Commit-Verlauf",
+    "Date": "Datum",
     "Show navigation rail": "Navigationsleiste anzeigen",
     "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  Navigieren     Eingabe  Auswählen     Esc  Schließen",
     "No matching results": "Keine passenden Ergebnisse",

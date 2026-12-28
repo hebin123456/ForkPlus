@@ -51,7 +51,7 @@ namespace ForkPlus.UI
 		// popup and input brushes retain their own theme colors.
 		internal static void SetSurfaces(Control workspace, bool enabled)
 		{
-			foreach (string key in new[] { "WorkspaceSurface", "WorkspaceFrame", "Sidebar.Static.Background",
+			foreach (string key in new[] { "WorkspaceSurface", "WorkspaceFrame", "WorkspaceCanvas", "Sidebar.Static.Background",
 				"FallbackBackgroundBrush", "ListBox.Static.Background", "TreeView.Static.Background",
 				"TreeViewItem.Static.Background", "Item.Static.Background" })
 			{

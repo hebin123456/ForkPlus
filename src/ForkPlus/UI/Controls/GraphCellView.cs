@@ -28,8 +28,6 @@ namespace ForkPlus.UI.Controls
 
 		private static readonly Pen _mouseOverPen;
 
-		private static readonly string[] _branchColors;
-
 		private static readonly Pen[] _branchPens;
 
 		private readonly DispatcherTimer _showPopupTimer = new DispatcherTimer();
@@ -171,17 +169,13 @@ namespace ForkPlus.UI.Controls
 		{
 			_defaultCellHeight = 22.0;
 			_defaultCellWidth = 12.0;
-			_commitPointRadius = 1.7;
+			_commitPointRadius = 2.6;
 			_commitMergePointRadius = 5.75;
 			_chevronSize = 3.5;
-			_penThickness = 1.5;
+			_penThickness = 1.8;
 			_mouseOverPen = new Pen(new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0092FF")), 2.0);
-			_branchColors = new string[13]
-			{
-				"#FF9502", "#FFCC00", "#FF3B30", "#A2845E", "#64DA38", "#1CADF8", "#CB73E1", "#8E8E91", "#FF2968", "#30D5C8",
-				"#5856D6", "#B4D435", "#FF6F61"
-			};
-			_branchPens = _branchColors.Map((string c) => new Pen(new SolidColorBrush((Color)ColorConverter.ConvertFromString(c)), _penThickness));
+			_branchPens = Array.ConvertAll(BranchViewModel.LaneColors,
+				color => new Pen(new SolidColorBrush(color), _penThickness));
 			CellHeightProperty = global::ForkPlus.UI.WpfCompat.WpfPropertyCompat.Register<GraphCellView, double>("CellHeight", _defaultCellHeight);
 			AffectsMeasure<GraphCellView>(CellHeightProperty);
 			AffectsRender<GraphCellView>(CellHeightProperty);

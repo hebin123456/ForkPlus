@@ -152,7 +152,7 @@ namespace ForkPlus.UI
 			// Migration note：WPF Window.OnDrop override → Avalonia DragDrop.DropEvent 订阅转发。
 			global::Avalonia.Input.DragDrop.SetAllowDrop(this, true);
 			AddHandler(global::Avalonia.Input.DragDrop.DropEvent, (s, e) => OnDrop(e));
-			base.IsTitleVisible = true;
+			base.IsTitleVisible = ForkPlusSettings.Default.Workspaces.ShowInTitle || App.IsDebug;
 			if (flag)
 			{
 				base.Title = App.AppName ?? "Fork";
@@ -341,6 +341,7 @@ namespace ForkPlus.UI
 				return;
 			}
 			string text = (App.IsDebug ? (App.AppName + " [DEBUG]") : App.AppName);
+			base.IsTitleVisible = ForkPlusSettings.Default.Workspaces.ShowInTitle || App.IsDebug;
 			base.Title = (ForkPlusSettings.Default.Workspaces.ShowInTitle ? (text + " - " + ForkPlusSettings.Default.Workspaces.ActiveWorkspace.Name) : text);
 		}
 

@@ -104,6 +104,7 @@ namespace ForkPlus.UI.UserControls
 		public SidebarUserControl()
 		{
 			InitializeComponent();
+			Preferences.PreferencesLocalization.PreserveText(RepositoryParentNameTextBlock, ChangesCount);
 			SidebarTreeView.AllowDragDrop = true;
 			SidebarTreeView.RememberExpandedItems = true;
 			// 修复（2026-09-30，"子仓侧边栏的父仓名点击无反应"）：WPF 原版 RepositoryParentNameTextBlock
@@ -234,6 +235,8 @@ namespace ForkPlus.UI.UserControls
 			FilterTextBox.Placeholder = Preferences.PreferencesLocalization.Translate("Filter", language);
 			AllCommitsTextBlock.Text = Preferences.PreferencesLocalization.Translate("All Commits", language);
 			ChangesTextBlock.Text = Preferences.PreferencesLocalization.Translate("Local Changes", language);
+			BranchesRadioButton.Tag = Preferences.PreferencesLocalization.Translate("Branches", language);
+			SearchRadioButton.Tag = Preferences.PreferencesLocalization.Translate("Search", language);
 			global::Avalonia.Controls.ToolTip.SetTip(BranchesRadioButton,Preferences.PreferencesLocalization.Translate("Branches", language));
 			global::Avalonia.Controls.ToolTip.SetTip(SearchRadioButton,Preferences.PreferencesLocalization.Translate("Search Commits", language));
 			global::Avalonia.Controls.ToolTip.SetTip(ServiceRadioButton,Preferences.PreferencesLocalization.Translate("Pull Requests", language));

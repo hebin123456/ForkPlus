@@ -86,6 +86,8 @@ namespace ForkPlus.UI
 		[Null]
 		public ReferenceViewModel[] References { get; }
 
+		public bool HasReferences => References is { Length: > 0 };
+
 		public GraphInfo GraphInfo { get; }
 
 		[Null]

@@ -42,6 +42,17 @@ namespace ForkPlus.UI.UserControls.Preferences
 		{
 		}
 
+		private static readonly StyledProperty<bool> RuntimeTextProperty =
+			AvaloniaProperty.RegisterAttached<AttachedPropertyOwner, TextBlock, bool>("RuntimeText");
+
+		// Repository data and calculated counters must never be replaced by the original
+		// design-time label when applying a language to the visual tree.
+		internal static void PreserveText(params TextBlock[] elements)
+		{
+			foreach (var element in elements)
+				element.SetValue(RuntimeTextProperty, true);
+		}
+
 		private static readonly global::Avalonia.StyledProperty<string> OriginalTextProperty =
     global::Avalonia.AvaloniaProperty.RegisterAttached<AttachedPropertyOwner, global::Avalonia.AvaloniaObject, string>("OriginalText");
 
@@ -334,7 +345,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			}
 			if (element is TextBlock textBlock)
 			{
-				if (IsWorkspaceToolbarTitleElement(element))
+				if (textBlock.GetValue(RuntimeTextProperty) || IsWorkspaceToolbarTitleElement(element))
 				{
 					return;
 				}

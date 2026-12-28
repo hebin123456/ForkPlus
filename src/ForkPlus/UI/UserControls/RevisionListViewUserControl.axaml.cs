@@ -171,6 +171,8 @@ namespace ForkPlus.UI.UserControls
 		public RevisionListViewUserControl()
 		{
 			InitializeComponent();
+			LocalizeHistoryColumns();
+			SizeChanged += (_, _) => UpdateColumnHeader();
 			Loaded += (_, _) => RefreshWorktreeBadges();
 			Unloaded += (_, _) => _treeScan?.Cancel();
 			PropertyChanged += (_, e) =>
@@ -464,6 +466,19 @@ namespace ForkPlus.UI.UserControls
 		private void ApplicationThemeChanged(object sender, EventArgs<ThemeType> e)
 		{
 			RevisionsDataSource.RefreshTheme();
+		}
+
+		internal void LocalizeHistoryColumns()
+		{
+			HistoryColumn.Text = PreferencesLocalization.Current("Commit message");
+			AuthorColumn.Text = PreferencesLocalization.Current("Author");
+			DateColumn.Text = PreferencesLocalization.Current("Date");
+		}
+
+		private void UpdateColumnHeader()
+		{
+			// Measure the containing pane, never the list that the header resizes.
+			ColumnHeader.IsVisible = Bounds.Width >= 670 && Bounds.Height >= 250;
 		}
 
 		private void RevisionListView_SizeChanged(object sender, SizeChangedEventArgs e)

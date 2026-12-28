@@ -56,6 +56,13 @@ namespace ForkPlus.Tests
 			return list.TreeView.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
 		}
 
+		private static void AssertExtent(double extent, int rowCount)
+		{
+			double rowHeight = Assert.IsType<double>(Avalonia.Application.Current.Resources["SidebarRowHeight"]);
+			Assert.True(rowHeight >= 20);
+			Assert.InRange(extent, Math.Max(0, rowHeight * rowCount - 1), rowHeight * rowCount + 1);
+		}
+
 		private static Thumb GetThumb(FileListUserControl list)
 		{
 			ScrollBar bar = list.TreeView.GetVisualDescendants().OfType<ScrollBar>()
@@ -127,10 +134,8 @@ namespace ForkPlus.Tests
 				double extentAgain = ParseExtent(probe200Again);
 
 				// 断言：extent 必须随条目数收缩/扩张（200 → 100 → 200）
-				Assert.True(extent100 < 3000.0,
-					$"移除 100 条后 extent 未收缩：100 条={extent100:F1}（应 ~2000，滚动条未刷新的直接证据）");
-				Assert.True(extentAgain > 3000.0,
-					$"加回 100 后 extent 未扩张：200 条={extentAgain:F1}（应 ~4000）");
+				AssertExtent(extent100, 100);
+				AssertExtent(extentAgain, 200);
 				// Thumb 长度也应随内容收缩/扩张（viewport/extent 比例）
 				Assert.True(thumb100 > thumb200Again * 1.2,
 					$"移除 100 条后 thumb 未变长：100条 thumb={thumb100:F1}，200条 thumb={thumb200Again:F1}（thumb 样式未刷新）");
@@ -168,10 +173,9 @@ namespace ForkPlus.Tests
 				Pump();
 				_output.WriteLine(Probe(list, "after stage bottom 100"));
 
-				// extent 必须收缩为 100 条 × 20px = 2000
-				Assert.True(sv.Extent.Height < 2200,
-					$"暂存后 extent 未收缩：{sv.Extent.Height:F1}（应为 ~2000，滚动条与内容不符的直接证据）");
-				// offset 必须被钳制到新 max（2000 - viewport）
+				// extent 必须收缩为 100 条的实际行高之和
+				AssertExtent(sv.Extent.Height, 100);
+				// offset 必须被钳制到新 max（extent - viewport）
 				Assert.True(sv.Offset.Y <= sv.ScrollBarMaximum.Y + 1,
 					$"暂存后 offset={sv.Offset.Y:F1} 超出新 max={sv.ScrollBarMaximum.Y:F1}（滚动条位置与内容对不上）");
 
@@ -180,8 +184,7 @@ namespace ForkPlus.Tests
 				Pump();
 				_output.WriteLine(Probe(list, "after unstage back 200"));
 
-				Assert.True(sv.Extent.Height > 3800,
-					$"取消暂存后 extent 未扩张：{sv.Extent.Height:F1}（应为 ~4000）");
+				AssertExtent(sv.Extent.Height, 200);
 				Assert.True(sv.Offset.Y <= sv.ScrollBarMaximum.Y + 1,
 					$"取消暂存后 offset={sv.Offset.Y:F1} 超出 max={sv.ScrollBarMaximum.Y:F1}");
 
@@ -214,8 +217,7 @@ namespace ForkPlus.Tests
 
 				ScrollViewer svUnstaged = GetScrollViewer(unstagedList);
 				Assert.NotNull(svUnstaged);
-				Assert.True(svUnstaged.Extent.Height > 5800,
-					$"初始 extent 异常：{svUnstaged.Extent.Height:F1}（300 条应为 ~6000）");
+				AssertExtent(svUnstaged.Extent.Height, 300);
 
 				// ===== 滚到底部 =====
 				svUnstaged.ScrollToEnd();
@@ -230,15 +232,13 @@ namespace ForkPlus.Tests
 				_output.WriteLine(Probe(unstagedList, "unstaged after stage 100"));
 				_output.WriteLine(Probe(stagedList, "staged after stage 100"));
 
-				Assert.True(svUnstaged.Extent.Height < 4200,
-					$"暂存后未暂存区 extent 未收缩：{svUnstaged.Extent.Height:F1}（200 条应为 ~4000）");
+				AssertExtent(svUnstaged.Extent.Height, 200);
 				Assert.True(svUnstaged.Offset.Y <= svUnstaged.ScrollBarMaximum.Y + 1,
 					$"暂存后未暂存区 offset={svUnstaged.Offset.Y:F1} 超出 max={svUnstaged.ScrollBarMaximum.Y:F1}");
 
 				ScrollViewer svStaged = GetScrollViewer(stagedList);
 				Assert.NotNull(svStaged);
-				Assert.True(svStaged.Extent.Height > 1800,
-					$"暂存后已暂存区 extent 未扩张：{svStaged.Extent.Height:F1}（100 条应为 ~2000）");
+				AssertExtent(svStaged.Extent.Height, 100);
 				Assert.True(svStaged.Offset.Y <= svStaged.ScrollBarMaximum.Y + 1,
 					$"已暂存区 offset={svStaged.Offset.Y:F1} 超出 max={svStaged.ScrollBarMaximum.Y:F1}");
 
@@ -248,10 +248,10 @@ namespace ForkPlus.Tests
 				_output.WriteLine(Probe(unstagedList, "unstaged after unstage all"));
 				_output.WriteLine(Probe(stagedList, "staged after unstage all"));
 
-				Assert.True(svUnstaged.Extent.Height > 5800,
-					$"取消暂存后未暂存区 extent 未扩张：{svUnstaged.Extent.Height:F1}（300 条应为 ~6000）");
-				Assert.True(svStaged.Extent.Height < 400,
-					$"取消暂存后已暂存区 extent 未收缩：{svStaged.Extent.Height:F1}（0 条应为 ~0）");
+				AssertExtent(svUnstaged.Extent.Height, 300);
+				// An empty panel can still occupy its viewport, but must not scroll.
+				Assert.InRange(svStaged.Extent.Height, 0, svStaged.Viewport.Height + 1);
+				Assert.InRange(svStaged.ScrollBarMaximum.Y, 0, 1);
 				Assert.True(svUnstaged.Offset.Y <= svUnstaged.ScrollBarMaximum.Y + 1,
 					$"取消暂存后未暂存区 offset={svUnstaged.Offset.Y:F1} 超出 max={svUnstaged.ScrollBarMaximum.Y:F1}");
 
@@ -299,9 +299,8 @@ namespace ForkPlus.Tests
 			Pump();
 			_output.WriteLine(Probe(unstagedList, "tree after stage folder009"));
 
-				// 270 文件 + 9 文件夹 = 279 行 ≈ 5580
-				Assert.True(sv.Extent.Height < 5700,
-					$"树模式暂存整个文件夹后 extent 未收缩：{sv.Extent.Height:F1}（应 ~5580）");
+				// 270 文件 + 9 文件夹 = 279 行
+				AssertExtent(sv.Extent.Height, 279);
 				Assert.True(sv.Offset.Y <= sv.ScrollBarMaximum.Y + 1,
 					$"树模式暂存后 offset={sv.Offset.Y:F1} 超出 max={sv.ScrollBarMaximum.Y:F1}");
 
