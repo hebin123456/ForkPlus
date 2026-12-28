@@ -4,6 +4,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.Media;
 using Avalonia.VisualTree;
@@ -158,7 +159,7 @@ namespace ForkPlus.Tests
 					// —— 5) 表头列与行内容对齐（2026-09-30 修复）——
 					// 修复前表头 Grid 无内缩补偿：行内容因 ListBoxItem Padding=6 左右内缩 +
 					// 竖滚动条占宽，表头相对行恒偏移（左偏 6px、右多滚动条宽）。
-					// 修复后 ReflogListView.LayoutUpdated 按已实现行容器几何校准表头 Margin，
+					// 按行尺寸变化校准表头 Margin，
 					// 断言表头左缘 = 行容器原点+6、表头右缘 = 行容器右缘-6（0.6px 容差吸收布局取整）。
 					Assert.True(UiClick.WaitFor(delegate
 					{
@@ -175,7 +176,9 @@ namespace ForkPlus.Tests
 
 					dialog.ReflogListView.SelectedItem = hit;
 					Dispatcher.UIThread.RunJobs();
-					var selection = Assert.IsAssignableFrom<ISolidColorBrush>(UI.Theme.FindBrush("TextBox.Selection.Background"));
+					var rowBorder = hitContainer.GetVisualDescendants().OfType<Border>().First(b => b.Name == "Bd");
+					var selection = Assert.IsAssignableFrom<ISolidColorBrush>(rowBorder.Background);
+					Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(UI.Theme.FindBrush("WorkspaceTint")).Color, selection.Color);
 					var labels = hitContainer.GetVisualDescendants().OfType<TextBlock>().ToList();
 					Assert.NotEmpty(labels);
 					Assert.All(labels, label =>
@@ -192,9 +195,48 @@ namespace ForkPlus.Tests
 					UiClick.Click(dialog.PreviewButton);
 					Assert.True(UiClick.WaitFor(() => dialog.PreviewFiles.ItemCount > 0 && dialog.PreviewCommits.ItemCount > 0));
 					ScreenshotHelper.Snap(dialog, "15-reflog-preview", "13-historyrewrite");
+					void Press(Key key, KeyModifiers modifiers = KeyModifiers.None)
+					{
+						var e = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers };
+						dialog.RaiseEvent(e);
+						dialog.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = key });
+						Assert.True(e.Handled);
+						Dispatcher.UIThread.RunJobs();
+					}
+					Assert.Equal(2, Grid.GetRow(dialog.PreviewPanel));
+					WorkspaceNavigationTests.SaveWorkspace(dialog, "reflog-preview");
+					dialog.Width = 1240;
+					Dispatcher.UIThread.RunJobs();
+					Assert.Equal(1, Grid.GetColumn(dialog.PreviewPanel));
+					Assert.True(dialog.PreviewFiles.Bounds.Height > 120);
+					Assert.Equal(2, dialog.ReflogListView.SelectedIndex);
+					WorkspaceNavigationTests.SaveWorkspace(dialog, "reflog-wide");
+					dialog.Width = dialog.MinWidth;
+					dialog.Height = dialog.MinHeight;
+					Dispatcher.UIThread.RunJobs();
+					Assert.Equal(2, Grid.GetRow(dialog.PreviewPanel));
+					Assert.True(dialog.ReflogListView.Bounds.Height >= 52);
+					Assert.True(dialog.PreviewFiles.Bounds.Height > 30);
+					Assert.True(UiClick.WaitFor(() =>
+						dialog.ReflogListView.ContainerFromIndex(2) is Control row &&
+						row.TranslatePoint(default, dialog.ReflogListView) is Point top && top.Y >= 0 &&
+						top.Y + row.Bounds.Height <= dialog.ReflogListView.Bounds.Height));
+					var selectedRow = dialog.ReflogListView.ContainerFromIndex(2);
+					var index = selectedRow.GetVisualDescendants().OfType<TextBlock>()
+						.First(label => label.Text == items[2].IndexDisplay);
+					Assert.Equal(index.TranslatePoint(default, dialog)!.Value.X,
+						dialog.IndexHeader.TranslatePoint(default, dialog)!.Value.X, 1);
+					WorkspaceNavigationTests.SaveWorkspace(dialog, "reflog-small");
+					Press(Key.Escape);
+					Assert.False(dialog.PreviewPanel.IsVisible);
+					dialog.Width = 1080;
+					dialog.Height = 780;
+					UiClick.Click(dialog.PreviewButton);
 					dialog.ReflogListView.SelectedIndex = 0;
 					Assert.False(dialog.PreviewPanel.IsVisible);
 					Assert.False(dialog.JumpButton.IsEnabled);
+					Press(Key.F, KeyModifiers.Control);
+					Assert.True(dialog.SearchBox.IsFocused);
 					dialog.SearchBox.Text = hit.IndexDisplay;
 					Assert.True(UiClick.WaitFor(() => dialog.ReflogListView.ItemCount == 1));
 					var filtered = Assert.IsType<ReflogViewItem>(dialog.ReflogListView.Items[0]);
@@ -206,11 +248,20 @@ namespace ForkPlus.Tests
 					dialog.SearchBox.Text = "no match 100%";
 					Assert.True(UiClick.WaitFor(() => dialog.ReflogListView.ItemCount == 0));
 					Assert.False(dialog.JumpButton.IsEnabled);
+					Press(Key.Escape);
+					Assert.True(string.IsNullOrEmpty(dialog.SearchBox.Text));
 					dialog.IndexedOnly.IsChecked = false;
-					dialog.SearchBox.Text = "";
 					Assert.True(UiClick.WaitFor(() => dialog.ReflogListView.ItemCount == items.Count));
 					dialog.ReflogListView.SelectedIndex = 2;
 					var before = TestRepoFactory.GitOutput(repo, "rev-parse HEAD");
+					UiClick.Click(dialog.BranchButton);
+					Assert.True(dialog.BranchPanel.IsVisible);
+					Press(Key.Escape);
+					Assert.False(dialog.BranchPanel.IsVisible);
+					Assert.Equal(before, TestRepoFactory.GitOutput(repo, "rev-parse HEAD"));
+					Press(Key.F5);
+					Assert.True(UiClick.WaitFor(() => dialog.RefreshButton.IsEnabled && dialog.ReflogListView.ItemCount == items.Count));
+					Assert.Equal(2, dialog.ReflogListView.SelectedIndex);
 					UiClick.Click(dialog.BranchButton);
 					dialog.BranchName.Text = "recovery/test";
 					Dispatcher.UIThread.RunJobs();

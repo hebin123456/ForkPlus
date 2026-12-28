@@ -64,7 +64,15 @@ namespace ForkPlus.UI.Dialogs
 			TimelineLegendText.Text = Tr("Accent dots are operations performed in ForkPlus; gray dots are other reflog entries.");
 			ToolTip.SetTip(IndexedOnly, TimelineLegendText.Text);
 			ToolTip.SetTip(TimelineLegendText, TimelineLegendText.Text);
-			ReflogListView.LayoutUpdated += ReflogListView_LayoutUpdated;
+			ReflogListView.ContainerPrepared += (_, args) =>
+			{
+				args.Container.SizeChanged += RowSizeChanged;
+				AlignHeader(args.Container);
+			};
+			ReflogListView.ContainerClearing += (_, args) => args.Container.SizeChanged -= RowSizeChanged;
+			ReflogListView.SizeChanged += OnTimelineResized;
+			TimelineArea.SizeChanged += (_, _) => ArrangePreview();
+			AddHandler(InputElement.KeyDownEvent, HandleShortcut, RoutingStrategies.Tunnel);
 			Closed += (_, _) => { _closed = true; _preview?.Cancel(); };
 			Loaded += (_, _) => LoadReflog();
 		}
@@ -278,6 +286,7 @@ namespace ForkPlus.UI.Dialogs
 			HidePanels();
 			if (close || selected == null || position == null || _busy || _module != _repositoryUserControl.GitModule) return;
 			PreviewPanel.IsVisible = true;
+			ArrangePreview();
 			PreviewButton.Content = Tr("Close preview");
 			CommitCount.Text = Tr("Loading...");
 			FileCount.Text = "";
@@ -347,7 +356,8 @@ namespace ForkPlus.UI.Dialogs
 
 		private void ReflogListView_MouseDoubleClick(object sender, TappedEventArgs e)
 		{
-			if (e.Source is Control source && source.DataContext == Selected) JumpToSelected();
+			if (Selected != null && e.Source is Control source && source.DataContext == Selected)
+				JumpToSelected();
 		}
 
 		private void JumpButton_Click(object sender, RoutedEventArgs e) => JumpToSelected();
@@ -381,24 +391,75 @@ namespace ForkPlus.UI.Dialogs
 				}
 			});
 		}
-		private void ReflogListView_LayoutUpdated(object sender, EventArgs e)
+
+		private void HandleShortcut(object sender, KeyEventArgs e)
 		{
-			global::Avalonia.Controls.Control container = ReflogListView.GetRealizedContainers().FirstOrDefault();
-			if (container == null)
+			if (_closed || _busy) return;
+			if (e.Key == Key.F && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
 			{
-				return;
+				SearchBox.FocusAndSelectAllText();
 			}
-			global::Avalonia.Matrix? matrix = container.TransformToVisual(ReflogListView);
-			global::Avalonia.Point origin = matrix.HasValue ? new global::Avalonia.Point(matrix.Value.M31, matrix.Value.M32) : new global::Avalonia.Point();
-			global::Avalonia.Thickness target = new global::Avalonia.Thickness(
-				origin.X + 6.0,
-				0.0,
-				ReflogListView.Bounds.Width - (origin.X + container.Bounds.Width) + 6.0,
-				6.0);
-			if (HeaderColumns.Margin != target)
+			else if (e.KeyModifiers != KeyModifiers.None) return;
+			else if (e.Key == Key.F5) LoadReflog();
+			else if (e.Key == Key.Escape && (PreviewPanel.IsVisible || BranchPanel.IsVisible))
 			{
-				HeaderColumns.Margin = target;
+				var origin = BranchPanel.IsVisible ? BranchButton : PreviewButton;
+				HidePanels();
+				origin.Focus();
 			}
+			else if (e.Key == Key.Escape && !string.IsNullOrEmpty(SearchBox.Text))
+			{
+				SearchBox.Clear();
+				SearchBox.Focus();
+			}
+			else return;
+			e.Handled = true;
+		}
+
+		private bool? _previewBesideList;
+
+		private void ArrangePreview()
+		{
+			if (!PreviewPanel.IsVisible || TimelineArea.Bounds.Height <= 0) return;
+			bool beside = TimelineArea.Bounds.Width >= 1080 && TimelineArea.Bounds.Height >= 315;
+			PreviewPanel.Height = beside ? double.NaN : Math.Clamp(Math.Round(TimelineArea.Bounds.Height * 0.36), 94, 176);
+			PreviewPanel.Width = beside ? Math.Clamp(Math.Round(TimelineArea.Bounds.Width * 0.33), 345, 500) : double.NaN;
+			if (_previewBesideList == beside) return;
+			_previewBesideList = beside;
+			PreviewPanel.Margin = new Thickness(beside ? 12 : 0, 0, 0, 10);
+			Grid.SetRow(PreviewPanel, beside ? 0 : 2);
+			Grid.SetRowSpan(PreviewPanel, beside ? 2 : 1);
+			Grid.SetColumn(PreviewPanel, beside ? 1 : 0);
+			PreviewGrid.RowDefinitions = new RowDefinitions(beside ? "*,*" : "*");
+			PreviewGrid.ColumnDefinitions = new ColumnDefinitions(beside ? "*" : "*,*");
+			Grid.SetColumn(PreviewFileGroup, beside ? 0 : 1);
+			Grid.SetRow(PreviewFileGroup, beside ? 1 : 0);
+		}
+
+		private void OnTimelineResized(object sender, SizeChangedEventArgs e)
+		{
+			AlignHeader(ReflogListView.GetRealizedContainers().FirstOrDefault());
+			// Expanding the preview can hide the current target. Avoid scrolling back
+			// to an old selection if the user already scrolled away from it.
+			if (e.NewSize.Height >= e.PreviousSize.Height || Selected is not { } selected ||
+				ReflogListView.ContainerFromItem(selected) is not Control row ||
+				row.TranslatePoint(default, ReflogListView) is not Point position ||
+				position.Y < 0 || position.Y >= e.PreviousSize.Height ||
+				position.Y + row.Bounds.Height <= e.NewSize.Height) return;
+			ReflogListView.ScrollIntoView(selected);
+		}
+
+		private void RowSizeChanged(object sender, SizeChangedEventArgs e) => AlignHeader(sender as Control);
+
+		// Rows share a width. Only the list, scrollbar and recycled row sizes
+		// affect the table header. Scrolling and unrelated layout passes do not.
+		private void AlignHeader(Control container)
+		{
+			if (container == null || container.Bounds.Width <= 0 || ReflogListView.Bounds.Width <= 0 ||
+				container.TranslatePoint(default, ReflogListView) is not Point origin) return;
+			var margin = new Thickness(origin.X + 6, 0,
+				Math.Max(0, ReflogListView.Bounds.Width - origin.X - container.Bounds.Width) + 6, 0);
+			if (HeaderColumns.Margin != margin) HeaderColumns.Margin = margin;
 		}
 
 	}
