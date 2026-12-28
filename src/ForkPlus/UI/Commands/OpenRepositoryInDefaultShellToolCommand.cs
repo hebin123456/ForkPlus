@@ -25,24 +25,18 @@ namespace ForkPlus.UI.Commands
 
 		public void Execute(string path)
 		{
-			string applicationPath = new ShellTool.Default().ApplicationPath;
+			var startInfo = new ShellTool.Default().CreateStartInfo(path);
+			string applicationPath = startInfo.FileName;
 			// Unix 上可能为 null（无终端模拟器）；与 OpenRepositoryInShellToolCommand 同口径。
-			string notFoundDisplay = applicationPath ?? string.Join("/", global::ForkPlus.UI.ShellTool.UnixTerminalEmulatorCandidates);
+			string notFoundDisplay = !string.IsNullOrEmpty(applicationPath) ? applicationPath : string.Join("/", global::ForkPlus.UI.ShellTool.UnixTerminalEmulatorCandidates);
 			if (string.IsNullOrEmpty(applicationPath) || !File.Exists(applicationPath))
 			{
 				Log.Error("Cannot find shellToolPath at '" + notFoundDisplay + "'");
 				return;
 			}
-			Process process = new Process
-			{
-				StartInfo = new ProcessStartInfo(applicationPath)
-				{
-					WorkingDirectory = path
-				}
-			};
 			try
 			{
-				process.Start();
+				using var process = Process.Start(startInfo);
 			}
 			catch (Exception ex)
 			{

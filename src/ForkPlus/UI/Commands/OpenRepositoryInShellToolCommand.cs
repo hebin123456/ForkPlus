@@ -38,29 +38,21 @@ namespace ForkPlus.UI.Commands
 
 		public void Execute(string path)
 		{
-			ShellTool shellTool = ForkPlusSettings.Default.ShellTool;
-			string applicationPath = shellTool.ApplicationPath;
+			var startInfo = ForkPlusSettings.Default.ShellTool.CreateStartInfo(path);
+			string applicationPath = startInfo.FileName;
 			// Unix 上 ApplicationPath 可能为 null（找不到任何终端模拟器）；
 			// 空路径拼进错误提示会显示 "Cannot find shellToolPath at ''"，无诊断价值，
 			// 回退为候选终端列表，用户能看出该装哪个。
-			string notFoundDisplay = applicationPath ?? string.Join("/", ShellTool.UnixTerminalEmulatorCandidates);
+			string notFoundDisplay = !string.IsNullOrEmpty(applicationPath) ? applicationPath : string.Join("/", ShellTool.UnixTerminalEmulatorCandidates);
 			if (string.IsNullOrEmpty(applicationPath) || !File.Exists(applicationPath))
 			{
 				Log.Error("Cannot find shellToolPath at '" + notFoundDisplay + "'");
 				new ErrorWindow(PreferencesLocalization.FormatCurrent("Cannot find shellToolPath at '{0}'", notFoundDisplay)).ShowDialog();
 				return;
 			}
-			Process process = new Process
-			{
-				StartInfo = new ProcessStartInfo(applicationPath)
-				{
-					WorkingDirectory = path,
-					Arguments = shellTool.Arguments
-				}
-			};
 			try
 			{
-				process.Start();
+				using var process = Process.Start(startInfo);
 			}
 			catch (Exception ex)
 			{
