@@ -1,5 +1,5 @@
-using System;
-using System.Text;
+using System.IO;
+using System.Linq;
 using Avalonia.Input;
 using ForkPlus.Settings;
 using ForkPlus.UI.Dialogs;
@@ -19,7 +19,7 @@ namespace ForkPlus.UI.Commands.RepositoryManager
 
 		public void Execute(RepositoryManagerUserControl repositoryManager, RepositoryManagerTreeViewItem[] items)
 		{
-			if (items.Length == 0)
+			if (items.Length == 0 || items.Any(item => item.Parent != items[0].Parent || item.GetType() != items[0].GetType()))
 			{
 				return;
 			}
@@ -35,16 +35,15 @@ namespace ForkPlus.UI.Commands.RepositoryManager
 			}
 			else
 			{
-				if (!(items[0] is RepositoryManagerRepositoryFolderItem))
-				{
-					throw new InvalidOperationException();
-				}
+				if (items[0] is not RepositoryManagerRepositoryFolderItem selected || repositoryManager.IsFiltering) return;
 				if (!DirectoryPromptConfirmation())
 				{
 					return;
 				}
 				string[] foldersToDelete = items.CompactMap((RepositoryManagerTreeViewItem x) => x as RepositoryManagerRepositoryFolderItem).Map((RepositoryManagerRepositoryFolderItem x) => RelativePath(x));
-				ForkPlus.RepositoryManager.Instance.DeleteFolders(foldersToDelete);
+				string source = selected.Ancestors().OfType<RepositoryManagerSourceDirectoryItem>().FirstOrDefault()?.SourceDir;
+				if (source == null && ForkPlus.RepositoryManager.Instance.SourceDirs.Length != 1) return;
+				ForkPlus.RepositoryManager.Instance.DeleteFolders(foldersToDelete, source);
 				ForkPlus.RepositoryManager.Instance.Save();
 			}
 			repositoryManager.Refresh();
@@ -53,8 +52,8 @@ namespace ForkPlus.UI.Commands.RepositoryManager
 
 		private bool RepositoryPromptConfirmation(int count)
 		{
-			string title = ((count == 0) ? Translate("Do you want to remove the selected repository from Fork?") : string.Format(Translate("Do you want to remove {0} selected repositories from Fork?"), count));
-			string description = ((count == 0) ? Translate("The repository will remain on disk") : Translate("The repositories will remain on disk"));
+			string title = ((count == 1) ? Translate("Do you want to remove the selected repository from Fork?") : string.Format(Translate("Do you want to remove {0} selected repositories from Fork?"), count));
+			string description = ((count == 1) ? Translate("The repository will remain on disk") : Translate("The repositories will remain on disk"));
 			return new MessageBoxWindow(title, description, Translate("Remove"), Translate("Cancel"), showCancelButton: true, 560.0).ShowDialog().GetValueOrDefault();
 		}
 
@@ -63,19 +62,10 @@ namespace ForkPlus.UI.Commands.RepositoryManager
 			return new MessageBoxWindow(Translate("Do you want to remove the selected folders from Fork?"), Translate("Included repositories will be removed from Fork."), Translate("Remove"), Translate("Cancel"), showCancelButton: true, 560.0).ShowDialog().GetValueOrDefault();
 		}
 
-		private string RelativePath(RepositoryManagerRepositoryFolderItem item)
+		private static string RelativePath(RepositoryManagerRepositoryFolderItem item)
 		{
-			StringBuilder stringBuilder = new StringBuilder();
-			while (item != null)
-			{
-				stringBuilder.Insert(0, item.Title);
-				item = item.Parent as RepositoryManagerRepositoryFolderItem;
-				if (item != null)
-				{
-					stringBuilder.Insert(0, "\\");
-				}
-			}
-			return stringBuilder.ToString();
+			return Path.Combine(item.Ancestors().OfType<RepositoryManagerRepositoryFolderItem>()
+				.Reverse().Select(f => f.Title).Append(item.Title).ToArray());
 		}
 
 		private static string Translate(string text)

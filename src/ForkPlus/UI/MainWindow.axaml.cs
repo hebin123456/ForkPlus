@@ -391,6 +391,13 @@ namespace ForkPlus.UI
 				e.Handled = true;
 				return;
 			}
+			if (!e.Handled && e.Key == Key.F && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control) &&
+				TabManager?.ActiveRepositoryManager is { } manager)
+			{
+				manager.FocusFilter();
+				e.Handled = true;
+				return;
+			}
 			if (e.Key == Key.O && Keyboard.IsKeyDown(Key.LeftCtrl) && Keyboard.IsKeyDown(Key.LeftAlt))
 			{
 				e.Handled = true;

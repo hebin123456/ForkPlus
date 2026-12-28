@@ -2,6 +2,11 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "Open this workspace to browse its repositories and review sync or upload options.": "ワークスペースを開くと、各リポジトリや同期、アップロードの設定を確認できます。",
+    "Showing the beginning of this file.": "ファイルの先頭部分のみを表示しています。",
+    "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "フォルダーやドライブの接続を確認してください。一覧から削除してもファイルはディスクに残ります。",
+    "Remove from list": "一覧から削除",
+    "Search by repository name or path": "リポジトリ名またはパスで検索",
     "Git identity": "Git のコミット作成者",
     "Finish saves both fields in your global Git settings. Leave both blank to keep your current settings.": "「完了」で名前とメールを Git のグローバル設定に保存します。現在の設定を保つには両方を空欄にします。",
     "Enter both a name and an email, or clear both fields.": "名前とメールを両方入力するか、両方を空欄にしてください。",

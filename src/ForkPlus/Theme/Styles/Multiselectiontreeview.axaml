@@ -297,7 +297,7 @@
     <Setter Property="ItemContainerTheme" Value="{DynamicResource TreeViewControlItemStyle}" />
   </ControlTheme>
   <ControlTheme x:Key="RepositoryManagerTreeViewControlItemStyle" TargetType="controls:TreeViewControlItem" BasedOn="{StaticResource TreeViewControlItemStyle}">
-    <Setter Property="Height" Value="22" />
+    <Setter Property="Height" Value="29" />
     <Setter Property="Padding" Value="2,0,2,0" />
     <Setter Property="Background" Value="{DynamicResource Sidebar.Static.Background}" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />

@@ -2,6 +2,11 @@
   "code": "ko-KR",
   "name": "한국어",
   "translations": {
+    "Open this workspace to browse its repositories and review sync or upload options.": "작업 공간을 열어 하위 저장소와 동기화 또는 업로드 옵션을 확인하세요.",
+    "Showing the beginning of this file.": "파일의 앞부분만 표시합니다.",
+    "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "폴더를 확인하거나 드라이브를 다시 연결하세요. 목록에서 제거해도 디스크의 파일은 유지됩니다.",
+    "Remove from list": "목록에서 제거",
+    "Search by repository name or path": "저장소 이름 또는 경로로 검색",
     "Git identity": "Git 커밋 작성자",
     "Finish saves both fields in your global Git settings. Leave both blank to keep your current settings.": "완료하면 이름과 이메일이 Git 전역 설정에 저장됩니다. 기존 설정을 유지하려면 두 칸 모두 비워 두세요.",
     "Enter both a name and an email, or clear both fields.": "이름과 이메일을 모두 입력하거나 두 칸 모두 비워 두세요.",

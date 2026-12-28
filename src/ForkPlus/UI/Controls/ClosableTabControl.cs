@@ -427,7 +427,10 @@ namespace ForkPlus.UI.Controls
 
 		protected void OnSelectionChanged(SelectionChangedEventArgs e)
 		{
-			if (e.Source == this) RevealSelection();
+			// SelectionChanged also bubbles from nested lists and tabs. Only a change to
+			// this strip should save the session and refresh the active repository.
+			if (e.Source != this) return;
+			RevealSelection();
 			if (!StopSelectionChangedEventWhileDropInProgress)
 			{
 				SelectedTabItemChanged?.Invoke(this, new EventArgs<ClosableTabItem>(base.SelectedItem as ClosableTabItem));

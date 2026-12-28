@@ -2,6 +2,11 @@
   "code": "en",
   "name": "English",
   "translations": {
+    "Open this workspace to browse its repositories and review sync or upload options.": "Open this workspace to browse its repositories and review sync or upload options.",
+    "Showing the beginning of this file.": "Showing the beginning of this file.",
+    "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.",
+    "Remove from list": "Remove from list",
+    "Search by repository name or path": "Search by repository name or path",
     "Git identity": "Git identity",
     "Finish saves both fields in your global Git settings. Leave both blank to keep your current settings.": "Finish saves both fields in your global Git settings. Leave both blank to keep your current settings.",
     "Enter both a name and an email, or clear both fields.": "Enter both a name and an email, or clear both fields.",

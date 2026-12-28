@@ -6,10 +6,18 @@
        字典。字符串 key 化后按类型查找彻底失效 → 仓库列表渲染成
        "ForkPlus.UI.UserControls.RepositoryManagerRepositoryItem" 类型名（主窗口截图实证）。
        修法：搬进根元素 UserControl.DataTemplates 集合，DataType 驱动 Match。 -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.directoryHint">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+    </Style>
+    <Style Selector="controls|TreeViewControlItem:selected TextBlock.directoryHint">
+      <Setter Property="Foreground" Value="{DynamicResource TreeViewItem.SelectedActive.Foreground}"/>
+    </Style>
+  </UserControl.Styles>
   <UserControl.DataTemplates>
     <DataTemplate DataType="userControls:RepositoryManagerSectionItem">
-      <Grid Height="22" HorizontalAlignment="Stretch">
-        <TextBlock VerticalAlignment="Center" Margin="2,0,0,0" FontSize="13" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" TextAlignment="Left" FontWeight="Medium">
+      <Grid Height="26" HorizontalAlignment="Stretch">
+        <TextBlock VerticalAlignment="Center" Margin="2,0,0,0" FontSize="13" Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" TextAlignment="Left" FontWeight="SemiBold">
           <TextBlock.Text>
             <Binding Path="Title" />
           </TextBlock.Text>
@@ -17,13 +25,13 @@
       </Grid>
     </DataTemplate>
     <DataTemplate DataType="userControls:RepositoryManagerSourceDirectoryItem">
-      <Grid Height="22" HorizontalAlignment="Stretch">
+      <Grid Height="26" HorizontalAlignment="Stretch">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="20" />
           <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Image Grid.Column="0" Margin="2,2,4,2" Width="14" Height="14" VerticalAlignment="Center" Source="avares://ForkPlus/Assets/Folder.png" />
-        <TextBlock Grid.Column="1" FontSize="14" Height="22" Margin="0,2,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" TextAlignment="Left">
+        <TextBlock Grid.Column="1" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Left" TextAlignment="Left">
           <TextBlock.Text>
             <Binding Path="Title" />
           </TextBlock.Text>
@@ -34,13 +42,13 @@
       </Grid>
     </DataTemplate>
     <DataTemplate DataType="userControls:RepositoryManagerRepositoryFolderItem">
-      <Grid Height="22" HorizontalAlignment="Stretch">
+      <Grid Height="26" HorizontalAlignment="Stretch">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="20" />
           <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Image Grid.Column="0" Margin="2,2,4,2" Width="14" Height="14" VerticalAlignment="Center" Source="avares://ForkPlus/Assets/Folder.png" />
-        <TextBlock Grid.Column="1" FontSize="14" Height="22" Margin="0,2,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" TextAlignment="Left">
+        <TextBlock Grid.Column="1" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Left" TextAlignment="Left">
           <TextBlock.Text>
             <Binding Path="Title" />
           </TextBlock.Text>
@@ -48,25 +56,14 @@
       </Grid>
     </DataTemplate>
     <DataTemplate DataType="userControls:RepositoryManagerRepositoryItem">
-      <Grid Height="22" HorizontalAlignment="Stretch">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="18" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="17" />
-        </Grid.ColumnDefinitions>
-        <Image Grid.Column="0" Margin="-1,2,3,0" Width="16" Height="16">
-          <Image.Source>
-            <Binding Path="RepositoryIcon" />
-          </Image.Source>
-        </Image>
-        <controls:RepositoryManagerEditableTextBlock Grid.Column="1" FontSize="14" Height="22" HorizontalAlignment="Left">
-          <controls:RepositoryManagerEditableTextBlock.Value>
-            <Binding Path="Name" Mode="TwoWay" />
-          </controls:RepositoryManagerEditableTextBlock.Value>
-          <controls:RepositoryManagerEditableTextBlock.IsInEditMode>
-            <Binding Path="IsInEditMode" Mode="TwoWay" />
-          </controls:RepositoryManagerEditableTextBlock.IsInEditMode>
-        </controls:RepositoryManagerEditableTextBlock>
+      <Grid Height="28" HorizontalAlignment="Stretch" ColumnDefinitions="21,*,17" ToolTip.Tip="{Binding Path}">
+        <Image Margin="0,0,5,0" Width="16" Height="16" Source="{Binding RepositoryIcon}"/>
+        <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <controls:RepositoryManagerEditableTextBlock FontSize="13" Height="22" HorizontalAlignment="Left" VerticalAlignment="Center"
+            Value="{Binding Name, Mode=TwoWay}" IsInEditMode="{Binding IsInEditMode, Mode=TwoWay}"/>
+          <TextBlock Grid.Column="1" Classes="directoryHint" Text="{Binding FolderHint}" MaxWidth="104" FontSize="12"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </Grid>
         <Ellipse Grid.Column="2" Width="9" Height="9" Margin="4,2,4,2" HorizontalAlignment="Right" StrokeThickness="2">
           <Ellipse.IsVisible>
             <Binding Path="RepositoryColor"><Binding.Converter><controls:NullToVisibilityConverter /></Binding.Converter></Binding>
@@ -94,10 +91,24 @@
       <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
-    <TextBlock Text="Repository Manager" FontSize="22" VerticalAlignment="Center" Margin="20,10,10,10" FontWeight="Medium" Foreground="{DynamicResource ForegroundBrush}" x:Name="RepositoryManagerTitleTextBlock" />
-    <Grid Grid.Row="2" Grid.Column="0" Background="{DynamicResource FallbackBackgroundBrush}" x:Name="FallbackView">
-      <TextBlock Margin="40,0,40,200" TextAlignment="Center" HorizontalAlignment="Center" MinWidth="300" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="16" Foreground="{DynamicResource ForegroundBrush.Gray}" Text="Drop repository here to add" x:Name="FallbackMessage" />
-      <Image Source="{DynamicResource FallbackIcon}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxHeight="128" MaxWidth="128" />
+    <Grid Margin="16,14,16,10" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <TextBlock Text="Repository Manager" FontSize="18" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                 FontWeight="SemiBold" x:Name="RepositoryManagerTitleTextBlock"/>
+      <Border Grid.Column="1" CornerRadius="6" Background="{DynamicResource WorkspaceTint}" Padding="8,3" VerticalAlignment="Center">
+        <TextBlock x:Name="RepositoryCount" Foreground="{DynamicResource WorkspaceTintText}" FontWeight="SemiBold"/>
+      </Border>
+    </Grid>
+    <Grid Grid.Row="1" Margin="14,0,14,10">
+      <controls:PlaceholderTextBox x:Name="RepositoryFilter" Icon="{DynamicResource SearchIcon}" Height="32"
+          Padding="6,3,28,3" TextChanged="FilterChanged" KeyDown="FilterKeyDown"/>
+      <Button x:Name="ClearFilterButton" Click="ClearFilter" IsVisible="False" Background="Transparent" BorderThickness="0"
+          Content="×" Width="24" Height="24" FontSize="16" Padding="0" HorizontalAlignment="Right" Margin="0,0,4,0" VerticalAlignment="Center"/>
+    </Grid>
+    <Grid Grid.Row="2" x:Name="FallbackView">
+      <StackPanel VerticalAlignment="Center" Margin="16" Spacing="12">
+        <TextBlock x:Name="FallbackMessage" TextAlignment="Center" TextWrapping="Wrap" Classes="sectionHeading"/>
+        <Button x:Name="FallbackAction" Classes="workspaceLink" HorizontalAlignment="Center" Click="ClearFilter"/>
+      </StackPanel>
     </Grid>
     <controls:MultiselectionTreeView SelectionChanged="RepositoriesListBox_SelectionChanged" Grid.Row="2" Grid.Column="0" HorizontalAlignment="Stretch" Background="{DynamicResource Sidebar.Static.Background}" x:Name="RepositoriesTreeView" DoubleTapped="RepositoriesListBox_MouseDoubleClick" IsVisible="False" ItemContainerTheme="{DynamicResource RepositoryManagerTreeViewControlItemStyle}">
       <controls:MultiselectionTreeView.ContextMenu>

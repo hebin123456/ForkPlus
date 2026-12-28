@@ -8,7 +8,10 @@ using System.Threading.Tasks;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.UI.Dialogs;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using ForkPlus.Settings;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ForkPlus;
@@ -117,6 +120,210 @@ namespace ForkPlus.Tests
 			finally { Directory.Delete(folder); }
 		}
 
+		[Fact]
+		public void RepositoryManager_GroupsByClosestSourceAndRemovesOnlyThatGroup()
+		{
+			string left = Path.Combine(Path.GetTempPath(), "team");
+			string inside = Path.Combine(left, "tools");
+			string right = left + "-archive";
+			string first = Path.Combine(left, "mobile", "ui", "client");
+			string second = Path.Combine(right, "mobile", "ui", "client");
+			string nested = Path.Combine(inside, "mobile", "ui", "client");
+			var manager = new RepositoryManager(new[] { left, right, inside }, 5, Array.Empty<string>(), Array.Empty<RepositoryManager.Repository>());
+			manager.AddRepositories(new[] { first, second, nested, Path.Combine(left, "mobile", "ui-more", "desktop") });
+			string group = Path.Combine("mobile", "ui");
+			Assert.Equal((group, "client"), RepositoryManager.RelativePathFor(first, new[] { left }));
+			Assert.Equal((null, "client"), RepositoryManager.RelativePathFor(second, new[] { left }));
+			Assert.Equal((group, "client"), RepositoryManager.RelativePathFor(nested, manager.SourceDirs));
+			Assert.Equal(group, manager.Repositories[2].Folder(manager.SourceDirs));
+			Assert.Equal((null, "client"), RepositoryManager.RelativePathFor(Path.Combine(left, "client"), manager.SourceDirs));
+			manager.RenameRepository(nested, "my-alias");
+			Assert.Equal("my-alias", manager.FindRepository(nested)?.Name());
+			manager.RenameRepository(nested, "client");
+			Assert.Null(manager.FindRepository(nested)?.Alias);
+			manager.DeleteFolders(new[] { group }, manager.SourceDirs[0]);
+			Assert.Null(manager.FindRepository(first));
+			Assert.True(manager.FindRepository(second).HasValue);
+			Assert.True(manager.FindRepository(nested).HasValue);
+			Assert.Equal(3, manager.Repositories.Length);
+			Assert.Equal(Path.GetDirectoryName(first) + Path.DirectorySeparatorChar, Assert.Single(manager.Ignore));
+		}
+
+		[Fact]
+		public void RepositoryDetails_ReadmeIsBoundedAndPreservesUnicode()
+		{
+			string folder = Directory.CreateTempSubdirectory("forkplus-readme-").FullName;
+			try
+			{
+				string file = Path.Combine(folder, "README.md");
+				File.WriteAllText(file, "代码 review\n");
+				Assert.Equal(("代码 review\n", false), RepositoryDetailsUserControl.ReadmePreview(folder));
+				string prefix = new('a', 16 * 1024 - 1);
+				File.WriteAllText(file, prefix + "🌲" + new string('b', 1024 * 1024));
+				Assert.Equal((prefix, true), RepositoryDetailsUserControl.ReadmePreview(folder));
+				File.WriteAllText(file, "data\0data");
+				Assert.Equal(("", false), RepositoryDetailsUserControl.ReadmePreview(folder));
+			}
+			finally { TestRepoFactory.Cleanup(folder); }
+		}
+
+		[Fact]
+		public void RepositoryManager_SearchRetainsBothPathsAndRejectsStaleActions()
+		{
+			string root = Directory.CreateTempSubdirectory("forkplus-work-").FullName;
+			string first = Path.Combine(root, "desktop", "atlas");
+			string second = Path.Combine(root, "services", "atlas");
+			string missing = Path.Combine(root, "archive", "atlas");
+			string mm = Path.Combine(root, "platform");
+			try
+			{
+				Directory.CreateDirectory(Path.GetDirectoryName(first));
+				Directory.CreateDirectory(Path.GetDirectoryName(second));
+				Directory.CreateDirectory(Path.GetDirectoryName(missing));
+				Directory.Move(TestRepoFactory.CreateBasic(), first);
+				Directory.Move(TestRepoFactory.CreateBranches(), second);
+				Directory.CreateDirectory(Path.Combine(mm, ".mm"));
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var settings = ForkPlusSettings.Default;
+					var manager = RepositoryManager.Instance;
+					var saved = (manager.Repositories, manager.SourceDirs, manager.Ignore, settings.GitMm, settings.UiLanguage, settings.RepositoryManagerTreeViewExpandedItems, settings.RepositoryManagerTreeViewColumnWidth);
+					ForkPlus.UI.CustomWindow window = null;
+					try
+					{
+						settings.UiLanguage = "zh-Hans";
+						settings.GitMm = ForkPlusSettings.GitMmSettings.CreateDefault();
+						settings.RepositoryManagerTreeViewColumnWidth = 330;
+						manager.RemoveAll();
+						manager.SetSourceDirs(Array.Empty<string>());
+						manager.AddRepositories(new[] { first, second, missing, mm });
+						manager.AddOrUpdateLastOpened(first);
+						var view = new RepositoryManagerUserControl(false);
+						var tree = view.RepositoriesTreeView;
+						var filter = view.RepositoryFilter;
+						var details = view.RepositoryDetailsUserControl;
+						window = new ForkPlus.UI.CustomWindow { Width = 1100, Height = 700, Content = view };
+						window.Show();
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal(first, view.SelectedRepository?.Path);
+						Assert.True(UiClick.WaitFor(() => details.ReadmeContainer.IsVisible && details.CommitsTextBlock.Text == "4"));
+						Assert.True(UiClick.WaitFor(() => tree.Items.OfType<RepositoryManagerRepositoryItem>().Any(item => item.Name == "git mm: platform")));
+						Assert.Equal(3, tree.Items.OfType<RepositoryManagerRepositoryItem>().Select(item => item.Path).Where(path => path.EndsWith("atlas")).Distinct().Count());
+						Assert.Equal("4", view.RepositoryCount.Text);
+						Assert.True(UiClick.WaitFor(() => details.InitialCommitDateTextBlock.Text != "—"));
+						var hint = tree.GetVisualDescendants().OfType<TreeViewControlItem>().Single(i => i.IsSelected);
+						var label = hint.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("directoryHint"));
+						Assert.Equal(hint.Foreground, label.Foreground);
+						Assert.True(hint.Bounds.Height >= 28);
+						WorkspaceNavigationTests.SaveWorkspace(window, "manager-recent");
+						void Press(InputElement target, Key key, KeyModifiers modifiers = KeyModifiers.None)
+						{
+							target.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers });
+							Dispatcher.UIThread.RunJobs();
+						}
+						void Filter(string text)
+						{
+							filter.Text = text;
+							Dispatcher.UIThread.RunJobs();
+						}
+						Press(view, Key.F, OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control);
+						Assert.True(filter.IsFocused);
+						Filter("ATLAS");
+						Assert.Equal("3 / 4", view.RepositoryCount.Text);
+						Assert.Equal(3, tree.Items.OfType<RepositoryManagerRepositoryItem>().Count());
+						Press(filter, Key.Down);
+						Assert.NotEqual(first, view.SelectedRepository?.Path);
+						Press(filter, Key.Up);
+						Assert.Equal(first, view.SelectedRepository?.Path);
+						Filter("services/atlas");
+						Assert.Equal(second, view.SelectedRepository?.Path);
+						Assert.Equal("1 / 4", view.RepositoryCount.Text);
+						view.Refresh();
+						Assert.Equal(second, view.SelectedRepository?.Path);
+						Assert.True(UiClick.WaitFor(() => details.CommitsGroup.IsVisible && details.RepositoryPath.Text == second));
+						Assert.True(UiClick.WaitFor(() => details.InitialCommitDateTextBlock.Text != "—"));
+						WorkspaceNavigationTests.SaveWorkspace(window, "manager-search");
+						filter.Text = "unmatched";
+						Press(filter, Key.Enter);
+						Assert.Null(view.SelectedRepository);
+						Assert.True(view.FallbackView.IsVisible);
+						Assert.False(details.OpenButton.IsEnabled);
+						Press(filter, Key.Escape);
+						Assert.Equal(first, view.SelectedRepository?.Path);
+						Assert.False(view.IsFiltering);
+						Assert.True(filter.IsFocused);
+						Filter("archive");
+						Assert.True(UiClick.WaitFor(() => details.FallbackUserControl.IsVisible));
+						Assert.Equal(missing, details.MissingPath.Text);
+						WorkspaceNavigationTests.SaveWorkspace(window, "manager-offline");
+						Filter("services");
+						Assert.False(details.FallbackUserControl.IsVisible);
+						Assert.Null(details.FallbackUserControl.Tag);
+						UiClick.Click(details.RemoveEntry);
+						Assert.True(manager.FindRepository(second).HasValue);
+						Filter("archive");
+						Assert.True(UiClick.WaitFor(() => details.FallbackUserControl.IsVisible));
+						Directory.Move(TestRepoFactory.CreateBasic(), missing);
+						UiClick.Click(details.RetryButton);
+						Assert.True(UiClick.WaitFor(() => details.OpenButton.IsEnabled && details.ReadmeContainer.IsVisible));
+						Assert.Equal(missing, details.RepositoryPath.Text);
+						Assert.Same(ForkPlus.UI.Theme.RepositoryIcon, view.SelectedRepository.RepositoryIcon);
+						Filter("platform");
+						Assert.True(UiClick.WaitFor(() => details.SummaryScroll.IsVisible && details.MmOverview.IsVisible));
+						Assert.False(details.DetailsTabs.IsVisible);
+						Assert.False(details.ReadmeContainer.IsVisible);
+						UiClick.Click(view.ClearFilterButton);
+						Assert.Equal(first, view.SelectedRepository?.Path);
+						manager.RenameRepository(second, "Backend");
+						manager.SetSourceDirs(new[] { root });
+						view.Refresh();
+						Filter("Backend");
+						Assert.Equal(second, view.SelectedRepository?.Path);
+						Filter("services");
+						Assert.Equal(second, view.SelectedRepository?.Path);
+						Assert.True(UiClick.WaitFor(() => details.CommitsGroup.IsVisible));
+						window.Width = 800;
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal(2, details.SummaryMetrics.Columns);
+						E2e24AiTests.CheckInDarkTheme(window, "manager-compact", () =>
+						{
+							Assert.True(details.RepositoryPath.TranslatePoint(default, details).Value.X + details.RepositoryPath.Bounds.Width <
+								details.OpenButton.TranslatePoint(default, details).Value.X);
+						});
+						UiClick.Click(view.ClearFilterButton);
+						Assert.Equal(first, view.SelectedRepository?.Path);
+						Assert.Equal("4", view.RepositoryCount.Text);
+						Filter("services");
+						Assert.True(filter.IsFocused);
+						window.Content = new TextBlock { Text = "Another tab" };
+						Dispatcher.UIThread.RunJobs();
+						window.Content = view;
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal(second, view.SelectedRepository?.Path);
+						Assert.True(filter.IsFocused);
+						Filter("");
+						manager.RemoveAll();
+						view.Refresh();
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(details.DirectoryFallbackUserControl.IsVisible);
+						WorkspaceNavigationTests.SaveWorkspace(window, "manager-empty");
+					}
+					finally
+					{
+						window?.Close();
+						typeof(RepositoryManager).GetProperty(nameof(manager.Repositories)).SetValue(manager, saved.Repositories);
+						typeof(RepositoryManager).GetProperty(nameof(manager.SourceDirs)).SetValue(manager, saved.SourceDirs);
+						typeof(RepositoryManager).GetProperty(nameof(manager.Ignore)).SetValue(manager, saved.Ignore);
+						settings.GitMm = saved.GitMm;
+						settings.UiLanguage = saved.UiLanguage;
+						settings.RepositoryManagerTreeViewExpandedItems = saved.RepositoryManagerTreeViewExpandedItems;
+						settings.RepositoryManagerTreeViewColumnWidth = saved.RepositoryManagerTreeViewColumnWidth;
+					}
+				});
+			}
+			finally { TestRepoFactory.Cleanup(root); }
+		}
+
 		// ============================ RepositoryManagerUserControl ============================
 
 		[Fact]
@@ -204,6 +411,42 @@ namespace ForkPlus.Tests
 		}
 
 		// ============================ ClosableTabControl ============================
+
+		[Fact]
+		public void ClosableTabControl_ActivatesOnlyForRealTabChanges()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var tabs = new ClosableTabControl();
+				var innerList = new ListBox { ItemsSource = new[] { "Main", "Feature" } };
+				var innerTabs = new TabControl();
+				innerTabs.Items.Add(new TabItem { Header = "Files", Content = innerList });
+				innerTabs.Items.Add(new TabItem { Header = "Summary", Content = new TextBlock() });
+				var first = new ClosableTabItem { Content = innerTabs };
+				var second = new ClosableTabItem { Content = new TextBlock { Text = "Second" } };
+				var window = new ForkPlus.UI.CustomWindow { Width = 900, Height = 520, Content = tabs };
+				try
+				{
+					tabs.AddTab(first);
+					tabs.AddTab(second);
+					tabs.SelectTab(first);
+					window.Show();
+					Dispatcher.UIThread.RunJobs();
+					int events = 0;
+					tabs.SelectedTabItemChanged += (_, _) => events++;
+					innerList.SelectedIndex = 0;
+					innerList.SelectedIndex = 1;
+					innerTabs.SelectedIndex = 1;
+					Dispatcher.UIThread.RunJobs();
+					Assert.Same(first, tabs.SelectedTab);
+					Assert.Equal(0, events);
+					tabs.SelectTab(second);
+					Dispatcher.UIThread.RunJobs();
+					Assert.Equal(1, events);
+				}
+				finally { window.Close(); }
+			});
+		}
 
 		[Fact]
 		public void ClosableTabControl_AddSelectRemove()

@@ -210,7 +210,7 @@ namespace ForkPlus
 			var repositories = Repositories;
 			var indices = _indices.GetValue(repositories, static items =>
 			{
-				var index = new Dictionary<string, int>(items.Length, StringComparer.Ordinal);
+				var index = new Dictionary<string, int>(items.Length, WorkspaceScanner.PathComparer);
 				for (int i = 0; i < items.Length; i++)
 				{
 					if (items[i].Path != null)
@@ -229,7 +229,7 @@ namespace ForkPlus
 			{
 				return;
 			}
-			var known = new HashSet<string>(Repositories.Select(repo => repo.Path), StringComparer.Ordinal);
+			var known = new HashSet<string>(Repositories.Select(repo => repo.Path), WorkspaceScanner.PathComparer);
 			List<Repository> updated = null;
 			foreach (string path in paths)
 			{
@@ -254,7 +254,7 @@ namespace ForkPlus
 		public Repository AddOrUpdateLastOpened(string path)
 		{
 			string normalizedPath = PathHelper.Normalize(path);
-			int? num = Repositories.IndexOfItem((Repository x) => x.Path == normalizedPath);
+			int? num = Repositories.IndexOfItem((Repository x) => WorkspaceScanner.PathComparer.Equals(x.Path, normalizedPath));
 			if (num.HasValue)
 			{
 				int valueOrDefault = num.GetValueOrDefault();
@@ -286,7 +286,7 @@ namespace ForkPlus
 		public void RenameRepository(string path, string newName)
 		{
 			string normalizedPath = PathHelper.Normalize(path);
-			int? num = Repositories.IndexOfItem((Repository x) => x.Path == normalizedPath);
+			int? num = Repositories.IndexOfItem((Repository x) => WorkspaceScanner.PathComparer.Equals(x.Path, normalizedPath));
 			if (num.HasValue)
 			{
 				int valueOrDefault = num.GetValueOrDefault();
@@ -299,7 +299,7 @@ namespace ForkPlus
 		public void UpdateRepositoryColor(string path, RepositoryColor color)
 		{
 			string normalizedPath = PathHelper.Normalize(path);
-			int? num = Repositories.IndexOfItem((Repository x) => x.Path == normalizedPath);
+			int? num = Repositories.IndexOfItem((Repository x) => WorkspaceScanner.PathComparer.Equals(x.Path, normalizedPath));
 			if (num.HasValue)
 			{
 				int valueOrDefault = num.GetValueOrDefault();
@@ -310,11 +310,11 @@ namespace ForkPlus
 
 		public void DeleteRepositories(string[] repositoriesToDelete, bool addToIgnore = true)
 		{
-			HashSet<string> pathsToRemove = new HashSet<string>(repositoriesToDelete);
+			HashSet<string> pathsToRemove = new HashSet<string>(repositoriesToDelete, WorkspaceScanner.PathComparer);
 			Repositories = Repositories.Filter((Repository r) => !pathsToRemove.Contains(r.Path)).ToArray();
 			if (addToIgnore)
 			{
-				HashSet<string> hashSet = new HashSet<string>(Ignore);
+				HashSet<string> hashSet = new HashSet<string>(Ignore, WorkspaceScanner.PathComparer);
 				foreach (string item in repositoriesToDelete)
 				{
 					hashSet.Add(item);
@@ -323,36 +323,36 @@ namespace ForkPlus
 			}
 		}
 
-		public void DeleteFolders(string[] foldersToDelete)
+		public void DeleteFolders(string[] foldersToDelete, string sourceDir = null)
 		{
-			List<string> list = new List<string>();
-			// v4.0.5：Ignore 条目按平台分隔符拼接——原实现无条件补 "\\"，Unix 上
-			// "srcDir/folder\" 与扫描路径（正斜杠）的 StartsWith 永远失配，被忽略目录
-			// 会在下次扫描中原样回来。
-			string text = OperatingSystem.IsWindows() ? "\\" : "/";
-			string[] sourceDirs = SourceDirs;
-			foreach (string sourceDir in sourceDirs)
+			// Only remove entries under the chosen source. Never remove anything from disk.
+			var targets = new HashSet<string>(WorkspaceScanner.PathComparer);
+			foreach (string source in SourceDirs)
 			{
+				if (sourceDir != null && !WorkspaceScanner.PathComparer.Equals(sourceDir, source)) continue;
 				foreach (string folder in foldersToDelete)
 				{
-					list.Add(sourceDir + folder + text);
+					if (string.IsNullOrWhiteSpace(folder)) continue;
+					targets.Add(Path.Combine(PathHelper.Normalize(source), PathHelper.Normalize(folder)).TrimEnd(Path.DirectorySeparatorChar)
+						+ Path.DirectorySeparatorChar);
 				}
 			}
-			HashSet<string> hashSet = new HashSet<string>(Ignore);
-			List<string> repositoriesToDelete = new List<string>();
-			Repository[] repositories = Repositories;
-			for (int i = 0; i < repositories.Length; i++)
+			var ignored = new HashSet<string>(Ignore, WorkspaceScanner.PathComparer);
+			Repositories = Repositories.Where(repo =>
 			{
-				Repository repo = repositories[i];
-				string text3 = IReadOnlyListExtensions.FirstItem(list, (string x) => repo.Folder(SourceDirs) != null && repo.Path.StartsWith(x));
-				if (text3 != null)
+				var location = Locate(repo.Path, SourceDirs);
+				if (location.Folder == null || sourceDir != null &&
+					!WorkspaceScanner.PathComparer.Equals(location.Source, sourceDir)) return true;
+				string path = PathHelper.Normalize(repo.Path);
+				foreach (string target in targets)
 				{
-					hashSet.Add(text3);
-					repositoriesToDelete.Add(repo.Path);
+					if (!path.StartsWith(target, PathComparison)) continue;
+					ignored.Add(target);
+					return false;
 				}
-			}
-			Repositories = Repositories.Filter((Repository r) => !repositoriesToDelete.Contains(r.Path)).ToArray();
-			Ignore = hashSet.ToArray();
+				return true;
+			}).ToArray();
+			Ignore = ignored.ToArray();
 		}
 
 		private static Repository Import(ForkPlusSettings.RepositoryManagerSettings.Repository repository, string[] sourceDirs)
@@ -364,23 +364,34 @@ namespace ForkPlus
 			return new Repository(repository.Path, alias, value, repository.Color);
 		}
 
+		private static StringComparison PathComparison => OperatingSystem.IsWindows()
+			? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+		// The most specific source owns the row. Compare directory boundaries, so "work"
+		// never claims "work-old". Return the original source string as the tree key.
+		internal static (string Source, string Folder, string Name) Locate(string path, string[] sourceDirs)
+		{
+			if (string.IsNullOrEmpty(path)) return (null, null, path);
+			path = PathHelper.Normalize(path).TrimEnd(Path.DirectorySeparatorChar);
+			string source = null;
+			int prefixLength = 0;
+			foreach (string candidate in sourceDirs ?? Array.Empty<string>())
+			{
+				if (string.IsNullOrEmpty(candidate)) continue;
+				string prefix = PathHelper.Normalize(candidate);
+				if (!prefix.EndsWith(Path.DirectorySeparatorChar)) prefix += Path.DirectorySeparatorChar;
+				if (prefix.Length <= prefixLength || !path.StartsWith(prefix, PathComparison)) continue;
+				prefixLength = prefix.Length;
+				source = candidate;
+			}
+			int last = path.LastIndexOf(Path.DirectorySeparatorChar);
+			return (source, source != null && last > prefixLength ? path[prefixLength..last] : null, path[(last + 1)..]);
+		}
+
 		public static (string, string) RelativePathFor(string path, string[] sourceDirs)
 		{
-			sourceDirs = sourceDirs ?? new string[0];
-			foreach (string text in sourceDirs)
-			{
-				if (!string.IsNullOrEmpty(text) && path.StartsWith(text))
-				{
-					string text2 = path.Substring(text.Length).TrimStart('/');
-					int num = text2.LastIndexOf('/');
-					if (num != -1 && num < text2.Length)
-					{
-						string item = text2.Substring(0, num);
-						return (text2.Substring(num + 1), item);
-					}
-				}
-			}
-			return (null, PathHelper.GetReadableFileName(path));
+			var location = Locate(path, sourceDirs);
+			return (location.Folder, location.Name);
 		}
 	}
 }

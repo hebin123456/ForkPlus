@@ -2,6 +2,11 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "Open this workspace to browse its repositories and review sync or upload options.": "Abre el espacio de trabajo para ver sus repositorios y las opciones de sincronización o subida.",
+    "Showing the beginning of this file.": "Solo se muestra el principio del archivo.",
+    "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "Comprueba la carpeta o vuelve a conectar la unidad. Al quitar la entrada se conservan los archivos en el disco.",
+    "Remove from list": "Quitar de la lista",
+    "Search by repository name or path": "Buscar por nombre o ruta",
     "Git identity": "Identidad de Git",
     "Finish saves both fields in your global Git settings. Leave both blank to keep your current settings.": "Al terminar se guardan el nombre y el correo en la configuración global de Git. Deja ambos campos vacíos para conservar los ajustes actuales.",
     "Enter both a name and an email, or clear both fields.": "Indica el nombre y el correo o deja ambos campos vacíos.",

@@ -88,6 +88,16 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 
 两条路线各四步。在同一步切换路线会保留选择。全部练习都在内存中进行。按左右方向键翻页，按 Esc 跳过，随时可在「帮助」中重看。[操作说明](../../docs/manual/ch-01-welcome.html)
 
+### 仓库管理器
+
+| 最近打开与同名项目 | 按路径筛选 |
+| --- | --- |
+| ![同名仓库对应不同目录](../../docs/manual/screenshots/01-welcome/03-repomanager-with-repos.png) | ![定位 services 下的 atlas](../../docs/manual/screenshots/01-welcome/04-repomanager-selected.png) |
+
+按 Ctrl+F 或 ⌘F 输入名称、别名或路径。上下键移动，回车打开，Esc 返回筛选前选中的项目。列表刷新和切回标签会保留搜索内容。[窄窗口和深色主题](screens/manager/manager-compact.png)下统计数字分成两行。
+
+[项目暂时不可用](screens/manager/manager-offline.png)时先核对完整路径。可以接回磁盘后重试，也能只移除列表中的条目。[空列表](../../docs/manual/screenshots/01-welcome/05-repomanager-empty-fallback.png)提供打开、克隆和初始化入口。
+
 ### 仓库工具
 
 [Reflog 时间线](screens/tools/reflog-wide.png)可以查找操作、刷新记录和[预览恢复](screens/tools/reflog-preview.png)。窗口变窄时预览移到[当前记录下方](screens/tools/reflog-small.png)。确认前可以用 Esc 退出预览。

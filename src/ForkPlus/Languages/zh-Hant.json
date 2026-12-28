@@ -2,6 +2,11 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "Open this workspace to browse its repositories and review sync or upload options.": "開啟工作區即可瀏覽各子儲存庫，並檢查同步或上傳選項。",
+    "Showing the beginning of this file.": "僅顯示檔案開頭的內容。",
+    "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "請檢查目錄或重新連接磁碟。移除清單記錄會保留磁碟上的檔案。",
+    "Remove from list": "從清單移除",
+    "Search by repository name or path": "依儲存庫名稱或路徑搜尋",
     "Git identity": "Git 提交身分",
     "Finish saves both fields in your global Git settings. Leave both blank to keep your current settings.": "按「完成」會將姓名和信箱寫入 Git 全域設定。兩欄都留空即可保留原設定。",
     "Enter both a name and an email, or clear both fields.": "請同時填寫姓名和信箱，或將兩欄都留空。",

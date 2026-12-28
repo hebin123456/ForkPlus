@@ -2,23 +2,21 @@ using System;
 using ForkPlus.UI.WpfCompat;
 using System.Collections;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Markup;
 using ForkPlus.Git.Commands;
-using ForkPlus.Jobs;
+using System.IO;
+using System.Threading;
+using Avalonia.Automation;
+using Avalonia.Interactivity;
 using ForkPlus.Settings;
 using ForkPlus.UI.Commands;
 using ForkPlus.UI.Controls;
 using ForkPlus.UI.UserControls.Preferences;
-using Avalonia.Layout;
-using Avalonia.Styling;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 
 namespace ForkPlus.UI.UserControls
 {
@@ -28,7 +26,12 @@ namespace ForkPlus.UI.UserControls
 
 		private bool _handleExpandEvents = true;
 
-		private readonly JobQueue JobQueue = new JobQueue();
+		private readonly Dictionary<string, RepositoryManagerRepositoryItem> _rows = new(WorkspaceScanner.PathComparer);
+		private CancellationTokenSource _validation;
+		private string _beforeFilter;
+		private bool _beforeRecent;
+		private bool _restoreSearchFocus;
+		internal bool IsFiltering => !string.IsNullOrEmpty(RepositoriesTreeView.FilterString);
 
 		private readonly RepositoryManagerTreeViewItem _root;
 
@@ -55,7 +58,9 @@ namespace ForkPlus.UI.UserControls
 			}
 		}
 
-		public RepositoryManagerUserControl()
+		public RepositoryManagerUserControl() : this(true) { }
+
+		internal RepositoryManagerUserControl(bool rescanSources)
 		{
 			InitializeComponent();
 			RepositoryDetailsUserControl.RepositoryManagerUserControl = this;
@@ -76,25 +81,26 @@ namespace ForkPlus.UI.UserControls
 			{
 				ScheduleStretchRepositoryTreeItems();
 			};
-			RepositoriesTreeView.LayoutUpdated += delegate
+			RepositoriesTreeView.RememberExpandedItems = true;
+			SizeChanged += (_, e) => RepositoryManagerGrid.ColumnDefinitions[0].MaxWidth = Math.Max(200, e.NewSize.Width - 338);
+			RepositoryFilter.GotFocus += (_, _) => _restoreSearchFocus = true;
+			RepositoriesTreeView.GotFocus += (_, _) => _restoreSearchFocus = false;
+			RepositoryDetailsUserControl.GotFocus += (_, _) => _restoreSearchFocus = false;
+			RepositoriesTreeView.ContainerPrepared += (_, e) =>
 			{
-				StretchRepositoryTreeItems();
+				if (e.Container is TreeViewControlItem row) StretchRepositoryTreeItem(row);
 			};
 			ApplyLocalization();
 			Refresh(restoreSelection: false);
 			base.Loaded += delegate
 			{
 				RestoreTreeViewColumnWidth();
+				if (_validation == null || _validation.IsCancellationRequested) ValidateRows();
 				ScheduleStretchRepositoryTreeItems();
-				if (_recent.Children.Count > 0)
-				{
-					SelectFirstRecent();
-				}
-				else if (_repositories.Children.Count > 0)
-				{
-					SelectFirstRepository();
-				}
+				if (SelectedRepository == null) SelectFirstMatch();
+				if (IsFiltering && _restoreSearchFocus) RepositoryFilter.Focus();
 			};
+			DetachedFromVisualTree += (_, _) => _validation?.Cancel();
 			GridSplitter.DragCompleted += delegate
 			{
 				SaveTreeViewColumnWidth();
@@ -112,9 +118,11 @@ namespace ForkPlus.UI.UserControls
 			}));
 			RepositoriesTreeView.AddCommandBinding(Commands.RemoveRepository.CreateShortcutCommandBinding(delegate
 			{
-				if (SelectedItems.Length != 0 && SameType(SelectedItems) && SameParent(SelectedItems))
+				var items = SelectedItems;
+				if (items.Length > 0 && (items[0] is RepositoryManagerRepositoryItem ||
+					!IsFiltering && items[0] is RepositoryManagerRepositoryFolderItem) && SameType(items) && SameParent(items))
 				{
-					Commands.RemoveRepository.Execute(this, SelectedItems);
+					Commands.RemoveRepository.Execute(this, items);
 				}
 			}));
 			RepositoriesTreeView.ContextRequested += (_, e) => e.Handled = true;
@@ -122,193 +130,289 @@ namespace ForkPlus.UI.UserControls
 			WeakEventManager<NotificationCenter, EventArgs<string>>.AddHandler(NotificationCenter.Current, "RepositoryNameChanged", RepositoryNameChanged);
 			WeakEventManager<NotificationCenter, EventArgs<RepositoryManager.Repository>>.AddHandler(NotificationCenter.Current, "RepositoryColorChanged", RepositoryColorChanged);
 			WeakEventManager<NotificationCenter, EventArgs>.AddHandler(NotificationCenter.Current, "RepositoryManagerRepositoriesUpdated", RepositoriesChanged);
-			Task.Run(delegate
-			{
-				new RescanUserRepositoriesCommand().Execute(this);
-			});
+			if (rescanSources && RepositoryManager.Instance.SourceDirs.Length > 0)
+				Task.Run(() => new RescanUserRepositoriesCommand().Execute(this));
 		}
 
 		public void ApplyLocalization()
 		{
-			string language = ForkPlusSettings.Default.UiLanguage;
-			RepositoryManagerTitleTextBlock.Text = PreferencesLocalization.Translate("Repository Manager", language);
-			FallbackMessage.Text = PreferencesLocalization.Translate("Drop repository here to add", language);
-			_recent.Title = PreferencesLocalization.Translate("Recent", language);
-			_repositories.Title = PreferencesLocalization.Translate("Repositories", language);
+			RepositoryManagerTitleTextBlock.Text = T("Repository Manager");
+			RepositoryFilter.Placeholder = T("Search by repository name or path");
+			AutomationProperties.SetName(RepositoryFilter, RepositoryFilter.Placeholder);
+			AutomationProperties.SetName(ClearFilterButton, T("Clear repository filter"));
+			ToolTip.SetTip(ClearFilterButton, T("Clear repository filter"));
+			_recent.Title = T("Recent");
+			_repositories.Title = T("Repositories");
+			UpdateResults();
 			RepositoryDetailsUserControl.ApplyLocalization();
 		}
 
+		private static string T(string text) => PreferencesLocalization.Current(text);
+
 		public void Refresh(bool restoreSelection = true)
 		{
-			ImportKnownGitMmWorkspaces();
-			RepositoryManagerRepositoryItem repositoryManagerRepositoryItem = RepositoriesTreeView.SelectedItem as RepositoryManagerRepositoryItem;
-			if (RepositoryManager.Instance.Repositories.Length == 0)
-			{
-				FallbackView.Show();
-				RepositoriesTreeView.Hide();
-			}
-			else
-			{
-				FallbackView.Hide();
-				RepositoriesTreeView.Show();
-			}
+			_validation?.Cancel();
+			string path = restoreSelection ? SelectedRepository?.Path : null;
+			bool recent = SelectedRepository?.Parent == _recent;
+			var manager = RepositoryManager.Instance;
+			var repositories = manager.Repositories;
 			_handleExpandEvents = false;
-			_recent.Children.Clear();
-			_repositories.Children.Clear();
-			CreateRecentRepositories(_recent);
-			CreateRepositoryItems(_repositories);
-			RepositoriesTreeView.SetExpandedItems(ForkPlusSettings.Default.RepositoryManagerTreeViewExpandedItems);
-			ScheduleStretchRepositoryTreeItems();
-			_handleExpandEvents = true;
-			if (restoreSelection && repositoryManagerRepositoryItem != null)
+			try
 			{
-				SelectRepositoryItemWithPath(repositoryManagerRepositoryItem.Path, RepositoriesTreeView.RootItem);
+				RepositoriesTreeView.SelectedItems.Clear();
+				RepositoriesTreeView.LastClickedItem = null;
+				_recent.Children.Clear();
+				_repositories.Children.Clear();
+				_rows.Clear();
+				CreateRepositoryItems(repositories, manager.SourceDirs);
+				RepositoriesTreeView.SetExpandedItems(ForkPlusSettings.Default.RepositoryManagerTreeViewExpandedItems);
+				if (IsFiltering)
+				{
+					RepositoriesTreeView.Refilter();
+					_root.ExpandAllChildren();
+				}
+				UpdateResults();
+				if (!SelectPath(path, recent) && (IsFiltering || restoreSelection && IsLoaded))
+					SelectFirstMatch();
+				if (SelectedRepository == null) RepositoryDetailsUserControl.ShowDetails(null);
 			}
+			finally
+			{
+				_handleExpandEvents = true;
+			}
+			ScheduleStretchRepositoryTreeItems();
+			if (IsLoaded) ValidateRows();
+		}
+
+		private void UpdateResults()
+		{
+			int total = _rows.Count;
+			int count = IsFiltering ? _rows.Values.Count(row => !row.IsHidden) : total;
+			RepositoryCount.Text = IsFiltering ? $"{count} / {total}" : total.ToString();
+			_recent.IsHidden = IsFiltering || _recent.Children.Count == 0;
+			ClearFilterButton.IsVisible = !string.IsNullOrEmpty(RepositoryFilter.Text);
+			FallbackView.IsVisible = count == 0;
+			RepositoriesTreeView.IsVisible = count > 0;
+			FallbackMessage.Text = T(IsFiltering ? "No matching repositories" : "Drop repository here to add");
+			FallbackAction.IsVisible = IsFiltering;
+			FallbackAction.Content = T("Clear repository filter");
+		}
+
+		private void ClearFilter(object sender, RoutedEventArgs e)
+		{
+			RepositoryFilter.Text = "";
+			ApplyFilter();
+			RepositoryFilter.Focus();
+		}
+
+		internal void FocusFilter()
+		{
+			RepositoryFilter.Focus();
+			RepositoryFilter.SelectAll();
+		}
+
+		private void FilterChanged(object sender, TextChangedEventArgs e) => ApplyFilter();
+
+		private void ApplyFilter()
+		{
+			string filter = PathHelper.Normalize(RepositoryFilter.Text?.Trim() ?? "");
+			if (string.Equals(filter, RepositoriesTreeView.FilterString ?? "", StringComparison.Ordinal))
+			{
+				ClearFilterButton.IsVisible = !string.IsNullOrEmpty(RepositoryFilter.Text);
+				return;
+			}
+			if (!IsFiltering)
+			{
+				_beforeFilter = SelectedRepository?.Path;
+				_beforeRecent = SelectedRepository?.Parent == _recent;
+			}
+			string preferred = filter.Length == 0 ? _beforeFilter : SelectedRepository?.Path;
+			_handleExpandEvents = false;
+			try
+			{
+				RepositoriesTreeView.SelectedItems.Clear();
+				RepositoriesTreeView.LastClickedItem = null;
+				RepositoriesTreeView.FilterString = filter;
+				UpdateResults();
+				if (!SelectPath(preferred, !IsFiltering && _beforeRecent)) SelectFirstMatch();
+			}
+			finally { _handleExpandEvents = true; }
+		}
+
+		private void FilterKeyDown(object sender, KeyEventArgs e)
+		{
+			if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.Down or Key.Up or Key.Enter)) return;
+			e.Handled = true;
+			// TextChanged is posted. Flush pending edits before resolving an Enter press.
+			ApplyFilter();
+			if (e.Key == Key.Enter)
+			{
+				if (SelectedRepository != null && !SelectedRepository.IsHidden)
+					Commands.OpenRepository.Execute(SelectedRepository.Repository);
+				return;
+			}
+			int delta = e.Key == Key.Down ? 1 : -1;
+			var tree = RepositoriesTreeView;
+			for (int i = tree.SelectedIndex < 0 ? (delta > 0 ? 0 : tree.Items.Count - 1) : tree.SelectedIndex + delta;
+				i >= 0 && i < tree.Items.Count; i += delta)
+			{
+				if (tree.Items[i] is not RepositoryManagerRepositoryItem row) continue;
+				tree.SelectedItem = row;
+				tree.ScrollIntoView(row);
+				break;
+			}
+		}
+
+		protected override void OnKeyDown(KeyEventArgs e)
+		{
+			if (!e.Handled && e.Key == Key.F && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
+			{
+				FocusFilter();
+				e.Handled = true;
+			}
+			else if (!e.Handled && e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None &&
+				!string.IsNullOrEmpty(RepositoryFilter.Text) && SelectedRepository?.IsInEditMode != true)
+			{
+				ClearFilter(this, e);
+				e.Handled = true;
+			}
+			else base.OnKeyDown(e);
 		}
 
 		private void ScheduleStretchRepositoryTreeItems()
 		{
-			Dispatcher.UIThread.Post(StretchRepositoryTreeItems, DispatcherPriority.Background);
+			Dispatcher.UIThread.Post(() =>
+			{
+				foreach (var item in RepositoriesTreeView.GetRealizedContainers().OfType<TreeViewControlItem>())
+					StretchRepositoryTreeItem(item);
+			}, DispatcherPriority.Background);
 		}
 
-		private void StretchRepositoryTreeItems()
+		private void StretchRepositoryTreeItem(TreeViewControlItem item)
 		{
-			double width = Math.Max(0.0, RepositoriesTreeView.Bounds.Width - 4.0);
-			if (width <= 0.0)
+			double width = RepositoriesTreeView.Bounds.Width - 4;
+			if (width <= 0) return;
+			if (Math.Abs(item.MinWidth - width) > 0.5) item.MinWidth = width;
+			if (double.IsNaN(item.Width) || Math.Abs(item.Width - width) > 0.5) item.Width = width;
+		}
+
+		private void CreateRepositoryItems(RepositoryManager.Repository[] repositories, string[] sources)
+		{
+			var order = NumericIgnoreCaseStringComparer.Comparer;
+			var roots = new Dictionary<string, RepositoryManagerTreeViewItem>(WorkspaceScanner.PathComparer);
+			if (sources.Length > 1)
 			{
-				return;
+				var sorted = sources.OrderBy(s => s, order).ToArray();
+				foreach (var (sourceDir, title) in sorted.Zip(RemoveCommonPrefix(sorted)))
+				{
+					var source = new RepositoryManagerSourceDirectoryItem(this, title, sourceDir, _repositories);
+					if (roots.TryAdd(sourceDir, source)) _repositories.Children.Add(source);
+				}
 			}
-			foreach (TreeViewControlItem item in RepositoriesTreeView.GetVisualDescendants().OfType<TreeViewControlItem>())
+			var duplicates = repositories.GroupBy(r => r.Name(), StringComparer.OrdinalIgnoreCase)
+				.Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+			var workspaces = (ForkPlusSettings.Default.GitMm.Workspaces ?? Array.Empty<string>())
+				.Where(s => !string.IsNullOrWhiteSpace(s)).Select(PathHelper.Normalize).ToHashSet(WorkspaceScanner.PathComparer);
+			foreach (var repository in repositories.OrderBy(r => r.Name(), order).ThenBy(r => r.Path, StringComparer.Ordinal))
 			{
-				if (Math.Abs(item.MinWidth - width) > 0.5)
+				if (_rows.ContainsKey(repository.Path)) continue;
+				var location = RepositoryManager.Locate(repository.Path, sources);
+				RepositoryManagerTreeViewItem parent = _repositories;
+				if (location.Source != null && roots.TryGetValue(location.Source, out var root)) parent = root;
+				if (location.Folder != null)
+					foreach (string part in location.Folder.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+						parent = FindOrCreateFolder(parent, part);
+				string hint = duplicates.Contains(repository.Name()) ? Path.GetFileName(Path.GetDirectoryName(repository.Path)) : null;
+				var row = new RepositoryManagerRepositoryItem(repository, parent, workspaces.Contains(repository.Path), false, hint);
+				_rows.Add(repository.Path, row);
+				parent.Children.Add(row);
+			}
+			foreach (var row in _rows.Values.Where(r => r.Repository.Opened.HasValue)
+				.OrderByDescending(r => r.Repository.Opened).Take(5))
+				_recent.Children.Add(new RepositoryManagerRepositoryItem(row.Repository, _recent, row.IsGitMmWorkspace, true, row.FolderHint));
+		}
+
+		private async void ValidateRows()
+		{
+			using var request = _validation = new CancellationTokenSource();
+			try
+			{
+				// Never probe a filesystem from the layout or filter paths. Work through recent
+				// repositories first and share each result between its two visible rows.
+				var recent = _recent.Children.OfType<RepositoryManagerRepositoryItem>()
+					.ToDictionary(row => row.Path, WorkspaceScanner.PathComparer);
+				string[] paths = recent.Keys.Concat(_rows.Keys).Distinct(WorkspaceScanner.PathComparer).ToArray();
+				string[] known = (ForkPlusSettings.Default.GitMm.Workspaces ?? Array.Empty<string>()).ToArray();
+				string active = ForkPlusSettings.Default.GitMm.ActiveWorkspace;
+				var manager = RepositoryManager.Instance;
+				var ignored = manager.Ignore.ToHashSet(WorkspaceScanner.PathComparer);
+				if (known.Length > 0)
 				{
-					item.MinWidth = width;
+					var workspaces = await Task.Run(() => known.Where(path => !request.IsCancellationRequested &&
+						!string.IsNullOrWhiteSpace(path) && !ignored.Contains(PathHelper.Normalize(path)) &&
+						GitMmUserControl.IsGitMmWorkspace(path)).ToArray(), request.Token);
+					if (request.IsCancellationRequested) return;
+					int count = manager.Repositories.Length;
+					manager.AddRepositories(workspaces);
+					bool changed = count != manager.Repositories.Length;
+					if (workspaces.Contains(active, WorkspaceScanner.PathComparer) &&
+						manager.FindRepository(active)?.Opened == null)
+					{
+						manager.AddOrUpdateLastOpened(active);
+						changed = true;
+					}
+					if (changed)
+					{
+						manager.Save();
+						Refresh();
+						return;
+					}
 				}
-				if (double.IsNaN(item.Width) || Math.Abs(item.Width - width) > 0.5)
+				foreach (var batch in paths.Chunk(32))
 				{
-					item.Width = width;
+					var results = await Task.Run(() => batch.Select(path =>
+					{
+						request.Token.ThrowIfCancellationRequested();
+						bool mm = GitMmUserControl.IsGitMmWorkspace(path);
+						bool valid = mm || new ValidateRepositoryPathGitCommand().Execute(path) != RepositoryValidState.Invalid;
+						return (path, mm, valid);
+					}).ToArray(), request.Token);
+					if (request.IsCancellationRequested) return;
+					bool labelsChanged = false;
+					foreach (var (path, mm, valid) in results)
+					{
+						var row = _rows[path];
+						labelsChanged |= row.IsGitMmWorkspace != mm;
+						row.SetValidation(mm, valid);
+						if (recent.TryGetValue(path, out var copy)) copy.SetValidation(mm, valid);
+					}
+					if (labelsChanged && IsFiltering)
+					{
+						RepositoriesTreeView.Refilter();
+						UpdateResults();
+						if (SelectedRepository == null || SelectedRepository.IsHidden) SelectFirstMatch();
+					}
 				}
+			}
+			catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+			catch (Exception ex) { Log.Error("Failed to validate repository list", ex); }
+			finally
+			{
+				if (_validation == request) _validation = null;
 			}
 		}
 
-		private static void ImportKnownGitMmWorkspaces()
+		internal void UpdatePathStatus(string path, bool workspace, bool valid)
 		{
-			string[] workspaces = (ForkPlusSettings.Default.GitMm.Workspaces ?? new string[0])
-				.Where((string path) => GitMmUserControl.IsGitMmWorkspace(path))
-				.ToArray();
-			if (workspaces.Length == 0)
-			{
-				return;
-			}
-			int repositoriesCount = RepositoryManager.Instance.Repositories.Length;
-			RepositoryManager.Instance.AddRepositories(workspaces);
-			bool shouldSave = RepositoryManager.Instance.Repositories.Length != repositoriesCount;
-			string activeWorkspace = ForkPlusSettings.Default.GitMm.ActiveWorkspace;
-			if (!string.IsNullOrWhiteSpace(activeWorkspace) && GitMmUserControl.IsGitMmWorkspace(activeWorkspace))
-			{
-				RepositoryManager.Repository? activeRepository = RepositoryManager.Instance.Repositories.FirstItemStruct((RepositoryManager.Repository repository) => repository.Path == PathHelper.Normalize(activeWorkspace));
-				if (!activeRepository.HasValue || !activeRepository.GetValueOrDefault().Opened.HasValue)
-				{
-					RepositoryManager.Instance.AddOrUpdateLastOpened(activeWorkspace);
-					shouldSave = true;
-				}
-			}
-			if (shouldSave)
-			{
-				RepositoryManager.Instance.Save();
-			}
-		}
-
-		private void CreateRecentRepositories(RepositoryManagerTreeViewItem root)
-		{
-			RepositoryManager.Repository[] array = RepositoryManager.Instance.Repositories.Filter((RepositoryManager.Repository x) => x.Opened.HasValue).ToArray().ToSortedArray((RepositoryManager.Repository lhs, RepositoryManager.Repository rhs) => rhs.Opened.GetValueOrDefault().CompareTo(lhs.Opened.GetValueOrDefault()))
-				.Subsequence(0, 5);
-			for (int i = 0; i < array.Length; i++)
-			{
-				RepositoryManager.Repository repository = array[i];
-				RepositoryManagerRepositoryItem repositoryItem = new RepositoryManagerRepositoryItem(repository, root);
-				root.Children.Add(repositoryItem);
-				JobQueue.Add(PreferencesLocalization.Current("Validating repository path..."), delegate
-				{
-					bool isInvalid = !IsRepositoryManagerPathValid(repository.Path);
-					base.Dispatcher.Post(delegate
-					{
-						repositoryItem.RepositoryIcon = (isInvalid ? global::ForkPlus.UI.Theme.RepositoryWarningIcon : global::ForkPlus.UI.Theme.RepositoryIcon);
-					});
-				}, JobFlags.Hidden);
-			}
-		}
-
-		private void CreateRepositoryItems(RepositoryManagerTreeViewItem root)
-		{
-			string[] array = RepositoryManager.Instance.SourceDirs.ToSortedArray((string x, string y) => NumericIgnoreCaseStringComparer.Comparer.Compare(x, y));
-			RepositoryManager.Repository[] array2 = RepositoryManager.Instance.Repositories.ToSortedArray((RepositoryManager.Repository x, RepositoryManager.Repository y) => NumericIgnoreCaseStringComparer.Comparer.Compare(x.Path, y.Path));
-			if (array.Length > 1)
-			{
-				foreach (var (sourceDir, title) in array.Zip(RemoveCommonPrefix(array)))
-				{
-					root.Children.Add(new RepositoryManagerSourceDirectoryItem(this, title, sourceDir, root));
-				}
-			}
-			RepositoryManager.Repository[] array3 = array2;
-			for (int i = 0; i < array3.Length; i++)
-			{
-				RepositoryManager.Repository repository = array3[i];
-				RepositoryManagerTreeViewItem repositoryManagerTreeViewItem = root;
-				if (array.Length > 1)
-				{
-					using IEnumerator<MultiselectionTreeViewItem> enumerator2 = root.Children.GetEnumerator();
-					while (enumerator2.MoveNext() && enumerator2.Current is RepositoryManagerSourceDirectoryItem repositoryManagerSourceDirectoryItem)
-					{
-						if (repository.Path.StartsWith(repositoryManagerSourceDirectoryItem.SourceDir))
-						{
-							repositoryManagerTreeViewItem = repositoryManagerSourceDirectoryItem;
-							break;
-						}
-					}
-				}
-				string text = repository.Folder(array);
-				if (text != null)
-				{
-					string[] array4 = text.Split('\\');
-					for (int j = 0; j < array4.Length; j++)
-					{
-						repositoryManagerTreeViewItem = FindOrCreateFolder(repositoryManagerTreeViewItem, array4[j]);
-					}
-				}
-				string name = GitMmUserControl.IsGitMmWorkspace(repository.Path) ? "git mm: " + repository.Name() : repository.Name();
-				int num = repositoryManagerTreeViewItem.Children.BinarySearchBy(delegate(MultiselectionTreeViewItem x)
-				{
-					if (x is RepositoryManagerSourceDirectoryItem)
-					{
-						return -1;
-					}
-					return (x is RepositoryManagerRepositoryFolderItem) ? (-1) : NumericIgnoreCaseStringComparer.Comparer.Compare(x.Title, name);
-				});
-				if (num >= 0)
-				{
-					if (repositoryManagerTreeViewItem.Children[num] is RepositoryManagerRepositoryItem repositoryManagerRepositoryItem)
-					{
-						Log.Warn("Failed to add item '" + repository.Path + "' because item with same name '" + repositoryManagerRepositoryItem.Repository.Path + "' already exists in '" + repositoryManagerTreeViewItem.Title + "'\"");
-					}
-					continue;
-				}
-				RepositoryManagerRepositoryItem newItem = new RepositoryManagerRepositoryItem(repository, repositoryManagerTreeViewItem);
-				repositoryManagerTreeViewItem.Children.Insert(~num, newItem);
-				JobQueue.Add(PreferencesLocalization.Current("Validating repository path..."), delegate
-				{
-					bool isInvalid = !IsRepositoryManagerPathValid(repository.Path);
-					base.Dispatcher.Post(delegate
-					{
-						newItem.RepositoryIcon = (isInvalid ? global::ForkPlus.UI.Theme.RepositoryWarningIcon : global::ForkPlus.UI.Theme.RepositoryIcon);
-					});
-				}, JobFlags.Hidden);
-			}
+			if (!_rows.TryGetValue(path, out var row)) return;
+			row.SetValidation(workspace, valid);
+			foreach (var item in _recent.Children.OfType<RepositoryManagerRepositoryItem>())
+				if (WorkspaceScanner.PathComparer.Equals(item.Path, path)) item.SetValidation(workspace, valid);
 		}
 
 		public void OnDirectoryItemIsExpandedChanged()
 		{
-			if (_handleExpandEvents)
+			if (_handleExpandEvents && !IsFiltering)
 			{
 				ForkPlusSettings.Default.RepositoryManagerTreeViewExpandedItems = RepositoriesTreeView.GetExpandedItems();
 			}
@@ -326,18 +430,15 @@ namespace ForkPlus.UI.UserControls
 			}
 		}
 
-		private static bool IsRepositoryManagerPathValid(string path)
-		{
-			if (GitMmUserControl.IsGitMmWorkspace(path))
-			{
-				return true;
-			}
-			return new ValidateRepositoryPathGitCommand().Execute(path) != RepositoryValidState.Invalid;
-		}
-
 		private RepositoryManagerRepositoryFolderItem FindOrCreateFolder(RepositoryManagerTreeViewItem parent, string folderName)
 		{
-			int num = parent.Children.BinarySearchBy((MultiselectionTreeViewItem x) => (!(x is RepositoryManagerRepositoryFolderItem)) ? 1 : NumericIgnoreCaseStringComparer.Comparer.Compare(x.Title, folderName));
+			int num = parent.Children.BinarySearchBy(x =>
+			{
+				if (x is RepositoryManagerSourceDirectoryItem) return -1;
+				if (x is not RepositoryManagerRepositoryFolderItem) return 1;
+				int order = NumericIgnoreCaseStringComparer.Comparer.Compare(x.Title, folderName);
+				return order != 0 ? order : Math.Sign(WorkspaceScanner.PathComparer.Compare(x.Title, folderName));
+			});
 			if (num >= 0)
 			{
 				return (RepositoryManagerRepositoryFolderItem)parent.Children[num];
@@ -424,7 +525,7 @@ namespace ForkPlus.UI.UserControls
 		private bool SetRepositoriesContextMenuItems()
 		{
 			RepositoryManagerTreeViewItem[] array = ClickedItems(RepositoriesTreeView);
-			if (array.Length == 0 || array.ContainsItem((RepositoryManagerTreeViewItem x) => x is RepositoryManagerSectionItem repositoryManagerSectionItem && repositoryManagerSectionItem == _recent))
+			if (array.Length == 0 || IsFiltering && array.Any(x => x is not RepositoryManagerRepositoryItem) || array.ContainsItem((RepositoryManagerTreeViewItem x) => x is RepositoryManagerSectionItem repositoryManagerSectionItem && repositoryManagerSectionItem == _recent))
 			{
 				return false;
 			}
@@ -435,7 +536,7 @@ namespace ForkPlus.UI.UserControls
 
 		private void RepositoriesListBox_MouseDoubleClick(object sender, global::Avalonia.Input.TappedEventArgs e)
 		{
-			TrySelectContextMenuTarget(e.Source, e.GetPosition(RepositoriesTreeView));
+			if (!TrySelectContextMenuTarget(e.Source, e.GetPosition(RepositoriesTreeView))) return;
 			MultiselectionTreeViewItem lastClickedItem = RepositoriesTreeView.LastClickedItem;
 			if (lastClickedItem is RepositoryManagerRepositoryItem repositoryManagerRepositoryItem)
 			{
@@ -464,52 +565,45 @@ namespace ForkPlus.UI.UserControls
 
 		public void SelectRepositoryWithPath(string path)
 		{
-			SelectRepositoryItemWithPath(path, RepositoriesTreeView.RootItem);
-		}
-
-		public void SelectFirstRepository()
-		{
-			SelectItem(_repositories.FlatIndex() + 1);
-		}
-
-		private void SelectItem(int index)
-		{
-			if (RepositoriesTreeView.Items.Count > index)
+			if (!SelectPath(path, false) && IsFiltering && !string.IsNullOrWhiteSpace(path) &&
+				_rows.ContainsKey(PathHelper.Normalize(path)))
 			{
-				RepositoriesTreeView.SelectedIndex = index;
-				RepositoriesTreeView.FocusRow(index);
+				RepositoryFilter.Text = "";
+				ApplyFilter();
+				SelectPath(path, false);
 			}
 		}
 
-		private void SelectFirstRecent()
+		public void SelectFirstRepository() => SelectFirstMatch();
+
+		private void SelectFirstMatch()
 		{
-			SelectItem(_recent.FlatIndex() + 1);
+			var row = RepositoriesTreeView.Items.OfType<RepositoryManagerRepositoryItem>().FirstOrDefault()
+				?? _rows.Values.FirstOrDefault(item => !item.IsHidden);
+			SelectRow(row);
 		}
 
-		private bool SelectRepositoryItemWithPath(string path, MultiselectionTreeViewItem parent)
+		private bool SelectPath(string path, bool recent)
 		{
-			foreach (MultiselectionTreeViewItem child in parent.Children)
+			if (string.IsNullOrWhiteSpace(path)) return false;
+			path = PathHelper.Normalize(path);
+			if (recent && !IsFiltering)
 			{
-				if (child is RepositoryManagerRepositoryItem repositoryManagerRepositoryItem)
-				{
-					if (repositoryManagerRepositoryItem.Path == path)
-					{
-						RepositoriesTreeView.SelectedItem = repositoryManagerRepositoryItem;
-						return true;
-					}
-					continue;
-				}
-				if (child is RepositoryManagerSectionItem || child is RepositoryManagerSourceDirectoryItem || child is RepositoryManagerRepositoryFolderItem)
-				{
-					if (SelectRepositoryItemWithPath(path, child))
-					{
-						return true;
-					}
-					continue;
-				}
-				throw new InvalidOperationException("Unexpected item in RepositoriesTreeView");
+				var copy = _recent.Children.OfType<RepositoryManagerRepositoryItem>()
+					.FirstOrDefault(item => WorkspaceScanner.PathComparer.Equals(item.Path, path));
+				if (copy != null) { SelectRow(copy); return true; }
 			}
-			return false;
+			if (!_rows.TryGetValue(path, out var row) || row.IsHidden) return false;
+			SelectRow(row);
+			return true;
+		}
+
+		private void SelectRow(RepositoryManagerRepositoryItem row)
+		{
+			if (row != null)
+				foreach (var parent in row.Ancestors().Reverse()) parent.IsExpanded = true;
+			RepositoriesTreeView.SelectedItem = row;
+			if (row != null) RepositoriesTreeView.ScrollIntoView(row);
 		}
 
 		private static RepositoryManagerTreeViewItem[] ClickedItems(MultiselectionTreeView treeView)
@@ -666,7 +760,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				return paths;
 			}
-			string[][] array = paths.Map((string x) => x.TrimEnd("\\").Split(Consts.Chars.BackSlash));
+			string[][] array = paths.Map(x => PathHelper.Normalize(x).TrimEnd(Path.DirectorySeparatorChar).Split(Path.DirectorySeparatorChar));
 			int num = ((array.Length != 0) ? array.Map((string[] x) => x.Length).Min() : 0);
 			int commonPrefixLength = 0;
 			for (int i = 0; i < num; i++)

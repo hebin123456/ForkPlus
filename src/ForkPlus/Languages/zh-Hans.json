@@ -2,6 +2,11 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Open this workspace to browse its repositories and review sync or upload options.": "打开工作区即可浏览各子仓，并查看同步或上传选项。",
+    "Showing the beginning of this file.": "仅显示文件开头的内容。",
+    "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "请检查目录或重新连接磁盘。移除列表记录会保留磁盘上的文件。",
+    "Remove from list": "从列表移除",
+    "Search by repository name or path": "按仓库名或路径搜索",
     "Git identity": "Git 提交身份",
     "Finish saves both fields in your global Git settings. Leave both blank to keep your current settings.": "点「完成」会将姓名和邮箱写入 Git 全局配置。两项都留空可保留原配置。",
     "Enter both a name and an email, or clear both fields.": "请同时填写姓名和邮箱，或将两项都留空。",
