@@ -161,6 +161,8 @@ namespace ForkPlus.Tests
 					// 恢复全局 settings，避免污染其他测试。
 					settings.CustomColors = savedCustomColors;
 					settings.UseCustomColors = savedUseCustomColors;
+					App.ApplyCustomColors();
+					settings.Save();
 				}
 			});
 			Assert.True(diag == "pending=True untouched=True flushed=True", diag);
@@ -249,8 +251,13 @@ namespace ForkPlus.Tests
 			}
 			finally
 			{
-				settings.CustomColors = savedCustomColors;
-				settings.UseCustomColors = savedUseCustomColors;
+				HeadlessAppBootstrap.Run(() =>
+				{
+					settings.CustomColors = savedCustomColors;
+					settings.UseCustomColors = savedUseCustomColors;
+					App.ApplyCustomColors();
+					settings.Save();
+				});
 			}
 		}
 

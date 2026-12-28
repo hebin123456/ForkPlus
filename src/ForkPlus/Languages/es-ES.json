@@ -2,6 +2,11 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "Filter changed files by path": "Filtrar archivos modificados por ruta",
+    "Showing the first {0} of {1} files. Narrow the filter or open Changes.": "Se muestran los primeros {0} de {1} archivos. Acota el filtro o abre Cambios.",
+    "Fit to window": "Ajustar a la ventana",
+    "Details below": "Detalles debajo",
+    "Details on the right": "Detalles a la derecha",
     "_Menu": "_Menú",
     "Compact menu bar": "Barra de menús compacta",
     "No command output": "Sin salida del comando",

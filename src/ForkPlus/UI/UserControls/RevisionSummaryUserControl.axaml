@@ -85,7 +85,9 @@
         <Button Grid.Column="3" Classes="workspaceLink" Content="Expand All" HorizontalAlignment="Right"
                 Click="ExpandAllButton_Click" x:Name="ExpandAllButton" />
       </Grid>
-      <Border Grid.Row="2" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="9" Padding="4,3"
+      <controls:PlaceholderTextBox Grid.Row="2" x:Name="FilesFilter" IsVisible="False" Margin="0,0,0,8" Height="32"
+          Padding="8,2" Icon="{DynamicResource SearchIcon}" TextChanged="FilterTextChanged" KeyDown="FilterKeyDown"/>
+      <Border Grid.Row="3" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="9" Padding="4,3"
               Background="{DynamicResource ListBox.Static.Background}" x:Name="FilesFrame">
         <ItemsControl HorizontalAlignment="Stretch" x:Name="DiffList">
             <ItemsControl.ItemTemplate>
@@ -134,7 +136,7 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
       </Border>
-      <TextBlock Grid.Row="3" Margin="0,5,0,10" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}"
+      <TextBlock Grid.Row="4" TextWrapping="Wrap" Margin="0,5,0,10" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}"
                  x:Name="DiffListLimitTextBlock" IsVisible="False" />
     </Grid>
   </controls:TouchpadAwareScrollViewer>

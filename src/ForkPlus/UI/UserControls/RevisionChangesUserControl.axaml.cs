@@ -87,7 +87,9 @@ namespace ForkPlus.UI.UserControls
 			_refreshFilterAction = new DelayedAction<string>(UpdateFilter);
 			_updateDiffAction = new DelayedAction<ChangedFile>(UpdateDiff, 0.05);
 			RefreshFileListMode();
-			RestoreFileListColumnWidth();
+			ContainerGrid.SizeChanged += (_, _) =>
+				RevisionDetailsUserControl.ArrangeFileBrowser(ContainerGrid, FileDiffControl, GridSplitter,
+					ForkPlusSettings.Default.RevisionDetailsChangesColumnWidth);
 			base.Loaded += delegate
 			{
 				RefreshFileDiffControlTarget();
@@ -603,12 +605,6 @@ namespace ForkPlus.UI.UserControls
 				FileListUserControl.SelectNextFile();
 			});
 			return diffPopupWindow;
-		}
-
-		private void RestoreFileListColumnWidth()
-		{
-			double revisionDetailsChangesColumnWidth = ForkPlusSettings.Default.RevisionDetailsChangesColumnWidth;
-			ContainerGrid.ColumnDefinitions[0].Width = new GridLength(revisionDetailsChangesColumnWidth, GridUnitType.Pixel);
 		}
 
 		private void SaveFileListColumnWidth()

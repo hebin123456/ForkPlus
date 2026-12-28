@@ -114,6 +114,69 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void CommitSummary_FiltersBeyondTheFirstHundredWithoutReloadingTheCommit()
+		{
+			var repo = TestRepoFactory.CreateManyChangedFiles(5, 30);
+			try
+			{
+				TestRepoFactory.GitOutput(repo, "commit -qam update-files");
+				var sha = TestRepoFactory.GitOutput(repo, "rev-parse HEAD").Trim();
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var previous = (window.Width, window.Height);
+					try
+					{
+						window.Width = 1440;
+						window.Height = 900;
+						control.ActivateRevisionView();
+						Assert.True(UiClick.WaitFor(() => control.LocateHead.IsVisible));
+						UiClick.Click(control.LocateHead);
+						var summary = control.Content.RevisionDetails.SummaryUserControl;
+						Assert.True(UiClick.WaitFor(() => summary.ShaTextBlock.Text == sha &&
+							summary.FilesFilter.IsVisible && summary.DiffList.ItemCount == 100));
+						Assert.Equal("150", summary.FilesTotal.Text);
+						Assert.True(summary.DiffListLimitTextBlock.IsVisible);
+						summary.FilesFilter.Text = "folder00";
+						summary.FilesFilter.Text = "missing";
+						summary.FilesFilter.Text = "FOLDER004/FILE029";
+						Assert.True(UiClick.WaitFor(() => summary.DiffList.ItemCount == 1));
+						Assert.Equal("folder004/file029.txt", Assert.IsType<DiffEntry>(summary.DiffList.Items[0]).FilePath);
+						Assert.Equal("1 / 150", summary.FilesTotal.Text);
+						Assert.False(summary.DiffListLimitTextBlock.IsVisible);
+						window.ApplyLocalization();
+						Assert.Equal("1 / 150", summary.FilesTotal.Text);
+						Assert.Equal("FOLDER004/FILE029", summary.FilesFilter.Text);
+						summary.FilesFilter.Text = "not-a-file";
+						Assert.True(UiClick.WaitFor(() => summary.DiffList.ItemCount == 0),
+							$"Query '{summary.FilesFilter.Text}', {summary.FilesTotal.Text} results, {summary.DiffList.ItemCount} rows, {summary.DiffListLimitTextBlock.Text}");
+						Assert.False(summary.ExpandAllButton.IsVisible);
+						Assert.Equal(PreferencesLocalization.Current("No matches"), summary.DiffListLimitTextBlock.Text);
+						var esc = new Avalonia.Input.KeyEventArgs
+						{
+							RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Escape
+						};
+						summary.FilesFilter.RaiseEvent(esc);
+						Assert.True(esc.Handled);
+						Assert.True(UiClick.WaitFor(() => summary.DiffList.ItemCount == 100));
+						summary.FilesFilter.Text = "file001";
+						Assert.True(UiClick.WaitFor(() => summary.DiffList.ItemCount == 5));
+						SaveWorkspace(window, "atlas-file-filter");
+						control.Content.RevisionListViewUserControl.RevisionListView.SelectedIndex = 1;
+						Assert.True(UiClick.WaitFor(() => summary.ShaTextBlock.Text != sha && summary.FilesFilter.Text == "" &&
+							summary.DiffList.ItemCount == 100));
+					}
+					finally
+					{
+						(window.Width, window.Height) = previous;
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
 		public void WorkspaceSample_ThemesAndNavigationPreserveRevisionAndDraft()
 		{
 			string repo = TestRepoFactory.CreateWorkspaceSample();
@@ -126,11 +189,13 @@ namespace ForkPlus.Tests
 					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
 					var settings = ForkPlusSettings.Default;
 					var previous = (settings.Theme, settings.FollowSystemTheme, settings.UseCustomColors, settings.ShowNavigationRail,
-						settings.UiLanguage, window.Width, window.Height);
+						settings.UiLanguage, settings.RevisionListOrientation, settings.InspectorWidth, window.Width, window.Height);
 					var tab = window.TabManager.ActiveTab;
 					try
 					{
 						settings.ShowNavigationRail = false;
+						settings.InspectorWidth = 0;
+						MainWindow.Commands.SwitchRevisionListOrientation.Execute(RevisionListOrientation.Automatic);
 						settings.UiLanguage = "zh-Hans";
 						window.ApplyLocalization();
 						window.Width = 1440;
@@ -154,7 +219,13 @@ namespace ForkPlus.Tests
 							MainWindow.Commands.SwitchApplicationTheme.Execute(theme);
 							Dispatcher.UIThread.RunJobs();
 							string mode = theme == ThemeType.Dark ? "dark" : "light";
-							Assert.True(UiClick.WaitFor(() => summary.ShaTextBlock.Text == head && graph.ColumnHeader.IsVisible));
+							Assert.True(UiClick.WaitFor(() => summary.ShaTextBlock.Text == head && control.Content.VerticalGridSplitter.IsVisible));
+							Assert.True(control.Content.InspectorPanel.Bounds.Width >= 390);
+							Assert.True(control.Content.HistoryPanel.Bounds.Right <= control.Content.InspectorPanel.Bounds.Left);
+							Assert.False(graph.ColumnHeader.IsVisible);
+							Assert.Same(graph.Resources["DoubleRowRevisionTemplate"], graph.RevisionListView.ItemTemplate);
+							Assert.Contains(graph.RevisionListView.GetVisualDescendants().OfType<ItemsControl>(),
+								row => row.DataContext is DecoratedRevision { HasReferences: true } && row.IsEffectivelyVisible && row.Bounds.Width > 20);
 							Assert.Contains("最近访问", summary.SubjectTextBlock.Text);
 							var activity = window.Toolbar.StatusUserControl;
 							Assert.True(UiClick.WaitFor(() => activity.WorkingStatus.IsVisible && activity.WorkingStatusText.Text.Contains("4")));
@@ -163,6 +234,28 @@ namespace ForkPlus.Tests
 							Assert.Equal("main", activity.DescriptionTextBlock.Text);
 							Assert.Equal("2", summary.FilesTotal.Text);
 							SaveWorkspace(window, "atlas-history-" + mode);
+							var details = control.Content.RevisionDetails;
+							var changes = details.ChangesUserControl;
+							details.ChangesRadioButton.IsChecked = true;
+							Assert.True(UiClick.WaitFor(() => changes.FileListUserControl.Items.Length == 2 &&
+								changes.FileDiffControl.Content?.Succeeded == true && changes.FileDiffControl.Bounds.Width >= 386));
+							Assert.True(control.Content.InspectorPanel.Bounds.Width >= 695);
+							SaveWorkspace(window, "atlas-review-" + mode);
+							var path = changes.SelectedFile.Path;
+							settings.InspectorWidth = 420;
+							window.Width -= 1;
+							Assert.True(UiClick.WaitFor(() => changes.FileDiffControl.Bounds.Width >= 410 && !changes.GridSplitter.IsVisible));
+							Assert.Equal(path, changes.SelectedFile.Path);
+							Assert.True(changes.FileDiffControl.Bounds.Y >= 100);
+							SaveWorkspace(window, "atlas-review-stacked-" + mode);
+							details.FileTreeRadioButton.IsChecked = true;
+							var tree = details.FileTreeUserControl;
+							Assert.True(UiClick.WaitFor(() => tree.FileContentControl.Bounds.Width >= 410 && !tree.GridSplitter.IsVisible));
+							settings.InspectorWidth = 0;
+							window.Width += 1;
+							Assert.True(UiClick.WaitFor(() => tree.FileContentControl.Bounds.Width >= 386 && tree.GridSplitter.IsVisible));
+							details.CommitRadioButton.IsChecked = true;
+							Assert.True(UiClick.WaitFor(() => summary.IsVisible && summary.ShaTextBlock.Text == head));
 							UiClick.Click(summary.CopySha);
 							Assert.Equal(head, global::ForkPlus.Services.ServiceLocator.Clipboard.GetText());
 							control.ActivateCommitView();
@@ -174,10 +267,22 @@ namespace ForkPlus.Tests
 							Dispatcher.UIThread.RunJobs();
 							Assert.Equal("2", commit.StageFileUserControl.UnstagedTotal.Text);
 							Assert.Equal("2", commit.StageFileUserControl.StagedTotal.Text);
+							Assert.True(commit.FileDiffControl.Bounds.Height >= commit.Bounds.Height - 2);
+							Assert.True(commit.Composer.Bounds.Right <= commit.FileDiffControl.Bounds.Left);
+							Assert.True(commit.FileGroups.Bounds.Bottom <= commit.Composer.Bounds.Top);
+							Assert.True(commit.CommitButton.Bounds.Width > 185);
 							SaveWorkspace(window, "atlas-changes-" + mode);
 							control.ActivateRevisionView();
 							Dispatcher.UIThread.RunJobs();
 						}
+						MainWindow.Commands.SwitchRevisionListOrientation.Execute(RevisionListOrientation.Horizontal);
+						Assert.True(UiClick.WaitFor(() => graph.ColumnHeader.IsVisible && control.Content.HorizontalGridSplitter.IsVisible));
+						Assert.True(control.Content.HistoryPanel.Bounds.Bottom <= control.Content.InspectorPanel.Bounds.Top);
+						Assert.Same(graph.Resources["SingleRowRevisionTemplate"], graph.RevisionListView.ItemTemplate);
+						Assert.Equal(head, graph.SelectedRevision?.Sha.ToString());
+						SaveWorkspace(window, "atlas-stacked");
+						MainWindow.Commands.SwitchRevisionListOrientation.Execute(RevisionListOrientation.Automatic);
+						Assert.True(UiClick.WaitFor(() => control.Content.VerticalGridSplitter.IsVisible && !graph.ColumnHeader.IsVisible));
 						settings.ShowNavigationRail = true;
 						window.UpdateRailVisibility();
 						Dispatcher.UIThread.RunJobs();
@@ -187,6 +292,8 @@ namespace ForkPlus.Tests
 						SaveWorkspace(window, "atlas-opt-in");
 						window.Width = 760;
 						Assert.True(UiClick.WaitFor(() => !window.NavigationRail.IsVisible && !control.RepositorySidebarContainer.IsVisible));
+						Assert.True(UiClick.WaitFor(() => control.Content.HorizontalGridSplitter.IsVisible));
+						Assert.Equal(head, graph.SelectedRevision?.Sha.ToString());
 						SaveWorkspace(window, "atlas-small");
 						window.Width = 1440;
 						Assert.True(UiClick.WaitFor(() => window.NavigationRail.IsVisible && control.RepositorySidebarContainer.IsVisible));
@@ -201,6 +308,8 @@ namespace ForkPlus.Tests
 					finally
 					{
 						settings.ShowNavigationRail = previous.ShowNavigationRail;
+						settings.InspectorWidth = previous.InspectorWidth;
+						MainWindow.Commands.SwitchRevisionListOrientation.Execute(previous.RevisionListOrientation);
 						settings.UiLanguage = previous.UiLanguage;
 						MainWindow.Commands.SwitchApplicationTheme.Execute(previous.Theme, previous.FollowSystemTheme);
 						settings.UseCustomColors = previous.UseCustomColors;
@@ -305,6 +414,9 @@ namespace ForkPlus.Tests
 						Assert.True(commit.FileDiffControl.Bounds.Height - header.Bounds.Height >= 120);
 						Assert.True(header.NextButton.Bounds.Width >= 24);
 						Assert.True(commit.CommitButton.Bounds.Height >= 32);
+						Assert.True(commit.FileDiffControl.Bounds.Bottom <= commit.Composer.Bounds.Top);
+						Assert.True(commit.CommitButton.Bounds.Width >= 140);
+						Assert.True(stage.FilterTextBox.Opacity == 1 && stage.FilterTextBox.Bounds.Width > 100);
 						SaveWorkspace(window, "commit-narrow");
 						SaveWorkspace(window, "commit", wide: true);
 					}
@@ -400,9 +512,7 @@ namespace ForkPlus.Tests
 							Assert.Same(control, window.TabManager.ActiveRepositoryUserControl);
 							Assert.Equal(sha, graph.SelectedRevision.Sha);
 							Assert.Equal(offset, scroll.Offset.Y, 1);
-							window.Width = 1000;
-						window.Height = 600;
-						control.ActivateCommitView();
+							control.ActivateCommitView();
 							if (i == 0) control.Content.CommitUserControl.FullCommitMessage = "First repository\n\nDraft A";
 							Assert.Contains("Draft A", control.Content.CommitUserControl.FullCommitMessage);
 							control.ActivateRevisionView();
@@ -413,6 +523,21 @@ namespace ForkPlus.Tests
 							Assert.Same(second, window.TabManager.ActiveRepositoryUserControl);
 							Assert.Contains("Draft B", second.Content.CommitUserControl.FullCommitMessage);
 						}
+						window.TabManager.SelectPreviousTab();
+						Dispatcher.UIThread.RunJobs();
+						int TopRow() => list.GetRealizedContainers()
+							.Where(item => item.TranslatePoint(default, scroll) is Point pt && pt.Y + item.Bounds.Height > 0 && pt.Y < scroll.Viewport.Height)
+							.Select(item => list.IndexFromContainer(item)).Min();
+						int anchor = TopRow();
+						Assert.True(anchor > 20);
+						foreach (int width in new[] { 1200, 1440, 1000 })
+						{
+							window.Width = width;
+							Dispatcher.UIThread.RunJobs();
+							Assert.Equal(sha, graph.SelectedRevision.Sha);
+							Assert.Equal(anchor, TopRow());
+						}
+
 					}
 					finally
 					{

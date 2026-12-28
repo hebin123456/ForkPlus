@@ -3,6 +3,7 @@ namespace ForkPlus.UI
 	public enum RevisionListOrientation
 	{
 		Vertical,
-		Horizontal
+		Horizontal,
+		Automatic
 	}
 }

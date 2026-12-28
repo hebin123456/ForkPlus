@@ -31,10 +31,11 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
+      <RowDefinition Height="0" />
     </Grid.RowDefinitions>
     <!-- v5.3.0：文件树顶部工具条 + 过滤框（与变更页 RevisionChangesUserControl 同款
          FilterTextBox / 视图模式下拉，Ctrl+F 呼出 / Esc 收起），按文件/目录路径子串过滤树节点 -->
-    <DockPanel Grid.Row="0" Grid.Column="0" Height="17" HorizontalAlignment="Stretch" Background="{DynamicResource BackgroundBrush}" LastChildFill="False">
+    <DockPanel Grid.Row="0" Grid.Column="0" Height="32" HorizontalAlignment="Stretch" Background="{DynamicResource PanelBackgroundBrush}" LastChildFill="False">
       <Button DockPanel.Dock="Left" Margin="6,0,0,0" ToolTip.Tip="Filter" Click="FilterButton_Click" Theme="{DynamicResource CodeEditorHeaderButtonStyle}">
         <Image Source="{DynamicResource SearchIcon}" />
       </Button>
@@ -66,6 +67,6 @@
       </controls:MultiselectionTreeView.ContextMenu>
     </controls:MultiselectionTreeView>
     <controls:FileContentControl Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" Background="{DynamicResource BackgroundBrush}" x:Name="FileContentControl" />
-    <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" HorizontalAlignment="Right" x:Name="GridSplitter" Theme="{DynamicResource VerticalGridSplitter}" />
+    <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" ResizeBehavior="CurrentAndNext" ResizeDirection="Columns" HorizontalAlignment="Right" x:Name="GridSplitter" Theme="{DynamicResource VerticalGridSplitter}" />
   </Grid>
 </UserControl>

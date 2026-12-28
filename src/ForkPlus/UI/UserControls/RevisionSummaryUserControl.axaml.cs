@@ -20,6 +20,7 @@ using ForkPlus.UI.Controls;
 using ForkPlus.UI.CustomCommands;
 using ForkPlus.UI.Dialogs;
 using Avalonia.Layout;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Interactivity;
 using ForkPlus.UI.UserControls.Preferences;
@@ -39,6 +40,11 @@ namespace ForkPlus.UI.UserControls
 		private UserColors _userColors;
 
 		private Sha? _sha;
+		private const int FilePreviewLimit = 100;
+		private const int FileFilterThreshold = 12;
+		private string _appliedFilter = "";
+		private int _matchCount;
+		private DelayedAction<string> _fileSearch;
 
 		public RevisionDetailsUserControl RevisionDetailsUserControl { get; set; }
 
@@ -86,6 +92,7 @@ namespace ForkPlus.UI.UserControls
 
 		public void Refresh(Sha sha, BugtrackerLinkDefinition[] bugtrackers, UserColors userColors)
 		{
+			if (_sha != sha) FilesFilter.Text = "";
 			_sha = sha;
 			_bugtrackers = bugtrackers;
 			_userColors = userColors;
@@ -147,10 +154,8 @@ namespace ForkPlus.UI.UserControls
 			DescriptionTextBlock.Text = description;
 			DescriptionTextBlock.IsVisible = (string.IsNullOrEmpty(description) ? false : true);
 			ApplySearch();
-			int num = 100;
-			RebuildDiffRows(fullRevisionDetails.ChangedFiles.Take(num));
-			UpdateExpandAllButtonTitle();
-			UpdateDiffListLimitText(fullRevisionDetails.ChangedFiles.Length, num);
+			_fileSearch?.Cancel();
+			ApplyFileFilter(fullRevisionDetails.ChangedFiles);
 			ReconcileColorsPopupWithRefreshedSummary();
 		}
 
@@ -188,24 +193,67 @@ namespace ForkPlus.UI.UserControls
 			var fullRevisionDetails = RevisionDetailsUserControl?.FullRevisionDetails;
 			if (fullRevisionDetails != null)
 			{
-				UpdateDiffListLimitText(fullRevisionDetails.ChangedFiles.Length, 100);
+				UpdateFileFilterStatus(fullRevisionDetails.ChangedFiles.Length);
 			}
 		}
 
-		private void UpdateDiffListLimitText(int changedFilesCount, int limit)
+		private void FilterTextChanged(object sender, TextChangedEventArgs e)
 		{
-			FilesTitle.Text = PreferencesLocalization.Current("Changed files");
-			FilesTotal.Text = changedFilesCount.ToString();
-			FilesFrame.IsVisible = ExpandAllButton.IsVisible = changedFilesCount > 0;
-			if (changedFilesCount > limit)
+			_fileSearch?.Cancel();
+			if ((FilesFilter.Text?.Trim() ?? "") == _appliedFilter) return;
+			_fileSearch ??= new DelayedAction<string>(query =>
 			{
-				DiffListLimitTextBlock.Text = Preferences.PreferencesLocalization.FormatCurrent("See full list of changed files ({0}) in the Changes tab", changedFilesCount);
-				DiffListLimitTextBlock.Show();
+				var details = RevisionDetailsUserControl?.FullRevisionDetails;
+				if (details != null && details.RevisionDetails.Sha == _sha && query == FilesFilter.Text)
+					ApplyFileFilter(details.ChangedFiles);
+			}, 0.1);
+			_fileSearch.InvokeWithDelay(FilesFilter.Text);
+		}
+
+		private void FilterKeyDown(object sender, KeyEventArgs e)
+		{
+			if (e.Key != Key.Escape || string.IsNullOrEmpty(FilesFilter.Text)) return;
+			FilesFilter.Text = "";
+			e.Handled = true;
+		}
+
+		private void ApplyFileFilter(ChangedFile[] files)
+		{
+			FilesFilter.IsVisible = files.Length >= FileFilterThreshold;
+			_appliedFilter = FilesFilter.IsVisible ? FilesFilter.Text?.Trim() ?? "" : "";
+			if (_appliedFilter.Length == 0)
+			{
+				_matchCount = files.Length;
+				RebuildDiffRows(files.Take(FilePreviewLimit));
 			}
 			else
 			{
-				DiffListLimitTextBlock.Collapse();
+				var page = new List<ChangedFile>(Math.Min(FilePreviewLimit, files.Length));
+				_matchCount = 0;
+				foreach (var file in files)
+				{
+					if (!file.Path.Contains(_appliedFilter, StringComparison.OrdinalIgnoreCase) &&
+						file.OldPath?.Contains(_appliedFilter, StringComparison.OrdinalIgnoreCase) != true) continue;
+					if (++_matchCount <= FilePreviewLimit) page.Add(file);
+				}
+				RebuildDiffRows(page);
 			}
+			UpdateExpandAllButtonTitle();
+			UpdateFileFilterStatus(files.Length);
+		}
+
+		private void UpdateFileFilterStatus(int total)
+		{
+			FilesTitle.Text = PreferencesLocalization.Current("Changed files");
+			FilesFilter.Placeholder = PreferencesLocalization.Current("Filter changed files by path");
+			FilesTotal.Text = _appliedFilter.Length == 0 ? total.ToString() : $"{_matchCount} / {total}";
+			FilesFrame.IsVisible = ExpandAllButton.IsVisible = _matchCount > 0;
+			bool empty = total > 0 && _matchCount == 0;
+			DiffListLimitTextBlock.IsVisible = empty || _matchCount > FilePreviewLimit;
+			if (empty) DiffListLimitTextBlock.Text = PreferencesLocalization.Current("No matches");
+			else if (_matchCount > FilePreviewLimit)
+				DiffListLimitTextBlock.Text = PreferencesLocalization.FormatCurrent(
+					"Showing the first {0} of {1} files. Narrow the filter or open Changes.", FilePreviewLimit, _matchCount);
 		}
 
 		private void RebuildDiffRows(IEnumerable<ChangedFile> changedFiles)

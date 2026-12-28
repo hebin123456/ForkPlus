@@ -675,21 +675,23 @@ namespace ForkPlus.UI.UserControls
 			// MainWindow 构造完成前可能为 null（ApplicationThemeChanged 早于 Initialize 到达），
 			// 对齐下一行的 _mainWindow?. 写法加空守卫，初始化前不构建"Commit List Layout"段。
 			bool isEnabled = _mainWindow?.TabManager.ActiveRepositoryUserControl != null;
-			ClosableTabItem activeTab = _mainWindow?.TabManager.ActiveTab;
-			MenuItem menuItem3 = MainWindow.Commands.SwitchApplicationTheme.CreateMenuItem(Preferences.PreferencesLocalization.Translate("Horizontal", language), delegate
+			foreach (var (mode, label) in new[]
 			{
-				MainWindow.Commands.SwitchRevisionListOrientation.Execute(RevisionListOrientation.Horizontal);
-			});
-			menuItem3.IsChecked = ForkPlusSettings.Default.RevisionListOrientation == RevisionListOrientation.Horizontal;
-			menuItem3.IsEnabled = isEnabled;
-			contextMenu.Items.Add(menuItem3);
-			MenuItem menuItem4 = MainWindow.Commands.SwitchApplicationTheme.CreateMenuItem(Preferences.PreferencesLocalization.Translate("Vertical", language), delegate
+				(RevisionListOrientation.Automatic, "Fit to window"),
+				(RevisionListOrientation.Horizontal, "Details below"),
+				(RevisionListOrientation.Vertical, "Details on the right")
+			})
 			{
-				MainWindow.Commands.SwitchRevisionListOrientation.Execute(RevisionListOrientation.Vertical);
-			});
-			menuItem4.IsChecked = ForkPlusSettings.Default.RevisionListOrientation == RevisionListOrientation.Vertical;
-			menuItem4.IsEnabled = isEnabled;
-			contextMenu.Items.Add(menuItem4);
+				var option = new MenuItem
+				{
+					Header = Preferences.PreferencesLocalization.Translate(label, language),
+					IsEnabled = isEnabled,
+					ToggleType = MenuItemToggleType.Radio,
+					IsChecked = ForkPlusSettings.Default.RevisionListOrientation == mode
+				};
+				option.Click += (_, _) => MainWindow.Commands.SwitchRevisionListOrientation.Execute(mode);
+				contextMenu.Items.Add(option);
+			}
 			contextMenu.AttachCloseOnLeafItemClick();
 		}
 

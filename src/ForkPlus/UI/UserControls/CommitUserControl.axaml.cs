@@ -282,9 +282,16 @@ namespace ForkPlus.UI.UserControls
 					StageFileUserControl.RefreshUnstagedStatusLabel(GitModule.Settings.HideUntrackedFiles, ShowIgnoredFiles);
 				}
 			};
-			gridSplitter.DragCompleted += delegate
+			CommitGrid.SizeChanged += (_, _) => RestoreGridColumnWidth();
+			ComposerFooter.SizeChanged += (_, _) => ArrangeSubmitRow();
+			gridSplitter.DragCompleted += (_, _) => SaveGridColumnWidth();
+			gridSplitter.DoubleTapped += (_, _) =>
 			{
-				SaveGridColumnWidth();
+				var settings = ForkPlusSettings.Default;
+				if (ComposerBesideDiff) settings.CommitSidebarWidth = 0;
+				else settings.CommitViewColumnWidth = 250;
+				RestoreGridColumnWidth();
+				settings.Save();
 			};
 			CommitFileDiffControl fileDiffControl = FileDiffControl;
 			fileDiffControl.ShowLargeUntrackedChanges = (EventHandler)Delegate.Combine(fileDiffControl.ShowLargeUntrackedChanges, (EventHandler)delegate
@@ -507,7 +514,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				if (e.Key == Key.LeftShift || e.Key == Key.RightShift)
 				{
-					OnShiftKeyUp();
+					RefreshModifierActions();
 				}
 			};
 		}
@@ -660,6 +667,7 @@ namespace ForkPlus.UI.UserControls
 
 		private void StageAllFiles()
 		{
+			StageFileUserControl.ApplyPendingFilter();
 			ClearStaleStageJob();
 			if (StageJob == null)
 			{
@@ -682,15 +690,18 @@ namespace ForkPlus.UI.UserControls
 
 		private void UnstageAllFiles()
 		{
-			if (StageJob == null)
-			{
-				ChangedFile[] changedFiles = (StageFileUserControl.IsFiltered ? StageFileUserControl.ExpandedStagedFiles.Filter((ChangedFile x) => !x.IsDirectory).ToArray() : StageFileUserControl.ExpandedStagedFiles);
-				Commands.ToggleAllFilesStageCommand.Execute(this, RepositoryUserControl, changedFiles, AmendMode);
-			}
+			ClearStaleStageJob();
+			// Task groups constrain only the unstaged list. Never clear the entire index from a group.
+			if (StageJob != null || StageFileUserControl.IsTaskFiltered) return;
+			StageFileUserControl.ApplyPendingFilter();
+			var files = StageFileUserControl.ExpandedStagedFiles.Where(x => !x.IsDirectory).ToArray();
+			if (files.Length > 0)
+				Commands.ToggleAllFilesStageCommand.Execute(this, RepositoryUserControl, files, AmendMode);
 		}
 
 		public void StageSelectedFiles()
 	{
+		StageFileUserControl.ApplyPendingFilter();
 		ClearStaleStageJob();
 		if (StageJob == null && StageFileUserControl.IsUnstagedListSelected)
 		{
@@ -724,11 +735,12 @@ namespace ForkPlus.UI.UserControls
 
 		private void UnstageSelectedFiles()
 		{
-			if (StageFileUserControl.IsStagedListSelected)
-			{
-				ChangedFile[] changedFiles = (StageFileUserControl.IsFiltered ? StageFileUserControl.ExpandedSelectedStagedFiles.Filter((ChangedFile x) => !x.IsDirectory).ToArray() : StageFileUserControl.ExpandedSelectedStagedFiles);
-				Commands.ToggleFileStage.Execute(this, RepositoryUserControl, changedFiles, AmendMode);
-			}
+			ClearStaleStageJob();
+			StageFileUserControl.ApplyPendingFilter();
+			if (StageJob != null || !StageFileUserControl.IsStagedListSelected) return;
+			var files = StageFileUserControl.ExpandedSelectedStagedFiles.Where(x => !x.IsDirectory).ToArray();
+			if (files.Length > 0)
+				Commands.ToggleFileStage.Execute(this, RepositoryUserControl, files, AmendMode);
 		}
 
 		private void ToggleStageForSelectedFiles()
@@ -1644,7 +1656,10 @@ namespace ForkPlus.UI.UserControls
 
 		private void RefreshDescriptionFieldHeight()
 		{
-			CommitDescriptionTextBox.MaxHeight = MaxDescriptionHeight;
+			double height = CommitGrid.Bounds.Height;
+			double limit = height > 0 ? Math.Max(48, height - (ComposerBesideDiff ? 495 : 348)) : MaxDescriptionHeight;
+			CommitDescriptionTextBox.MinHeight = ComposerBesideDiff ? 68 : 48;
+			CommitDescriptionTextBox.MaxHeight = Math.Clamp(limit, CommitDescriptionTextBox.MinHeight, MaxDescriptionHeight);
 		}
 
 		private void ExtractPatchAndApply(CommitCodeEditor editor, ExtractPatchType type)
@@ -1685,37 +1700,55 @@ namespace ForkPlus.UI.UserControls
 			this.AddCommandBinding(Commands.ToggleAllFilesStageCommand.CreateShortcutCommandBinding(delegate
 			{
 				if (StageFileUserControl.IsUnstagedListSelected)
-				{
-					ChangedFile[] array = (StageFileUserControl.IsFiltered ? StageFileUserControl.ExpandedUnstagedFiles.Filter((ChangedFile x) => !x.IsDirectory).ToArray() : StageFileUserControl.ExpandedUnstagedFiles);
-					if (array.Length != 0)
-					{
-						Commands.ToggleAllFilesStageCommand.Execute(this, RepositoryUserControl, array, AmendMode);
-						StageFileUserControl.RefreshStageAllButton();
-					}
-				}
+					StageAllFiles();
 				else if (StageFileUserControl.IsStagedListSelected)
-				{
-					ChangedFile[] array2 = (StageFileUserControl.IsFiltered ? StageFileUserControl.ExpandedStagedFiles.Filter((ChangedFile x) => !x.IsDirectory).ToArray() : StageFileUserControl.ExpandedStagedFiles);
-					if (array2.Length != 0)
-					{
-						Commands.ToggleAllFilesStageCommand.Execute(this, RepositoryUserControl, array2, AmendMode);
-						StageFileUserControl.RefreshStageAllButton();
-					}
-				}
+					UnstageAllFiles();
 			}));
 		}
 
+		private bool ComposerBesideDiff => Grid.GetColumn(Composer) == 0;
+
+		// On larger displays keep the whole staging workflow in the left column
+		// so the diff stays full height, even while the draft grows.
 		private void RestoreGridColumnWidth()
 		{
-			double commitViewColumnWidth = ForkPlusSettings.Default.CommitViewColumnWidth;
-			CommitGrid.ColumnDefinitions[0].Width = new GridLength(commitViewColumnWidth, GridUnitType.Pixel);
+			var size = CommitGrid.Bounds.Size;
+			if (size.Width <= 0 || size.Height <= 0 || !_isLoaded) return;
+			bool beside = size.Width >= 930 && size.Height >= 570;
+			Grid.SetColumn(Composer, beside ? 0 : 2);
+			Grid.SetRowSpan(FileGroups, beside ? 1 : 2);
+			Grid.SetRowSpan(FileDiffControl, beside ? 2 : 1);
+			var settings = ForkPlusSettings.Default;
+			var left = CommitGrid.ColumnDefinitions[0];
+			var right = CommitGrid.ColumnDefinitions[2];
+			left.MinWidth = beside ? 336 : 220;
+			right.MinWidth = beside ? 470 : Math.Clamp(size.Width - 258, 100, 350);
+			double width = beside ? settings.CommitSidebarWidth : settings.CommitViewColumnWidth;
+			if (!double.IsFinite(width) || width <= 0)
+				width = beside ? Math.Clamp(Math.Round(size.Width * 0.32), 350, 432) : 250;
+			double max = Math.Max(left.MinWidth, Math.Min(left.MaxWidth, size.Width - 8 - right.MinWidth));
+			left.Width = new GridLength(Math.Clamp(width, left.MinWidth, max));
+			right.Width = new GridLength(1, GridUnitType.Star);
+			RefreshDescriptionFieldHeight();
+		}
+
+		private void ArrangeSubmitRow()
+		{
+			bool stacked = ComposerFooter.Bounds.Width < 715;
+			Grid.SetColumnSpan(CommitOptions, stacked ? 2 : 1);
+			Grid.SetRow(SubmitRow, stacked ? 1 : 0);
+			Grid.SetColumn(SubmitRow, stacked ? 0 : 1);
+			Grid.SetColumnSpan(SubmitRow, stacked ? 2 : 1);
+			SubmitRow.Margin = stacked ? new Thickness(0, 5, 0, 0) : default;
 		}
 
 		private void SaveGridColumnWidth()
 		{
-			double value = CommitGrid.ColumnDefinitions[0].Width.Value;
-			ForkPlusSettings.Default.CommitViewColumnWidth = value;
-			ForkPlusSettings.Default.Save();
+			var settings = ForkPlusSettings.Default;
+			double value = FileGroups.Bounds.Width;
+			if (ComposerBesideDiff) settings.CommitSidebarWidth = value;
+			else settings.CommitViewColumnWidth = value;
+			settings.Save();
 		}
 
 		private void StageFileUserControl_SelectionChanged(object sender, FileListEventArgs e)
@@ -2614,8 +2647,9 @@ namespace ForkPlus.UI.UserControls
 			StageFileUserControl.RefreshStageButtons();
 		}
 
-		private void OnShiftKeyUp()
+		internal void RefreshModifierActions()
 		{
+			if (!_isLoaded) return;
 			UpdateCommitButtonTitle();
 			StageFileUserControl.RefreshStageButtons();
 		}

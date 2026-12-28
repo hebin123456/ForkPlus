@@ -117,7 +117,12 @@ namespace ForkPlus.UI.UserControls
 		{
 			InitializeComponent();
 			Preferences.PreferencesLocalization.PreserveText(CheckedOutBranch, WorkspaceSelection, UpstreamSummary);
-			SizeChanged += (_, _) => AdaptNavigation();
+			SizeChanged += (_, _) =>
+			{
+				RepositoryUserControlGrid.Margin = Bounds.Width < 1100 || Bounds.Height < 550
+					? new Thickness(5, 1, 5, 5) : new Thickness(10, 3, 10, 10);
+				AdaptNavigation();
+			};
 			WeakEventManager<NotificationCenter, EventArgs<string>>.AddHandler(NotificationCenter.Current, "RepositoryNameChanged", RepositoryNameChanged);
 			WeakEventManager<NotificationCenter, EventArgs<RepositoryManager.Repository>>.AddHandler(NotificationCenter.Current, "RepositoryColorChanged", RepositoryColorChanged);
 			WeakEventManager<NotificationCenter, EventArgs<int>>.AddHandler(NotificationCenter.Current, "UpdateRepoStatusAutomaticallyChanged", UpdateRepoStatusAutomaticallyChanged);
@@ -967,8 +972,6 @@ namespace ForkPlus.UI.UserControls
 		private void AdaptNavigation()
 		{
 			if (_expandedSidebarWidth <= 0 || Bounds.Width <= 0) return;
-			RepositoryUserControlGrid.Margin = Bounds.Width < 1100 || Bounds.Height < 550
-				? new Thickness(5, 1, 5, 5) : new Thickness(10, 3, 10, 10);
 			bool visible = !HistoryContext.IsVisible || (_navigationPreference ?? Bounds.Width >= 800);
 			var column = RepositoryUserControlGrid.ColumnDefinitions[0];
 			// Clamp only the visible pane. Keep the last user width when returning

@@ -428,10 +428,10 @@
             <Button Grid.Column="2" Classes="worktreeBadge" IsVisible="{Binding HasOtherTrees}"
                 VerticalAlignment="Center" Height="18" MinHeight="0" MinWidth="0" FontSize="11" Margin="3,0" Padding="5,0"
                 ToolTip.Tip="{Binding WorktreeHint}" Click="WorktreeBadge_Click">
-              <StackPanel Orientation="Horizontal" Spacing="3">
+              <Grid ColumnDefinitions="Auto,*" MaxWidth="100" ColumnSpacing="3">
                 <Image Width="13" Height="13" Source="{DynamicResource WorktreeIcon}" />
-                <TextBlock VerticalAlignment="Center" Text="{Binding WorktreeLabel}" />
-              </StackPanel>
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding WorktreeLabel}" TextTrimming="CharacterEllipsis"/>
+              </Grid>
             </Button>
             <ItemsControl Grid.Column="3" IsVisible="{Binding HasReferences}" HorizontalAlignment="Left" VerticalAlignment="Center" ClipToBounds="True" MaxWidth="{DynamicResource HistoryReferencesWidth}" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
               <ItemsControl.ItemsSource>
@@ -500,51 +500,11 @@
         </Grid>
       </DataTemplate>
       <DataTemplate x:Key="DoubleRowRevisionTemplate">
-        <Grid Height="{DynamicResource DoubleRevisionHeight}" ClipToBounds="True" RowDefinitions="*,*" ColumnDefinitions="Auto,*,Auto">
-          <controls:GraphCellView Grid.Row="0" Grid.RowSpan="2" Grid.Column="0" CellHeight="{DynamicResource DoubleRevisionHeight}" Margin="8,0,0,0" ExpandToggle="GraphCellView_ExpandToggle" />
-          <StackPanel Grid.Row="0" Grid.Column="1" Margin="3,0,0,0" Orientation="Horizontal">
-            <Border Margin="0,2,0,0" Width="18" Height="18" BorderThickness="1,1,0,1" CornerRadius="3,0,0,3">
-              <Border.Background>
-                <Binding Path="UserBackgroundBrush" />
-              </Border.Background>
-              <Border.BorderBrush>
-                <Binding Path="UserBackgroundBrush" />
-              </Border.BorderBrush>
-              <controls:AvatarImage Width="16" Height="16" HorizontalAlignment="Center" Clip="M8 0 A8 8 0 1 1 7.99 0 Z">
-                <controls:AvatarImage.UserIdentity>
-                  <Binding Path="Author" />
-                </controls:AvatarImage.UserIdentity>
-              </controls:AvatarImage>
-            </Border>
-            <Border Height="18" Margin="0,2,0,0" BorderThickness="1" CornerRadius="0,2,3,0">
-              <Border.BorderBrush>
-                <Binding Path="UserBackgroundBrush" />
-              </Border.BorderBrush>
-              <controls:HighlightableTextBlock VerticalAlignment="Center" Margin="4,0,2,0" TextTrimming="CharacterEllipsis">
-                <controls:HighlightableTextBlock.Text>
-                  <Binding Path="AuthorName" />
-                </controls:HighlightableTextBlock.Text>
-                <controls:HighlightableTextBlock.HighlightString>
-                  <Binding Path="SearchString" />
-                </controls:HighlightableTextBlock.HighlightString>
-              </controls:HighlightableTextBlock>
-            </Border>
-            <controls:HighlightableTextBlock Width="50" Margin="8,2,4,0" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis">
-              <controls:HighlightableTextBlock.Text>
-                <Binding Path="AbbreviatedSha" />
-              </controls:HighlightableTextBlock.Text>
-              <controls:HighlightableTextBlock.HighlightString>
-                <Binding Path="SearchString" />
-              </controls:HighlightableTextBlock.HighlightString>
-            </controls:HighlightableTextBlock>
-          </StackPanel>
-          <TextBlock Grid.Row="0" Grid.Column="2" Margin="0,2,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis">
-            <TextBlock.Text>
-              <Binding Path="AuthorDateShortString" />
-            </TextBlock.Text>
-          </TextBlock>
-          <DockPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" VerticalAlignment="Center">
-            <Ellipse DockPanel.Dock="Left" Margin="4,0,0,0" Width="5" Height="5" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid Height="{DynamicResource DoubleRevisionHeight}" ClipToBounds="True" ColumnDefinitions="Auto,*" RowDefinitions="*,*">
+          <controls:GraphCellView Grid.RowSpan="2" CellHeight="{DynamicResource DoubleRevisionHeight}"
+                                  Margin="9,0,0,0" ExpandToggle="GraphCellView_ExpandToggle"/>
+          <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto,Auto,*" ClipToBounds="True" Margin="2,3,8,0">
+            <Ellipse Grid.Column="0" Margin="4,0,4,0" Width="5" Height="5" HorizontalAlignment="Center" VerticalAlignment="Center">
               <Ellipse.Fill>
                 <Binding Path="UpstreamStatus"><Binding.Converter><usercontrols:RevisionUpstreamStatusToBrushConverter /></Binding.Converter></Binding>
               </Ellipse.Fill>
@@ -552,15 +512,17 @@
                 <Binding Path="UpstreamStatus"><Binding.Converter><usercontrols:RevisionUpstreamStatusToVisibilityConverter /></Binding.Converter></Binding>
               </Ellipse.IsVisible>
             </Ellipse>
-            <Button DockPanel.Dock="Left" Classes="worktreeBadge" IsVisible="{Binding HasOtherTrees}"
+            <!-- Bug1 修复：refs 徽章 ClipToBounds + MaxWidth（code-behind 动态计算），
+                 防止超长分支名徽章把 Auto 列撑爆、溢出盖住 subject/日期列。 -->
+            <Button Grid.Column="1" Classes="worktreeBadge" IsVisible="{Binding HasOtherTrees}"
                 VerticalAlignment="Center" Height="18" MinHeight="0" MinWidth="0" FontSize="11" Margin="3,0" Padding="5,0"
                 ToolTip.Tip="{Binding WorktreeHint}" Click="WorktreeBadge_Click">
-              <StackPanel Orientation="Horizontal" Spacing="3">
+              <Grid ColumnDefinitions="Auto,*" MaxWidth="100" ColumnSpacing="3">
                 <Image Width="13" Height="13" Source="{DynamicResource WorktreeIcon}" />
-                <TextBlock VerticalAlignment="Center" Text="{Binding WorktreeLabel}" />
-              </StackPanel>
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="{Binding WorktreeLabel}" TextTrimming="CharacterEllipsis"/>
+              </Grid>
             </Button>
-            <ItemsControl DockPanel.Dock="Left" IsVisible="{Binding HasReferences}" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True" MaxWidth="{DynamicResource HistoryReferencesWidth}" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
+            <ItemsControl Grid.Column="2" IsVisible="{Binding HasReferences}" HorizontalAlignment="Left" VerticalAlignment="Center" ClipToBounds="True" MaxWidth="{DynamicResource HistoryReferencesWidth}" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
               <ItemsControl.ItemsSource>
                 <Binding Path="References" />
               </ItemsControl.ItemsSource>
@@ -570,20 +532,28 @@
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
             </ItemsControl>
-            <controls:RevisionSubjectTextField DockPanel.Dock="Left" Margin="4,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource RevisionTitleFontSize}" IsParentSelected="False">
+            <controls:RevisionSubjectTextField Grid.Column="3" VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" IsParentSelected="False">
               <controls:RevisionSubjectTextField.StringValue>
                 <Binding Path="Subject" />
               </controls:RevisionSubjectTextField.StringValue>
-              <controls:RevisionSubjectTextField.HighlightString>
-                <Binding Path="SubjectSearchString" />
-              </controls:RevisionSubjectTextField.HighlightString>
-              <!-- Migration note：WPF ToolTip 属性绑定已删（Avalonia 为 ToolTip.Tip 附加属性，行内提示非必需） -->
               <controls:RevisionSubjectTextField.HasBody>
                 <Binding Path="HasBody" />
               </controls:RevisionSubjectTextField.HasBody>
+              <controls:RevisionSubjectTextField.HighlightString>
+                <Binding Path="SubjectSearchString" />
+              </controls:RevisionSubjectTextField.HighlightString>
             </controls:RevisionSubjectTextField>
-          </DockPanel>
-          <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" BorderThickness="0,0,0,1" Margin="0,0,0,0" BorderBrush="{DynamicResource BorderBrush}" />
+          </Grid>
+          <Grid Grid.Column="1" Grid.Row="1" Margin="8,0,12,3" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7" ClipToBounds="True">
+            <controls:AvatarImage Width="16" Height="16" Clip="M8 0 A8 8 0 1 1 7.99 0 Z" UserIdentity="{Binding Author}"/>
+            <controls:HighlightableTextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11.5" FontWeight="Normal"
+                Text="{Binding AuthorName}" HighlightString="{Binding SearchString}" Foreground="{DynamicResource SecondaryLabelBrush}"
+                HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AuthorName}"/>
+            <controls:HighlightableTextBlock Grid.Column="2" FontWeight="Medium" FontSize="11.5" VerticalAlignment="Center"
+                Foreground="{DynamicResource WorkspaceTintText}" Text="{Binding AbbreviatedSha}" HighlightString="{Binding SearchString}"/>
+            <TextBlock Grid.Column="3" FontSize="11.5" FontWeight="Normal" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Text="{Binding AuthorDateShortString}" ToolTip.Tip="{Binding AuthorDateLongString}" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+          </Grid>
         </Grid>
       </DataTemplate>
     </ResourceDictionary>

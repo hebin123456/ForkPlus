@@ -92,6 +92,58 @@ namespace ForkPlus.Tests
 			finally { dir.Delete(true); }
 		}
 
+		// The Windows preview jobs pass the very archive included in the distributable.
+		// No selected path is interpolated into a command, including this shell probe.
+		[Fact]
+		public void WindowsConsolesStartInRepositoryWithPublishedGit()
+		{
+			string archive = Environment.GetEnvironmentVariable("FORKPLUS_TEST_GIT_ARCHIVE");
+			if (!OperatingSystem.IsWindows() || string.IsNullOrEmpty(archive)) return;
+			var dir = Directory.CreateTempSubdirectory();
+			try
+			{
+				var repo = dir.CreateSubdirectory("工作区 & review");
+				string git = BundledGit.Install(archive, dir.FullName, RuntimeInformation.RuntimeIdentifier);
+				Assert.True(File.Exists(git));
+				string Execute(ProcessStartInfo info)
+				{
+					info.RedirectStandardOutput = info.RedirectStandardError = info.CreateNoWindow = true;
+					info.RedirectStandardInput = true;
+					using var process = Process.Start(info);
+					process.StandardInput.Close();
+					var output = process.StandardOutput.ReadToEndAsync();
+					var errors = process.StandardError.ReadToEndAsync();
+					if (!process.WaitForExit(30000))
+					{
+						process.Kill(entireProcessTree: true);
+						throw new TimeoutException(Path.GetFileName(info.FileName));
+					}
+					Assert.True(process.ExitCode == 0, errors.GetAwaiter().GetResult());
+					return output.GetAwaiter().GetResult();
+				}
+
+				Execute(new ProcessStartInfo(git, "init --quiet") { WorkingDirectory = repo.FullName });
+				var ps = UI.ShellTool.Default.ResolveWindowsConsole(repo.FullName, git, [], Environment.SystemDirectory);
+				Assert.Equal("powershell.exe", Path.GetFileName(ps.FileName), ignoreCase: true);
+				ps.Arguments += " -NoProfile -NonInteractive -Command \"git rev-parse --is-inside-work-tree; git --version\"";
+				var output = Execute(ps);
+				Assert.Contains("true", output);
+				Assert.Contains(Execute(new ProcessStartInfo(git, "--version") { WorkingDirectory = repo.FullName }).Trim(), output);
+
+				var system = new List<string>();
+				foreach (string path in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+					if (Path.IsPathFullyQualified(path)) system.Add(Path.Combine(path, "git.exe"));
+				var bash = UI.ShellTool.Default.ResolveWindowsConsole(repo.FullName, git, system, Environment.SystemDirectory);
+				Assert.Equal("bash.exe", Path.GetFileName(bash.FileName), ignoreCase: true);
+				Assert.Equal("--login -i", bash.Arguments);
+				bash.Arguments += " -c \"git rev-parse --is-inside-work-tree && git --version\"";
+				output = Execute(bash);
+				Assert.Contains("true", output);
+				Assert.Contains("git version", output);
+			}
+			finally { dir.Delete(true); }
+		}
+
 		// Run against an actual published archive when provided. Ordinary builds stay offline.
 		[Fact]
 		public void PublishedArchiveCanCommitAndRunHelpers()

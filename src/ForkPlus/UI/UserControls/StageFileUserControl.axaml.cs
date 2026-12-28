@@ -98,7 +98,7 @@ namespace ForkPlus.UI.UserControls
 
 		internal bool IsTaskFiltered { get; set; }
 
-		public bool IsFiltered => string.IsNullOrEmpty(FilterTextBox.FilterRequest);
+		public bool IsFiltered => !string.IsNullOrEmpty(FilterTextBox.FilterRequest);
 
 		public event EventHandler Unstage;
 
@@ -151,14 +151,16 @@ namespace ForkPlus.UI.UserControls
 			UnstageButton.Click += UnstageButton_Click;
 			base.AddHandler(global::Avalonia.Input.InputElement.KeyDownEvent,delegate(object s, KeyEventArgs e)
 			{
-				if (e.Key == Key.F && Keyboard.IsKeyDown(Key.LeftCtrl) && !Keyboard.IsKeyDown(Key.LeftShift))
+				if (e.Key == Key.F && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta)
 				{
-					FilterTextBox.ShowWithAnimation();
+					FilterTextBox.FocusAndSelectAllText();
 					e.Handled = true;
 				}
-				else if (e.Key == Key.Escape)
+				else if (e.Key == Key.Escape && IsFiltered)
 				{
-					FilterTextBox.HideWithAnimation();
+					FilterTextBox.Clear();
+					ApplyPendingFilter();
+					e.Handled = true;
 				}
 			},global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
 			UnstagedFilesFileListUserControl.AddHandler(global::Avalonia.Input.InputElement.KeyDownEvent,delegate(object s, KeyEventArgs e)
@@ -291,44 +293,17 @@ namespace ForkPlus.UI.UserControls
 			{
 				StageButton.Content = Preferences.PreferencesLocalization.Translate("Stage All", ForkPlusSettings.Default.UiLanguage);
 				UnstageButton.Content = Preferences.PreferencesLocalization.Translate("Unstage All", ForkPlusSettings.Default.UiLanguage);
-				Button stageButton = StageButton;
-				int isEnabled;
-				if (Enabled)
-				{
-					ChangedFile[] items = UnstagedFilesFileListUserControl.Items;
-					isEnabled = ((((items != null && items.Length != 0) ? 1 : 0) > (false ? 1 : 0)) ? 1 : 0);
-				}
-				else
-				{
-					isEnabled = 0;
-				}
-				stageButton.IsEnabled = (byte)isEnabled != 0;
-				Button unstageButton = UnstageButton;
-				int isEnabled2;
-				if (Enabled)
-				{
-					ChangedFile[] items2 = StagedFilesFileListUserControl.Items;
-					isEnabled2 = ((((items2 != null && items2.Length != 0) ? 1 : 0) > (false ? 1 : 0)) ? 1 : 0);
-				}
-				else
-				{
-					isEnabled2 = 0;
-				}
-				unstageButton.IsEnabled = (byte)isEnabled2 != 0;
+				StageButton.IsEnabled = Enabled && UnstagedFilesFileListUserControl.ContainsVisibleItems;
+				UnstageButton.IsEnabled = Enabled && !IsTaskFiltered && StagedFilesFileListUserControl.ContainsVisibleItems;
 			}
 			else
 			{
-			StageButton.Content = Preferences.PreferencesLocalization.Translate("Stage", ForkPlusSettings.Default.UiLanguage);
-		UnstageButton.Content = Preferences.PreferencesLocalization.Translate("Unstage", ForkPlusSettings.Default.UiLanguage);
-		// v3.8.1：开启"显示完整工作目录"时，选中全是未变更文件则 Stage 按钮置灰（只读）
-		// 修复（2026-09-10，"未暂存区选中文件夹时右上角 Stage 按钮点不动"）：
-		// 此前条件含 !x.IsDirectory，选中文件夹（目录）时直接置灰。但 StageSelectedFiles 走
-		// ExpandedSelectedUnstagedFiles 把目录展开成其内文件再暂存——目录本就是可暂存单元，
-		// 不应置灰。UnstageButton 那侧用 SelectedItems.Length != 0（含目录）就启用，两侧应一致。
-		// 改为：选中目录（无论 ChangeType）或非目录且非 Unchanged 的文件，都启用 Stage 按钮。
-		StageButton.IsEnabled = Enabled && UnstagedFilesFileListUserControl.SelectedItems.Any((ChangedFile x) => x.IsDirectory || x.ChangeType != ChangeType.Unchanged);
-		UnstageButton.IsEnabled = Enabled && StagedFilesFileListUserControl.SelectedItems.Length != 0;
-		}
+				StageButton.Content = Preferences.PreferencesLocalization.Translate("Stage", ForkPlusSettings.Default.UiLanguage);
+				UnstageButton.Content = Preferences.PreferencesLocalization.Translate("Unstage", ForkPlusSettings.Default.UiLanguage);
+				// Selected directories are expanded by StageSelectedFiles. Unchanged leaves are read-only.
+				StageButton.IsEnabled = Enabled && UnstagedFilesFileListUserControl.SelectedItems.Any(x => x.IsDirectory || x.ChangeType != ChangeType.Unchanged);
+				UnstageButton.IsEnabled = Enabled && StagedFilesFileListUserControl.SelectedItems.Length != 0;
+			}
 		}
 
 		public void FocusActiveListView()
@@ -603,7 +578,12 @@ namespace ForkPlus.UI.UserControls
 
 		private void StageAllButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (UnstagedFilesFileListUserControl.ContainsVisibleItems)
+			// The filter can change the action represented by this two-way button.
+			// Never switch direction between the user pressing it and the operation.
+			bool stage = UnstagedFilesFileListUserControl.ContainsVisibleItems;
+			ApplyPendingFilter();
+			if (stage != UnstagedFilesFileListUserControl.ContainsVisibleItems) return;
+			if (stage)
 			{
 				this.StageAll?.Invoke(this, EventArgs.Empty);
 				RefreshStageAllButton();
@@ -620,16 +600,13 @@ namespace ForkPlus.UI.UserControls
 			ShowDiffPopup?.Invoke(this, EventArgs.Empty);
 		}
 
-		private void FilterButton_Click(object sender, RoutedEventArgs e)
+		// Debounce typing, but always take the operation's snapshot from the current text.
+		internal void ApplyPendingFilter()
 		{
-			if (FilterTextBox.IsAnimationPlaceholderVisible)
-			{
-				FilterTextBox.HideWithAnimation();
-			}
-			else
-			{
-				FilterTextBox.ShowWithAnimation();
-			}
+			string filter = FilterTextBox.FilterRequest ?? "";
+			if ((UnstagedFilesFileListUserControl.FilterString ?? "") != filter ||
+				(StagedFilesFileListUserControl.FilterString ?? "") != filter)
+				_refreshFilterAction.InvokeNow(filter);
 		}
 
 		private void UpdateFilter(string filterString)
@@ -637,6 +614,7 @@ namespace ForkPlus.UI.UserControls
 			UnstagedFilesFileListUserControl.FilterString = filterString;
 			StagedFilesFileListUserControl.FilterString = filterString;
 			RefreshStageAllButton();
+			RefreshStageButtons();
 		}
 
 	}

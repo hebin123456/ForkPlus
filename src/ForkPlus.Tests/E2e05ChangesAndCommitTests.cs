@@ -30,6 +30,133 @@ namespace ForkPlus.Tests
 	public class E2e05ChangesAndCommitTests
 	{
 		[Fact]
+		public void LosingFocusWhileShiftIsHeld_DoesNotStageAllOrInvertAutomaticPush()
+		{
+			string repo = TestRepoFactory.CreateWorkingDir();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+					try
+					{
+						control.ActivateCommitView();
+						var commit = control.Content.CommitUserControl;
+						var stage = commit.StageFileUserControl;
+						Assert.True(UiClick.WaitFor(() => stage.AllStagedFiles.Length == 1 && stage.AllUnstagedFiles.Length == 3));
+						stage.UnstagedFilesFileListUserControl.SelectFile("a.txt");
+						Dispatcher.UIThread.RunJobs();
+						var normalTitle = commit.CommitButton.Content;
+						var normalAction = stage.StageButton.Content;
+						stage.RaiseEvent(new KeyEventArgs { Key = Key.LeftShift, KeyModifiers = KeyModifiers.Shift,
+							RoutedEvent = InputElement.KeyDownEvent });
+						Assert.True(UI.Helpers.KeyboardHelper.IsShiftDown);
+						Assert.NotEqual(normalTitle, commit.CommitButton.Content);
+						Assert.NotEqual(normalAction, stage.StageButton.Content);
+						// The OS sends the release to another application after an Alt+Tab.
+						typeof(WindowBase).GetMethod("HandleDeactivated", flags)!.Invoke(window, null);
+						Assert.False(UI.Helpers.KeyboardHelper.IsShiftDown);
+						typeof(WindowBase).GetMethod("HandleActivated", flags)!.Invoke(window, null);
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal(normalTitle, commit.CommitButton.Content);
+						Assert.Equal(normalAction, stage.StageButton.Content);
+						UiClick.Click(stage.StageButton);
+						Assert.True(UiClick.WaitFor(() => stage.AllStagedFiles.Length == 2 && control.JobQueue.IsIdle));
+						Assert.Equal(new[] { "a.txt", "c.txt" }, TestRepoFactory.GitOutput(repo, "diff --cached --name-only")
+							.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries));
+					}
+					finally
+					{
+						window.RaiseEvent(new KeyEventArgs { Key = Key.LeftShift, RoutedEvent = InputElement.KeyUpEvent });
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void StageImmediatelyAfterTyping_UsesOnlyMatchingFiles(bool shortcut)
+		{
+			string repo = TestRepoFactory.CreateManyChangedFiles(2, 3);
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						control.ActivateCommitView();
+						var commit = control.Content.CommitUserControl;
+						var stage = commit.StageFileUserControl;
+						Assert.True(UiClick.WaitFor(() => stage.AllUnstagedFiles.Length == 6 && stage.StageAllButton.IsEnabled));
+						stage.UnstagedFilesFileListUserControl.SelectFile("folder001/file002.txt");
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(stage.IsUnstagedListSelected);
+						// Issue the command on the same UI turn, before the filter timer fires.
+						stage.FilterTextBox.Text = "file002";
+						if (shortcut) UiClick.ToggleAllStaging(stage);
+						else UiClick.Click(stage.StageAllButton);
+						Assert.True(UiClick.WaitFor(() => stage.AllStagedFiles.Length > 0 && control.JobQueue.IsIdle));
+						string[] names = TestRepoFactory.GitOutput(repo, "diff --cached --name-only")
+							.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+						Assert.Equal(new[] { "folder000/file002.txt", "folder001/file002.txt" }, names);
+						Assert.Equal(4, stage.AllUnstagedFiles.Length);
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
+		public void FilteringCannotReverseStageAll_AndFilteredUnstageKeepsOtherFiles()
+		{
+			string repo = TestRepoFactory.CreateManyChangedFiles(2, 3);
+			try
+			{
+				TestRepoFactory.GitOutput(repo, "add folder000/file000.txt folder001/file000.txt");
+				string Index() => TestRepoFactory.GitOutput(repo, "diff --cached --name-only").Trim();
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						control.ActivateCommitView();
+						var stage = control.Content.CommitUserControl.StageFileUserControl;
+						Assert.True(UiClick.WaitFor(() => stage.AllStagedFiles.Length == 2 && stage.AllUnstagedFiles.Length == 4 &&
+							stage.StageAllButton.IsEnabled && control.JobQueue.IsIdle));
+						string before = Index();
+						// This press was on "Stage all". The new text matches only staged files.
+						stage.FilterTextBox.Text = "file000";
+						UiClick.Click(stage.StageAllButton);
+						Assert.True(UiClick.WaitFor(() => control.JobQueue.IsIdle));
+						Assert.Equal(before, Index());
+						Assert.Empty(stage.ExpandedUnstagedFiles);
+						Assert.True(stage.StageAllButton.IsEnabled);
+						stage.StagedFilesFileListUserControl.SelectFile("folder001/file000.txt");
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(stage.IsStagedListSelected);
+						stage.FilterTextBox.Text = "folder001";
+						UiClick.ToggleAllStaging(stage);
+						Assert.True(UiClick.WaitFor(() => stage.AllStagedFiles.Length == 1 && control.JobQueue.IsIdle));
+						Assert.Equal("folder000/file000.txt", Index());
+						var escape = new KeyEventArgs { Key = Key.Escape, RoutedEvent = InputElement.KeyDownEvent };
+						stage.FilterTextBox.RaiseEvent(escape);
+						Assert.True(escape.Handled);
+						Assert.False(stage.IsFiltered);
+						Assert.Equal(5, stage.ExpandedUnstagedFiles.Length);
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
 		public void CommitView_LoadsWorkingDirectoryStatus_AndDiffForSelectedFile()
 		{
 			string repo = TestRepoFactory.CreateWorkingDir();

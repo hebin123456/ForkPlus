@@ -3,8 +3,15 @@ using Xunit;
 
 namespace ForkPlus.Tests
 {
-	public class PerformanceTelemetryTests
+	// Benchmarkers in unrelated tests also append to the process-wide queue.
+	[CollectionDefinition("PerformanceTelemetry", DisableParallelization = true)]
+	public sealed class PerformanceTelemetryCollection { }
+
+	[Collection("PerformanceTelemetry")]
+	public class PerformanceTelemetryTests : System.IDisposable
 	{
+		public void Dispose() => PerformanceTelemetry.Clear();
+
 		[Fact]
 		public void Record_AddsSampleToRecentSamples()
 		{

@@ -708,6 +708,8 @@ namespace ForkPlus.UI
 		private void Window_Activated(object sender, EventArgs e)
 		{
 			Log.Info("WindowActivated");
+			// Key releases while another application is active never reach our window.
+			TabManager?.ActiveRepositoryUserControl?.Content?.CommitUserControl?.RefreshModifierActions();
 			if (!_startUpFinished)
 			{
 				_startUpFinished = true;

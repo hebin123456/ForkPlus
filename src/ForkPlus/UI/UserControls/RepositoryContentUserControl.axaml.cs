@@ -33,7 +33,7 @@ namespace ForkPlus.UI.UserControls
 				if (!_isLoaded)
 				{
 					_isLoaded = true;
-					RestoreRevisionListViewColumnWidth();
+					UpdateRevisionListOrientation(ForkPlusSettings.Default.RevisionListOrientation);
 					CommitUserControl.UpdateCommitMode();
 				}
 			};
@@ -52,6 +52,17 @@ namespace ForkPlus.UI.UserControls
 			RevisionListViewUserControl.BranchDoubleClick += RevisionListViewUserControl_BranchDoubleClick;
 			WeakEventManager<NotificationCenter, EventArgs<RevisionListOrientation>>.AddHandler(NotificationCenter.Current, "RevisionListOrientatioChanged", RevisionListOrientationChanged);
 			WeakEventManager<NotificationCenter, EventArgs<bool>>.AddHandler(NotificationCenter.Current, "CompactBranchLabelsChanged", CompactBranchLabelsChanged);
+			RevisionView.RowDefinitions[1].MinHeight = 110;
+			RevisionView.RowDefinitions[3].MinHeight = 110;
+			RevisionDetails.FileModeChanged += (_, _) => UpdateRevisionListOrientation(ForkPlusSettings.Default.RevisionListOrientation);
+			RevisionView.SizeChanged += (_, _) => UpdateRevisionListOrientation(ForkPlusSettings.Default.RevisionListOrientation);
+			VerticalGridSplitter.DoubleTapped += (_, _) =>
+			{
+				if (ForkPlusSettings.Default.RevisionListOrientation != RevisionListOrientation.Automatic) return;
+				ForkPlusSettings.Default.InspectorWidth = 0;
+				UpdateRevisionListOrientation(RevisionListOrientation.Automatic);
+				ForkPlusSettings.Default.Save();
+			};
 			VerticalGridSplitter.DragCompleted += delegate
 			{
 				SaveRevisionListViewColumnWidth();
@@ -306,47 +317,57 @@ namespace ForkPlus.UI.UserControls
 
 		private void UpdateRevisionListOrientation(RevisionListOrientation orientation)
 		{
-			switch (orientation)
+			var size = RevisionView.Bounds.Size;
+			bool automatic = orientation == RevisionListOrientation.Automatic;
+			bool side = automatic ? size.Width >= 980 && size.Height >= 410
+				: orientation == RevisionListOrientation.Vertical && size.Width >= 680;
+			var left = RevisionView.ColumnDefinitions[0];
+			var right = RevisionView.ColumnDefinitions[2];
+			if (side != VerticalGridSplitter.IsVisible)
 			{
-			case RevisionListOrientation.Vertical:
-				Grid.SetRowSpan(RevisionListViewUserControl, 2);
-				Grid.SetColumnSpan(RevisionListViewUserControl, 1);
-				Grid.SetRow(RevisionDetails, 1);
-				Grid.SetRowSpan(RevisionDetails, 2);
-				Grid.SetColumn(RevisionDetails, 1);
-				Grid.SetColumnSpan(RevisionDetails, 2);
-				VerticalGridSplitter.Show();
-				FirstColumnHorizontalGridSplitter.Collapse();
-				SecondColumnHorizontalGridSplitter.Collapse();
-				ThirdColumnHorizontalGridSplitter.Collapse();
-				break;
-			case RevisionListOrientation.Horizontal:
-				Grid.SetRowSpan(RevisionListViewUserControl, 1);
-				Grid.SetColumnSpan(RevisionListViewUserControl, 3);
-				Grid.SetRow(RevisionDetails, 2);
-				Grid.SetRowSpan(RevisionDetails, 1);
-				Grid.SetColumn(RevisionDetails, 0);
-				Grid.SetColumnSpan(RevisionDetails, 3);
-				FirstColumnHorizontalGridSplitter.Show();
-				SecondColumnHorizontalGridSplitter.Show();
-				ThirdColumnHorizontalGridSplitter.Show();
-				VerticalGridSplitter.Collapse();
-				break;
+				Grid.SetRowSpan(HistoryPanel, side ? 3 : 1);
+				Grid.SetColumnSpan(HistoryPanel, side ? 1 : 3);
+				Grid.SetRow(InspectorPanel, side ? 1 : 3);
+				Grid.SetRowSpan(InspectorPanel, side ? 3 : 1);
+				Grid.SetColumn(InspectorPanel, side ? 2 : 0);
+				Grid.SetColumnSpan(InspectorPanel, side ? 1 : 3);
+				InspectorPanel.CornerRadius = side ? new CornerRadius(0, 0, 10, 10) : new CornerRadius(10);
+				HorizontalGridSplitter.IsVisible = !side;
+				VerticalGridSplitter.IsVisible = side;
 			}
-		}
+			left.MinWidth = side ? 314 : 0;
+			right.MinWidth = side ? 344 : 0;
+			if (!side)
+			{
+				left.Width = right.Width = new GridLength(1, GridUnitType.Star);
+				return;
+			}
 
-		private void RestoreRevisionListViewColumnWidth()
-		{
-			double verticalLayoutRevisionListViewWidth = ForkPlusSettings.Default.VerticalLayoutRevisionListViewWidth;
-			RevisionView.ColumnDefinitions[0].Width = new GridLength(verticalLayoutRevisionListViewWidth, GridUnitType.Pixel);
+			// Re-evaluate the preferred width only when the outer pane changes.
+			// Temporary clamping when the window shrinks must not overwrite a drag.
+			double available = size.Width - VerticalGridSplitter.Width;
+			var settings = ForkPlusSettings.Default;
+			double inspector = settings.InspectorWidth;
+			if (inspector <= 0)
+			{
+				// Give the source viewer space next to the file tree. A manual split always wins.
+				inspector = RevisionDetails.IsFileMode ? available - Math.Clamp(Math.Round(available * 0.34), 326, 620)
+					: Math.Clamp(Math.Round(available * 0.39), 393, 550);
+			}
+			double desired = automatic ? available - inspector : settings.VerticalLayoutRevisionListViewWidth;
+			left.Width = new GridLength(Math.Clamp(double.IsFinite(desired) ? desired : 350, left.MinWidth, available - right.MinWidth));
+			right.Width = new GridLength(1, GridUnitType.Star);
 		}
 
 		private void SaveRevisionListViewColumnWidth()
 		{
-			double value = RevisionView.ColumnDefinitions[0].Width.Value;
-			ForkPlusSettings.Default.VerticalLayoutRevisionListViewWidth = value;
-			ForkPlusSettings.Default.Save();
+			if (!VerticalGridSplitter.IsVisible) return;
+			var settings = ForkPlusSettings.Default;
+			if (settings.RevisionListOrientation == RevisionListOrientation.Automatic)
+				settings.InspectorWidth = InspectorPanel.Bounds.Width;
+			else
+				settings.VerticalLayoutRevisionListViewWidth = HistoryPanel.Bounds.Width;
+			settings.Save();
 		}
-
 	}
 }

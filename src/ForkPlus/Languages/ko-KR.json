@@ -2,6 +2,11 @@
   "code": "ko-KR",
   "name": "한국어",
   "translations": {
+    "Filter changed files by path": "경로로 변경 파일 필터링",
+    "Showing the first {0} of {1} files. Narrow the filter or open Changes.": "파일 {1}개 중 처음 {0}개를 표시합니다. 필터를 좁히거나 변경 탭을 여세요.",
+    "Fit to window": "창 너비에 맞춤",
+    "Details below": "아래에 세부 정보 표시",
+    "Details on the right": "오른쪽에 세부 정보 표시",
     "_Menu": "메뉴",
     "Compact menu bar": "메뉴 모음 간소화",
     "No command output": "명령 출력 없음",

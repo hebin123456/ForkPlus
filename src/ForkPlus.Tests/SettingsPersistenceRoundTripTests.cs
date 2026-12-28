@@ -8,6 +8,8 @@
 using System;
 using System.IO;
 using ForkPlus.Settings;
+using ForkPlus.UI;
+using Newtonsoft.Json.Linq;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -31,6 +33,34 @@ namespace ForkPlus.Tests
 		public void PreviewCanUpdateToStableRelease(string latest, bool update)
 		{
 			Assert.Equal(update, UpdateChecker.IsNewerVersion(latest, "7.0.0-preview.1"));
+		}
+
+		[Fact]
+		public void AdaptiveHistory_MigratesTheOldDefaultAndRoundTripsManualLayouts()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var legacy = new JObject { ["RevisionListOrientation"] = (int)RevisionListOrientation.Horizontal };
+				var settings = ForkPlusSettings.Decode(legacy);
+				Assert.Equal(RevisionListOrientation.Automatic, settings.RevisionListOrientation);
+				Assert.Equal(248, settings.SidebarColumnWidth);
+				legacy["RevisionListOrientation"] = (int)RevisionListOrientation.Vertical;
+				Assert.Equal(RevisionListOrientation.Vertical, ForkPlusSettings.Decode(legacy).RevisionListOrientation);
+				settings.InspectorWidth = 461;
+				settings.CommitSidebarWidth = 392;
+				settings.CommitViewColumnWidth = 255;
+				foreach (var mode in Enum.GetValues<RevisionListOrientation>())
+				{
+					settings.RevisionListOrientation = mode;
+					var encoded = ForkPlusSettings.Encode(settings);
+					Assert.InRange((int)encoded["RevisionListOrientation"], 0, 1);
+					var copy = ForkPlusSettings.Decode(encoded);
+					Assert.Equal(mode, copy.RevisionListOrientation);
+					Assert.Equal(461, copy.InspectorWidth);
+					Assert.Equal(392, copy.CommitSidebarWidth);
+					Assert.Equal(255, copy.CommitViewColumnWidth);
+				}
+			});
 		}
 
 		[Fact]

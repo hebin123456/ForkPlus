@@ -4,6 +4,7 @@
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
+      <RowDefinition Height="0" />
     </Grid.RowDefinitions>
     <Grid.ColumnDefinitions>
       <ColumnDefinition MinWidth="220" MaxWidth="850" />
@@ -15,7 +16,7 @@
         <Binding ElementName="FilterTextBoxAnimationPlaceholder" />
       </controls:FilterTextBox.AnimationPlaceholder>
     </controls:FilterTextBox>
-    <DockPanel Grid.Row="0" Height="17" HorizontalAlignment="Stretch" Background="{DynamicResource BackgroundBrush}" LastChildFill="False">
+    <DockPanel Grid.Row="0" Height="32" HorizontalAlignment="Stretch" Background="{DynamicResource PanelBackgroundBrush}" LastChildFill="False">
       <Button DockPanel.Dock="Left" Margin="6,0,0,0" ToolTip.Tip="Filter" Click="FilterButton_Click" Theme="{DynamicResource CodeEditorHeaderButtonStyle}">
         <Image Source="{DynamicResource SearchIcon}" />
       </Button>
@@ -35,6 +36,6 @@
       </userControls:FileListUserControl.ContextMenu>
     </userControls:FileListUserControl>
     <controls:FileDiffControl Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" Background="{DynamicResource BackgroundBrush}" x:Name="FileDiffControl" />
-    <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" HorizontalAlignment="Right" x:Name="GridSplitter" Theme="{DynamicResource VerticalGridSplitter}" />
+    <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" ResizeBehavior="CurrentAndNext" ResizeDirection="Columns" HorizontalAlignment="Right" x:Name="GridSplitter" Theme="{DynamicResource VerticalGridSplitter}" />
   </Grid>
 </UserControl>

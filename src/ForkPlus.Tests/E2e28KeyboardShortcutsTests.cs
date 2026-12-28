@@ -55,8 +55,7 @@ namespace ForkPlus.Tests
 
 		/// <summary>复位 Keyboard shim 的全局修饰键状态（进程级单例，用例间残留会污染
 		/// KeyboardHelper.IsCtrlDown 等消费者——如提交主题框 Enter 跳焦点的 !IsCtrlDown 判断）。
-		/// KeyUp 事件带 KeyModifiers=None：tracker 先置 _lastModifiers=None，再由
-		/// RemoveModifierKey 按"修饰键不在 _lastModifiers 中"清出 _downKeys。</summary>
+		/// KeyUp 事件带 KeyModifiers=None，清除尚未松开的修饰键。</summary>
 		private static void ResetKeyboardModifiers(InputElement target)
 		{
 			foreach (Key mod in new[] { Key.LeftCtrl, Key.LeftShift, Key.LeftAlt, Key.LWin })

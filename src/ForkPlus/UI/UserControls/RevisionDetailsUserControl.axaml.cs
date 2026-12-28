@@ -399,6 +399,31 @@ namespace ForkPlus.UI.UserControls
 			}
 		}
 
+		internal bool IsFileMode => _activeTab != RevisionDetailsTab.Commit;
+		internal event EventHandler FileModeChanged;
+
+		// File changes and the tree share a list/browser layout. When embedded in
+		// a narrow inspector a side-by-side file panel can hide the entire viewer.
+		internal static void ArrangeFileBrowser(Grid grid, Control viewer, GridSplitter divider, double preferredWidth)
+		{
+			var size = grid.Bounds.Size;
+			if (size.Width <= 0 || size.Height <= 0) return;
+			bool stacked = size.Width < 580 && size.Height >= 260;
+			var files = grid.ColumnDefinitions[0];
+			files.MinWidth = stacked ? 0 : Math.Min(220, size.Width * 0.38);
+			files.MaxWidth = stacked ? double.PositiveInfinity : Math.Min(850, Math.Max(files.MinWidth, size.Width * 0.34));
+			files.Width = stacked ? new GridLength(1, GridUnitType.Star) :
+				new GridLength(Math.Clamp(double.IsFinite(preferredWidth) ? preferredWidth : 220, files.MinWidth, files.MaxWidth));
+			grid.ColumnDefinitions[1].Width = new GridLength(stacked ? 0 : 1, GridUnitType.Star);
+			grid.RowDefinitions[2].Height = stacked ? new GridLength(Math.Clamp(Math.Round(size.Height * 0.30), 68, 220)) :
+				new GridLength(1, GridUnitType.Star);
+			grid.RowDefinitions[3].Height = new GridLength(stacked ? 1 : 0, GridUnitType.Star);
+			Grid.SetRow(viewer, stacked ? 3 : 0);
+			Grid.SetColumn(viewer, stacked ? 0 : 1);
+			Grid.SetRowSpan(viewer, stacked ? 1 : 3);
+			divider.IsVisible = !stacked;
+		}
+
 		private void SelectTab(RevisionDetailsTab nextTab)
 		{
 			if (_activeTab == nextTab)
@@ -412,7 +437,9 @@ namespace ForkPlus.UI.UserControls
 			}
 			ShowOnlyTab(nextTab);
 			AnimateTabButtons(nextTab);
+			bool wasFileMode = IsFileMode;
 			_activeTab = nextTab;
+			if (wasFileMode != IsFileMode) FileModeChanged?.Invoke(this, EventArgs.Empty);
 			if (_target != null)
 			{
 				UpdateTabContent(nextTab, null);

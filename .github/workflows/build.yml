@@ -285,6 +285,13 @@ jobs:
           if [ "$missing" -ne 0 ]; then exit 1; fi
           echo "All critical outputs present (native=$native, tokei=$tokei_file, self-contained runtime OK)."
 
+      - name: Verify Windows console startup with the packaged Git
+        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:FORKPLUS_TEST_GIT_ARCHIVE = (Resolve-Path 'publish/${{ matrix.rid }}/git.tar.gz' -ErrorAction Stop).Path
+          dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj -c Release --nologo -p:RunAnalyzers=false --filter 'FullyQualifiedName~BundledGitTests.WindowsConsolesStartInRepositoryWithPublishedGit|FullyQualifiedName~ShellToolUnixResolutionTests.WindowsDefault' --logger 'console;verbosity=normal'
+
       - name: Verify Mac binaries, runtime targets and bundled Git
         if: startsWith(matrix.rid, 'osx-')
         run: python3 tools/check-macos.py publish/${{ matrix.rid }} ${{ matrix.rid }}

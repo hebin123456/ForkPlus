@@ -20,11 +20,22 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 
 ### 提交历史
 
-以下截图取自客户端加载的 Git 示例仓库。两条并行分支、一次合并、两个标签和三位作者用于检查轨道、引用、作者和提交内容的相对位置。[深色截图](screens/workspace/atlas-history-dark.png) · [760 像素宽窗口](screens/workspace/atlas-small.png)
+同一个 Atlas 示例仓库有两条并行分支、一次合并、两个标签和三位作者。下面是两次预览版在 1440 × 900 窗口中的实际截图。
 
-![浅色提交历史](screens/workspace/atlas-history-light.png)
+| preview.4 | preview.5 |
+| --- | --- |
+| [![原有上下布局](https://raw.githubusercontent.com/hebin123456/ForkPlus/540f52f026bebe8dfeebfa43941922afcef64b82/design/7.0/screens/workspace/atlas-history-light.png)](https://github.com/hebin123456/ForkPlus/blob/540f52f/design/7.0/screens/workspace/atlas-history-light.png) | [![自适应提交历史](screens/workspace/atlas-history-light.png)](screens/workspace/atlas-history-light.png) |
+| [![原有本地变更](https://raw.githubusercontent.com/hebin123456/ForkPlus/540f52f026bebe8dfeebfa43941922afcef64b82/design/7.0/screens/workspace/atlas-changes-light.png)](https://github.com/hebin123456/ForkPlus/blob/540f52f/design/7.0/screens/workspace/atlas-changes-light.png) | [![自适应本地变更](screens/workspace/atlas-changes-light.png)](screens/workspace/atlas-changes-light.png) |
+
+- 历史与详情的可用区域达到 980 × 410 时并排展示。查看摘要时突出历史，打开文件时扩大差异视图。拖动分隔条可以固定详情宽度，双击恢复。窗口变窄会保留选择和当前滚动位置。
+- 升级时会保留旧版的右侧详情布局。旧版上下布局采用「跟随窗口宽度」，仍可在「外观」中选择固定方向。
+- 在包含 12 个及以上文件的提交中，可以按新旧路径搜索所有文件。列表至多显示前 100 个匹配项。按 Esc 清空筛选，切换提交时自动清空。
+
+[深色提交历史](screens/workspace/atlas-history-dark.png) · [深色差异](screens/workspace/atlas-review-dark.png) · [浅色差异](screens/workspace/atlas-review-light.png) · [窄窗差异](screens/workspace/atlas-review-stacked-light.png) · [760 像素宽窗口](screens/workspace/atlas-small.png) · [上下排列](screens/workspace/atlas-stacked.png) · [从 150 个变更中查找文件](screens/workspace/atlas-file-filter.png)
 
 ### 本地变更
+
+文件、消息和提交按钮在宽窗口中上下排列，右侧用整列显示差异。工作区小于 930 × 570 时，消息框移到差异下方，给暂存区留出高度。两种布局分别记忆文件列宽。任务分组只过滤未暂存项，已暂存区始终反映实际索引。
 
 ![深色本地变更](screens/workspace/atlas-changes-dark.png)
 

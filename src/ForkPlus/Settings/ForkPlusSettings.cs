@@ -1126,7 +1126,7 @@ namespace ForkPlus.Settings
 
 	private MergerLayoutOrientation _mergerOrientation;
 
-		private RevisionListOrientation _revisionListOrientation;
+		private RevisionListOrientation _revisionListOrientation = RevisionListOrientation.Automatic;
 
 		private TabBarLayout _tabBarLayout;
 
@@ -2486,6 +2486,10 @@ namespace ForkPlus.Settings
 			}
 		}
 
+		public double InspectorWidth { get; set; }
+
+		public double CommitSidebarWidth { get; set; }
+
 		public RevisionListOrientation RevisionListOrientation
 		{
 			get
@@ -3068,7 +3072,7 @@ namespace ForkPlus.Settings
 			double commitViewColumnWidth = json["CommitViewColumnWidth"]?.Value<double>() ?? 250.0;
 			double commitViewCombinedListLocationColumnWidth = json["CommitViewCombinedListLocationColumnWidth"]?.Value<double>() ?? 120.0;
 			string referenceSpaceCharacterReplacement = CustomDecoders.DecodeReferenceSpaceCharacterReplacement(json["ReferenceSpaceCharacterReplacement"]);
-			double sidebarColumnWidth = json["SidebarColumnWidth"]?.Value<double>() ?? json["SideBarColumnWidth"]?.Value<double>() ?? 300.0;
+			double sidebarColumnWidth = json["SidebarColumnWidth"]?.Value<double>() ?? json["SideBarColumnWidth"]?.Value<double>() ?? 248.0;
 			double revisionDetailsChangesColumnWidth = json["RevisionDetailsChangesColumnWidth"]?.Value<double>() ?? 280.0;
 			double revisionDetailsFileTreeColumnWidth = json["RevisionDetailsFileTreeColumnWidth"]?.Value<double>() ?? 220.0;
 			double aiResultColumnWidth = json["AiResultColumnWidth"]?.Value<double>() ?? 350.0;
@@ -3110,6 +3114,10 @@ namespace ForkPlus.Settings
 				}
 			}
 			RevisionListOrientation revisionListOrientation = (RevisionListOrientation)(json["RevisionListOrientation"]?.Value<int>() ?? 1);
+			// 6.x saved its horizontal default unconditionally. Keep custom vertical
+			// layouts, and write only orientation values understood by older versions.
+			if (json["AdaptiveHistory"]?.Value<bool>() ?? revisionListOrientation != RevisionListOrientation.Vertical)
+				revisionListOrientation = RevisionListOrientation.Automatic;
 			// 主窗口标签条布局：旧 settings.json 缺失时默认 0 = Top（保持水平标签不变）。
 			TabBarLayout tabBarLayout = (TabBarLayout)(json["TabBarLayout"]?.Value<int>() ?? 0);
 			// 垂直标签条宽度：缺省 220，越界值由属性 setter 钳制。
@@ -3228,6 +3236,7 @@ namespace ForkPlus.Settings
 				CommitSpellCheckingMode = commitSpellCheckingMode,
 				ReferenceSpaceCharacterReplacement = referenceSpaceCharacterReplacement,
 				CommitViewColumnWidth = commitViewColumnWidth,
+				CommitSidebarWidth = json["CommitSidebarWidth"]?.Value<double>() ?? 0,
 				CommitViewCombinedListLocationColumnWidth = commitViewCombinedListLocationColumnWidth,
 				SidebarColumnWidth = sidebarColumnWidth,
 				RevisionDetailsChangesColumnWidth = revisionDetailsChangesColumnWidth,
@@ -3260,6 +3269,7 @@ namespace ForkPlus.Settings
 				CustomColors = customColors,
 				UseCustomColors = useCustomColors,
 				RevisionListOrientation = revisionListOrientation,
+				InspectorWidth = json["InspectorWidth"]?.Value<double>() ?? 0,
 				WorkspaceImageOpacity = json["WorkspaceImageOpacity"]?.Value<int>() ?? 10,
 				WorkspaceImageEnabled = json["WorkspaceImageEnabled"]?.Value<bool>() ?? false,
 				// Earlier previews persisted true automatically, even if the user never opened Appearance.
@@ -3703,6 +3713,7 @@ namespace ForkPlus.Settings
 					"ReferenceSpaceCharacterReplacement",
 					new JValue(target.ReferenceSpaceCharacterReplacement)
 				},
+				{ "CommitSidebarWidth", new JValue(target.CommitSidebarWidth) },
 				{
 					"CommitViewColumnWidth",
 					new JValue(target.CommitViewColumnWidth)
@@ -3828,8 +3839,17 @@ namespace ForkPlus.Settings
 				new JValue(target.UseCustomColors)
 			},
 			{
+				"AdaptiveHistory",
+				new JValue(target.RevisionListOrientation == RevisionListOrientation.Automatic)
+			},
+			{
+				"InspectorWidth",
+				new JValue(target.InspectorWidth)
+			},
+			{
 				"RevisionListOrientation",
-				new JValue((long)target.RevisionListOrientation)
+				new JValue((long)(target.RevisionListOrientation == RevisionListOrientation.Automatic
+					? RevisionListOrientation.Horizontal : target.RevisionListOrientation))
 				},
 				{
 					"WorkspaceImageOpacity", new JValue(target.WorkspaceImageOpacity)

@@ -2,6 +2,11 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "Filter changed files by path": "依路徑篩選變更檔案",
+    "Showing the first {0} of {1} files. Narrow the filter or open Changes.": "顯示前 {0} 個檔案，共 {1} 個。請縮小篩選範圍或開啟「變更」。",
+    "Fit to window": "依視窗寬度調整",
+    "Details below": "詳情在下方",
+    "Details on the right": "詳情在右側",
     "_Menu": "選單",
     "Compact menu bar": "精簡選單列",
     "No command output": "此命令沒有輸出",

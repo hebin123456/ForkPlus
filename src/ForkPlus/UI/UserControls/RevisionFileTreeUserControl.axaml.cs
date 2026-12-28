@@ -72,7 +72,9 @@ namespace ForkPlus.UI.UserControls
 (object sender, System.EventArgs e)			{
 				ApplyFileListMode();
 			});
-			RestoreFilesTreeViewColumnWidth();
+			ContainerGrid.SizeChanged += (_, _) =>
+				RevisionDetailsUserControl.ArrangeFileBrowser(ContainerGrid, FileContentControl, GridSplitter,
+					ForkPlusSettings.Default.RevisionDetailsFileTreeColumnWidth);
 			GridSplitter.DragCompleted += delegate
 			{
 				SaveFilesTreeViewColumnWidth();
@@ -742,12 +744,6 @@ namespace ForkPlus.UI.UserControls
 			{
 				RepositoryUserControl.Commands.CopyAbsoluteFilePaths.Execute(gitModule, new string[1] { filePath });
 			});
-		}
-
-		private void RestoreFilesTreeViewColumnWidth()
-		{
-			double revisionDetailsFileTreeColumnWidth = ForkPlusSettings.Default.RevisionDetailsFileTreeColumnWidth;
-			ContainerGrid.ColumnDefinitions[0].Width = new GridLength(revisionDetailsFileTreeColumnWidth, GridUnitType.Pixel);
 		}
 
 		private void SaveFilesTreeViewColumnWidth()

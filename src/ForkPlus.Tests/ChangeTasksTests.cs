@@ -385,6 +385,12 @@ namespace ForkPlus.Tests
 						UiClick.Click(stage.StageAllButton);
 						Assert.True(UiClick.WaitFor(() => stage.AllStagedFiles.Length == 2 && stage.AllUnstagedFiles.Length == 0));
 						Assert.False(stage.StageAllButton.IsEnabled);
+						// Staged files from other tasks remain visible. A group cannot clear the index via shortcut.
+						stage.StagedFilesFileListUserControl.SelectFile("a.txt");
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(stage.IsStagedListSelected);
+						UiClick.ToggleAllStaging(stage);
+						Assert.True(UiClick.WaitFor(() => control.JobQueue.IsIdle));
 						Assert.Equal(new[] { "a.txt", "c.txt" }, TestRepoFactory.GitOutput(repo, "diff --cached --name-only")
 							.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries));
 						commit.TaskFilter.SelectedIndex = 0;

@@ -2,6 +2,11 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Filter changed files by path": "按路径筛选变更文件",
+    "Showing the first {0} of {1} files. Narrow the filter or open Changes.": "显示前 {0} 个文件，共 {1} 个。可继续筛选或打开「变更」。",
+    "Fit to window": "跟随窗口宽度",
+    "Details below": "详情在下方",
+    "Details on the right": "详情在右侧",
     "_Menu": "菜单",
     "Compact menu bar": "紧凑菜单栏",
     "No command output": "该命令没有输出",

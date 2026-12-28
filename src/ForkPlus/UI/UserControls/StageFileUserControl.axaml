@@ -11,35 +11,26 @@
     </Grid.ColumnDefinitions>
     <Grid Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" ClipToBounds="True" Background="{DynamicResource HeaderToolbarBackgroundBrush}">
       <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" MinHeight="17" />
-        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" MinHeight="44" />
         <RowDefinition Height="38" />
         <RowDefinition Height="*" />
       </Grid.RowDefinitions>
-      <Grid Grid.Row="1" x:Name="FilterTextBoxAnimationPlaceholder" />
-      <controls:FilterTextBox Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" Margin="7,4" CornerRadius="7" x:Name="FilterTextBox">
-        <controls:FilterTextBox.AnimationPlaceholder>
-          <Binding ElementName="FilterTextBoxAnimationPlaceholder" />
-        </controls:FilterTextBox.AnimationPlaceholder>
-      </controls:FilterTextBox>
-      <DockPanel Grid.Row="0" HorizontalAlignment="Stretch" LastChildFill="False" Background="{DynamicResource HeaderToolbarBackgroundBrush}">
-        <Button DockPanel.Dock="Left" ToolTip.Tip="Filter" Click="FilterButton_Click" Theme="{DynamicResource CodeEditorHeaderButtonStyle}">
-          <Image Source="{DynamicResource SearchIcon}" />
-        </Button>
-        <controls:DropDownButton DockPanel.Dock="Right" ToolTip.Tip="View Mode" x:Name="FileListSettingsDropdownButton" Theme="{DynamicResource CodeEditorHeaderDropDownButtonStyle}">
+      <DockPanel Grid.Row="0" Margin="10,5,7,8" Background="{DynamicResource HeaderToolbarBackgroundBrush}">
+        <controls:DropDownButton Width="26" Height="28" Padding="6" Margin="1,0" VerticalAlignment="Center" DockPanel.Dock="Right" ToolTip.Tip="View Mode" x:Name="FileListSettingsDropdownButton" Theme="{DynamicResource CodeEditorHeaderDropDownButtonStyle}">
           <Image Source="{DynamicResource ListIcon}" VerticalAlignment="Center" />
           <controls:DropDownButton.ContextMenu>
             <ContextMenu Opened="FileListSettingsDropdownButton_ContextMenuOpened" />
           </controls:DropDownButton.ContextMenu>
         </controls:DropDownButton>
-        <Button DockPanel.Dock="Right" ToolTip.Tip="Show diff side-by-side (space bar)" Click="ShowDiffPopupButton_Click" x:Name="ShowDiffPopupButton" Theme="{DynamicResource CodeEditorHeaderButtonStyle}">
+        <Button Width="26" Height="28" Padding="6" Margin="1,0" VerticalAlignment="Center" DockPanel.Dock="Right" ToolTip.Tip="Show diff side-by-side (space bar)" Click="ShowDiffPopupButton_Click" x:Name="ShowDiffPopupButton" Theme="{DynamicResource CodeEditorHeaderButtonStyle}">
           <Image Source="{DynamicResource PreviewIcon}" />
         </Button>
-        <Button DockPanel.Dock="Right" ToolTip.Tip="Stage All" Click="StageAllButton_Click" x:Name="StageAllButton" Theme="{DynamicResource CodeEditorHeaderButtonStyle}">
-          <Image Source="{DynamicResource StatageAllIcon}" x:Name="StageAllButtonIcon" />
+        <Button Width="26" Height="28" Padding="6" Margin="1,0" VerticalAlignment="Center" DockPanel.Dock="Right" ToolTip.Tip="Stage All" Click="StageAllButton_Click" x:Name="StageAllButton" Theme="{DynamicResource CodeEditorHeaderButtonStyle}">
+          <Image Source="{DynamicResource StageAllIcon}" x:Name="StageAllButtonIcon" />
         </Button>
+        <controls:FilterTextBox Margin="0,0,4,0" MinWidth="0" Height="30" CornerRadius="7" x:Name="FilterTextBox" />
       </DockPanel>
-      <Border x:Name="UnstagedHeading" Classes="stageHeading" Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,1" HorizontalAlignment="Stretch">
+      <Border x:Name="UnstagedHeading" Classes="stageHeading" Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,1" HorizontalAlignment="Stretch">
         <DockPanel LastChildFill="True" HorizontalAlignment="Stretch">
           <Button Content="Stage" DockPanel.Dock="Right" Margin="4,4,8,4" Classes="workspaceLink locate" CornerRadius="7" MinHeight="26" VerticalAlignment="Center" IsTabStop="False" Focusable="False" x:Name="StageButton" />
 
@@ -50,7 +41,7 @@
           <TextBlock DockPanel.Dock="Left" Margin="0,3,0,3" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="UnstagedStatusTextBlock" />
         </DockPanel>
       </Border>
-      <userControls:FileListUserControl ContextRequested="UnstagedFilesFileListUserControl_ContextMenuOpening" ColumnHeaderSizeChanged="UnstagedFilesFileListUserControl_ColumnHeaderSizeChanged" Grid.Row="3" EnableMultiSelection="True" x:Name="UnstagedFilesFileListUserControl">
+      <userControls:FileListUserControl ContextRequested="UnstagedFilesFileListUserControl_ContextMenuOpening" ColumnHeaderSizeChanged="UnstagedFilesFileListUserControl_ColumnHeaderSizeChanged" Grid.Row="2" EnableMultiSelection="True" x:Name="UnstagedFilesFileListUserControl">
         <userControls:FileListUserControl.ContextMenu>
           <ContextMenu />
         </userControls:FileListUserControl.ContextMenu>
@@ -78,11 +69,6 @@
         </userControls:FileListUserControl.ContextMenu>
       </userControls:FileListUserControl>
     </Grid>
-    <GridSplitter Grid.Row="1" Grid.Column="0" VerticalAlignment="Top" Theme="{DynamicResource HorizontalGridSplitter}" />
-    <GridSplitter Grid.Row="1" Grid.Column="1" Height="32" Background="#00FFFFFF" HorizontalAlignment="Stretch" VerticalAlignment="Top" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" IsTabStop="False">
-<!-- Migration note：WPF GridSplitter.FocusVisualStyle 块已删（Avalonia 无 FocusVisualStyle） -->
-
-    </GridSplitter>
-    <GridSplitter Grid.Row="1" Grid.Column="2" VerticalAlignment="Top" Theme="{DynamicResource HorizontalGridSplitter}" />
+    <GridSplitter Grid.Row="1" Grid.ColumnSpan="3" Height="7" Margin="0,-3,0,0" ResizeDirection="Rows" ResizeBehavior="PreviousAndCurrent" VerticalAlignment="Top" Theme="{DynamicResource HorizontalGridSplitter}" />
   </Grid>
 </UserControl>

@@ -403,30 +403,40 @@ namespace ForkPlus.UI.WpfCompat
     /// </summary>
     public static class Keyboard
     {
-        private static readonly HashSet<TopLevel> _trackedTopLevels = new();
+        // Windows own their event handlers. Never root a closed dialog and its visual tree here.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TopLevel, object> _trackedTopLevels = new();
         private static readonly HashSet<Key> _downKeys = new();
-        private static ModifierKeys _lastModifiers = ModifierKeys.None;
+        private static ModifierKeys _lastModifiers;
+        private static object _keyOwner;
 
         public static void InstallGlobalKeyTracking(TopLevel topLevel)
         {
-            if (topLevel == null || !_trackedTopLevels.Add(topLevel))
+            var owner = new object();
+            if (topLevel == null || !_trackedTopLevels.TryAdd(topLevel, owner)) return;
+
+            void ResetKeys(object sender, EventArgs args)
             {
-                return;
+                // KeyUp can be delivered to a different application after a focus switch.
+                if (!ReferenceEquals(_keyOwner, owner)) return;
+                _keyOwner = null;
+                _lastModifiers = ModifierKeys.None;
+                _downKeys.Clear();
             }
 
+            if (topLevel is WindowBase window) window.Deactivated += ResetKeys;
+            topLevel.Closed += ResetKeys;
             topLevel.AddHandler(InputElement.KeyDownEvent, (_, e) =>
             {
+                _keyOwner = owner;
+                UpdateModifiers(e.KeyModifiers);
                 _downKeys.Add(e.Key);
-                _lastModifiers = (ModifierKeys)(int)e.KeyModifiers;
-                AddModifierKeys(_lastModifiers);
-            }, RoutingStrategies.Tunnel);
-
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
             topLevel.AddHandler(InputElement.KeyUpEvent, (_, e) =>
             {
+                _keyOwner = owner;
+                UpdateModifiers(e.KeyModifiers);
                 _downKeys.Remove(e.Key);
-                _lastModifiers = (ModifierKeys)(int)e.KeyModifiers;
-                RemoveModifierKey(e.Key);
-            }, RoutingStrategies.Tunnel);
+            }, RoutingStrategies.Tunnel, handledEventsToo: true);
         }
 
         public static InputElement FocusedElement
@@ -465,65 +475,30 @@ namespace ForkPlus.UI.WpfCompat
             };
         }
 
-        private static void AddModifierKeys(ModifierKeys modifiers)
+        private static void UpdateModifiers(KeyModifiers modifiers)
         {
-            // 只登记左键（与 IsKeyDown 兜底同一语义）：右键由真实 KeyDown 事件的
-            // _downKeys.Add(e.Key) 登记。若这里按位把右键也补齐，左侧组合键会被
-            // IsKeyDown(Right*) 误判（Ctrl+Alt+O 早退，见 IsKeyDown 注释）。
-            if (modifiers.HasFlag(ModifierKeys.Control))
+            _lastModifiers = (ModifierKeys)(int)modifiers;
+            // Retain only physical keys that are still held. IsKeyDown supplies the
+            // left-hand fallback when the native event gives only the modifier mask.
+            if ((modifiers & KeyModifiers.Shift) == 0)
             {
-                _downKeys.Add(Key.LeftCtrl);
+                _downKeys.Remove(Key.LeftShift);
+                _downKeys.Remove(Key.RightShift);
             }
-            if (modifiers.HasFlag(ModifierKeys.Shift))
+            if ((modifiers & KeyModifiers.Control) == 0)
             {
-                _downKeys.Add(Key.LeftShift);
+                _downKeys.Remove(Key.LeftCtrl);
+                _downKeys.Remove(Key.RightCtrl);
             }
-            if (modifiers.HasFlag(ModifierKeys.Alt))
+            if ((modifiers & KeyModifiers.Alt) == 0)
             {
-                _downKeys.Add(Key.LeftAlt);
+                _downKeys.Remove(Key.LeftAlt);
+                _downKeys.Remove(Key.RightAlt);
             }
-            if (modifiers.HasFlag(ModifierKeys.Windows))
+            if ((modifiers & KeyModifiers.Meta) == 0)
             {
-                _downKeys.Add(Key.LWin);
-            }
-        }
-
-        private static void RemoveModifierKey(Key key)
-        {
-            switch (key)
-            {
-                case Key.LeftCtrl:
-                case Key.RightCtrl:
-                    if (!_lastModifiers.HasFlag(ModifierKeys.Control))
-                    {
-                        _downKeys.Remove(Key.LeftCtrl);
-                        _downKeys.Remove(Key.RightCtrl);
-                    }
-                    break;
-                case Key.LeftShift:
-                case Key.RightShift:
-                    if (!_lastModifiers.HasFlag(ModifierKeys.Shift))
-                    {
-                        _downKeys.Remove(Key.LeftShift);
-                        _downKeys.Remove(Key.RightShift);
-                    }
-                    break;
-                case Key.LeftAlt:
-                case Key.RightAlt:
-                    if (!_lastModifiers.HasFlag(ModifierKeys.Alt))
-                    {
-                        _downKeys.Remove(Key.LeftAlt);
-                        _downKeys.Remove(Key.RightAlt);
-                    }
-                    break;
-                case Key.LWin:
-                case Key.RWin:
-                    if (!_lastModifiers.HasFlag(ModifierKeys.Windows))
-                    {
-                        _downKeys.Remove(Key.LWin);
-                        _downKeys.Remove(Key.RWin);
-                    }
-                    break;
+                _downKeys.Remove(Key.LWin);
+                _downKeys.Remove(Key.RWin);
             }
         }
     }

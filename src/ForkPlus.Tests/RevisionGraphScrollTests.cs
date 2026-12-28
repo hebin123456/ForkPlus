@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ForkPlus.Git;
+using ForkPlus.Settings;
 using ForkPlus.UI;
 using ForkPlus.UI.UserControls;
 using Xunit;
@@ -18,10 +19,11 @@ namespace ForkPlus.Tests
 	public class RevisionGraphScrollTests
 	{
 		[Theory]
-		[InlineData(false, false)]
-		[InlineData(true, false)]
-		[InlineData(true, true)]
-		public void WorktreeRefresh_DuringThumbDrag_PreservesScrollPosition(bool linked, bool edgeToEdge)
+		[InlineData(false, false, 1420)]
+		[InlineData(true, false, 1420)]
+		[InlineData(true, true, 1300)]
+		[InlineData(true, true, 960)]
+		public void WorktreeRefresh_DuringThumbDrag_PreservesScrollPosition(bool linked, bool edgeToEdge, int width)
 		{
 			string repo = TestRepoFactory.CreateWithWorktree();
 			string root = Path.GetDirectoryName(repo);
@@ -35,9 +37,12 @@ namespace ForkPlus.Tests
 				var module = new GitModule(active, common, linked ? Path.Combine(common, "worktrees", "wt-one") : null, null);
 				HeadlessAppBootstrap.Run(() =>
 				{
+					var previous = ForkPlusSettings.Default.RevisionListOrientation;
+					ForkPlusSettings.Default.RevisionListOrientation = edgeToEdge && width == 1300
+						? RevisionListOrientation.Horizontal : RevisionListOrientation.Automatic;
 					var control = new RepositoryUserControl();
 					control.OpenRepository(module);
-					var window = new CustomWindow { Width = 1300, Height = 760, Content = control };
+					var window = new CustomWindow { Width = width, Height = 760, Content = control };
 					window.Show();
 					try
 					{
@@ -50,6 +55,7 @@ namespace ForkPlus.Tests
 						{
 							control.RepositoryUserControlGrid.Margin = new Thickness(0);
 							window.UpdateLayout();
+							Assert.True(control.Content.HorizontalGridSplitter.IsVisible);
 						}
 						var list = graph.RevisionListView;
 						var viewer = list.GetVisualDescendants().OfType<ScrollViewer>().First();
@@ -69,6 +75,11 @@ namespace ForkPlus.Tests
 						{
 							Assert.InRange(window.Bounds.Width - start.X, 0, 6);
 						}
+						else
+						{
+							Assert.True(control.Content.VerticalGridSplitter.IsVisible);
+							Assert.True(window.Bounds.Width - start.X > 300);
+						}
 						var mid = start + new Vector(0, 90);
 						var end = mid + new Vector(0, 45);
 						window.MouseMove(start);
@@ -79,6 +90,7 @@ namespace ForkPlus.Tests
 							Dispatcher.UIThread.RunJobs();
 							double dragged = viewer.Offset.Y;
 							Assert.True(dragged > before, $"起拖点 {start}，拖动前后偏移 {before} → {dragged}");
+							var viewport = viewer.Viewport;
 							var bottom = graph.GetBottomShaInViewPort();
 							Assert.NotNull(bottom);
 							Assert.NotEqual(selected.Sha, bottom.Value);
@@ -88,6 +100,7 @@ namespace ForkPlus.Tests
 							Assert.True(UiClick.WaitFor(() => control.RepositoryData.Worktrees.WorktreesByFullReference.ContainsKey("refs/heads/feature/two")));
 							Dispatcher.UIThread.RunJobs();
 							Assert.Equal(dragged, viewer.Offset.Y, 1);
+							Assert.Equal(viewport, viewer.Viewport);
 							Assert.Equal(bottom, graph.GetBottomShaInViewPort());
 							if (!linked)
 							{
@@ -127,6 +140,7 @@ namespace ForkPlus.Tests
 					finally
 					{
 						window.Close();
+						ForkPlusSettings.Default.RevisionListOrientation = previous;
 					}
 				});
 			}

@@ -91,6 +91,22 @@ namespace ForkPlus.Tests
 
 		// ============================ 交互 ============================
 
+		public static void ToggleAllStaging(InputElement target)
+		{
+			var key = new KeyEventArgs
+			{
+				RoutedEvent = InputElement.KeyDownEvent,
+				Key = Key.S, KeyModifiers = KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Alt
+			};
+			try { target.RaiseEvent(key); }
+			finally
+			{
+				foreach (var released in new[] { Key.S, Key.LeftShift, Key.LeftAlt, Key.LeftCtrl })
+					target.RaiseEvent(new KeyEventArgs { Key = released, RoutedEvent = InputElement.KeyUpEvent });
+			}
+			Xunit.Assert.True(key.Handled);
+		}
+
 		/// <summary>点击按钮（RaiseEvent 路由事件，走完整 handler 管线）。</summary>
 		public static void Click(Button button)
 		{

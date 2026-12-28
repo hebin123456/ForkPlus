@@ -2,6 +2,11 @@
   "code": "fr-FR",
   "name": "Français",
   "translations": {
+    "Filter changed files by path": "Filtrer les fichiers modifiés par chemin",
+    "Showing the first {0} of {1} files. Narrow the filter or open Changes.": "Les {0} premiers fichiers sur {1} sont affichés. Précisez le filtre ou ouvrez les modifications.",
+    "Fit to window": "Adapter à la fenêtre",
+    "Details below": "Détails en bas",
+    "Details on the right": "Détails à droite",
     "_Menu": "_Menu",
     "Compact menu bar": "Barre de menus compacte",
     "No command output": "Aucune sortie de commande",

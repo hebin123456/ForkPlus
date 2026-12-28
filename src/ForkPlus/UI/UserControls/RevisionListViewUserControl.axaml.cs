@@ -317,10 +317,6 @@ namespace ForkPlus.UI.UserControls
 				}
 			}));
 			WeakEventManager<NotificationCenter, EventArgs<ThemeType>>.AddHandler(NotificationCenter.Current, "ApplicationThemeChanged", ApplicationThemeChanged);
-			WeakEventManager<NotificationCenter, EventArgs<RevisionListOrientation>>.AddHandler(NotificationCenter.Current,"RevisionListOrientatioChanged",delegate
-(object sender, global::System.EventArgs e)			{
-				RefreshRevisionListViewTemplate();
-			});
 			RefreshRevisionListViewTemplate();
 		}
 
@@ -478,7 +474,7 @@ namespace ForkPlus.UI.UserControls
 		private void UpdateColumnHeader()
 		{
 			// Measure the containing pane, never the list that the header resizes.
-			ColumnHeader.IsVisible = Bounds.Width >= 670 && Bounds.Height >= 250;
+			ColumnHeader.IsVisible = Bounds.Width >= SingleRowMinWidth && Bounds.Height >= 250;
 		}
 
 		private void RevisionListView_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -489,6 +485,7 @@ namespace ForkPlus.UI.UserControls
 
 		private ScrollViewer _historyViewport;
 		private double _historyWidth;
+		private const double SingleRowMinWidth = 820;
 
 		private void HistoryViewportChanged(object sender, AvaloniaPropertyChangedEventArgs args)
 		{
@@ -507,7 +504,11 @@ namespace ForkPlus.UI.UserControls
 			const double fixedColumns = 18 + 120 + 70 + 130; // avatar, author, SHA, timestamp
 			const double reserve = 120 + 130 + 40; // subject, graph and cell margins
 			RevisionListView.Resources["HistoryRowWidth"] = width;
-			RevisionListView.Resources["HistoryReferencesWidth"] = Math.Max(0, width - fixedColumns - reserve);
+			// In the two-line layout, author, SHA and date have their own row.
+			// Charging their width to the subject made references disappear below 628 DIP.
+			RevisionListView.Resources["HistoryReferencesWidth"] = RevisionListView.Bounds.Width >= SingleRowMinWidth
+				? Math.Max(0, width - fixedColumns - reserve)
+				: Math.Clamp(width * 0.36, 64, 275);
 		}
 
 		private void RevisionListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -829,21 +830,39 @@ namespace ForkPlus.UI.UserControls
 			return revisions.ToSortedArray(DecoratedRevisionRowComparer.Instance);
 		}
 
+		private int _templateGeneration;
+		private double? _pendingRowOffset;
+
 		private void RefreshRevisionListViewTemplate()
-	{
-		double num = 500.0;
-		// Migration note：WPF ListView.View=GridView（宽→SingleRow / 窄→DoubleRow）在 Avalonia 无列视图体系，
-		// 改为切换 ListBox.ItemTemplate（模板在 axaml Resources 重建，见 SingleRowRevisionTemplate/DoubleRowRevisionTemplate）。
-		bool useSingleRow = ForkPlusSettings.Default.RevisionListOrientation == RevisionListOrientation.Horizontal || RevisionListView.GetAvailableWidth() > num;
-		string resourceKey = useSingleRow ? "SingleRowRevisionTemplate" : "DoubleRowRevisionTemplate";
-		object value = null;
-		global::Avalonia.Controls.Templates.IDataTemplate dataTemplate = null;
-		bool found = base.Resources is global::Avalonia.Controls.IResourceDictionary resourceDictionary && resourceDictionary.TryGetResource(resourceKey, null, out value) && (dataTemplate = (value as global::Avalonia.Controls.Templates.IDataTemplate)) != null;
-		if (found && !ReferenceEquals(RevisionListView.ItemTemplate, dataTemplate))
 		{
-			RevisionListView.ItemTemplate = dataTemplate;
+			bool single = RevisionListView.Bounds.Width >= SingleRowMinWidth;
+			string key = single ? "SingleRowRevisionTemplate" : "DoubleRowRevisionTemplate";
+			if (Resources[key] is not global::Avalonia.Controls.Templates.IDataTemplate template ||
+				ReferenceEquals(RevisionListView.ItemTemplate, template)) return;
+			int generation = ++_templateGeneration;
+			var viewport = _historyViewport;
+			// A pixel offset points at a different commit when rows switch height.
+			// Carry the fractional row across rapid resizes and let layout update the extent first.
+			if (viewport != null && viewport.Offset.Y > 0 &&
+				this.TryFindResource(single ? "DoubleRevisionHeight" : "SingleRevisionHeight") is double before && before > 0 &&
+				this.TryFindResource(single ? "SingleRevisionHeight" : "DoubleRevisionHeight") is double after && after > 0)
+			{
+				_pendingRowOffset ??= viewport.Offset.Y / before;
+				var source = RevisionListView.ItemsSource;
+				Dispatcher.UIThread.Post(() =>
+				{
+					if (generation != _templateGeneration) return;
+					var row = _pendingRowOffset;
+					_pendingRowOffset = null;
+					if (row.HasValue && ReferenceEquals(source, RevisionListView.ItemsSource) && ReferenceEquals(viewport, _historyViewport))
+						viewport.Offset = new Vector(viewport.Offset.X, row.Value * after);
+				}, DispatcherPriority.Loaded);
+			}
+			else _pendingRowOffset = null;
+			RevisionListView.ItemTemplate = template;
+			_historyWidth = 0;
+			if (_historyViewport != null) UpdateHistoryWidth(_historyViewport.Viewport.Width);
 		}
-	}
 
 		private void ValidateDrag(object sender, EventArgs e)
 		{
