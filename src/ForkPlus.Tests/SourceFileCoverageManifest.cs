@@ -1366,6 +1366,7 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/UI/UserControls/PathTextBoxUserControl.axaml.cs",
 				"src/ForkPlus/UI/UserControls/Preferences/ActionType.cs",
 				"src/ForkPlus/UI/UserControls/Preferences/AiReviewPreferencesUserControl.axaml.cs",
+				"src/ForkPlus/UI/UserControls/Preferences/AppearancePreferencesUserControl.axaml.cs",
 				"src/ForkPlus/UI/UserControls/Preferences/AiSkillEntry.cs",
 				"src/ForkPlus/UI/UserControls/Preferences/CommitPreferencesUserControl.axaml.cs",
 				"src/ForkPlus/UI/UserControls/Preferences/CredentialsUserControl.axaml.cs",

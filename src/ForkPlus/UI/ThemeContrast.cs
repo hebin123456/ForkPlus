@@ -50,6 +50,25 @@ namespace ForkPlus.UI
 			return Mix(requested, target, high);
 		}
 
+		// TextBox, ListBox, menu and dialog surfaces inherit the base skin.
+		// A single foreground cannot meet contrast on white and near-black at
+		// once. Pick the matching base before overlaying the user's own colors.
+		internal static ThemeType SelectBase(ThemeType preferred)
+		{
+			var settings = Settings.ForkPlusSettings.Default;
+			if (!settings.UseCustomColors || settings.CustomColors == null ||
+				!settings.CustomColors.TryGetValue("BackgroundColor", out var hex) || string.IsNullOrEmpty(hex) ||
+				!Color.TryParse(hex.StartsWith('#') ? hex : "#" + hex, out Color background) || background.A != 255)
+				return preferred;
+
+			bool dark = Ratio(Colors.White, background) > Ratio(Colors.Black, background);
+			if (dark == preferred.IsDarkBase()) return preferred;
+			string name = preferred.SkinName();
+			string other = dark ? name.Replace("Light", "Dark") : name.Replace("Dark", "Light");
+			return other != name && Enum.TryParse(other, out ThemeType paired)
+				? paired : dark ? ThemeType.Dark : ThemeType.Light;
+		}
+
 		internal static void AddBrushes(ResourceDictionary overrides)
 		{
 			var app = Application.Current;
@@ -71,7 +90,7 @@ namespace ForkPlus.UI
 				? Mix(background, Luminance(background) < 0.179 ? Colors.White : Colors.Black, settings.WorkspaceImageOpacity / 100d)
 				: background;
 			var common = new[] { background, workspace, Surface("PanelBackgroundColor"), Surface("SecondaryBackgroundColor"),
-				Surface("Sidebar.Static.BackgroundColor"), Surface("ListBox.Static.BackgroundColor") };
+				Surface("Sidebar.Static.BackgroundColor"), Surface("ListBox.Static.BackgroundColor"), Surface("Window.Dialog.BackgroundColor") };
 			Add("ForegroundBrush", "ForegroundColor", common);
 			Add("LabelBrush", "LabelColor", common);
 			Add("SecondaryLabelBrush", "SecondaryLabelColor", common);

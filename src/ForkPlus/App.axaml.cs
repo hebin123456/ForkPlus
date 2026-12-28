@@ -29,7 +29,7 @@ using ForkPlus.Services.Wpf;
 using ForkPlus.Settings;
 using ForkPlus.UI;
 using ForkPlus.UI.Dialogs;
-using Microsoft.Win32;
+using Avalonia.Platform;
 using NLog;
 using Avalonia.Layout;
 using Avalonia.Styling;
@@ -53,12 +53,6 @@ namespace ForkPlus
 				{
 				}
 			}
-		}
-
-		private enum SystemTheme
-		{
-			Light,
-			Dark
 		}
 
 		public static readonly string ForkDirectoryPath;
@@ -110,7 +104,6 @@ namespace ForkPlus
 
 		private static ResourceDictionary _windowsBorderResourceDictionary;
 
-		private static SystemTheme _systemTheme;
 
 		/// <summary>用户自定义颜色覆盖字典（动态构建，merge 到 MergedDictionaries 末尾覆盖预设皮肤颜色）。</summary>
 		private static ResourceDictionary _customColorsResourceDictionary;
@@ -1233,7 +1226,7 @@ namespace ForkPlus
 			// 注：Avalonia 12 中 Color 位于 Avalonia.Media（非 WPF 的直接命名空间）；
 			// ImmutableSolidColorBrush 实现接口而非继承 Brush，无法赋给 Brush 类型字段，
 			// 故用可变 SolidColorBrush（与 _defaultWindowBorder*Brush 同类型）。
-			SolidColorBrush solidColorBrush = (ForkPlusSettings.Default.Theme.IsDarkBase() ? _defaultWindowBorderDarkBrush : _defaultWindowBorderLightBrush);
+			SolidColorBrush solidColorBrush = (DisplayTheme.IsDarkBase() ? _defaultWindowBorderDarkBrush : _defaultWindowBorderLightBrush);
 			Brush brush = solidColorBrush;
 			if (global::Avalonia.Application.Current != null && global::Avalonia.Application.Current.TryGetResource("AccentColor", global::Avalonia.Application.Current.ActualThemeVariant, out var accentValue) && accentValue is global::Avalonia.Media.Color)
 			{
@@ -1387,28 +1380,32 @@ namespace ForkPlus
 		{
 			return;
 		}
+		DisplayTheme = theme;
 		Application.Current.RequestedThemeVariant =
 			theme.IsDarkBase() ? ThemeVariant.Dark : ThemeVariant.Light;
 	}
+
+	// Current render palette can differ from the saved theme when custom colors
+	// reverse its brightness. Never rewrite the theme choice when editing colors.
+	internal static ThemeType DisplayTheme { get; private set; }
 
 	private void InitializeTheme()
 		{
 			if (ForkPlusSettings.Default.FollowSystemTheme)
 			{
-				_systemTheme = GetSystemTheme();
-				// 跟随系统时只映射到基底 Light/Dark（系统只有明暗二元）
-				ForkPlusSettings.Default.Theme = ((_systemTheme != 0) ? ThemeType.Dark : ThemeType.Light);
+				ForkPlusSettings.Default.Theme = SystemThemeType();
 			}
 			// 找到当前的 Generic.{Skin}.axaml 字典（ResourceInclude 且 Source 匹配主题前缀）
 			ResourceInclude oldThemeInclude = FindThemeResourceInclude();
-			ResourceInclude item = CreateThemeResourceInclude(ForkPlusSettings.Default.Theme.ResourceUri());
+			var theme = ThemeContrast.SelectBase(ForkPlusSettings.Default.Theme);
+			ResourceInclude item = CreateThemeResourceInclude(theme.ResourceUri());
 			Application.Current.Resources.MergedDictionaries.Add(item);
 			if (oldThemeInclude != null)
 			{
 				Application.Current.Resources.MergedDictionaries.Remove(oldThemeInclude);
 			}
 			// 同步 FluentTheme/AvaloniaEdit/OxyPlot 的明暗变体（详见 SyncThemeVariant 注释）
-			SyncThemeVariant(ForkPlusSettings.Default.Theme);
+			SyncThemeVariant(theme);
 			global::ForkPlus.UI.Theme.SubscribeToSystemEvents();
 			InitializeTextEditorContextMenuStyle();
 			ApplyCustomColors(reloadTheme: false);
@@ -1489,7 +1486,7 @@ namespace ForkPlus
 		}
 		global::ForkPlus.UI.Theme.Refresh();
 		// raise 事件让订阅者刷新缓存的颜色/画刷，实现自定义颜色实时生效。
-		NotificationCenter.Current.RaiseApplicationThemeChanged(Application.Current, ForkPlusSettings.Default.Theme);
+		NotificationCenter.Current.RaiseApplicationThemeChanged(Application.Current, DisplayTheme);
 	}
 
 	/// <summary>重新加载当前主题的 Generic.{Skin}.xaml 字典：先 Add 新 dict → 后 Remove 旧 dict。
@@ -1516,9 +1513,11 @@ namespace ForkPlus
 
 			// 先 Add 新 dict（同一 Source 重新加载），后 Remove 旧 dict——
 			// 这个顺序与 SwitchApplicationThemeCommand 一致，确保资源查找不出现空窗。
-			ResourceInclude newThemeInclude = CreateThemeResourceInclude(ForkPlusSettings.Default.Theme.ResourceUri());
+			var theme = ThemeContrast.SelectBase(ForkPlusSettings.Default.Theme);
+			ResourceInclude newThemeInclude = CreateThemeResourceInclude(theme.ResourceUri());
 			Application.Current.Resources.MergedDictionaries.Add(newThemeInclude);
 			Application.Current.Resources.MergedDictionaries.Remove(oldThemeInclude);
+			SyncThemeVariant(theme);
 		}
 		catch (Exception ex)
 		{
@@ -1587,37 +1586,23 @@ namespace ForkPlus
 
 		private void SubscribeToUserPreferences()
 		{
-			try
-			{
-				SystemEvents.UserPreferenceChanged += delegate(object s, UserPreferenceChangedEventArgs e)
+			if (PlatformSettings is { } platform)
+				platform.ColorValuesChanged += (_, _) => Dispatcher.UIThread.Post(() =>
 				{
-					Log.Info($"System event: UserPreferenceChanged ({e.Category})");
-					if (e.Category == UserPreferenceCategory.General)
-					{
-						RefreshWindowBorderBrush();
-						RefreshTheme();
-					}
-				};
-			}
-			catch (Exception ex)
-			{
-				Log.Error(ex.Message);
-			}
+					if (ApplicationLifetime is global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime { MainWindow: not null })
+						ApplySystemTheme(SystemThemeType());
+				});
 		}
 
-		private void RefreshTheme()
+		internal static ThemeType SystemThemeType() =>
+			Current?.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Dark
+				? ThemeType.Dark : ThemeType.Light;
+
+		internal static void ApplySystemTheme(ThemeType theme)
 		{
-			if ((global::Avalonia.Application.Current?.ApplicationLifetime as global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow != null)
-			{
-				SystemTheme systemTheme = GetSystemTheme();
-				if (systemTheme != _systemTheme)
-				{
-					_systemTheme = systemTheme;
-					// 跟随系统变化时映射到基底 Light/Dark
-					ThemeType newTheme = ((_systemTheme != 0) ? ThemeType.Dark : ThemeType.Light);
-					ForkPlus.UI.MainWindow.Commands.SwitchApplicationTheme.Execute(newTheme, followSystemTheme: true);
-				}
-			}
+			var settings = ForkPlusSettings.Default;
+			if (settings.FollowSystemTheme && settings.Theme != theme)
+				new UI.Commands.SwitchApplicationThemeCommand().Execute(theme, followSystemTheme: true);
 		}
 
 		private bool InitializeForkInstance()
@@ -1959,25 +1944,6 @@ namespace ForkPlus
 		// Migration note（2026-09-09 删除）：IsSystemAccentBrushEnabled（读 HKCU\...\DWM\ColorPrevalence）
 		// 原用于决定窗口边框是否跟随系统强调色；跨平台移植后边框一律跟随主题 AccentColor
 		// （见 RefreshWindowBorderBrush 的修复注释），该分支已删除，方法随之移除。
-
-		private static SystemTheme GetSystemTheme()
-		{
-			try
-			{
-				using RegistryKey registryKey = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize");
-				object obj = registryKey?.GetValue("AppsUseLightTheme");
-				if (obj != null)
-				{
-					return ((int)obj <= 0) ? SystemTheme.Dark : SystemTheme.Light;
-				}
-				return (ForkPlusSettings.Default.Theme != 0) ? SystemTheme.Dark : SystemTheme.Light;
-			}
-			catch (Exception ex)
-			{
-				Log.Error("Failed to read system theme from Windows registry", ex);
-				return SystemTheme.Light;
-			}
-		}
 
 		[Null]
 		private string ReadStringFromPipe(PipeStream pipeStream)

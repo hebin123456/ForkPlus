@@ -99,7 +99,7 @@ namespace ForkPlus.UI.Controls
 			bool dark;
 			try
 			{
-				dark = ForkPlus.Settings.ForkPlusSettings.Default.Theme.IsDarkBase();
+				dark = global::ForkPlus.App.DisplayTheme.IsDarkBase();
 			}
 			catch
 			{
@@ -193,7 +193,7 @@ namespace ForkPlus.UI.Controls
 			if (AiResponseWebView?.CoreWebView2 != null)
 			{
 				AiResponseWebView.CoreWebView2.Profile.PreferredColorScheme =
-					ForkPlus.Settings.ForkPlusSettings.Default.Theme.IsDarkBase()
+					global::ForkPlus.App.DisplayTheme.IsDarkBase()
 						? CoreWebView2PreferredColorScheme.Dark
 						: CoreWebView2PreferredColorScheme.Light;
 				// 空白占位页跟随主题重铺（真实内容由 stub 的主题钩子重导航，这里不碰）

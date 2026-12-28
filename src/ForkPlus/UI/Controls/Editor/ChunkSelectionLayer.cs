@@ -502,7 +502,7 @@ namespace ForkPlus.UI.Controls.Editor
 	{
 		// 优先读资源（CustomColorsDialog 覆盖或主题字典），取不到回退到 light/dark 静态画刷。
 		ChunkBackgroundBrush = TryFindColorBrush("ChunkSelection.BackgroundColor")
-			?? (ForkPlusSettings.Default.Theme.IsDarkBase() ? _chunkBackgroundBrushDark : _chunkBackgroundBrush);
+			?? (global::ForkPlus.App.DisplayTheme.IsDarkBase() ? _chunkBackgroundBrushDark : _chunkBackgroundBrush);
 	}
 
 	private static Color? TryFindColor(string key)

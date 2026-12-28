@@ -16,7 +16,8 @@
       </ControlTheme>
     </ResourceDictionary>
   </UserControl.Resources>
-  <Grid Width="900" Height="360">
+  <ScrollViewer Background="Transparent" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+  <Grid Width="900" Height="360" x:Name="CommandBody">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="200" />
       <ColumnDefinition Width="*" />
@@ -108,10 +109,10 @@
       </Border>
     </Grid>
     <Border Grid.Column="1" CornerRadius="4" Margin="10,0,2,0" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource GroupBoxBackgroundBrush}">
-      <Grid>
+      <Grid RowDefinitions="*,Auto">
         <Grid.ColumnDefinitions>
           <ColumnDefinition />
-          <ColumnDefinition Width="260" />
+          <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <Grid Margin="0,16,0,16">
           <Grid.ColumnDefinitions>
@@ -378,7 +379,7 @@
             </DockPanel>
           </Grid>
         </Grid>
-        <Border Grid.Column="1" Margin="16,0,0,0" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderBrush}">
+        <Border Grid.Column="1" x:Name="VariableHelp" Width="260" Margin="16,0,0,0" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderBrush}">
           <ScrollViewer Padding="6,6,2,0" Background="#00FFFFFF" ScrollViewer.VerticalScrollBarVisibility="Auto">
             <controls:SelectableTextBlock VerticalAlignment="Stretch" FontSize="12" TextWrapping="Wrap" x:Name="DescriptionTextBlock" />
           </ScrollViewer>
@@ -387,4 +388,5 @@
     </Border>
     <uc:FallbackUserControl Margin="10,0,2,0" Grid.Column="1" x:Name="FallbackUserControl" IsVisible="False" />
   </Grid>
+  </ScrollViewer>
 </UserControl>

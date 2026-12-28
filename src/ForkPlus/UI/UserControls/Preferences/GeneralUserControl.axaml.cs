@@ -41,32 +41,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 				settings.AllowRepositoryTrash = AllowRepositoryTrashBox.IsChecked == true;
 				settings.Save();
 			};
-			BindSize(MenuSizeBox, settings.MenuFontSize, size => settings.MenuFontSize = size);
-			BindSize(SidebarSizeBox, settings.SidebarFontSize, size => settings.SidebarFontSize = size);
-			BindSize(RevisionSizeBox, settings.RevisionListFontSize, size => settings.RevisionListFontSize = size);
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
-		}
-
-		private static void BindSize(ComboBox box, int initial, Action<int> update)
-		{
-			for (int size = ForkPlusSettings.MinInterfaceFontSize; size <= ForkPlusSettings.MaxInterfaceFontSize; size++)
-				box.Items.Add(size);
-			box.SelectedItem = initial;
-			box.SelectionChanged += (_, _) =>
-			{
-				if (box.SelectedItem is int value)
-				{
-					update(value);
-					Application.Current?.RefreshInterfaceFonts();
-				}
-			};
-		}
-
-		private void ResetInterfaceFonts(object sender, RoutedEventArgs e)
-		{
-			MenuSizeBox.SelectedItem = ForkPlusSettings.DefaultMenuFontSize;
-			SidebarSizeBox.SelectedItem = ForkPlusSettings.DefaultSidebarFontSize;
-			RevisionSizeBox.SelectedItem = ForkPlusSettings.DefaultRevisionListFontSize;
 		}
 
 		public void Initialize(ForkPlusDialogWindow parentWindow)
@@ -75,7 +50,6 @@ namespace ForkPlus.UI.UserControls.Preferences
 			RefreshSourceDirs();
 			ShowDiffChangeMarksCheckBox.IsChecked = ForkPlusSettings.Default.DiffShowChangeMarks;
 			CodeEditorFontSizeTextBox.Text = ForkPlusSettings.Default.CodeEditorFontSize.ToString();
-			InitializeDiffCodeEditor();
 			switch (ForkPlusSettings.Default.RevisionSortOrder)
 			{
 			case RevisionSortOrder.Date:
@@ -85,7 +59,6 @@ namespace ForkPlus.UI.UserControls.Preferences
 				TopologicalSortOrderRadioButton.IsChecked = true;
 				break;
 			}
-			DiffCodeEditor.VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden;
 			FetchRemotesAutomaticallyCheckBox.IsChecked = ForkPlusSettings.Default.FetchRemotesAutomatically;
 			FetchAllTagsCheckBox.IsChecked = ForkPlusSettings.Default.FetchAllTags;
 			UpdateRepoStatusAutomaticallyCheckBox.IsChecked = ForkPlusSettings.Default.AutomaticStatusUpdateInterval > 0;
@@ -141,11 +114,21 @@ namespace ForkPlus.UI.UserControls.Preferences
 			RemoveSrcDirButton.IsVisible = ((RepositoryManager.Instance.SourceDirs.Length <= 1) ? false : true);
 		}
 
-		private void InitializeDiffCodeEditor()
+		// The full editor includes the syntax highlighter. Most visits to
+		// preferences never touch the diff, so construct it on demand.
+		private void PreviewDiffChanged(object sender, RoutedEventArgs e)
 		{
+			PreviewHost.IsVisible = PreviewDiff.IsChecked == true;
+			if (!PreviewHost.IsVisible || PreviewHost.Child != null)
+				return;
 			string input = "diff --git forkSrcPrefix/file1.swift forkDstPrefix/file2.swift\nindex a57cc90ef2fe70c4da807e0b8369503b45572774..ded5ed9cf2fe70c4da807e0b8369503b45572774 100644\n--- {Consts.Git.Diff.SrcPrefix}file1.swift\n+++ {Consts.Git.Diff.DstPrefix}file2.swift\n@@ -1,3 +1,3 @@\n public func elementsEqual<OtherSequence>(\n _ other: OtherSequence,\n-isEquivalent isEquivalent: (${GElement}, ${GElement}) throws -> Bool\n+isEquivalent: (${GElement}, ${GElement}) throws -> Bool\n";
 			GitCommandResult<Patch> gitCommandResult = new PatchParser().Parse(input);
-			DiffCodeEditor.VisualPatch = VisualPatch.CreateVisualPatch(gitCommandResult.Result.Diffs.FirstItem(), entireFile: false, DiffLocation.Revision);
+			PreviewHost.Child = new DiffCodeEditor
+			{
+				BorderThickness = new Thickness(1),
+				VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+				VisualPatch = VisualPatch.CreateVisualPatch(gitCommandResult.Result.Diffs.FirstItem(), entireFile: false, DiffLocation.Revision)
+			};
 		}
 
 		private void EditSrcDirButton_Click(object sender, RoutedEventArgs e)
@@ -273,6 +256,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 				{
 					result = CodeEditorMaxFontSize;
 				}
+				if (CodeEditorFontSizeTextBox.IsKeyboardFocusWithin)
+					PreviewDiff.IsChecked = true;
 				ForkPlusSettings.Default.CodeEditorFontSize = result;
 				NotificationCenter.Current.RaiseCodeEditorFontSizeChanged(this, result);
 			}
@@ -282,6 +267,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 		{
 			if (_initialized)
 			{
+				PreviewDiff.IsChecked = true;
 				bool valueOrDefault = ShowDiffChangeMarksCheckBox.IsChecked.GetValueOrDefault();
 				ForkPlusSettings.Default.DiffShowChangeMarks = valueOrDefault;
 				NotificationCenter.Current.RaiseDiffShowChangeMarksChanged(this, valueOrDefault);
@@ -346,6 +332,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 		{
 			if (_initialized)
 			{
+				PreviewDiff.IsChecked = true;
 				bool valueOrDefault = DisableSyntaxHighlightingCheckBox.IsChecked.GetValueOrDefault();
 				ForkPlusSettings.Default.DisableSyntaxHighlighting = valueOrDefault;
 				NotificationCenter.Current.RaiseDisableSyntaxHighlightingChanged(this, valueOrDefault);

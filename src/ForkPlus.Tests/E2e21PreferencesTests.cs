@@ -1,4 +1,4 @@
-// E2E 模块21（2026-09-06）：偏好设置窗口（PreferencesWindow，9 tab）。
+// E2E 模块21（2026-09-06）：偏好设置窗口（PreferencesWindow，10 tab）。
 // 覆盖：General（开关生产点击序 → ForkPlusSettings 写回 + RevisionSortOrder 单选 + 语言
 // ComboBox 装配与切换重本地化）/Commit（拼写检查 ComboBox 三态 + 长度指示/分页线/正则
 // TextChanged 解析与非数字回退）/Git（ENV git 实例下拉选中且禁用（测试环境 forkgitinstance
@@ -305,9 +305,10 @@ namespace ForkPlus.Tests
 					var window = NewPrefsWindow();
 					try
 					{
-						// —— 9 tab 结构 + 本地化标题/按钮（2026-09-07 Credentials 页：凭据记忆管理；
+						// —— 10 tab 结构 + 本地化标题/按钮（2026-09-07 Credentials 页：凭据记忆管理；
 					//    5.0.1 Plugins 页：对比视图插件管理） ——
-					Assert.Equal(9, window.PreferencesTabControl.Items.Count);
+					Assert.Equal(10, window.PreferencesTabControl.Items.Count);
+					Assert.Equal(Tr("Appearance"), window.AppearanceTabItem.Header);
 					Assert.Equal(Tr("General"), window.GeneralTabItem.Header);
 					Assert.Equal(Tr("Commit"), window.CommitTabItem.Header);
 					Assert.Equal(Tr("AI Enhancement"), window.AiReviewTabItem.Header);

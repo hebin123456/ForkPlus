@@ -2,6 +2,12 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "Preview diff": "預覽差異",
+    "Search settings": "搜尋設定",
+    "Clear search": "清除搜尋",
+    "No matching settings": "找不到相符的設定",
+    "Follow system": "跟隨系統",
+    "Color scheme": "配色方案",
     "Plugin archive not found.": "找不到外掛壓縮檔。",
     "No plugin found. The ZIP must contain a folder with plugin.json.": "找不到外掛。ZIP 應包含具有 plugin.json 的資料夾。",
     "Invalid or damaged ZIP archive.": "ZIP 壓縮檔無效或已損壞。",

@@ -1,0 +1,114 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ForkPlus.UI.UserControls.Preferences.AppearancePreferencesUserControl">
+  <UserControl.Styles>
+    <Style Selector="Path.sampleGraph">
+      <Setter Property="StrokeThickness" Value="2.5"/>
+      <Setter Property="StrokeLineCap" Value="Round"/>
+      <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="Data" Value="M2 2 V40 M2 20 C2 12 16 20 16 8 V2 M26 4 H84 M26 20 H70 M26 36 H92"/>
+    </Style>
+    <Style Selector="Border.sample">
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Height" Value="68"/>
+      <Setter Property="Padding" Value="10,8"/>
+    </Style>
+    <Style Selector="Button.choice">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" Padding="5,5,5,8" CornerRadius="8"
+                  BorderThickness="2" BorderBrush="{TemplateBinding BorderBrush}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalContentAlignment="Stretch"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Height" Value="NaN"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Button.choice:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Item.MouseOver.Background}"/>
+    </Style>
+    <Style Selector="Button.choice.active">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer Background="Transparent" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Classes="formPage">
+      <Border Classes="formGroup">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="sectionHeading" Text="Theme"/>
+          <!-- The samples represent the target palette, independent of the active one. -->
+          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+            <Button Classes="choice" x:Name="LightChoice" Click="ChooseTheme">
+              <StackPanel Spacing="7">
+                <Border Classes="sample" Background="#F6F8FC">
+                  <Path Classes="sampleGraph" Stroke="#4265D4"/>
+                </Border>
+                <TextBlock Text="Light" TextAlignment="Center" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Classes="choice" x:Name="DarkChoice" Click="ChooseTheme">
+              <StackPanel Spacing="7">
+                <Border Classes="sample" Background="#202837">
+                  <Path Classes="sampleGraph" Stroke="#98B5FF"/>
+                </Border>
+                <TextBlock Text="Dark" TextAlignment="Center" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="2" Classes="choice" x:Name="SystemChoice" Click="ChooseTheme">
+              <StackPanel Spacing="7">
+                <Border Classes="sample">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                      <GradientStop Offset="0.5" Color="#F6F8FC"/>
+                      <GradientStop Offset="0.5" Color="#202837"/>
+                    </LinearGradientBrush>
+                  </Border.Background>
+                  <Path Classes="sampleGraph" Stroke="#6185EF"/>
+                </Border>
+                <TextBlock Text="Follow system" TextAlignment="Center" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Button>
+          </Grid>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Text="Color scheme" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <ComboBox Grid.Column="1" Width="212" x:Name="ThemeBox" SelectionChanged="ThemeSelected"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+      <Border Classes="formGroup">
+        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="14" ColumnSpacing="16">
+          <TextBlock Classes="sectionHeading" Text="Custom Colors"/>
+          <Button Classes="formAction" Grid.Column="1" Content="Edit Custom Colors..." Click="EditColors"/>
+          <TextBlock Grid.Row="1" Classes="sectionHeading" Text="Background image"/>
+          <Button Grid.Row="1" Grid.Column="1" Classes="formAction" Content="Change" Click="EditBackground"/>
+        </Grid>
+      </Border>
+      <Border Classes="formGroup">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Interface font sizes" Classes="sectionHeading"/>
+            <Button Grid.Column="1" Classes="formAction" Content="Reset" Click="ResetInterfaceFonts"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="14">
+            <StackPanel Spacing="5">
+              <TextBlock Text="Menus" TextWrapping="Wrap"/>
+              <ComboBox x:Name="MenuSizeBox" HorizontalAlignment="Stretch"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="5">
+              <TextBlock Text="Sidebar" TextWrapping="Wrap"/>
+              <ComboBox x:Name="SidebarSizeBox" HorizontalAlignment="Stretch"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Spacing="5">
+              <TextBlock Text="Commit list" TextWrapping="Wrap"/>
+              <ComboBox x:Name="RevisionSizeBox" HorizontalAlignment="Stretch"/>
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

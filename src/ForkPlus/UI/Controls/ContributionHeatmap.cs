@@ -329,7 +329,7 @@ namespace ForkPlus.UI.Controls
 	{
 		// 优先读 Heatmap.LevelNColor 资源（CustomColorsDialog 覆盖或主题字典），取不到回退到硬编码默认值。
 		// 不 Freeze 资源画刷，使其能随主题/自定义颜色变化更新。
-		bool isDark = ForkPlusSettings.Default.Theme.IsDarkBase();
+		bool isDark = global::ForkPlus.App.DisplayTheme.IsDarkBase();
 		Color[] defaults = isDark
 			? new Color[5]
 			{

@@ -1,57 +1,16 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:editor="clr-namespace:ForkPlus.UI.Controls.Editor.Diff" xmlns:fuup="clr-namespace:ForkPlus.UI.UserControls.Preferences" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.GeneralUserControl" xmlns:fuced="clr-namespace:ForkPlus.UI.Controls.Editor.Diff">
-  <ScrollViewer Background="Transparent" MaxHeight="650" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-  <Grid Width="500">
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="Auto" />
-      <ColumnDefinition Width="*" />
-      <ColumnDefinition Width="Auto" />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <!-- v5.7.1：更新设置区（分隔线 / 地址行 / 校验提示） -->
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid.Children>
-      <TextBlock Grid.Row="0" Grid.Column="0" Text="Source Code Folder" Margin="0">
-<!-- Migration note：WPF TextBlock.Style 块注释化（TextBlock 非 TemplatedControl，Avalonia 无 Style 属性）。原始片段：
-        <TextBlock.Style>
-          <DynamicResource ResourceKey="SettingsHeaderTextBlockStyle" />
-        </TextBlock.Style>
--->
-      </TextBlock>
-      <Grid Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,0,0,0">
-        <Grid.RowDefinitions>
-          <RowDefinition Height="52" />
-          <RowDefinition Height="17" />
-        </Grid.RowDefinitions>
-        <Grid.Children>
-          <!-- 修复（2026-09-30，"右键源代码目录列表弹空菜单"）：WPF ContextMenuOpening="SrcDirsListBox_ContextMenuOpening" 接线迁移时丢失，补 ContextRequested -->
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.GeneralUserControl">
+  <ScrollViewer Background="Transparent" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Classes="formPage">
+      <Border Classes="formGroup">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <TextBlock Classes="sectionHeading" Text="Language:"/>
+          <ComboBox Width="192" Grid.Column="1" SelectionChanged="LanguageComboBox_SelectionChanged" x:Name="LanguageComboBox" />
+        </Grid>
+      </Border>
+      <Border Classes="formGroup">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="sectionHeading" Text="Source Code Folder"/>
+          <Grid RowDefinitions="62,24">
           <ListBox VerticalAlignment="Stretch" x:Name="SrcDirsListBox" ContextRequested="SrcDirsListBox_ContextMenuOpening">
             <ListBox.BorderBrush>
               <DynamicResource ResourceKey="BorderBrush" />
@@ -91,7 +50,7 @@
             <Border.Child>
               <StackPanel Orientation="Horizontal">
                 <StackPanel.Children>
-                  <Button Height="18" Width="18" Margin="-1,-1,0,-1" Click="AddSrcDirButton_Click">
+                  <Button Height="24" Width="28" Margin="-1,-1,0,-1" Click="AddSrcDirButton_Click">
                     <Button.Theme>
                       <DynamicResource ResourceKey="InlineButton" />
                     </Button.Theme>
@@ -104,7 +63,7 @@
                       <Image.VerticalAlignment>Center</Image.VerticalAlignment>
                     </Image>
                   </Button>
-                  <Button Margin="0,-1,0,-1" Height="18" Width="18" Click="RemoveSrcDirButton_Click" x:Name="RemoveSrcDirButton">
+                  <Button Margin="0,-1,0,-1" Height="24" Width="28" Click="RemoveSrcDirButton_Click" x:Name="RemoveSrcDirButton">
                     <Button.Theme>
                       <DynamicResource ResourceKey="InlineButton" />
                     </Button.Theme>
@@ -121,100 +80,64 @@
               </StackPanel>
             </Border.Child>
           </Border>
-        </Grid.Children>
-      </Grid>
-      <Separator Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,12,0,0" />
-      <TextBlock Grid.Row="4" Grid.Column="0" Text="Diff View" Margin="0,4,0,0">
-<!-- Migration note：WPF TextBlock.Style 块注释化（TextBlock 非 TemplatedControl，Avalonia 无 Style 属性）。原始片段：
-        <TextBlock.Style>
-          <DynamicResource ResourceKey="SettingsHeaderTextBlockStyle" />
-        </TextBlock.Style>
--->
-      </TextBlock>
-      <fuced:DiffCodeEditor Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Height="110" Margin="10,0,0,4" BorderThickness="1" x:Name="DiffCodeEditor">
-<!-- Migration note：Control.BorderBrush 块已删（DiffCodeEditor 基类无 BorderBrush） -->
-
-        <ScrollViewer.VerticalScrollBarVisibility>Auto</ScrollViewer.VerticalScrollBarVisibility>
-      </fuced:DiffCodeEditor>
-      <StackPanel Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal">
-        <StackPanel.Children>
-          <CheckBox Margin="10,5,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="ShowDiffChangeMarksCheckBox_Changed" x:Name="ShowDiffChangeMarksCheckBox">Show -+ marks</CheckBox>
-          <TextBlock Margin="14,4,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Font size:" />
-          <TextBox Text="" Width="46" Margin="10,4,0,0" HorizontalAlignment="Left" TextAlignment="Left" TextChanged="CodeEditorFontSizeTextBox_TextChanged" x:Name="CodeEditorFontSizeTextBox" />
-        </StackPanel.Children>
-      </StackPanel>
-      <StackPanel Grid.Row="7" Grid.Column="1" Margin="10,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Center">
-        <StackPanel.Children>
-          <CheckBox HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="DisableSyntaxHighlightingCheckBox_Changed" x:Name="DisableSyntaxHighlightingCheckBox">Disable syntax highlighting</CheckBox>
-        </StackPanel.Children>
-      </StackPanel>
-      <TextBlock Grid.Row="8" Text="Interface font sizes" FontSize="13" Margin="0,8,0,12" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      <Grid Grid.Row="8" Grid.Column="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*,*,Auto" ColumnSpacing="8" Margin="10,8,0,12">
-        <StackPanel>
-          <TextBlock Text="Menus" FontSize="12" TextWrapping="Wrap" />
-          <ComboBox x:Name="MenuSizeBox" HorizontalAlignment="Stretch" />
+          </Grid>
         </StackPanel>
-        <StackPanel Grid.Column="1">
-          <TextBlock Text="Sidebar" FontSize="12" TextWrapping="Wrap" />
-          <ComboBox x:Name="SidebarSizeBox" HorizontalAlignment="Stretch" />
+      </Border>
+      <Border Classes="formGroup">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="sectionHeading" Text="Diff View"/>
+            <ToggleButton x:Name="PreviewDiff" Grid.Column="1" MinHeight="28" Padding="10,3"
+                          Content="Preview diff" IsCheckedChanged="PreviewDiffChanged"/>
+          </Grid>
+          <Border x:Name="PreviewHost" IsVisible="False" Height="104" ClipToBounds="True"/>
+          <WrapPanel Orientation="Horizontal">
+            <CheckBox Margin="0,0,18,4" IsCheckedChanged="ShowDiffChangeMarksCheckBox_Changed" x:Name="ShowDiffChangeMarksCheckBox">Show -+ marks</CheckBox>
+            <CheckBox IsCheckedChanged="DisableSyntaxHighlightingCheckBox_Changed" x:Name="DisableSyntaxHighlightingCheckBox">Disable syntax highlighting</CheckBox>
+          </WrapPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock VerticalAlignment="Center" Text="Font size:"/>
+            <TextBox Width="62" MinHeight="28" Text="" TextAlignment="Left" TextChanged="CodeEditorFontSizeTextBox_TextChanged" x:Name="CodeEditorFontSizeTextBox" />
+          </StackPanel>
         </StackPanel>
-        <StackPanel Grid.Column="2">
-          <TextBlock Text="Commit list" FontSize="12" TextWrapping="Wrap" />
-          <ComboBox x:Name="RevisionSizeBox" HorizontalAlignment="Stretch" />
+      </Border>
+      <Border Classes="formGroup">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="sectionHeading" Text="Repository"/>
+          <WrapPanel Orientation="Horizontal">
+            <TextBlock Text="Sort commits:" Margin="0,0,14,0" VerticalAlignment="Center"/>
+            <RadioButton Margin="0,0,12,0" Click="RevisionSortOrder_Changed" x:Name="TopologicalSortOrderRadioButton">Topologically</RadioButton>
+            <RadioButton Click="RevisionSortOrder_Changed" x:Name="DateSortOrderRadioButton">By date</RadioButton>
+          </WrapPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Text="Space character in branch names:" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <ComboBox Grid.Column="1" Width="72" SelectionChanged="SpaceCharacterComboBox_SelectionChanged" x:Name="SpaceCharacterComboBox"/>
+          </Grid>
+          <CheckBox IsCheckedChanged="FetchRemotesAutomaticallyCheckBox_Changed" x:Name="FetchRemotesAutomaticallyCheckBox">Fetch remotes automatically</CheckBox>
+          <CheckBox IsCheckedChanged="FetchAllTagsCheckBox_Changed" x:Name="FetchAllTagsCheckBox">Always include tags into fetch</CheckBox>
+          <CheckBox IsCheckedChanged="UpdateRepoStatusAutomaticallyCheckBox_Changed" x:Name="UpdateRepoStatusAutomaticallyCheckBox">Tab indicator for uncommitted changes</CheckBox>
+          <CheckBox IsCheckedChanged="UpdateSubmodulesAutomaticallyCheckBox_Changed" x:Name="UpdateSubmodulesAutomaticallyCheckBox">Update submodules automatically on checkout</CheckBox>
+          <CheckBox IsCheckedChanged="PushAutomaticallyOnCommitCheckBox_Changed" x:Name="PushAutomaticallyOnCommitCheckBox">Push automatically on commit</CheckBox>
+          <CheckBox IsCheckedChanged="CompactBranchLabelsCheckBox_Changed" x:Name="CompactBranchLabelsCheckBox">Compact branch labels</CheckBox>
+          <CheckBox IsCheckedChanged="UndoRedoEnabledCheckBox_Changed" x:Name="UndoRedoEnabledCheckBox">Enable Undo/Redo (experimental, may impact performance on large repos)</CheckBox>
+          <CheckBox ToolTip.Tip="Pull with --rebase instead of merge, keeping the commit history linear and avoiding merge commits." IsCheckedChanged="PullWithRebaseCheckBox_Changed" x:Name="PullWithRebaseCheckBox">Pull with rebase by default</CheckBox>
         </StackPanel>
-        <Button Grid.Column="3" Content="Reset" VerticalAlignment="Bottom" Click="ResetInterfaceFonts" />
-      </Grid>
-      <Separator Grid.Row="8" Grid.ColumnSpan="3" VerticalAlignment="Bottom" Margin="0,0,0,4" />
-      <TextBlock Grid.Row="9" Grid.Column="0" Text="Sort commits:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      <StackPanel Grid.Row="9" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,4,0,0" Orientation="Horizontal">
-        <StackPanel.Children>
-          <RadioButton Click="RevisionSortOrder_Changed" x:Name="TopologicalSortOrderRadioButton">Topologically</RadioButton>
-          <RadioButton Click="RevisionSortOrder_Changed" x:Name="DateSortOrderRadioButton">By date<RadioButton.Margin>10,0,0,0</RadioButton.Margin></RadioButton>
-        </StackPanel.Children>
-      </StackPanel>
-      <Separator Grid.Row="10" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,12,0,12" />
-      <CheckBox Grid.Row="11" Grid.Column="1" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="FetchRemotesAutomaticallyCheckBox_Changed" x:Name="FetchRemotesAutomaticallyCheckBox">Fetch remotes automatically</CheckBox>
-      <CheckBox Grid.Row="12" Grid.Column="1" Margin="10,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="FetchAllTagsCheckBox_Changed" x:Name="FetchAllTagsCheckBox">Always include tags into fetch</CheckBox>
-      <CheckBox Grid.Row="13" Grid.Column="1" Margin="10,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="UpdateRepoStatusAutomaticallyCheckBox_Changed" x:Name="UpdateRepoStatusAutomaticallyCheckBox">Tab indicator for uncommitted changes</CheckBox>
-      <CheckBox Grid.Row="14" Grid.Column="1" Margin="10,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="UpdateSubmodulesAutomaticallyCheckBox_Changed" x:Name="UpdateSubmodulesAutomaticallyCheckBox">Update submodules automatically on checkout</CheckBox>
-      <StackPanel Grid.Row="15" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,4,0,0">
-        <StackPanel.Children>
-          <TextBlock Margin="33,0,0,0">
-            <TextBlock.Foreground>
-              <DynamicResource ResourceKey="ForegroundBrush.WindowsInfo" />
-            </TextBlock.Foreground>
-            <TextBlock.Text>Space character in branch names:</TextBlock.Text>
-          </TextBlock>
-          <ComboBox Width="40" Height="20" Margin="10,0,0,0" Padding="4,0,0,0" SelectionChanged="SpaceCharacterComboBox_SelectionChanged" x:Name="SpaceCharacterComboBox">
-            <ComboBox.ItemContainerTheme>
-              <DynamicResource ResourceKey="SmallComboBoxItemStyle" />
-            </ComboBox.ItemContainerTheme>
-          </ComboBox>
-        </StackPanel.Children>
-      </StackPanel>
-      <CheckBox Grid.Row="16" Grid.Column="1" Margin="10,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="PushAutomaticallyOnCommitCheckBox_Changed" x:Name="PushAutomaticallyOnCommitCheckBox">Push automatically on commit</CheckBox>
-      <CheckBox Grid.Row="17" Grid.Column="1" Grid.ColumnSpan="3" Margin="10,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="CompactBranchLabelsCheckBox_Changed" x:Name="CompactBranchLabelsCheckBox">Compact branch labels</CheckBox>
-      <CheckBox Grid.Row="18" Grid.Column="1" Grid.ColumnSpan="3" Margin="10,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="UndoRedoEnabledCheckBox_Changed" x:Name="UndoRedoEnabledCheckBox">Enable Undo/Redo (experimental, may impact performance on large repos)</CheckBox>
-      <CheckBox Grid.Row="19" Grid.Column="1" Grid.ColumnSpan="3" Margin="10,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="Pull with --rebase instead of merge, keeping the commit history linear and avoiding merge commits." IsCheckedChanged="PullWithRebaseCheckBox_Changed" x:Name="PullWithRebaseCheckBox">Pull with rebase by default</CheckBox>
-      <Separator Grid.Row="20" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,12,0,10" />
-      <TextBlock Grid.Row="21" Grid.Column="0" Text="Language:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      <ComboBox Grid.Row="21" Grid.Column="1" Grid.ColumnSpan="2" Width="150" Margin="10,0,0,0" HorizontalAlignment="Left" SelectionChanged="LanguageComboBox_SelectionChanged" x:Name="LanguageComboBox" />
-
-      <!-- v5.7.1：更新设置区 -->
-      <Separator Grid.Row="22" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,12,0,10" />
-      <TextBlock Grid.Row="23" Grid.Column="0" Text="Latest version URL:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      <controls:PlaceholderTextBox Grid.Row="23" Grid.Column="1" Margin="10,0,8,0" Padding="4,2,4,2" Height="24" VerticalAlignment="Center" Placeholder="https://api.github.com/repos/hebin123456/ForkPlus/releases/latest" TextChanged="UpdateUrlTextBox_TextChanged" x:Name="UpdateUrlTextBox" />
-      <CheckBox Grid.Row="23" Grid.Column="2" Margin="4,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" IsCheckedChanged="DisableUpdateCheckBox_Changed" x:Name="DisableUpdateCheckBox" Content="Disable update check" />
-      <TextBlock Grid.Row="24" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,3,0,0" FontSize="12" IsVisible="False" x:Name="UpdateUrlValidationTextBlock" Text="Please enter a valid http/https URL.">
-        <TextBlock.Foreground>
-          <SolidColorBrush Color="#E53935" />
-        </TextBlock.Foreground>
-      </TextBlock>
-      <Separator Grid.Row="25" Grid.ColumnSpan="3" Margin="0,12,0,10" />
-      <TextBlock Grid.Row="26" MaxWidth="135" TextWrapping="Wrap" Text="Dangerous operations" FontWeight="SemiBold" Foreground="#D84336" HorizontalAlignment="Right" VerticalAlignment="Center" />
-      <CheckBox Grid.Row="26" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,0,0,0" x:Name="AllowRepositoryTrashBox" Content="Show Delete Repository in tab menus" />
-      <TextBlock Grid.Row="27" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,3,0,6" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryLabelBrush}" Text="Moves the local folder to Trash. Git MM includes the entire workspace." />
-    </Grid.Children>
-  </Grid>
+      </Border>
+      <Border Classes="formGroup">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="sectionHeading" Text="Latest version URL:"/>
+          <controls:PlaceholderTextBox MinHeight="32" Padding="4,2,4,2" Placeholder="https://api.github.com/repos/hebin123456/ForkPlus/releases/latest" TextChanged="UpdateUrlTextBox_TextChanged" x:Name="UpdateUrlTextBox" />
+          <TextBlock x:Name="UpdateUrlValidationTextBlock" IsVisible="False" TextWrapping="Wrap" Foreground="{DynamicResource CommitSublectLength.Error.ForegroundBrush}" Text="Please enter a valid http/https URL."/>
+          <CheckBox IsCheckedChanged="DisableUpdateCheckBox_Changed" x:Name="DisableUpdateCheckBox" Content="Disable update check" />
+        </StackPanel>
+      </Border>
+      <Border Classes="formGroup" BorderBrush="{DynamicResource CommitSublectLength.Error.ForegroundBrush}">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="sectionHeading" Text="Dangerous operations"/>
+          <CheckBox x:Name="AllowRepositoryTrashBox" Content="Show Delete Repository in tab menus" />
+          <TextBlock Classes="fieldNote" Text="Moves the local folder to Trash. Git MM includes the entire workspace." />
+        </StackPanel>
+      </Border>
+    </StackPanel>
   </ScrollViewer>
 </UserControl>

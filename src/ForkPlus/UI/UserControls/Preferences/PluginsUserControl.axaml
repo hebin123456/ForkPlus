@@ -1,13 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="clr-namespace:ForkPlus.UI.Controls" x:Class="ForkPlus.UI.UserControls.Preferences.PluginsUserControl"
-    MaxWidth="680" Height="510">
+    xmlns:controls="clr-namespace:ForkPlus.UI.Controls" x:Class="ForkPlus.UI.UserControls.Preferences.PluginsUserControl">
   <UserControl.Styles>
-    <Style Selector="Border.panel">
-      <Setter Property="Background" Value="{DynamicResource ListBox.Static.Background}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="5"/>
-    </Style>
     <Style Selector="TextBlock.detail">
       <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
       <Setter Property="FontSize" Value="13"/>
@@ -48,9 +41,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,*,Auto,Auto">
-    <!-- Give the size-to-content host a preferred width without imposing a minimum. -->
-    <Border Width="680" Height="0"/>
+  <Grid Margin="0,0,10,0" RowDefinitions="Auto,*,Auto,Auto">
     <StackPanel Spacing="4" Margin="0,0,0,12">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <TextBlock Text="Diff View Plugins" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -63,7 +54,7 @@
       <TextBlock x:Name="DescriptionTextBlock" Classes="detail" Text="Plugins open file diffs by extension. Higher priorities match first."/>
     </StackPanel>
 
-    <Border Grid.Row="1" Classes="panel">
+    <Border Grid.Row="1" Classes="formGroup" Padding="0">
       <Grid RowDefinitions="Auto,Auto,*">
         <WrapPanel Margin="10,10,10,0">
           <Button Content="Install from ZIP..." Click="InstallButton_Click" x:Name="InstallButton"/>
@@ -85,7 +76,7 @@
       </Grid>
     </Border>
 
-    <Border Grid.Row="2" Classes="panel" Padding="14,10" Margin="0,12,0,0">
+    <Border Grid.Row="2" Classes="formGroup" Padding="14,10" Margin="0,12,0,0">
       <StackPanel Spacing="7">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Text="Custom extensions" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>

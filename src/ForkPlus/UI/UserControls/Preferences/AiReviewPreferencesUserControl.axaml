@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.AiReviewPreferencesUserControl">
-  <Grid Width="560">
+  <ScrollViewer Background="Transparent" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+  <Border Classes="formGroup" Margin="0,0,10,4" VerticalAlignment="Top">
+  <Grid MinWidth="560">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="170" />
       <ColumnDefinition Width="*" />
@@ -72,4 +74,6 @@
     <TextBlock Grid.Row="12" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Top" HorizontalAlignment="Right" Text="Loaded skills:" />
     <ListBox Grid.Row="12" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,4,0,0" Height="200" BorderThickness="1" ScrollViewer.VerticalScrollBarVisibility="Auto" x:Name="SkillListBox" />
   </Grid>
+  </Border>
+  </ScrollViewer>
 </UserControl>

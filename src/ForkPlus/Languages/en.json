@@ -2,6 +2,12 @@
   "code": "en",
   "name": "English",
   "translations": {
+    "Preview diff": "Preview diff",
+    "Search settings": "Search settings",
+    "Clear search": "Clear search",
+    "No matching settings": "No matching settings",
+    "Follow system": "Follow system",
+    "Color scheme": "Color scheme",
     "Plugin archive not found.": "Plugin archive not found.",
     "No plugin found. The ZIP must contain a folder with plugin.json.": "No plugin found. The ZIP must contain a folder with plugin.json.",
     "Invalid or damaged ZIP archive.": "Invalid or damaged ZIP archive.",

@@ -106,6 +106,8 @@ namespace ForkPlus.Tests
 			Exception crash = HeadlessAppBootstrap.Run(delegate
 			{
 				Exception ex = null;
+				var settings = ForkPlusSettings.Default;
+				var savedPalette = (settings.CustomColors, settings.UseCustomColors);
 				string settingsPath = Path.Combine(global::ForkPlus.App.ForkDirectoryPath, "settings.json");
 				string backup = File.Exists(settingsPath) ? File.ReadAllText(settingsPath) : null;
 				try
@@ -128,6 +130,8 @@ namespace ForkPlus.Tests
 				}
 				finally
 				{
+					(settings.CustomColors, settings.UseCustomColors) = savedPalette;
+					App.ApplyCustomColors();
 					try
 					{
 						if (backup != null)
@@ -160,7 +164,8 @@ namespace ForkPlus.Tests
 			Exception crash = HeadlessAppBootstrap.Run(delegate
 			{
 				Exception ex = null;
-				ThemeType original = ForkPlusSettings.Default.Theme;
+				var settings = ForkPlusSettings.Default;
+				var original = (settings.Theme, settings.FollowSystemTheme, settings.UseCustomColors);
 				try
 				{
 					var command = new SwitchApplicationThemeCommand();
@@ -175,7 +180,9 @@ namespace ForkPlus.Tests
 				}
 				finally
 				{
-					ForkPlusSettings.Default.Theme = original;
+					new SwitchApplicationThemeCommand().Execute(original.Theme, original.FollowSystemTheme);
+					settings.UseCustomColors = original.UseCustomColors;
+					if (original.UseCustomColors) App.ApplyCustomColors();
 				}
 				return ex;
 			});

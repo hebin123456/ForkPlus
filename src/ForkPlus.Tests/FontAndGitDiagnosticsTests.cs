@@ -47,7 +47,7 @@ namespace ForkPlus.Tests
 				var editor = (settings.CodeEditorFontSize, settings.LayoutScaling);
 				try
 				{
-					var page = new GeneralUserControl();
+					var page = new AppearancePreferencesUserControl();
 					page.MenuSizeBox.SelectedItem = 15;
 					page.SidebarSizeBox.SelectedItem = 16;
 					page.RevisionSizeBox.SelectedItem = 18;

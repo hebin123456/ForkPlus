@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.ImportExportUserControl">
-  <Grid Width="500">
+  <ScrollViewer Background="Transparent" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+  <Border Classes="formGroup" Margin="0,0,10,4" VerticalAlignment="Top">
+  <Grid MinWidth="500">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="Auto" />
@@ -45,4 +47,6 @@
       <TextBlock Grid.Row="8" x:Name="StatusText" Text="" Margin="0,10,0,0" TextWrapping="Wrap" />
     </Grid.Children>
   </Grid>
+  </Border>
+  </ScrollViewer>
 </UserControl>

@@ -22,6 +22,7 @@
 
     <Application.Styles>
     <FluentTheme />
+    <StyleInclude Source="avares://ForkPlus/Theme/Styles/WorkspaceStyles.axaml" />
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
     <!-- Migration note：OxyPlot.Avalonia 2.1.0-avalonia11 无 buildTransitive 自动注入，
          必须手动 Include 主题——缺了它 PlotBase(TemplatedControl) 无 ControlTemplate，

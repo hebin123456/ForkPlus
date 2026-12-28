@@ -88,7 +88,7 @@ namespace ForkPlus.UI.Dialogs
 		{
 			try
 			{
-				return ForkPlusSettings.Default.Theme.IsDarkBase();
+				return global::ForkPlus.App.DisplayTheme.IsDarkBase();
 			}
 			catch
 			{

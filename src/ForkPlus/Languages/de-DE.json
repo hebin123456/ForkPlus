@@ -2,6 +2,12 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "Preview diff": "Diff-Vorschau",
+    "Search settings": "Einstellungen suchen",
+    "Clear search": "Suche löschen",
+    "No matching settings": "Keine passenden Einstellungen",
+    "Follow system": "System folgen",
+    "Color scheme": "Farbschema",
     "Plugin archive not found.": "Plugin-Archiv nicht gefunden.",
     "No plugin found. The ZIP must contain a folder with plugin.json.": "Kein Plugin gefunden. Das ZIP muss einen Ordner mit plugin.json enthalten.",
     "Invalid or damaged ZIP archive.": "Ungültiges oder beschädigtes ZIP-Archiv.",

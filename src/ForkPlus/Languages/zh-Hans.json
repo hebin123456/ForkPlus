@@ -2,6 +2,12 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Preview diff": "预览差异",
+    "Search settings": "搜索设置",
+    "Clear search": "清空搜索",
+    "No matching settings": "未找到匹配的设置",
+    "Follow system": "跟随系统",
+    "Color scheme": "配色方案",
     "Plugin archive not found.": "找不到插件压缩包。",
     "No plugin found. The ZIP must contain a folder with plugin.json.": "未找到插件。ZIP 中应包含带有 plugin.json 的目录。",
     "Invalid or damaged ZIP archive.": "ZIP 压缩包无效或已损坏。",

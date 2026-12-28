@@ -63,6 +63,18 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		public void InitializeGlobal(Window parentWindow)
 		{
+			// The global preferences sidebar takes the space previously reserved
+			// for the variable reference. Keep the editor and list side by side.
+			CommandBody.Width = CommandBody.Height = double.NaN;
+			CommandBody.MinHeight = 490;
+			CommandBody.ColumnDefinitions[0].Width = new GridLength(166);
+			CommandBody.Margin = new Thickness(0, 0, 10, 0);
+			Grid.SetColumn(VariableHelp, 0);
+			Grid.SetRow(VariableHelp, 1);
+			VariableHelp.Width = double.NaN;
+			VariableHelp.Height = 144;
+			VariableHelp.BorderThickness = new Thickness(0, 1, 0, 0);
+			VariableHelp.Margin = new Thickness(12, 0);
 			_localMode = false;
 			_parentWindow = parentWindow;
 			_customCommandViewModels = LoadGlobalCustomCommands();

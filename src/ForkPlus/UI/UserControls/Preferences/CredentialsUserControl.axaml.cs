@@ -43,7 +43,6 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		public void ApplyLocalization()
 		{
-			TitleTextBlock.Text = PreferencesLocalization.Current("Credentials");
 			AddHeading.Text = PreferencesLocalization.Current("Add credential");
 			SavedHeading.Text = PreferencesLocalization.Current("Saved credentials");
 			EmptyMessage.Text = PreferencesLocalization.Current("No saved credentials yet.");

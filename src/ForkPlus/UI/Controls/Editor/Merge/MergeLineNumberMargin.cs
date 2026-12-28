@@ -294,9 +294,9 @@ namespace ForkPlus.UI.Controls.Editor.Merge
 		Color? sepColor = TryFindColor("LineNumber.SeparatorColor");
 		_separatorPen = sepColor.HasValue
 			? new Pen(new SolidColorBrush(sepColor.Value), 1.0)
-			: (ForkPlusSettings.Default.Theme.IsDarkBase() ? _separatorPenDark : _separatorPenLight);
+			: (global::ForkPlus.App.DisplayTheme.IsDarkBase() ? _separatorPenDark : _separatorPenLight);
 		_mergeConflictMouseOverBrush = TryFindColorBrush("MergeConflict.MouseOverColor")
-			?? (ForkPlusSettings.Default.Theme.IsDarkBase() ? _mergeConflictMouseOverBrushDark : _mergeConflictMouseOverBrushLight);
+			?? (global::ForkPlus.App.DisplayTheme.IsDarkBase() ? _mergeConflictMouseOverBrushDark : _mergeConflictMouseOverBrushLight);
 	}
 
 	private static Color? TryFindColor(string key)

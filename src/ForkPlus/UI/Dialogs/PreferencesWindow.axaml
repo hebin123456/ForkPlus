@@ -1,22 +1,91 @@
-<dialogs:ForkPlusDialogWindow Title="Preferences" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.PreferencesWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:preferences="clr-namespace:ForkPlus.UI.UserControls.Preferences" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="0" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <controls:ModernTabControl SelectionChanged="TabControl_SelectionChanged" Grid.Row="1" Background="#00FFFFFF" x:Name="PreferencesTabControl">
-      <TabItem Header="General" x:Name="GeneralTabItem">
-        <preferences:GeneralUserControl Margin="0,10,0,0" x:Name="GeneralUserControl" />
-      </TabItem>
-      <TabItem Header="Commit" x:Name="CommitTabItem" />
-      <TabItem Header="AI Review" x:Name="AiReviewTabItem" />
-      <TabItem Header="Git" x:Name="GitTabItem" />
-      <TabItem Header="Credentials" x:Name="CredentialsTabItem" />
-      <TabItem Header="Integration" x:Name="IntegrationTabItem" />
-      <TabItem Header="Custom Commands" x:Name="CustomCommandsTab" />
-      <TabItem Header="Import/Export" x:Name="ImportExportTab" />
-      <TabItem Header="Plugins" x:Name="PluginsTabItem" />
-    </controls:ModernTabControl>
+<dialogs:ForkPlusDialogWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:controls="clr-namespace:ForkPlus.UI.Controls"
+    xmlns:preferences="clr-namespace:ForkPlus.UI.UserControls.Preferences"
+    x:Class="ForkPlus.UI.Dialogs.PreferencesWindow" Title="Preferences" Width="968" Height="696"
+    MinWidth="760" MinHeight="500" CanResize="True">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <Style Selector="Button#SubmitButton">
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="MinWidth" Value="92"/>
+      <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <dialogs:ForkPlusDialogWindow.Resources>
+    <ControlTheme x:Key="PreferenceCategory" TargetType="TabItem">
+      <Setter Property="Padding" Value="12,7" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="Margin" Value="0,1" />
+      <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="6">
+            <Grid>
+              <Border x:Name="Current" IsVisible="False" Width="3" Margin="0,7,0,7" CornerRadius="1.5"
+                      HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}"/>
+              <TextBlock Text="{TemplateBinding Header}" Margin="{TemplateBinding Padding}"
+                         TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="{TemplateBinding FontWeight}"/>
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource Item.MouseOver.Background}"/>
+      </Style>
+      <Style Selector="^:selected">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Background" Value="{DynamicResource Item.SelectedInactive.Background}"/>
+      </Style>
+      <Style Selector="^:selected /template/ Border#Current">
+        <Setter Property="IsVisible" Value="True"/>
+      </Style>
+    </ControlTheme>
+  </dialogs:ForkPlusDialogWindow.Resources>
+
+  <Grid RowDefinitions="0,*,Auto">
+    <Grid Grid.Row="1" Margin="0,14,0,0" RowDefinitions="Auto,*" ColumnDefinitions="192,*">
+      <Grid Margin="0,0,14,12">
+        <controls:PlaceholderTextBox x:Name="SettingsSearch" Icon="{DynamicResource SearchIcon}"
+            MinHeight="32" Padding="6,3,28,3" TextChanged="SearchChanged"/>
+        <Button x:Name="ClearSearch" Click="ClearSearch_Click" IsVisible="False" Background="Transparent"
+                BorderThickness="0" Content="×" Width="24" Height="24" FontSize="16" Padding="0"
+                HorizontalAlignment="Right" Margin="0,0,4,0" VerticalAlignment="Center" />
+      </Grid>
+      <TextBlock x:Name="PageHeading" Grid.Column="1" Margin="20,0,0,12" FontSize="19"
+                 FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+      <Border Grid.Column="1" Grid.RowSpan="2" HorizontalAlignment="Left" Width="1" Background="{DynamicResource BorderBrush}"/>
+      <controls:ModernTabControl Grid.Row="1" Grid.ColumnSpan="2" x:Name="PreferencesTabControl"
+          TabStripPlacement="Left" ItemContainerTheme="{StaticResource PreferenceCategory}"
+          SelectionChanged="TabControl_SelectionChanged">
+        <controls:ModernTabControl.ItemsPanel>
+          <ItemsPanelTemplate><StackPanel Orientation="Vertical"/></ItemsPanelTemplate>
+        </controls:ModernTabControl.ItemsPanel>
+        <controls:ModernTabControl.Template>
+          <ControlTemplate>
+            <Grid ColumnDefinitions="192,*" KeyboardNavigation.TabNavigation="Local">
+              <ScrollViewer Margin="0,0,12,0" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
+                <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
+              </ScrollViewer>
+              <ContentPresenter Grid.Column="1" Margin="20,0,0,0" x:Name="PART_SelectedContentHost"
+                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+            </Grid>
+          </ControlTemplate>
+        </controls:ModernTabControl.Template>
+        <TabItem Header="General" x:Name="GeneralTabItem">
+          <preferences:GeneralUserControl x:Name="GeneralUserControl"/>
+        </TabItem>
+        <TabItem Header="Appearance" x:Name="AppearanceTabItem"/>
+        <TabItem Header="Commit" x:Name="CommitTabItem"/>
+        <TabItem Header="AI Review" x:Name="AiReviewTabItem"/>
+        <TabItem Header="Git" x:Name="GitTabItem"/>
+        <TabItem Header="Credentials" x:Name="CredentialsTabItem"/>
+        <TabItem Header="Integration" x:Name="IntegrationTabItem"/>
+        <TabItem Header="Custom Commands" x:Name="CustomCommandsTab"/>
+        <TabItem Header="Import/Export" x:Name="ImportExportTab"/>
+        <TabItem Header="Plugins" x:Name="PluginsTabItem"/>
+      </controls:ModernTabControl>
+      <TextBlock Grid.Row="1" Margin="8,10,16,0" VerticalAlignment="Top" x:Name="NoMatches"
+                 TextWrapping="Wrap" Foreground="{DynamicResource SecondaryLabelBrush}" IsVisible="False"/>
+    </Grid>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

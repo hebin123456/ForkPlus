@@ -2,6 +2,12 @@
   "code": "fr-FR",
   "name": "Français",
   "translations": {
+    "Preview diff": "Aperçu des différences",
+    "Search settings": "Rechercher un réglage",
+    "Clear search": "Effacer la recherche",
+    "No matching settings": "Aucun réglage correspondant",
+    "Follow system": "Suivre le système",
+    "Color scheme": "Palette de couleurs",
     "Plugin archive not found.": "Archive de l’extension introuvable.",
     "No plugin found. The ZIP must contain a folder with plugin.json.": "Aucune extension. Le ZIP doit contenir un dossier avec plugin.json.",
     "Invalid or damaged ZIP archive.": "Archive ZIP invalide ou endommagée.",

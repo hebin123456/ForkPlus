@@ -372,11 +372,11 @@ namespace ForkPlus.UI.Controls.Editor.Diff
 	{
 		// 优先读资源（CustomColorsDialog 覆盖或主题字典），取不到回退到 light/dark 静态画刷。
 		_brush = global::ForkPlus.UI.Theme.FindBrush("LineNumberTextBrush") ?? TryFindColorBrush("LineNumber.ForegroundColor")
-			?? (ForkPlusSettings.Default.Theme.IsDarkBase() ? _darkBrush : _lightBrush);
+			?? (global::ForkPlus.App.DisplayTheme.IsDarkBase() ? _darkBrush : _lightBrush);
 		Color? sepColor = TryFindColor("LineNumber.SeparatorColor");
 		_separatorPen = sepColor.HasValue
 			? new Pen(new SolidColorBrush(sepColor.Value), 1.0)
-			: (ForkPlusSettings.Default.Theme.IsDarkBase() ? _separatorPenDark : _separatorPenLight);
+			: (global::ForkPlus.App.DisplayTheme.IsDarkBase() ? _separatorPenDark : _separatorPenLight);
 	}
 
 	private static Color? TryFindColor(string key)

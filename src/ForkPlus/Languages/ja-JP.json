@@ -2,6 +2,12 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "Preview diff": "差分をプレビュー",
+    "Search settings": "設定を検索",
+    "Clear search": "検索をクリア",
+    "No matching settings": "一致する設定がありません",
+    "Follow system": "システムに合わせる",
+    "Color scheme": "配色テーマ",
     "Plugin archive not found.": "プラグインアーカイブが見つかりません。",
     "No plugin found. The ZIP must contain a folder with plugin.json.": "プラグインがありません。ZIP に plugin.json のあるフォルダーが必要です。",
     "Invalid or damaged ZIP archive.": "ZIP が無効または破損しています。",

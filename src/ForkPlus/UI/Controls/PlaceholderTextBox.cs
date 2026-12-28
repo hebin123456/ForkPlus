@@ -38,6 +38,11 @@ namespace ForkPlus.UI.Controls
 			}
 		}
 
+		static PlaceholderTextBox()
+		{
+			IconProperty.Changed.AddClassHandler<PlaceholderTextBox>(OnIconChanged);
+		}
+
 		public PlaceholderTextBox()
 		{
 			// WPF TextBox.Text defaults to an empty string; keep that contract for migrated callers.
@@ -53,7 +58,6 @@ namespace ForkPlus.UI.Controls
 			// :noicon 伪类，主题里 ^:noicon /template/ Image#IconElement → IsVisible=False
 			//（不可见元素不参与布局度量，Auto 列折叠为 0，与 WPF Collapsed 同效）。
 			PseudoClasses.Set(":noicon", Icon is null);
-			IconProperty.Changed.AddClassHandler<PlaceholderTextBox>(OnIconChanged);
 			base.Loaded += delegate
 			{
 				base.ContextMenu = GetContextMenu();

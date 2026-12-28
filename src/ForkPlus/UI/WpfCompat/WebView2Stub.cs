@@ -318,7 +318,7 @@ namespace Microsoft.Web.WebView2.Wpf
             }
             try
             {
-                return ForkPlusSettings.Default.Theme.IsDarkBase();
+                return global::ForkPlus.App.DisplayTheme.IsDarkBase();
             }
             catch
             {

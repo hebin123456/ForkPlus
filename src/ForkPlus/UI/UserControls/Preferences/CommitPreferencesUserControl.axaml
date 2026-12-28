@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:fuup="clr-namespace:ForkPlus.UI.UserControls.Preferences" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.CommitPreferencesUserControl">
-  <Grid Width="500">
+  <ScrollViewer Background="Transparent" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+  <Border Classes="formGroup" Margin="0,0,10,4" VerticalAlignment="Top">
+  <Grid MinWidth="500">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="190" />
       <ColumnDefinition Width="*" />
@@ -62,4 +64,6 @@
       <CheckBox Grid.Row="6" Grid.Column="1" Margin="10,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsCheckedChanged="SignByDefaultCheckBox_Changed" x:Name="SignByDefaultCheckBox" />
     </Grid.Children>
   </Grid>
+  </Border>
+  </ScrollViewer>
 </UserControl>

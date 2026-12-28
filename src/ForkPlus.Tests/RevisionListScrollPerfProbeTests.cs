@@ -1,5 +1,5 @@
 // 性能回归测试（2026-09-03，轨道树/提交列表性能审计产物）：
-// 端到端滚动防线——20000 行（每行 12 条轨道线的辫子拓扑）连续滚动，
+// 端到端滚动防线——5040 行（每行 12 条轨道线的辫子拓扑）连续滚动，
 // 断言容器回收保持生效（实化数不随滚动累积）。
 // 审计结论：滚动路径与 WPF 原版等价（原版无渲染缓存、每帧重建几何），
 // 每屏成本由容器换绑+绑定重建主导（headless 软渲染 ~10-20ms/屏，真实 GPU 更低）。
@@ -17,12 +17,17 @@ using ForkPlus.Jobs;
 using ForkPlus.UI;
 using ForkPlus.UI.Controls;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace ForkPlus.Tests
 {
 	[Collection("HeadlessAvalonia")]
 	public class RevisionListScrollPerfTests
 	{
+		private readonly ITestOutputHelper _output;
+
+		public RevisionListScrollPerfTests(ITestOutputHelper output) => _output = output;
+
 		[Fact]
 		public void ScrollManyPages_ContainerRecyclingStaysEffective()
 		{
@@ -91,7 +96,7 @@ namespace ForkPlus.Tests
 				var window = new Window { Width = 1000, Height = 500, Content = lv };
 				window.Show();
 				Dispatcher.UIThread.RunJobs();
-				HeadlessWindowExtensions.CaptureRenderedFrame(window);
+				HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Dispose();
 
 				var scrollViewer = lv.GetVisualDescendants().OfType<ScrollViewer>().First();
 				double step = scrollViewer.Viewport.Height * 0.9;
@@ -102,7 +107,7 @@ namespace ForkPlus.Tests
 				{
 					scrollViewer.Offset = new Avalonia.Vector(0, scrollViewer.Offset.Y + step);
 					Dispatcher.UIThread.RunJobs();
-					HeadlessWindowExtensions.CaptureRenderedFrame(window);
+					HeadlessWindowExtensions.CaptureRenderedFrame(window)?.Dispose();
 					perPage.Add(sw.Elapsed.TotalMilliseconds);
 					sw.Restart();
 					pages++;
@@ -117,6 +122,7 @@ namespace ForkPlus.Tests
 					";avgMs=" + avgMs.ToString("F1");
 			});
 			string result = task.Result;
+			_output.WriteLine("UI7 Graph " + result);
 			Assert.Contains("containers=", result);
 			Assert.DoesNotContain("lane topology broken", result);
 			// containers= 后面的数字必须 < 100

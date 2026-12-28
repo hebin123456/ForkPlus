@@ -2,6 +2,12 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "Preview diff": "Vista previa de diferencias",
+    "Search settings": "Buscar ajustes",
+    "Clear search": "Borrar búsqueda",
+    "No matching settings": "No se encontraron ajustes",
+    "Follow system": "Usar tema del sistema",
+    "Color scheme": "Esquema de color",
     "Plugin archive not found.": "No se encontró el archivo del complemento.",
     "No plugin found. The ZIP must contain a folder with plugin.json.": "No se encontró ningún complemento. El ZIP debe contener una carpeta con plugin.json.",
     "Invalid or damaged ZIP archive.": "Archivo ZIP no válido o dañado.",

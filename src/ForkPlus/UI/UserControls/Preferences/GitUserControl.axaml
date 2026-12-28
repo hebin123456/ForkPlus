@@ -24,7 +24,9 @@
     --></ControlTheme>
     </ResourceDictionary>
   </UserControl.Resources>
-  <Grid Width="500">
+  <ScrollViewer Background="Transparent" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+  <Border Classes="formGroup" Margin="0,0,10,4" VerticalAlignment="Top">
+  <Grid MinWidth="500">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="Auto" />
@@ -103,4 +105,6 @@
                MaxHeight="180" ScrollViewer.VerticalScrollBarVisibility="Auto" FontSize="13" Padding="8" />
     </StackPanel>
   </Grid>
+  </Border>
+  </ScrollViewer>
 </UserControl>
