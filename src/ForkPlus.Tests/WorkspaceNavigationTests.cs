@@ -130,14 +130,18 @@ namespace ForkPlus.Tests
 					var tab = window.TabManager.ActiveTab;
 					try
 					{
-						settings.ShowNavigationRail = true;
+						settings.ShowNavigationRail = false;
 						settings.UiLanguage = "zh-Hans";
 						window.ApplyLocalization();
 						window.Width = 1440;
 						window.Height = 900;
 						Dispatcher.UIThread.RunJobs();
 						window.UpdateRailVisibility();
-						Assert.True(window.NavigationRail.IsVisible);
+						Assert.False(window.NavigationRail.IsVisible);
+						window.UpdateLayout();
+						Assert.InRange(window.TabControl.Bounds.X, 0, 0.5);
+						Assert.Equal(window.TabControl.Bounds.Width, window.Toolbar.Bounds.Width, 1);
+						var fullWidth = window.TabControl.Bounds.Width;
 						var graph = control.Content.RevisionListViewUserControl;
 						var summary = control.Content.RevisionDetails.SummaryUserControl;
 						var commit = control.Content.CommitUserControl;
@@ -174,6 +178,13 @@ namespace ForkPlus.Tests
 							control.ActivateRevisionView();
 							Dispatcher.UIThread.RunJobs();
 						}
+						settings.ShowNavigationRail = true;
+						window.UpdateRailVisibility();
+						Dispatcher.UIThread.RunJobs();
+						window.UpdateLayout();
+						Assert.True(window.NavigationRail.IsVisible);
+						Assert.Equal(fullWidth - 56, window.TabControl.Bounds.Width, 1);
+						SaveWorkspace(window, "atlas-opt-in");
 						window.Width = 760;
 						Assert.True(UiClick.WaitFor(() => !window.NavigationRail.IsVisible && !control.RepositorySidebarContainer.IsVisible));
 						SaveWorkspace(window, "atlas-small");

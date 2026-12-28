@@ -619,6 +619,19 @@ namespace ForkPlus.UI.UserControls
 			dialog.ShowDialog();
 		};
 		contextMenu.Items.Add(background);
+		var compactMenu = new MenuItem
+		{
+			Header = Preferences.PreferencesLocalization.Translate("Compact menu bar", language),
+			ToggleType = global::Avalonia.Controls.MenuItemToggleType.CheckBox,
+			IsChecked = ForkPlusSettings.Default.CompactMenu
+		};
+		compactMenu.Click += (_, _) =>
+		{
+			ForkPlusSettings.Default.CompactMenu = compactMenu.IsChecked;
+			ForkPlusSettings.Default.Save();
+			_mainWindow?.UpdateMenuLayout();
+		};
+		contextMenu.Items.Add(compactMenu);
 		var navigation = new MenuItem
 		{
 			Header = Preferences.PreferencesLocalization.Translate("Show navigation rail", language),

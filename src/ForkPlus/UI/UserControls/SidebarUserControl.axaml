@@ -17,8 +17,7 @@
       <DockPanel MinHeight="40" Margin="15,7,10,6">
         <Border DockPanel.Dock="Left" VerticalAlignment="Center" CornerRadius="7" Margin="0,0,8,0"
                 Width="26" Height="26" Background="{DynamicResource WorkspaceTint}">
-          <Path Theme="{DynamicResource ToolbarGlyph}" Data="M2.5 5.5 Q2.5 4 4 4 H8 L10 6 H16 Q17.5 6 17.5 7.5 V14.5 Q17.5 16 16 16 H4 Q2.5 16 2.5 14.5 Z M3 8.5 H17"
-                Stroke="{DynamicResource WorkspaceTintText}"/>
+          <Image Width="16" Height="16" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource RepositoryIcon}"/>
         </Border>
         <controls:DropDownButton DockPanel.Dock="Right" Margin="0" Padding="0" Height="26" Width="26" BorderThickness="0" Background="#00FFFFFF" ToolTip.Tip="Repository Settings" x:Name="RepositorySettingsDropdownButton">
           <controls:DropDownButton.ContextMenu>
@@ -40,8 +39,7 @@
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
-          <Path Theme="{DynamicResource ToolbarGlyph}" Stroke="{Binding Foreground, ElementName=ChangesRadioButton}"
-                Data="M10 3 H4.5 Q3 3 3 4.5 V15.5 Q3 17 4.5 17 H15.5 Q17 17 17 15.5 V10 M8 12 L8.7 8.9 15.6 2 18 4.4 11.1 11.3 Z" />
+          <Image Width="16" Height="16" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource ChangesIcon}"/>
           <Border x:Name="ChangesCountBadge" Grid.Column="2" MinWidth="24" CornerRadius="9" Padding="6,1"
                   Background="{DynamicResource WorkspaceTint}" IsVisible="False" VerticalAlignment="Center">
             <TextBlock x:Name="ChangesCount" HorizontalAlignment="Center" FontSize="11" FontWeight="SemiBold"
@@ -56,8 +54,7 @@
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
-          <Path Theme="{DynamicResource ToolbarGlyph}" Stroke="{Binding Foreground, ElementName=AllCommitsRadioButton}"
-                Data="M6 4 A2 2 0 1 1 2 4 A2 2 0 1 1 6 4 M4 6 V14 M6 16 A2 2 0 1 1 2 16 A2 2 0 1 1 6 16 M10 4 H18 M10 10 H16 M10 16 H18" />
+          <Image Width="16" Height="16" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource RevisionListIcon}"/>
           <TextBlock Grid.Column="1" Text="All Commits" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{Binding Foreground, ElementName=AllCommitsRadioButton}" FontSize="{DynamicResource InterfaceSidebarFontSize}" TextTrimming="CharacterEllipsis" x:Name="AllCommitsTextBlock" />
         </Grid>
       </RadioButton>

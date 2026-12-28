@@ -100,12 +100,12 @@ namespace ForkPlus.UI
 			Color primary = Readable(accent, background, Surface("PanelBackgroundColor"));
 			Color onPrimary = Ratio(Colors.White, primary) >= 4.5 ? Colors.White : Colors.Black;
 			void Brush(string name, Color color) => overrides[name] = new SolidColorBrush(color);
-			var rail = Mix(Color.FromRgb(17, 29, 51), primary, dark ? 0.055 : 0.19);
+			var rail = Surface("PanelBackgroundColor");
 			Brush("WorkspaceCanvas", Surface("ClosableTabItem.Static.BackgroundColor"));
 			Brush("RailBackground", rail);
-			Brush("RailForeground", Color.FromRgb(230, 238, 255));
-			Brush("RailActive", Mix(rail, primary, dark ? 0.36 : 0.56));
-			Brush("RailHover", Mix(rail, Colors.White, 0.14));
+			Brush("RailForeground", Readable(ink, rail));
+			Brush("RailActive", Mix(rail, primary, dark ? 0.28 : 0.17));
+			Brush("RailHover", Mix(rail, primary, dark ? 0.17 : 0.09));
 			Brush("WorkspaceAccent", primary);
 			Brush("WorkspaceOnAccent", onPrimary);
 			Brush("WorkspaceTint", soft);

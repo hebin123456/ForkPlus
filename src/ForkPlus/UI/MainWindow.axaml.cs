@@ -197,6 +197,8 @@ namespace ForkPlus.UI
 			LocalizeNavigation();
 		}
 
+		internal void UpdateMenuLayout() => _menuManager?.ApplyMenuLayout();
+
 		internal void UpdateRailVisibility()
 		{
 			NavigationRail.IsVisible = ForkPlusSettings.Default.ShowNavigationRail &&
@@ -384,6 +386,11 @@ namespace ForkPlus.UI
 
 		protected override void OnKeyDown(KeyEventArgs e)
 		{
+			if (_menuManager?.OpenCompactMenu(e) == true)
+			{
+				e.Handled = true;
+				return;
+			}
 			if (e.Key == Key.O && Keyboard.IsKeyDown(Key.LeftCtrl) && Keyboard.IsKeyDown(Key.LeftAlt))
 			{
 				e.Handled = true;

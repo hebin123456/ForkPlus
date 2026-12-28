@@ -2,6 +2,8 @@
   "code": "fr-FR",
   "name": "Français",
   "translations": {
+    "_Menu": "_Menu",
+    "Compact menu bar": "Barre de menus compacte",
     "No command output": "Aucune sortie de commande",
     "Working tree clean": "Arbre de travail propre",
     "1 changed file": "1 fichier modifié",

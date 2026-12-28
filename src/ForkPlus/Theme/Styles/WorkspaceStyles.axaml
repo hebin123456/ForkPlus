@@ -123,16 +123,6 @@
     <Setter Property="Height" Value="40"/>
     <Setter Property="Background" Value="Transparent"/>
   </Style>
-  <Style Selector="Path.railGlyph">
-    <Setter Property="Width" Value="20"/>
-    <Setter Property="Height" Value="20"/>
-    <Setter Property="Stroke" Value="{DynamicResource RailForeground}"/>
-    <Setter Property="StrokeThickness" Value="1.65"/>
-    <Setter Property="StrokeLineCap" Value="Round"/>
-    <Setter Property="StrokeJoin" Value="Round"/>
-    <Setter Property="Stretch" Value="None"/>
-    <Setter Property="IsHitTestVisible" Value="False"/>
-  </Style>
   <Style Selector="Button.rail.current">
     <Setter Property="Background" Value="{DynamicResource RailActive}"/>
   </Style>

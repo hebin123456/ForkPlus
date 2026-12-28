@@ -2509,7 +2509,9 @@ namespace ForkPlus.Settings
 		public bool WorkspaceImageEnabled { get; set; }
 
 		/// <summary>主窗口仓库标签条布局（顶部/左侧/右侧）。缺省 Top（水平，旧版行为）。</summary>
-		public bool ShowNavigationRail { get; set; } = true;
+		public bool ShowNavigationRail { get; set; }
+
+		public bool CompactMenu { get; set; } = !OperatingSystem.IsMacOS();
 
 		public TabBarLayout TabBarLayout
 		{
@@ -3260,7 +3262,9 @@ namespace ForkPlus.Settings
 				RevisionListOrientation = revisionListOrientation,
 				WorkspaceImageOpacity = json["WorkspaceImageOpacity"]?.Value<int>() ?? 10,
 				WorkspaceImageEnabled = json["WorkspaceImageEnabled"]?.Value<bool>() ?? false,
-				ShowNavigationRail = json["ShowNavigationRail"]?.Value<bool>() ?? true,
+				// Earlier previews persisted true automatically, even if the user never opened Appearance.
+				ShowNavigationRail = json["NavigationRailEnabled"]?.Value<bool>() ?? false,
+				CompactMenu = json["CompactMenu"]?.Value<bool>() ?? !OperatingSystem.IsMacOS(),
 				TabBarLayout = tabBarLayout,
 				TabStripWidth = tabStripWidth,
 				TabStripCollapsed = tabStripCollapsed,
@@ -3834,7 +3838,10 @@ namespace ForkPlus.Settings
 					"WorkspaceImageEnabled", new JValue(target.WorkspaceImageEnabled)
 				},
 				{
-					"ShowNavigationRail", new JValue(target.ShowNavigationRail)
+					"CompactMenu", new JValue(target.CompactMenu)
+				},
+				{
+					"NavigationRailEnabled", new JValue(target.ShowNavigationRail)
 				},
 				{
 					"TabBarLayout",

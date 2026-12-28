@@ -2,6 +2,8 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "_Menu": "選單",
+    "Compact menu bar": "精簡選單列",
     "No command output": "此命令沒有輸出",
     "Working tree clean": "工作區乾淨",
     "1 changed file": "1 個檔案有變更",

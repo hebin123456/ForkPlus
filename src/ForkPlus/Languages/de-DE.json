@@ -2,6 +2,8 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "_Menu": "_Menü",
+    "Compact menu bar": "Kompakte Menüleiste",
     "No command output": "Keine Befehlsausgabe",
     "Working tree clean": "Arbeitsverzeichnis sauber",
     "1 changed file": "1 Datei geändert",

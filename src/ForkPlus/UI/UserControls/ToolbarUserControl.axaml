@@ -27,26 +27,26 @@
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.QuickLaunch}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource OpenQuicklyIcon}"/>
           </fuc:ToolbarButton>
           <p:Border Height="20" VerticalAlignment="Center" Width="1" Background="{DynamicResource BorderBrush}" Margin="7,0" />
           <fuc:ToolbarButton Margin="0,3,0,3" Title="Fetch" x:Name="FetchToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Fetch}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource FetchIcon}"/>
           </fuc:ToolbarButton>
           <fuc:ToolbarButton Margin="0,3,0,3" Title="Pull" x:Name="PullToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Pull}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource PullIcon}"/>
           </fuc:ToolbarButton>
           <fuc:ToolbarButton Margin="0,3,0,3" Title="Push" x:Name="PushToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Push}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource PushIcon}"/>
           </fuc:ToolbarButton>
           <p:Border Height="20" VerticalAlignment="Center" Width="1" Background="{DynamicResource BorderBrush}" Margin="7,0" />
           <p:StackPanel Orientation="Horizontal" Margin="0,3,0,3">
@@ -55,7 +55,7 @@
                 <fuc:ToolbarButton.Theme>
                   <p:DynamicResource ResourceKey="StashToolbarButtonStyle" />
                 </fuc:ToolbarButton.Theme>
-                <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Stash}" />
+                <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource StashIcon}"/>
               </fuc:ToolbarButton>
               <fuc:DropDownButton p:Grid.Row="0" Margin="0" Padding="0" Width="14" VerticalAlignment="Center" x:Name="StashToolbarDropdownButton">
                 <fuc:DropDownButton.Theme>
@@ -81,7 +81,7 @@
                 <fuc:ToolbarButton.Theme>
                   <p:DynamicResource ResourceKey="StashToolbarButtonStyle" />
                 </fuc:ToolbarButton.Theme>
-                <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Undo}" />
+                <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource UndoIcon}"/>
               </fuc:ToolbarButton>
               <fuc:DropDownButton p:Grid.Row="0" Margin="0" Padding="0" Width="14" VerticalAlignment="Center" x:Name="UndoToolbarDropdownButton">
                 <fuc:DropDownButton.Theme>
@@ -107,7 +107,7 @@
                 <fuc:ToolbarButton.Theme>
                   <p:DynamicResource ResourceKey="StashToolbarButtonStyle" />
                 </fuc:ToolbarButton.Theme>
-                <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Redo}" />
+                <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource RedoIcon}"/>
               </fuc:ToolbarButton>
               <fuc:DropDownButton p:Grid.Row="0" Margin="0" Padding="0" Width="14" VerticalAlignment="Center" x:Name="RedoToolbarDropdownButton">
                 <fuc:DropDownButton.Theme>
@@ -131,7 +131,7 @@
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Reflog}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource RevisionListIcon}"/>
           </fuc:ToolbarButton>
         </p:StackPanel.Children>
       </p:StackPanel>
@@ -175,7 +175,7 @@
                 <fuc:ToolbarButton.Theme>
                   <p:DynamicResource ResourceKey="BranchToolbarButtonStyle" />
                 </fuc:ToolbarButton.Theme>
-                <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.CreateBranch}" />
+                <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource CreateBranchIcon}"/>
               </fuc:ToolbarButton>
               <fuc:DropDownButton p:Grid.Row="0" Margin="0" Padding="0" Width="14" VerticalAlignment="Center" x:Name="BranchToolbarDropdownButton">
                 <fuc:DropDownButton.Theme>
@@ -202,7 +202,7 @@
             <fuc:ToolbarDropDownButton.ContextMenu>
               <p:ContextMenu />
             </fuc:ToolbarDropDownButton.ContextMenu>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Workspace}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource WorkspaceIcon}"/>
           </fuc:ToolbarDropDownButton>
           <fuc:ToolbarDropDownButton p:DockPanel.Dock="Right" Margin="0,3,0,3" Title="Appearance" x:Name="AppearanceToolbarDropdownButton" p:AutomationProperties.Name="Appearance">
             <fuc:ToolbarDropDownButton.Theme>
@@ -211,19 +211,19 @@
             <fuc:ToolbarDropDownButton.ContextMenu>
               <p:ContextMenu />
             </fuc:ToolbarDropDownButton.ContextMenu>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Appearance}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource LayoutVerticalIcon}"/>
           </fuc:ToolbarDropDownButton>
           <fuc:ToolbarButton Margin="0,3,0,3" p:DockPanel.Dock="Right" x:Name="OpenInConsoleToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Console}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource ConsoleIcon}"/>
           </fuc:ToolbarButton>
           <fuc:ToolbarButton Margin="0,3,0,3" p:DockPanel.Dock="Right" Title="AI-Assisted Development" x:Name="AiDevelopmentToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Ai}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource AiIcon}"/>
           </fuc:ToolbarButton>
           <fuc:ToolbarDropDownButton p:DockPanel.Dock="Right" Margin="4,3,4,3" Title="Open in" x:Name="OpenInDropDownButton">
             <fuc:ToolbarDropDownButton.Theme>
@@ -232,7 +232,7 @@
             <fuc:ToolbarDropDownButton.ContextMenu>
               <p:ContextMenu Opened="OpenInDropDownButtonContextMenu_Opened" />
             </fuc:ToolbarDropDownButton.ContextMenu>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.OpenIn}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource OpenInIcon}"/>
           </fuc:ToolbarDropDownButton>
         </p:DockPanel.Children>
       </p:DockPanel>

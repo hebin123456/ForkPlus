@@ -23,25 +23,72 @@ namespace ForkPlus.UI
 	public class MainWindowMenuManager
 	{
 		private readonly Menu _mainMenu;
+		private MenuItem _compactMenu;
 
-		private readonly MenuItem _fileMenuItem;
+		private MenuItem _fileMenuItem;
 
-		private readonly MenuItem _repositoryMenuItem;
+		private MenuItem _repositoryMenuItem;
 
-		private readonly MenuItem _viewMenuItem;
+		private MenuItem _viewMenuItem;
 
-		private readonly MenuItem _windowMenuItem;
+		private MenuItem _windowMenuItem;
 
-		private readonly MenuItem _aboutMenuItem;
+		private MenuItem _aboutMenuItem;
 
 		public MainWindowMenuManager(Menu mainMenu)
 		{
 			_mainMenu = mainMenu;
+			ApplyMenuLayout();
+		}
+
+		internal void ApplyMenuLayout()
+		{
+			var compact = ForkPlusSettings.Default.CompactMenu;
+			if (_mainMenu.Items.Count != 0 && compact == (_compactMenu != null)) return;
+			// Top-level headers and nested menu items have different popup presenters.
+			// Only replace these five lazy headers on a layout change. Moving a live
+			// submenu between templates can leave its old presenter observing Items.
+			_mainMenu.Close();
+			_mainMenu.Items.Clear();
+			_compactMenu = compact ? new MenuItem { Header = PreferencesLocalization.Current("_Menu") } : null;
+			if (compact) _mainMenu.Items.Add(_compactMenu);
 			_fileMenuItem = AddRootMenuItem("_File");
 			_viewMenuItem = AddRootMenuItem("_View");
 			_repositoryMenuItem = AddRootMenuItem("_Repository");
 			_windowMenuItem = AddRootMenuItem("_Window");
 			_aboutMenuItem = AddRootMenuItem("_Help");
+			RefreshRepositoryItemState();
+		}
+
+		internal bool OpenCompactMenu(KeyEventArgs e)
+		{
+			if (_compactMenu == null || e.Handled) return false;
+			MenuItem section = null;
+			if (e.KeyModifiers == KeyModifiers.Alt)
+			{
+				section = e.Key switch
+				{
+					Key.F => _fileMenuItem,
+					Key.V => _viewMenuItem,
+					Key.R => _repositoryMenuItem,
+					Key.W => _windowMenuItem,
+					Key.H => _aboutMenuItem,
+					_ => null
+				};
+				if (section == null && e.Key != Key.M) return false;
+				if (section?.IsVisible == false) return false;
+			}
+			else if (e.KeyModifiers != KeyModifiers.None || e.Key != Key.F10) return false;
+
+			_mainMenu.Open();
+			_compactMenu.Focus();
+			_compactMenu.IsSubMenuOpen = true;
+			if (section != null)
+			{
+				section.Focus();
+				section.IsSubMenuOpen = true;
+			}
+			return true;
 		}
 
 		public void Initialize()
@@ -52,6 +99,7 @@ namespace ForkPlus.UI
 
 		public void ApplyLocalization()
 		{
+			if (_compactMenu != null) _compactMenu.Header = PreferencesLocalization.Current("_Menu");
 			_fileMenuItem.Header = PreferencesLocalization.Translate("_File", ForkPlusSettings.Default.UiLanguage);
 			_viewMenuItem.Header = PreferencesLocalization.Translate("_View", ForkPlusSettings.Default.UiLanguage);
 			_repositoryMenuItem.Header = PreferencesLocalization.Translate("_Repository", ForkPlusSettings.Default.UiLanguage);
@@ -80,7 +128,7 @@ namespace ForkPlus.UI
 			};
 			menuItem.Items.Add(new MenuItem());
 			menuItem.SubmenuOpened += RootMenuItem_SubmenuOpened;
-			_mainMenu.Items.Add(menuItem);
+			(_compactMenu?.Items ?? _mainMenu.Items).Add(menuItem);
 			return menuItem;
 		}
 

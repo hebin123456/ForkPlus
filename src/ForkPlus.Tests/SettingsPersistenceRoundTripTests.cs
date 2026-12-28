@@ -42,12 +42,14 @@ namespace ForkPlus.Tests
 				string? originalContent = File.Exists(path) ? File.ReadAllText(path) : null;
 				string? originalGuid = ForkPlusSettings.Default.Guid;
 				bool rail = ForkPlusSettings.Default.ShowNavigationRail;
+				bool compact = ForkPlusSettings.Default.CompactMenu;
 				try
 				{
 					// 生产调用序（WelcomeWindow.OnSubmit 完成）：赋 Guid + Save
 					string marker = "e2e-persist-roundtrip-" + Guid.NewGuid().ToString("N").Substring(0, 8);
 					ForkPlusSettings.Default.Guid = marker;
 					ForkPlusSettings.Default.ShowNavigationRail = !rail;
+					ForkPlusSettings.Default.CompactMenu = !compact;
 					ForkPlusSettings.Default.Save();
 
 					Assert.True(File.Exists(path), "settings.json 应落盘（Linux 写路径验证）");
@@ -59,6 +61,7 @@ namespace ForkPlus.Tests
 					ForkPlusSettings reloaded = ForkPlusSettings.Load();
 					Assert.Equal(marker, reloaded.Guid);
 					Assert.Equal(!rail, reloaded.ShowNavigationRail);
+					Assert.Equal(!compact, reloaded.CompactMenu);
 					_output.WriteLine($"reload-guid={reloaded.Guid}");
 				}
 				finally
@@ -74,6 +77,7 @@ namespace ForkPlus.Tests
 					}
 					ForkPlusSettings.Default.Guid = originalGuid;
 					ForkPlusSettings.Default.ShowNavigationRail = rail;
+					ForkPlusSettings.Default.CompactMenu = compact;
 				}
 			});
 		}

@@ -21,7 +21,7 @@
       <Border Grid.Row="1" Grid.Column="2" x:Name="HistoryContext" SizeChanged="HistoryContext_SizeChanged" IsVisible="False" Classes="workspaceBar">
         <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
           <Button Classes="workspaceLink quiet" Padding="5" Click="ToggleNavigation_Click" x:Name="ToggleNavigation">
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="M2 4 H18 V16 H2 Z M7 4 V16" />
+            <Image Width="16" Height="16" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource LayoutVerticalIcon}"/>
           </Button>
           <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="17"
                      TextTrimming="CharacterEllipsis" MaxWidth="195" x:Name="WorkspaceTitle"/>
@@ -30,11 +30,10 @@
             <Button Grid.Column="1" Classes="workspaceLink branchSelector" HorizontalAlignment="Left" HorizontalContentAlignment="Stretch"
                     x:Name="ChooseBranch" Click="ChooseBranch_Click" Padding="8,3">
               <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
-                <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.CreateBranch}" Stroke="{DynamicResource WorkspaceTintText}"/>
+                <Image Width="16" Height="16" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource BranchIcon}"/>
                 <TextBlock Grid.Column="1" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                            Foreground="{DynamicResource WorkspaceTintText}" x:Name="CheckedOutBranch"/>
-                <Path Grid.Column="2" Width="10" Height="6" VerticalAlignment="Center" Stretch="Uniform" StrokeThickness="1.5"
-                      Stroke="{DynamicResource WorkspaceTintText}" Data="M1 1 L5 5 9 1"/>
+                <Path Grid.Column="2" VerticalAlignment="Center" Fill="{DynamicResource WorkspaceTintText}" Data="{DynamicResource ArrowGeometry}"/>
               </Grid>
             </Button>
             <TextBlock Grid.Column="2" Classes="workspaceHint" Foreground="{DynamicResource WorkspacePositive}" x:Name="UpstreamSummary"/>
@@ -42,7 +41,7 @@
           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
             <TextBlock Classes="workspaceHint" TextTrimming="CharacterEllipsis" x:Name="WorkspaceSelection" MaxWidth="280"/>
             <Button Classes="workspaceLink quiet" x:Name="FindInHistory" Click="FindInHistory_Click" Padding="5">
-              <Path Theme="{DynamicResource ToolbarGlyph}" Data="M14 8.5 A5.5 5.5 0 1 1 3 8.5 A5.5 5.5 0 1 1 14 8.5 M12.5 12.5 L17.5 17.5"/>
+              <Image Width="16" Height="16" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource SearchIcon}"/>
             </Button>
             <Button Classes="workspaceLink locate" x:Name="LocateHead" Click="LocateHead_Click"/>
           </StackPanel>

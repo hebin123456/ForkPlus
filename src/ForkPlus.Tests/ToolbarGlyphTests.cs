@@ -1,7 +1,6 @@
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -66,7 +65,7 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
-		public void Toolbar_UsesSharedGridAndUpdatesInkWithoutRecreatingButtons()
+		public void Toolbar_UsesTheOriginalThemeImagesAndUpdatesWithoutRecreatingButtons()
 		{
 			HeadlessAppBootstrap.EnsureStarted();
 			HeadlessAppBootstrap.Run(() =>
@@ -77,26 +76,33 @@ namespace ForkPlus.Tests
 				{
 					window.Show();
 					Dispatcher.UIThread.RunJobs();
-					var icons = toolbar.GetVisualDescendants().OfType<ContentControl>()
-						.Where(button => button is ToolbarButton or ToolbarDropDownButton)
-						.Select(button => button.Content).OfType<Path>().ToArray();
-					Assert.Equal(14, icons.Length);
-					Assert.Equal(14, icons.Select(icon => icon.Data).Distinct().Count());
-					foreach (var icon in icons)
+					var buttons = new ContentControl[]
 					{
-						Assert.NotNull(icon.Data);
-						Assert.NotNull(icon.Stroke);
+						toolbar.OpenQuicklyToolbarButton, toolbar.FetchToolbarButton, toolbar.PullToolbarButton,
+						toolbar.PushToolbarButton, toolbar.StashToolbarButton, toolbar.UndoToolbarButton, toolbar.RedoToolbarButton,
+						toolbar.ReflogToolbarButton, toolbar.BranchToolbarButton, toolbar.WorkspacesToolbarDropdownButton,
+						toolbar.AppearanceToolbarDropdownButton, toolbar.OpenInConsoleToolbarButton, toolbar.AiDevelopmentToolbarButton,
+						toolbar.OpenInDropDownButton
+					};
+					string[] keys = ["OpenQuickly", "Fetch", "Pull", "Push", "Stash", "Undo", "Redo",
+						"RevisionList", "CreateBranch", "Workspace", "LayoutVertical", "Console", "Ai", "OpenIn"];
+					for (var i = 0; i < buttons.Length; i++)
+					{
+						var icon = Assert.IsType<Image>(buttons[i].Content);
+						var name = keys[i] + "Icon";
+						Assert.True(buttons[i].TryFindResource(name, out var original));
+						Assert.NotNull(icon.Source);
+						Assert.Same(original, icon.Source);
 						Assert.Equal(20, icon.Width);
 						Assert.Equal(20, icon.Height);
-						Assert.Equal(Stretch.None, icon.Stretch);
 						Assert.False(icon.IsHitTestVisible);
-					}
-
-					foreach (var brush in new[] { Brushes.Navy, Brushes.White })
-					{
-						toolbar.Resources["ToolbarForeground"] = brush;
+						using var replacement = new RenderTargetBitmap(new PixelSize(20, 20));
+						toolbar.Resources[name] = replacement;
 						Dispatcher.UIThread.RunJobs();
-						Assert.All(icons, icon => Assert.Same(brush, icon.Stroke));
+						Assert.Same(replacement, icon.Source);
+						toolbar.Resources.Remove(name);
+						Dispatcher.UIThread.RunJobs();
+						Assert.Same(original, icon.Source);
 					}
 				}
 				finally
@@ -107,7 +113,7 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
-		public void GitAndGitMm_CommandsRenderDistinctGlyphsAtFractionalScale()
+		public void GitAndGitMm_UseTheSameOriginalPullAndPushArtworkAtFractionalScale()
 		{
 			string root = System.IO.Directory.CreateTempSubdirectory().FullName;
 			try
@@ -126,15 +132,17 @@ namespace ForkPlus.Tests
 						Dispatcher.UIThread.RunJobs();
 						var commands = new[] { git.FetchToolbarButton, git.PullToolbarButton, git.PushToolbarButton,
 							mm.StartButton, mm.SyncButton, mm.UploadButton };
-						var keys = new[] { "Fetch", "Pull", "Push", "MmStart", "MmSync", "MmUpload" };
+						var keys = new[] { "Fetch", "Pull", "Push", "Branch", "Pull", "Push" };
 						var masks = commands.Select((button, i) =>
 						{
-							var icon = Assert.IsType<Path>(button.Content);
-							Assert.True(button.TryFindResource("Toolbar." + keys[i], out var expected));
-							Assert.Same(expected, icon.Data);
+							var icon = Assert.IsType<Image>(button.Content);
+							Assert.True(button.TryFindResource(keys[i] + "Icon", out var expected));
+							Assert.Same(expected, icon.Source);
 							return RenderMask(icon);
 						}).ToArray();
-						Assert.Equal(commands.Length, masks.Distinct().Count());
+						Assert.Equal(4, masks.Distinct().Count());
+						Assert.Equal(masks[1], masks[4]);
+						Assert.Equal(masks[2], masks[5]);
 					}
 					finally
 					{
@@ -149,7 +157,7 @@ namespace ForkPlus.Tests
 		}
 
 		// Compare alpha masks rather than platform-dependent golden screenshots.
-		private static string RenderMask(Path icon)
+		private static string RenderMask(Image icon)
 		{
 			using var bitmap = new RenderTargetBitmap(new PixelSize(25, 25), new Vector(120, 120));
 			bitmap.Render(icon);

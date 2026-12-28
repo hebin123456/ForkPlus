@@ -2,6 +2,8 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "_Menu": "菜单",
+    "Compact menu bar": "紧凑菜单栏",
     "No command output": "该命令没有输出",
     "Working tree clean": "工作区干净",
     "1 changed file": "1 个文件有改动",

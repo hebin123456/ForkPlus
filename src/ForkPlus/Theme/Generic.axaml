@@ -2,7 +2,6 @@
   <ResourceDictionary.MergedDictionaries>
     <ResourceInclude Source="avares://ForkPlus/Theme/Styles/Brushes/Brushes.axaml" />
     <ResourceInclude Source="avares://ForkPlus/Theme/Styles/Geometries.axaml" />
-    <ResourceInclude Source="avares://ForkPlus/Theme/Styles/ToolbarIcons.axaml" />
     <ResourceInclude Source="avares://ForkPlus/Theme/Styles/Button.axaml" />
     <ResourceInclude Source="avares://ForkPlus/Theme/Styles/Border.axaml" />
     <ResourceInclude Source="avares://ForkPlus/Theme/Styles/Commonresources.axaml" />

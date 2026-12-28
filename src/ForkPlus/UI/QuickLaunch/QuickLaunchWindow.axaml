@@ -44,8 +44,7 @@
     <Border Margin="14,14,14,4" Padding="12,7" CornerRadius="10" BorderThickness="1"
             BorderBrush="{DynamicResource WorkspaceStroke}" Background="{DynamicResource PanelBackgroundBrush}">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-        <Path Theme="{DynamicResource ToolbarGlyph}" Stroke="{DynamicResource WorkspaceTintText}"
-              Data="M14 8.5 A5.5 5.5 0 1 1 3 8.5 A5.5 5.5 0 1 1 14 8.5 M12.5 12.5 L17.5 17.5"/>
+        <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource SearchIcon}"/>
         <controls:CommandTextBox Grid.Column="1" FontSize="16" VerticalAlignment="Center"
                                  BorderThickness="0" x:Name="CommandTextBox" />
         <Button Grid.Column="2" Classes="workspaceLink" Click="Dismiss_Click" Content="Esc"

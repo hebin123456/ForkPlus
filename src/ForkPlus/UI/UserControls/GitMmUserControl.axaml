@@ -104,19 +104,19 @@
             <controls:ToolbarButton.Theme>
               <DynamicResource ResourceKey="ToolbarButton" />
             </controls:ToolbarButton.Theme>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.MmStart}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource BranchIcon}"/>
           </controls:ToolbarButton>
           <controls:ToolbarButton Margin="0,3,0,3" Title="Sync" Click="SyncButton_Click" x:Name="SyncButton">
             <controls:ToolbarButton.Theme>
               <DynamicResource ResourceKey="ToolbarButton" />
             </controls:ToolbarButton.Theme>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.MmSync}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource PullIcon}"/>
           </controls:ToolbarButton>
           <controls:ToolbarButton Margin="0,3,0,3" Title="Upload" Click="UploadButton_Click" x:Name="UploadButton">
             <controls:ToolbarButton.Theme>
               <DynamicResource ResourceKey="ToolbarButton" />
             </controls:ToolbarButton.Theme>
-            <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.MmUpload}" />
+            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource PushIcon}"/>
           </controls:ToolbarButton>
         </WrapPanel>
 

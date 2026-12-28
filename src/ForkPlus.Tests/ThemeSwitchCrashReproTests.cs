@@ -92,6 +92,65 @@ namespace ForkPlus.Tests
 		// ===== 2) 菜单栏 Window 菜单：打开子菜单后点击 Switch Theme 主题项 =====
 
 		[Fact]
+		public void CompactMenu_KeepsFiveSectionsAndRestoresFullBarWithoutDuplicates()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var window = E2eMainWindowHarness.CreateWindow();
+				var settings = ForkPlusSettings.Default;
+				var saved = (settings.CompactMenu, settings.UiLanguage);
+				try
+				{
+					var menu = window.GetVisualDescendants().OfType<Menu>().Single(m => m.Name == "PART_MainMenu");
+					foreach (var compact in new[] { true, false, true, false })
+					{
+						settings.CompactMenu = compact;
+						window.UpdateMenuLayout();
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal(compact ? 1 : 5, menu.Items.Count);
+						var root = Assert.IsType<MenuItem>(menu.Items[0]);
+						var sections = compact ? root.Items : menu.Items;
+						Assert.Equal(5, sections.Count);
+						Assert.Equal(5, sections.OfType<MenuItem>().Distinct().Count());
+						var file = Assert.IsType<MenuItem>(sections[0]);
+						if (compact)
+						{
+							settings.UiLanguage = "zh-Hans";
+							window.ApplyLocalization();
+							Assert.Equal("菜单", root.Header);
+							var key = new Avalonia.Input.KeyEventArgs
+							{
+								RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Source = window,
+								Key = Avalonia.Input.Key.F, KeyModifiers = Avalonia.Input.KeyModifiers.Alt
+							};
+							window.RaiseEvent(key);
+							Assert.True(key.Handled);
+							Assert.True(root.IsSubMenuOpen);
+						}
+						else
+						{
+							file.IsSubMenuOpen = true;
+						}
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(file.IsSubMenuOpen);
+						Assert.True(file.Items.Count > 5);
+						Assert.Equal(E2eMainWindowHarness.Tr("_File"), file.Header);
+						menu.Close();
+						Dispatcher.UIThread.RunJobs();
+					}
+				}
+				finally
+				{
+					settings.CompactMenu = saved.CompactMenu;
+					settings.UiLanguage = saved.UiLanguage;
+					window.UpdateMenuLayout();
+					window.ApplyLocalization();
+					E2eMainWindowHarness.DetachWindow(window);
+				}
+			});
+		}
+
+		[Fact]
 		public void WindowMenu_ClickThemeItem_WhileSubmenuOpen_NoCrash()
 		{
 			HeadlessAppBootstrap.Run(delegate
@@ -104,7 +163,15 @@ namespace ForkPlus.Tests
 					// 菜单栏 Header 走本地化（MainWindowMenuManager：PreferencesLocalization.Translate
 					// ("_Window", UiLanguage)）——经 Tr 对齐当前语言后匹配。
 					string windowMenuHeader = E2eMainWindowHarness.Tr("_Window");
-					var windowMenuItem = mainMenu.Items.OfType<MenuItem>()
+					var sections = mainMenu.Items;
+					if (sections.Count == 1)
+					{
+						var compact = Assert.IsType<MenuItem>(sections[0]);
+						compact.IsSubMenuOpen = true;
+						Dispatcher.UIThread.RunJobs();
+						sections = compact.Items;
+					}
+					var windowMenuItem = sections.OfType<MenuItem>()
 						.FirstOrDefault(m => string.Equals(m.Header?.ToString(), windowMenuHeader, StringComparison.Ordinal));
 					Assert.NotNull(windowMenuItem);
 
