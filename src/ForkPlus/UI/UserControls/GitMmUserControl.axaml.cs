@@ -519,7 +519,7 @@ namespace ForkPlus.UI.UserControls
 		/// <summary>v3.11.2：打开 git mm 同步窗口（标准模式）。供同步按钮与 mm 子仓 pull 引导流程复用。</summary>
 		public void OpenSyncWindow()
 		{
-			GitMmSyncWindow window = new GitMmSyncWindow(_workspace.Path);
+			GitMmSyncWindow window = new GitMmSyncWindow(_workspace.Path, _workspace.Subrepos.Count);
 			if (window.ShowDialog().GetValueOrDefault())
 			{
 				RunGitMm(window.SyncArgs, requireReview: window.ReviewRequested);
@@ -555,7 +555,7 @@ namespace ForkPlus.UI.UserControls
 	/// <summary>v3.12.1：打开 git mm 上传窗口。供上传按钮与 mm 子仓 push 引导流程复用（与 OpenSyncWindow 同构）。</summary>
 	public void OpenUploadWindow()
 	{
-		GitMmUploadWindow window = new GitMmUploadWindow(_workspace.Path);
+		GitMmUploadWindow window = new GitMmUploadWindow(_workspace.Path, _workspace.Subrepos.Count);
 		if (window.ShowDialog().GetValueOrDefault())
 		{
 			RunGitMm(window.UploadArgs);

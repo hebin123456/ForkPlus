@@ -1,6 +1,8 @@
 using System;
 using ForkPlus.UI.WpfCompat;
 using System.Collections.Generic;
+using System.Linq;
+using Avalonia.LogicalTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -548,7 +550,7 @@ namespace ForkPlus.UI.Dialogs
 			{
 				textBlock.FontWeight = FontWeights.SemiBold;
 				textBlock.FontSize = 17;
-				textBlock2.Opacity = 0.8;
+				textBlock2.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryLabelBrush");
 				textBlock.TextWrapping = TextWrapping.Wrap;
 				stackPanel.VerticalAlignment = VerticalAlignment.Center;
 				var header = new Border
@@ -588,6 +590,29 @@ namespace ForkPlus.UI.Dialogs
 		return null;
 	}
 
+	// The warning lives outside the scrolling form. It remains visible while
+	// advanced options are collapsed or the preview is taller than its viewport.
+	protected virtual string OperationWarning => null;
+	private Grid _operationNotice;
+	private ContentControl _noticeText;
+	private Expander _advancedOptions;
+	private CheckBox[] _advancedFlags;
+
+	private void RefreshOperationSummary()
+	{
+		if (_operationNotice == null) return;
+		string message = OperationWarning;
+		bool show = !string.IsNullOrEmpty(message);
+		_operationNotice.IsVisible = show;
+		_noticeText.Content = message;
+		Classes.Set("operationRisk", show);
+		if (_advancedOptions != null)
+		{
+			int enabled = _advancedFlags.Count(option => option.IsChecked == true && option.IsEnabled);
+			_advancedOptions.Tag = enabled > 0 ? PreferencesLocalization.FormatCurrent("{0} enabled", enabled) : null;
+		}
+	}
+
 	/// <summary>
 	/// 刷新命令预览区域。子类在控件事件（TextChanged/SelectionChanged/Checked 等）中调用。
 	/// </summary>
@@ -597,7 +622,10 @@ namespace ForkPlus.UI.Dialogs
 		{
 			return;
 		}
-		string text = GetCommandPreview();
+		RefreshOperationSummary();
+		string raw = GetCommandPreview();
+		string text = CommandPreviewRedaction.ForDisplay(raw);
+		_commandPreviewLabel.Text = PreferencesLocalization.Current(text == raw ? "Git Command Preview" : "Credentials hidden");
 		if (_commandPanel != null)
 			_commandPanel.IsVisible = !string.IsNullOrWhiteSpace(text);
 		if (string.IsNullOrWhiteSpace(text))
@@ -679,6 +707,7 @@ namespace ForkPlus.UI.Dialogs
 		previewGrid.Children.Add(_commandPreviewLabel);
 		_commandPreviewTextBlock = new TextBlock
 		{
+			Name = "CommandPreviewTextBlock",
 			FontFamily = new FontFamily("Consolas"),
 			FontSize = 12.0,
 			TextWrapping = TextWrapping.Wrap,
@@ -703,6 +732,7 @@ namespace ForkPlus.UI.Dialogs
 		// 复制按钮：点击复制预览命令到剪贴板，ToolTip 国际化
 		_commandPreviewCopyButton = global::ForkPlus.UI.WpfCompat.ToolTipCompat.WithTip(new Button
 		{
+			Name = "CommandPreviewCopyButton",
 			VerticalAlignment = VerticalAlignment.Top,			HorizontalAlignment = HorizontalAlignment.Left,			Margin = new Thickness(4.0, 2.0, 0.0, 0.0),			Padding = new Thickness(2.0),			Background = Brushes.Transparent,			BorderThickness = new Thickness(0.0),			Cursor = Cursors.Hand,			IsVisible = false
 		},PreferencesLocalization.Current("Copy to clipboard"));
 		_commandPreviewCopyButton.SetValue(Grid.ColumnProperty, 2);
@@ -745,7 +775,6 @@ namespace ForkPlus.UI.Dialogs
 		_commandPreviewLabel.FontSize = 12;
 		_commandPreviewLabel.FontWeight = FontWeights.SemiBold;
 		_commandPreviewLabel.SetResourceReference(TextBlock.ForegroundProperty, "ForkPlusDialogDescriptionForeground");
-		_commandPreviewTextBlock.Name = "CommandPreviewTextBlock";
 		_commandPreviewTextBlock.Margin = new Thickness(0);
 		_commandPreviewTextBlock.FontFamily = new FontFamily("Consolas, Menlo, DejaVu Sans Mono, $Default");
 		_commandPreviewScrollViewer.Background = Brushes.Transparent;
@@ -753,7 +782,6 @@ namespace ForkPlus.UI.Dialogs
 		Grid.SetColumn(_commandPreviewScrollViewer, 0);
 		Grid.SetRow(_commandPreviewScrollViewer, 1);
 		_commandPreviewScrollViewer.MaxHeight = 78;
-		_commandPreviewCopyButton.Name = "CommandPreviewCopyButton";
 		_commandPreviewCopyButton.Margin = new Thickness(0);
 		_commandPreviewCopyButton.VerticalAlignment = VerticalAlignment.Center;
 		_commandPreviewCopyButton.Width = _commandPreviewCopyButton.Height = 30;
@@ -761,9 +789,16 @@ namespace ForkPlus.UI.Dialogs
 		Grid.SetColumn(_commandPreviewCopyButton, 1);
 		Grid.SetRowSpan(_commandPreviewCopyButton, 2);
 		_commandPanel = new Border { Classes = { "operationCommand" }, Child = preview };
-		Grid.SetColumnSpan(_commandPanel, 2);
-		Grid.SetRow(_commandPanel, row);
-		grid.Children.Add(_commandPanel);
+		_noticeText = new ContentControl { Classes = { "operationNotice" } };
+		_operationNotice = new Grid { Name = "ForceWarning", IsVisible = false, Children = { _noticeText } };
+		var summary = new StackPanel { Children = { _operationNotice, _commandPanel } };
+		Grid.SetColumnSpan(summary, 2);
+		Grid.SetRow(summary, row);
+		grid.Children.Add(summary);
+
+		_advancedOptions = grid.GetLogicalDescendants().OfType<Expander>().FirstOrDefault(e => e.Classes.Contains("advanced"));
+		if (_advancedOptions != null)
+			_advancedFlags = _advancedOptions.GetLogicalDescendants().OfType<CheckBox>().ToArray();
 	}
 
 	private void AddFooter()
@@ -805,7 +840,8 @@ namespace ForkPlus.UI.Dialogs
 			};
 			forkDialogFooter.Submit += delegate
 			{
-				OnSubmit();
+				if (!IsOperationInProgress && forkDialogFooter.SubmitButton.IsEnabled)
+					OnSubmit();
 			};
 			Footer = forkDialogFooter;
 			if (IsGitOperation)
@@ -980,7 +1016,9 @@ namespace ForkPlus.UI.Dialogs
 		{
 			if (Footer?.SubmitButton != null)
 			{
-				Footer.SubmitButton.IsEnabled = IsSubmitAllowed;
+				// Some validators clear earlier messages via SetStatus(None).
+				// Never let validation clear a running job or re-enable its button.
+				Footer.SubmitButton.IsEnabled = !IsOperationInProgress && IsSubmitAllowed;
 			}
 		}
 

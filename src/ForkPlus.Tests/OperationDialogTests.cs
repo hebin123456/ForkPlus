@@ -19,6 +19,47 @@ namespace ForkPlus.Tests
 	{
 		private const string Workspace = "/projects/clients/ForkPlus";
 
+		[Theory]
+		[InlineData("git clone https://a:p%40ss@code.test/Org/R", "git clone https://***@code.test/Org/R")]
+		[InlineData("git clone ssh://dev@code.test/org/r", "git clone ssh://***@code.test/org/r")]
+		[InlineData("git clone git@code.test:org/r", "git clone git@code.test:org/r")]
+		[InlineData("git clone https://host/r?access_token=opaque&branch=release&API_KEY=key#ref", "git clone https://host/r?access_token=***&branch=release&API_KEY=***#ref")]
+		[InlineData("git -c 'http.extraHeader=Authorization: Bearer opaque' fetch", "git -c 'http.extraHeader=Authorization: Bearer ***' fetch")]
+		[InlineData("git mm upload --token \"abc def\" --wip", "git mm upload --token *** --wip")]
+		[InlineData("git mm upload --reviewer person@example.org", "git mm upload --reviewer person@example.org")]
+		[InlineData("git switch feature/token-refresh", "git switch feature/token-refresh")]
+		public void DisplayHidesCredentialsWithoutChangingOtherArguments(string raw, string safe)
+		{
+			Assert.Equal(safe, CommandPreviewRedaction.ForDisplay(raw));
+			Assert.Equal(safe, CommandPreviewRedaction.ForDisplay(safe));
+		}
+
+		[Fact]
+		public void Upload_SafePreviewTooltipAndClipboardKeepOriginalInput()
+		{
+			Check(ThemeType.Light, () => new GitMmUploadWindow(Workspace, 23), dialog =>
+			{
+				Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), x => x.Text?.Contains("23") == true);
+				var field = UiClick.Find<TextBox>(dialog, "TopicTextBox");
+				const string raw = "https://user:secret@code.test/org?token=opaque";
+				field.Text = raw;
+				Dispatcher.UIThread.RunJobs();
+				Assert.Equal(raw, field.Text);
+				var preview = UiClick.Find<TextBlock>(dialog, "CommandPreviewTextBlock");
+				Assert.Contains("https://***@code.test/org?token=***", preview.Text);
+				Assert.DoesNotContain("secret", preview.Text);
+				Assert.DoesNotContain("opaque", preview.Text);
+				Assert.Equal(preview.Text, ToolTip.GetTip(preview));
+				UiClick.Click(UiClick.Find<Button>(dialog, "CommandPreviewCopyButton"));
+				Dispatcher.UIThread.RunJobs();
+				Assert.Equal(preview.Text, global::ForkPlus.Services.ServiceLocator.Clipboard.GetText());
+				field.Text = "normal";
+				Dispatcher.UIThread.RunJobs();
+				Assert.DoesNotContain("***", preview.Text);
+				Assert.Equal(preview.Text, ToolTip.GetTip(preview));
+			});
+		}
+
 		[Fact]
 		public void Start_ScopeIsAvailableWithoutExpanding()
 		{
@@ -44,7 +85,7 @@ namespace ForkPlus.Tests
 		[Fact]
 		public void Sync_ForceWarningSurvivesCollapse()
 		{
-			Check(ThemeType.Dark, () => new GitMmSyncWindow(Workspace), dialog =>
+			Check(ThemeType.Dark, () => new GitMmSyncWindow(Workspace, 17), dialog =>
 			{
 				var toggle = Expand(dialog);
 				Assert.True(toggle.Bounds.Width >= dialog.Bounds.Width - 65, "Advanced options should span the form");
@@ -64,6 +105,10 @@ namespace ForkPlus.Tests
 				Dispatcher.UIThread.RunJobs();
 				Assert.True(UiClick.Find<Grid>(dialog, "ForceWarning").IsEffectivelyVisible);
 				Assert.False(checkout.IsEffectivelyVisible);
+				Assert.True(dialog.Classes.Contains("operationRisk"));
+				UiClick.Find<CheckBox>(dialog, "ForceSyncCheckBox").IsChecked = false;
+				checkout.IsChecked = false;
+				Assert.False(dialog.Classes.Contains("operationRisk"));
 			});
 		}
 
@@ -79,7 +124,18 @@ namespace ForkPlus.Tests
 				Assert.True(UiClick.Find<Grid>(dialog, "ForceWarning").IsVisible);
 				force.IsChecked = false;
 				Assert.False(UiClick.Find<Grid>(dialog, "ForceWarning").IsVisible);
-				UiClick.Find<CheckBox>(dialog, "ReadyCheckBox").IsChecked = true;
+				var ready = UiClick.Find<CheckBox>(dialog, "ReadyCheckBox");
+				var wip = UiClick.Find<CheckBox>(dialog, "WipCheckBox");
+				ready.IsChecked = true;
+				wip.IsChecked = true;
+				Assert.False(ready.IsChecked);
+				Assert.DoesNotContain("--ready", Preview(dialog));
+				Assert.Contains("--wip", Preview(dialog));
+				ready.IsChecked = true;
+				Assert.False(wip.IsChecked);
+				Assert.Contains("--ready", Preview(dialog));
+				Assert.DoesNotContain("--wip", Preview(dialog));
+				Assert.NotNull(UiClick.Find<Expander>(dialog).Tag);
 				UiClick.Find<TextBox>(dialog, "TopicTextBox").Text = "git-mm-dialogs";
 				Dispatcher.UIThread.RunJobs();
 				ScreenshotHelper.Snap(dialog, "upload", "operation-dialogs");

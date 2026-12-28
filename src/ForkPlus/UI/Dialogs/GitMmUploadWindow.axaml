@@ -4,7 +4,7 @@
   <dialogs:ForkPlusDialogWindow.Styles>
     <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
   </dialogs:ForkPlusDialogWindow.Styles>
-  <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,*,Auto">
+  <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,*">
     <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" Classes="operationForm">
       <StackPanel Spacing="12">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" RowSpacing="10" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
@@ -38,9 +38,5 @@
         </Expander>
       </StackPanel>
     </ScrollViewer>
-    <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0" ColumnDefinitions="Auto,*" ColumnSpacing="8" x:Name="ForceWarning" IsVisible="False">
-      <Image Height="14" VerticalAlignment="Center" Source="avares://ForkPlus/Assets/Warning.png" x:Name="ForceUploadWarningImage" />
-      <TextBlock Grid.Column="1" Text="Force upload even if git mm reports safety checks." TextWrapping="Wrap" VerticalAlignment="Center"/>
-    </Grid>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

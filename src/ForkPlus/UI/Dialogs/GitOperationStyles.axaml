@@ -18,12 +18,17 @@
   </Style>
   <Style Selector="TextBlock.fieldLabel">
     <Setter Property="MinWidth" Value="86"/>
+    <Setter Property="MaxWidth" Value="154"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
     <Setter Property="FontSize" Value="13"/>
   </Style>
   <Style Selector="ComboBox, :is(TextBox).operationInput, Button#SubreposDropDownButton">
-    <Setter Property="MinHeight" Value="30"/>
-    <Setter Property="CornerRadius" Value="5"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="CornerRadius" Value="6"/>
+  </Style>
+  <Style Selector="ComboBox">
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
   <Style Selector=":is(TextBox).operationInput">
     <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -37,7 +42,7 @@
     <Setter Property="Padding" Value="7,0,0,0"/>
     <Setter Property="ContentTemplate">
       <DataTemplate>
-        <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+        <AccessText Text="{Binding}" TextWrapping="Wrap"/>
       </DataTemplate>
     </Setter>
   </Style>
@@ -56,7 +61,7 @@
   <Style Selector="Button.operationSubmit, Button.operationCancel">
     <Setter Property="MinWidth" Value="86"/>
     <Setter Property="MinHeight" Value="32"/>
-    <Setter Property="CornerRadius" Value="5"/>
+    <Setter Property="CornerRadius" Value="6"/>
   </Style>
   <Style Selector="Button.operationSubmit:not(:disabled) /template/ Border#Border">
     <Setter Property="BorderBrush" Value="{DynamicResource TextBox.Selection.Background}"/>
@@ -82,13 +87,15 @@
         <Border Classes="operationOptions">
           <StackPanel>
             <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
-                          Content="{TemplateBinding Header}" MinHeight="38" Cursor="Hand" HorizontalAlignment="Stretch">
+                          Tag="{TemplateBinding Tag}" Content="{TemplateBinding Header}" MinHeight="38" Cursor="Hand" HorizontalAlignment="Stretch">
               <ToggleButton.Template>
                 <ControlTemplate>
                   <Border Name="ToggleSurface" Background="Transparent" CornerRadius="6" Padding="12,9">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" VerticalAlignment="Center">
                       <ContentPresenter Content="{TemplateBinding Content}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                      <Path Grid.Column="1" Name="Chevron" Data="M0,0 L5,5 L10,0" StrokeThickness="1.6"
+                      <TextBlock Grid.Column="1" Text="{TemplateBinding Tag}" FontSize="12" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource SecondaryLabelBrush}"/>
+                      <Path Grid.Column="2" Name="Chevron" Data="M0,0 L5,5 L10,0" StrokeThickness="1.6"
                             Stroke="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
                     </Grid>
                   </Border>
@@ -107,5 +114,27 @@
     <Style Selector="^ /template/ ToggleButton:pointerover /template/ Border#ToggleSurface">
       <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
     </Style>
+  </Style>
+  <Style Selector="ContentControl.operationNotice">
+    <Setter Property="Margin" Value="0,12,0,0"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Padding="12,10" CornerRadius="7" BorderThickness="3,0,0,0"
+                BorderBrush="{DynamicResource CommitSublectLength.Error.ForegroundBrush}" Background="#17DC6040">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+            <Image Source="avares://ForkPlus/Assets/Warning.png" Width="16" Height="16" VerticalAlignment="Top"/>
+            <TextBlock Grid.Column="1" Text="{TemplateBinding Content}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector=":is(Window).operationRisk Button.operationSubmit:not(:disabled)">
+    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="Background" Value="#B32632"/>
+    <Setter Property="BorderBrush" Value="#B32632"/>
+  </Style>
+  <Style Selector=":is(Window).operationRisk Button.operationSubmit:not(:disabled) /template/ Border#Border">
+    <Setter Property="BorderBrush" Value="#B32632"/>
   </Style>
 </Styles>

@@ -1370,6 +1370,7 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/CloneWindow.axaml.cs", "class", "AccountItem", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/CloneWindow.axaml.cs", "enum", "AccountItemType", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/CloneWindow.axaml.cs", "class", "CloneWindow", "UNIT-SOURCE-COVERAGE-001"),
+				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/CommandPreviewRedaction.cs", "class", "CommandPreviewRedaction", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/CommitsCountDataSource.cs", "class", "CommitsCountDataSource", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/CommitsCountDataSource.cs", "struct", "Item", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/CommitsCountDataSourceExtensions.cs", "class", "CommitsCountDataSourceExtensions", "UNIT-SOURCE-COVERAGE-001"),

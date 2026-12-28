@@ -2,6 +2,10 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "{0} enabled": "{0} activas",
+    "Credentials hidden": "Credenciales ocultas",
+    "Force push can replace remote commits. Check the remote branch before pushing.": "Un envío forzado puede sobrescribir commits remotos. Comprueba la rama remota antes de continuar.",
+    "Deleted stashes cannot be restored from the stash list.": "Los cambios eliminados no se podrán recuperar desde la lista de stashes.",
     "Preview diff": "Vista previa de diferencias",
     "Search settings": "Buscar ajustes",
     "Clear search": "Borrar búsqueda",

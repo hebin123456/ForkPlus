@@ -8,19 +8,32 @@ namespace ForkPlus.UI.Dialogs
 	{
 		public string[] UploadArgs { get; private set; }
 
-		public GitMmUploadWindow(string workspacePath)
+		public GitMmUploadWindow(string workspacePath) : this(workspacePath, null) { }
+
+		internal GitMmUploadWindow(string workspacePath, int? repositoryCount)
 		{
 			InitializeComponent();
 			base.DialogTitle = Translate("Upload git mm");
 			base.DialogDescription = Translate("Upload git mm changes for review");
+			if (repositoryCount.HasValue)
+				base.DialogDescription += "  ·  " + PreferencesLocalization.FormatCurrent("{0} repositories", repositoryCount.Value);
 			base.SubmitButtonTitle = Translate("Upload");
 			WorkspacePathTextBlock.Text = workspacePath ?? "";
 			global::Avalonia.Controls.ToolTip.SetTip(WorkspacePathTextBlock,WorkspacePathTextBlock.Text);
-			global::Avalonia.Controls.ToolTip.SetTip(ForceUploadWarningImage,Translate("Force upload even if git mm reports safety checks."));
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			RestoreDialogOptions();
-			ForceWarning.IsVisible = ForceUploadCheckBox.IsChecked == true;
-			ForceUploadCheckBox.IsCheckedChanged += (_, _) => ForceWarning.IsVisible = ForceUploadCheckBox.IsChecked == true;
+			// A change cannot be both ready for review and a work in progress.
+			// Old settings may contain both flags. Leave the server default intact.
+			if (ReadyCheckBox.IsChecked == true && WipCheckBox.IsChecked == true)
+				ReadyCheckBox.IsChecked = WipCheckBox.IsChecked = false;
+			ReadyCheckBox.IsCheckedChanged += (_, _) =>
+			{
+				if (ReadyCheckBox.IsChecked == true) WipCheckBox.IsChecked = false;
+			};
+			WipCheckBox.IsCheckedChanged += (_, _) =>
+			{
+				if (WipCheckBox.IsChecked == true) ReadyCheckBox.IsChecked = false;
+			};
 			InitializeCommandPreviewHandlers();
 			UploadArgs = CreateArgs();
 		}
@@ -122,6 +135,10 @@ namespace ForkPlus.UI.Dialogs
 				checkBox.IsCheckedChanged += delegate { RefreshCommandPreview(); };
 			}
 		}
+
+		protected override string OperationWarning =>
+			ForceUploadCheckBox.IsChecked == true
+				? Translate("Force upload even if git mm reports safety checks.") : null;
 
 		protected override string GetCommandPreview()
 		{

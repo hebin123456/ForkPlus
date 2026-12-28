@@ -2,6 +2,10 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "{0} enabled": "{0} 件有効",
+    "Credentials hidden": "認証情報を非表示",
+    "Force push can replace remote commits. Check the remote branch before pushing.": "強制プッシュはリモートのコミットを上書きする場合があります。先に対象ブランチを確認してください。",
+    "Deleted stashes cannot be restored from the stash list.": "削除した変更はスタッシュ一覧から復元できません。",
     "Preview diff": "差分をプレビュー",
     "Search settings": "設定を検索",
     "Clear search": "検索をクリア",

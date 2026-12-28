@@ -33,7 +33,7 @@ namespace ForkPlus.UI.Dialogs
 				+ "  ·  " + T("Local state changed") + " " + rows.Count(x => x.StateChanged)
 				: T("Needs attention") + " " + rows.Count(x => x.Current.Attention) + "  ·  " +
 					T("Local scan only. The manifest may include other projects.");
-			Command.Text = root + Environment.NewLine + GitMmCommandPreviewHelper.Format(args);
+			Command.Text = CommandPreviewRedaction.ForDisplay(root + Environment.NewLine + GitMmCommandPreviewHelper.Format(args));
 			ToolTip.SetTip(Command, Command.Text);
 			ShowSubmitButton = !_report;
 			SubmitButtonTitle = T(_forced ? "Force sync" : "Sync");

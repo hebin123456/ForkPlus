@@ -302,6 +302,16 @@ namespace ForkPlus.Tests
 								&& repoControl.RepositoryData.Worktrees.Items.Any(w => w.FriendlyName == "wt-one");
 						}), "分支与 worktree 数据应装配（15s 超时）");
 
+						var cancel = new CreateWorktreeWindow(repoControl, main);
+						cancel.Show();
+						cancel.BranchNameTextBox.Text = "never-created";
+						Dispatcher.UIThread.RunJobs();
+						UiClick.Click(UiClick.Find<ForkPlusDialogFooter>(cancel).CancelButton);
+						Dispatcher.UIThread.RunJobs();
+						Assert.False(cancel.IsVisible);
+						Assert.Empty(GitOf(repo, "branch --list never-created").Trim());
+						Assert.False(Directory.Exists(Path.Combine(worktreesContainer, "never-created")));
+
 						var dialog = new CreateWorktreeWindow(repoControl, main);
 						dialog.Show();
 						Dispatcher.UIThread.RunJobs();
@@ -333,7 +343,33 @@ namespace ForkPlus.Tests
 						Assert.False(footer.StatusMessageTextBlock.IsVisible, "合法名应清除警告");
 						string expectedPath = Path.Combine(worktreesContainer, "wtbranch");
 						Assert.Equal(expectedPath, dialog.PathTextBox.Text);
-						Assert.Equal("git worktree add " + expectedPath + " wtbranch", CommandPreviewOf(dialog));
+						Assert.Equal($"git worktree add -b wtbranch {PathHelper.NormalizeUnix(expectedPath)} {main.Sha}", CommandPreviewOf(dialog));
+						var other = repoControl.RepositoryData.References.LocalBranches.First(b => b.Name == "feature/two");
+						dialog.LocalBranchesComboBox.SelectedItem = other;
+						Assert.EndsWith(other.Sha.ToString(), CommandPreviewOf(dialog));
+						dialog.LocalBranchesComboBox.SelectedItem = null;
+						Assert.False(footer.SubmitButton.IsEnabled);
+						dialog.LocalBranchesComboBox.SelectedItem = main;
+
+						// A non-empty destination must fail safely. Keep the draft and
+						// permit retrying exactly once with a new destination.
+						string occupied = Path.Combine(root, "existing folder");
+						Directory.CreateDirectory(occupied);
+						File.WriteAllText(Path.Combine(occupied, "keep.txt"), "keep");
+						dialog.PathTextBox.Text = occupied;
+						Dispatcher.UIThread.RunJobs();
+						Assert.Contains($"\"{PathHelper.NormalizeUnix(occupied)}\"", CommandPreviewOf(dialog));
+						UiClick.Click(footer.SubmitButton);
+						Assert.True(UiClick.WaitFor(() => dialog.IsVisible && !dialog.IsOperationInProgress &&
+							footer.SubmitButton.IsEnabled && footer.StatusMessageTextBlock.IsVisible));
+						Assert.Equal(E2eMainWindowHarness.Tr("Destination folder is not empty"), footer.StatusMessageTextBlock.Text);
+						Assert.Equal("keep", File.ReadAllText(Path.Combine(occupied, "keep.txt")));
+						Assert.Equal("wtbranch", dialog.BranchNameTextBox.Text);
+						Assert.Equal(occupied, dialog.PathTextBox.Text);
+						Assert.Empty(GitOf(repo, "branch --list wtbranch").Trim());
+						dialog.PathTextBox.Text = expectedPath;
+						Dispatcher.UIThread.RunJobs();
+						Assert.False(footer.StatusMessageTextBlock.IsVisible);
 						ScreenshotHelper.Snap(dialog, "04-createworktree", ModuleDir);
 
 						// 5) 真实提交：worktree add -b wtbranch <path> <main.sha> + 主窗口自动开新标签

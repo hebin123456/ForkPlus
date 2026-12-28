@@ -170,6 +170,9 @@ namespace ForkPlus.UI.Dialogs
 		}
 	}
 
+	protected override string OperationWarning => ForcePushCheckBox.IsChecked == true
+			? Translate("Force push can replace remote commits. Check the remote branch before pushing.") : null;
+
 	protected override string GetCommandPreview()
 	{
 		Remote remote = SelectedRemote;

@@ -2,6 +2,10 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "{0} enabled": "{0} aktiv",
+    "Credentials hidden": "Anmeldedaten ausgeblendet",
+    "Force push can replace remote commits. Check the remote branch before pushing.": "Ein erzwungener Push kann Remote-Commits überschreiben. Prüfen Sie zuerst den Remote-Branch.",
+    "Deleted stashes cannot be restored from the stash list.": "Gelöschte Stashes lassen sich nicht über die Stash-Liste wiederherstellen.",
     "Preview diff": "Diff-Vorschau",
     "Search settings": "Einstellungen suchen",
     "Clear search": "Suche löschen",

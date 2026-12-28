@@ -57,7 +57,7 @@ namespace ForkPlus.UI.Dialogs
 					SetStatus(ForkPlusDialogStatus.Warning, "Branch '" + branchName + "' already exists");
 					return false;
 				}
-				if (string.IsNullOrWhiteSpace(PathTextBox.Text.Trim()))
+				if (LocalBranchesComboBox.SelectedItem is not LocalBranch || string.IsNullOrWhiteSpace(PathTextBox.Text))
 				{
 					return false;
 				}
@@ -79,38 +79,37 @@ namespace ForkPlus.UI.Dialogs
 			base.SubmitButtonTitle = Translate("Create");
 			LocalBranchesComboBox.ItemsSource = _repositoryReferences.LocalBranches;
 			LocalBranchesComboBox.SelectedItem = startBranch;
+			LocalBranchesComboBox.SelectionChanged += (_, _) =>
+			{
+				UpdateSubmitButton();
+				RefreshCommandPreview();
+			};
 			ReferenceTextBox branchNameTextBox = BranchNameTextBox;
 			ForkPlus.Git.Reference[] references = _repositoryReferences.Items.CompactMap((ForkPlus.Git.Reference x) => x as LocalBranch);
 			branchNameTextBox.SetAutocompleteProvider(new ReferenceNameAutocompleteProvider(references));
 			RefreshPath();
-		UpdateSubmitButton();
-		base.Loaded += delegate
-		{
-			BranchNameTextBox.Focus();
-		};
-		RefreshCommandPreview();
-	}
+			UpdateSubmitButton();
+			Loaded += delegate { BranchNameTextBox.Focus(); };
+			RefreshCommandPreview();
+		}
 
 		protected override string GetCommandPreview()
-	{
-		string branchName = BranchNameTextBox.Text;
-		string worktreePath = PathTextBox.Text.Trim();
-		if (string.IsNullOrEmpty(branchName) || string.IsNullOrEmpty(worktreePath))
 		{
-			return null;
-		}
-		string quotedPath = worktreePath.IndexOf(' ') >= 0 ? ("\"" + worktreePath + "\"") : worktreePath;
-		return "git worktree add " + quotedPath + " " + branchName;
-	}
+			if (LocalBranchesComboBox.SelectedItem is not LocalBranch start)
+				return null;
+			string branch = BranchNameTextBox.Text;
+			string path = PathHelper.NormalizeUnix(PathTextBox.Text?.Trim() ?? "");
+			if (string.IsNullOrWhiteSpace(branch) || string.IsNullOrEmpty(path))
+				return null;
 
-	protected override void OnSubmit()
-	{
-		object selectedItem = LocalBranchesComboBox.SelectedItem;
-			LocalBranch selectedBranch = selectedItem as LocalBranch;
-			if (selectedBranch == null)
-			{
+			string quotedPath = path.Contains(' ') ? "\"" + path + "\"" : path;
+			return $"git worktree add -b {branch} {quotedPath} {start.Sha}";
+		}
+
+		protected override void OnSubmit()
+		{
+			if (LocalBranchesComboBox.SelectedItem is not LocalBranch selectedBranch)
 				return;
-			}
 			string branchName = BranchNameTextBox.Text;
 			string worktreePath = PathHelper.NormalizeUnix(PathTextBox.Text.Trim());
 			SubmodulesToUpdate submodulesToUpdate = _repositoryUserControl.SubmodulesToUpdate();
@@ -123,7 +122,18 @@ namespace ForkPlus.UI.Dialogs
 				{
 					base.Dispatcher.Post(delegate
 					{
-						Close(createWorktreeResult);
+						// Keep the draft for retry. A failure after Git created a ref
+						// must never trigger automatic branch removal.
+						if (!IsVisible) return;
+						if (createWorktreeResult.Error is GitCommandError.Cancelled)
+						{
+							Close(createWorktreeResult);
+							return;
+						}
+						EnableEditableControls();
+						string reason = createWorktreeResult.Error?.FriendlyDescription;
+						SetStatus(ForkPlusDialogStatus.Error, string.IsNullOrWhiteSpace(reason)
+							? Translate("Create worktree failed") : CommandPreviewRedaction.ForDisplay(reason));
 					});
 				}
 				else

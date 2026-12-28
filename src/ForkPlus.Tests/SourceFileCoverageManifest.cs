@@ -1083,6 +1083,7 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/UI/Dialogs/CheckoutRevisionWindow.axaml.cs",
 				"src/ForkPlus/UI/Dialogs/CherryPickWindow.axaml.cs",
 				"src/ForkPlus/UI/Dialogs/CloneWindow.axaml.cs",
+				"src/ForkPlus/UI/Dialogs/CommandPreviewRedaction.cs",
 				"src/ForkPlus/UI/Dialogs/CommitsCountDataSource.cs",
 				"src/ForkPlus/UI/Dialogs/CommitsCountDataSourceExtensions.cs",
 				"src/ForkPlus/UI/Dialogs/ConfigureGitInstanceWindow.axaml.cs",

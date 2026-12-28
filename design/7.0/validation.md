@@ -25,3 +25,17 @@
 首帧减少约 447 毫秒，首次切到提交页多约 77 毫秒。延迟创建编辑器后，部分控件的首次初始化推迟。单次测量受测试进程启动与机器负载影响，结果只用于对比相同环境下的版本，不能直接推算桌面客户端的真实启动时间。
 
 偏好设置、语言、主题、凭据、插件及窗口冒烟回归共 96 项通过。另跑 20 项偏好设置、仓库设置与下拉框用例，验证自定义命令的目标说明与选择态修复。两轮有重叠。
+
+## 3 · Git 和 Git MM 弹窗
+
+[任务 14](https://github.com/hebin123456/ForkPlus/issues/14) 复用原有图标和入口。共用标题、字段、折叠选项、风险提示、命令预览和操作区。工作区数量表示已加载的仓库数，执行范围以预检和 Git MM 参数为准。
+
+| 流程 | 已验证的行为 |
+| --- | --- |
+| [开始](../../docs/evidence/e2e/operation-dialogs/start.png)、[同步](../../docs/evidence/e2e/operation-dialogs/sync.png)、[上传](../../docs/evidence/e2e/operation-dialogs/upload.png) | 已启用选项计数。折叠后仍显示强制操作风险。仅本地与仅网络、就绪与进行中分别互斥。 |
+| [获取](../../docs/evidence/e2e/15-remote/01-fetch-default.png)、[拉取](../../docs/evidence/e2e/15-remote/04-pull-default.png)、[推送](../../docs/evidence/e2e/15-remote/05-push-force.png) | 检查默认上游、变基选项、强制推送警告和实际更新结果。 |
+| [贮藏](../../docs/evidence/e2e/14-stash/08-remove-single.png)、[新建分支](../../docs/evidence/e2e/11-branchops/03-create-branch-command-preview.png)、[工作树](../../docs/evidence/e2e/16-submodule-worktree/04-createworktree.png) | 删除提示与预览一致。分支预览列出不跟踪、丢弃改动选项。工作树预览包含新分支和起始提交，修改起点后实时更新。 |
+
+Linux 无头环境的 63 项回归通过，使用临时仓库验证合并冲突、分支、贮藏、远端、子模块和工作树。测试发现 Git 在工作树路径非空时可能先建分支再失败。增加后台目录检查后，同一弹窗可改路径重试，原文件未被覆盖，取消也不会创建分支。若在检查后目录发生变化，Git 仍可能报错，客户端不会擅自删除已创建的引用。
+
+URL 中的用户信息、常见令牌参数和授权头在命令预览、提示和复制时隐藏。测试核对原始输入未被改写，普通 SSH 地址和长命令仍可完整复制。此保护作用于命令预览，不能推断所有自由文本或外部工具日志均已脱敏。

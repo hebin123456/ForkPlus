@@ -59,6 +59,9 @@ namespace ForkPlus.UI.Dialogs
 			}
 		}
 
+		protected override string OperationWarning => Checkout && DiscardRadioButton.IsChecked == true
+			? Translate("Discard local changes (--force)") : null;
+
 		protected override string GetCommandPreview()
 		{
 			// 修复（2026-09-18，"新建分支弹窗没有 git 命令预览"）：名称未输入时此前返回 null，
@@ -81,11 +84,14 @@ namespace ForkPlus.UI.Dialogs
 				parts.Add("branch");
 			}
 			parts.Add(branchName);
-			string startPoint = _gitPoint?.FriendlyName;
+			string startPoint = _gitPoint?.ObjectName ?? _gitPoint?.FriendlyName;
 			if (!string.IsNullOrEmpty(startPoint))
 			{
 				parts.Add(startPoint);
 			}
+			parts.Add("--no-track");
+			if (checkout && DiscardRadioButton.IsChecked == true)
+				parts.Add("--force");
 			string command = string.Join(" ", parts);
 			if (checkout && _workingDirectoryIsDirty && StashAndReapplyRadioButton.IsChecked.GetValueOrDefault())
 			{

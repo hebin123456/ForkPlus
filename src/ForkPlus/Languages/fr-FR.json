@@ -2,6 +2,10 @@
   "code": "fr-FR",
   "name": "Français",
   "translations": {
+    "{0} enabled": "{0} activés",
+    "Credentials hidden": "Identifiants masqués",
+    "Force push can replace remote commits. Check the remote branch before pushing.": "Un envoi forcé peut écraser des commits distants. Vérifiez la branche distante avant de continuer.",
+    "Deleted stashes cannot be restored from the stash list.": "Les changements supprimés ne pourront pas être restaurés depuis la liste des remises.",
     "Preview diff": "Aperçu des différences",
     "Search settings": "Rechercher un réglage",
     "Clear search": "Effacer la recherche",

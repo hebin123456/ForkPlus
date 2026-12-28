@@ -279,10 +279,12 @@ namespace ForkPlus.Tests
 
 						// 勾选 force → --force-with-lease 预览 + 警告图标；取消回落（往返验证）
 						UiClick.Toggle(dialog.ForcePushCheckBox, true);
+						Assert.True(UiClick.Find<Grid>(dialog, "ForceWarning").IsEffectivelyVisible);
 						Assert.Equal("git push --force-with-lease origin refs/heads/main", CommandPreviewOf(dialog));
 						Assert.True(dialog.ForcePushWarningImage.IsVisible, "force 勾选应显示警告图标");
 						ScreenshotHelper.Snap(dialog, "05-push-force", ModuleDir);
 						UiClick.Toggle(dialog.ForcePushCheckBox, false);
+						Assert.False(UiClick.Find<Grid>(dialog, "ForceWarning").IsVisible);
 						Assert.Equal("git push origin refs/heads/main", CommandPreviewOf(dialog));
 						Assert.False(dialog.ForcePushWarningImage.IsVisible, "取消 force 应隐藏警告图标");
 						ScreenshotHelper.Snap(dialog, "06-push-default", ModuleDir);

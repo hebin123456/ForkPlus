@@ -2,6 +2,10 @@
   "code": "en",
   "name": "English",
   "translations": {
+    "{0} enabled": "{0} enabled",
+    "Credentials hidden": "Credentials hidden",
+    "Force push can replace remote commits. Check the remote branch before pushing.": "Force push can replace remote commits. Check the remote branch before pushing.",
+    "Deleted stashes cannot be restored from the stash list.": "Deleted stashes cannot be restored from the stash list.",
     "Preview diff": "Preview diff",
     "Search settings": "Search settings",
     "Clear search": "Clear search",

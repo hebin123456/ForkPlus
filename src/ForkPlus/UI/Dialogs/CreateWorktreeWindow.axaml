@@ -23,7 +23,7 @@
         <TextBlock Classes="fieldLabel" Grid.Row="2" Text="Location:"/>
         <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <controls:PlaceholderTextBox Classes="operationInput" TextChanged="PathTextBox_TextChanged" x:Name="PathTextBox"/>
-          <Button Grid.Column="1" Width="32" Height="30" Margin="0" Click="BrowseButton_Click" Theme="{DynamicResource BrowseButtonStyle}"/>
+          <Button Grid.Column="1" Width="32" Height="32" Margin="0" Click="BrowseButton_Click" Theme="{DynamicResource BrowseButtonStyle}"/>
         </Grid>
       </Grid>
     </ScrollViewer>

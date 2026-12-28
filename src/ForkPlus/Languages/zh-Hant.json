@@ -2,6 +2,10 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "{0} enabled": "已啟用 {0} 項",
+    "Credentials hidden": "已隱藏認證資料",
+    "Force push can replace remote commits. Check the remote branch before pushing.": "強制推送可能覆蓋遠端提交。推送前請核對遠端分支。",
+    "Deleted stashes cannot be restored from the stash list.": "刪除後無法從儲藏清單還原這些變更。",
     "Preview diff": "預覽差異",
     "Search settings": "搜尋設定",
     "Clear search": "清除搜尋",

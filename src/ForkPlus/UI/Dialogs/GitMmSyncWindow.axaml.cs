@@ -13,15 +13,18 @@ namespace ForkPlus.UI.Dialogs
 
 		public int CheckoutJobs { get; private set; } = 4;
 
-		public GitMmSyncWindow(string workspacePath)
+		public GitMmSyncWindow(string workspacePath) : this(workspacePath, null) { }
+
+		internal GitMmSyncWindow(string workspacePath, int? repositoryCount)
 		{
 			InitializeComponent();
 			base.DialogTitle = Translate("Sync git mm");
 			base.DialogDescription = Translate("Sync git mm workspace");
+			if (repositoryCount.HasValue)
+				base.DialogDescription += "  ·  " + PreferencesLocalization.FormatCurrent("{0} repositories", repositoryCount.Value);
 			base.SubmitButtonTitle = Translate("Sync");
 			WorkspacePathTextBlock.Text = workspacePath ?? "";
 			global::Avalonia.Controls.ToolTip.SetTip(WorkspacePathTextBlock,WorkspacePathTextBlock.Text);
-			global::Avalonia.Controls.ToolTip.SetTip(ForceSyncWarningImage,Translate("Discard local sync state and force git mm to resync projects."));
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			SelectCheckoutJobs(ForkPlusSettings.Default.GitMm.SyncJobs);
 			SelectJobs(FetchJobsComboBox, ForkPlusSettings.Default.GitMm.GetDialogOption("sync.fetchJobs"), defaultValue: 8);
@@ -269,12 +272,15 @@ namespace ForkPlus.UI.Dialogs
 				{
 					ForceCheckoutCheckBox.IsEnabled = ForceFetchCheckBox.IsEnabled =
 						ForceRemoveDirtyCheckBox.IsEnabled = ForceSyncCheckBox.IsChecked != true;
-					ForceWarning.IsVisible = ForceSyncCheckBox.IsChecked == true || ForceCheckoutCheckBox.IsChecked == true ||
-						ForceFetchCheckBox.IsChecked == true || ForceRemoveDirtyCheckBox.IsChecked == true;
 					RefreshCommandPreview();
 				};
 			}
 		}
+
+		protected override string OperationWarning =>
+			ForceSyncCheckBox.IsChecked == true || ForceCheckoutCheckBox.IsChecked == true ||
+			ForceFetchCheckBox.IsChecked == true || ForceRemoveDirtyCheckBox.IsChecked == true
+				? Translate("Check force options before syncing. Local changes may be lost.") : null;
 
 		protected override string GetCommandPreview()
 		{

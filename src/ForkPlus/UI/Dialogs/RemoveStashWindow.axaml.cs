@@ -50,6 +50,8 @@ namespace ForkPlus.UI.Dialogs
 		RefreshCommandPreview();
 	}
 
+	protected override string OperationWarning => Translate("Deleted stashes cannot be restored from the stash list.");
+
 	protected override string GetCommandPreview()
 	{
 		if (_stashes == null || _stashes.Length == 0)
