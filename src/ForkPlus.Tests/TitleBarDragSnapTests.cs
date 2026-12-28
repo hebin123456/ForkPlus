@@ -14,6 +14,8 @@
 // 行为（吸附/解除/最后一次采样生效/屏幕查询失败）由接线测试覆盖：Avalonia 12 的 Screen 是
 // 抽象类（internal ctor），纯逻辑测试无法构造实例。
 using System;
+using System.Linq;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -166,6 +168,37 @@ namespace ForkPlus.Tests
 				finally
 				{
 					window.Close();
+				}
+			});
+		}
+
+		[Fact]
+		public void NativeFrame_OnlyForkPlusDrawsCaptionButtons()
+		{
+			RunDragScenario((window, header) =>
+			{
+				window.EnableNativeWindowFrame();
+				// Headless doesn't request the Win32 TitleBar layer. Ask the real Avalonia
+				// host to create it, including its siblings above the window's visual tree.
+				var host = window.GetVisualParent();
+				Assert.NotNull(host);
+				var update = host.GetType().GetMethod("UpdateDrawnDecorations", BindingFlags.NonPublic | BindingFlags.Instance);
+				Assert.NotNull(update);
+				var partsType = Nullable.GetUnderlyingType(update.GetParameters()[0].ParameterType);
+				Assert.NotNull(partsType);
+				var titleBar = Enum.Parse(partsType, "TitleBar");
+				foreach (var state in new[] { WindowState.Normal, WindowState.Maximized, WindowState.Normal })
+				{
+					window.WindowState = state;
+					update.Invoke(host, new object[] { titleBar, state, window.WindowDecorationsTheme });
+					Dispatcher.UIThread.RunJobs();
+					var buttons = host.GetVisualDescendants().OfType<Button>().ToArray();
+					foreach (var name in new[] { "PART_MinimizeButton", "PART_MaximizeButton", "PART_RestoreButton", "PART_CloseButton" })
+					{
+						var button = Assert.Single(buttons, b => b.Name == name);
+						Assert.Contains(window, button.GetVisualAncestors());
+					}
+					Assert.DoesNotContain(buttons, b => b.Name == "PART_FullScreenButton");
 				}
 			});
 		}

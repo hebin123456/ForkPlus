@@ -311,9 +311,12 @@ namespace ForkPlus.UI
 
 		// Full retains WS_CAPTION and WS_THICKFRAME. Windows can then compute the
 		// maximized work area (including the invisible resize frame) and own Snap.
-		// A zero title height keeps ForkPlus's existing menu and caption buttons.
 		internal void EnableNativeWindowFrame()
 		{
+			// Avalonia 12 also creates a Fluent caption overlay for an extended Win32
+			// frame. A zero title height doesn't clip its fixed-height buttons. Override
+			// only this window's decoration theme before the overlay is instantiated.
+			WindowDecorationsTheme = new ControlTheme(typeof(global::Avalonia.Controls.Chrome.WindowDrawnDecorations));
 			WindowDecorations = WindowDecorations.Full;
 			ExtendClientAreaToDecorationsHint = true;
 		}
