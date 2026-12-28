@@ -7,6 +7,8 @@ using System.Text;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Markup;
 using ForkPlus.Biturbo;
 using ForkPlus.Git.Commands;
@@ -32,6 +34,7 @@ namespace ForkPlus.UI.Dialogs
 			CancelButtonTitle = Translate("Close");
 			ShowSubmitButton = false;
 			AutomationProperties.SetName(ManualLanguages, Translate("Manual language"));
+			ManualLanguages.AddHandler(KeyDownEvent, NavigateLanguages, RoutingStrategies.Tunnel);
 			ManualLanguages.SizeChanged += (_, _) => UpdateLanguageColumns();
 			Loaded += async (_, _) => await InitializeManualWebView();
 		}
@@ -108,6 +111,33 @@ namespace ForkPlus.UI.Dialogs
 			if (ManualLanguages.ItemsPanelRoot is not UniformGrid panel) return;
 			int count = ManualLanguages.ItemCount;
 			panel.Columns = Math.Max(1, count * 82 <= ManualLanguages.Bounds.Width ? count : (count + 1) / 2);
+		}
+
+		// UniformGrid does not supply directional ListBox navigation. Match the
+		// actual columns after resizing, without taking shortcuts from the reader.
+		private void NavigateLanguages(object sender, KeyEventArgs e)
+		{
+			if (e.Handled || e.KeyModifiers != KeyModifiers.None ||
+				ManualLanguages.ItemsPanelRoot is not UniformGrid panel) return;
+			int index = ManualLanguages.SelectedIndex;
+			int last = ManualLanguages.ItemCount - 1;
+			if (index < 0 || last < 1) return;
+			int step = panel.Columns > last ? 1 : panel.Columns;
+			int next;
+			switch (e.Key)
+			{
+				case Key.Home: next = 0; break;
+				case Key.End: next = last; break;
+				case Key.Left: next = Math.Max(0, index - 1); break;
+				case Key.Right: next = Math.Min(last, index + 1); break;
+				case Key.Up: next = index >= step ? index - step : index; break;
+				case Key.Down: next = index + step <= last ? index + step : index; break;
+				default: return;
+			}
+			e.Handled = true;
+			if (next == index) return;
+			ManualLanguages.SelectedIndex = next;
+			((ListBoxItem)ManualLanguages.SelectedItem).Focus(NavigationMethod.Directional);
 		}
 
 		private void ShowSelectedManual()

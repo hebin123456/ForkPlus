@@ -116,6 +116,14 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 
 [Reflog 时间线](screens/tools/reflog-wide.png)可以查找操作、刷新记录和[预览恢复](screens/tools/reflog-preview.png)。窗口变窄时预览移到[当前记录下方](screens/tools/reflog-small.png)。确认前可以用 Esc 退出预览。
 
+### 多语言与缩放
+
+| 日语，浅色，150% | 德语，深色，125% |
+| --- | --- |
+| [![八种手册语言在最小窗口中换行](screens/dpi/dpi-manual.png)](screens/dpi/dpi-manual.png) | [![德语同步报告保留搜索与操作按钮](screens/dpi/dpi-report.png)](screens/dpi/dpi-report.png) |
+
+两个窗口都使用自定义青色强调色。切换显示比例后，语言栏保留选中项，搜索框保留输入和焦点。点击图片可查看原始分辨率。[测试方法](validation.md#8--多语言与缩放)
+
 ## 图标
 
 主工具栏、侧栏、Git MM、活动管理器和命令历史使用原版图标。[图标与按钮规范](icons/README.md)列出了每个入口的资源和尺寸。

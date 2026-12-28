@@ -306,6 +306,30 @@ jobs:
             --filter 'FullyQualifiedName~BundledGitTests.WindowsConsolesStartInRepositoryWithPublishedGit|FullyQualifiedName~ShellToolUnixResolutionTests.WindowsDefault' `
             --logger 'console;verbosity=normal'
 
+      # The desktop preview exercises Win32 separately. Avalonia can initialize
+      # only one platform per process, so the DPI matrix stays in a headless host.
+      - name: Check Windows snap frame and taskbar work area
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/7.0-ui' && runner.os == 'Windows'
+        timeout-minutes: 4
+        shell: pwsh
+        env:
+          FORKPLUS_TEST_NATIVE_WIN32: '1'
+        run: >
+          dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj -c Release --no-build --nologo
+          -p:PlatformTarget=${{ matrix.platformtarget }}
+          --filter 'FullyQualifiedName~WindowsFrameSmokeTests'
+          --logger 'console;verbosity=detailed'
+
+      - name: Check preview languages and display scaling
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/7.0-ui' && runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: >
+          dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj -c Release --no-build --nologo
+          -p:PlatformTarget=${{ matrix.platformtarget }}
+          --filter 'FullyQualifiedName~WorkspaceDpiTests|FullyQualifiedName~GitMmReferenceWindowTests|FullyQualifiedName~TitleBarDragSnap'
+          --logger 'console;verbosity=normal'
+
       - name: Verify Mac binaries, runtime targets and bundled Git
         if: startsWith(matrix.rid, 'osx-')
         run: python3 tools/check-macos.py publish/${{ matrix.rid }} ${{ matrix.rid }}
@@ -322,6 +346,35 @@ jobs:
           path: publish/${{ matrix.rid }}/*
           retention-days: 14
           if-no-files-found: error
+
+  # Run only the UI subset against the macOS runtime. Packaging for both
+  # architectures stays on Ubuntu and never depends on this preview-only job.
+  desktop-macos:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/7.0-ui'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check preview languages and display scaling on macOS
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p third_party/nuget
+          asset="OxyPlot.Avalonia.2.1.2-avalonia12.1.nupkg"
+          curl -fsSL --retry 4 "https://github.com/hebin123456/oxyplot-avalonia/releases/latest/download/$asset" -o "third_party/nuget/$asset"
+          platform=x64
+          if [ "$(uname -m)" = arm64 ]; then platform=arm64; fi
+          dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj -c Release --nologo \
+            -p:PlatformTarget="$platform" -p:RunAnalyzers=false \
+            --filter 'FullyQualifiedName~WorkspaceDpiTests|FullyQualifiedName~GitMmReferenceWindowTests|FullyQualifiedName~TitleBarDragSnap' \
+            --logger 'console;verbosity=normal'
 
   # ── 全量单元 + E2E 测试（发布门禁）──
   # 套件为 Avalonia.Headless（Skia 软件渲染，无显示服务器依赖），在 ubuntu-latest 跑

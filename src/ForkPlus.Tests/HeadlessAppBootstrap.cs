@@ -618,6 +618,11 @@ namespace ForkPlus.Tests
 			_registerHeadlessDragSourceDone = true;
 		}
 
+		// Only the isolated Windows frame smoke process opts into Win32. Avalonia
+		// can initialize one platform per process, so all other tests stay headless.
+		internal static bool UseWindowsDesktop => OperatingSystem.IsWindows() &&
+			Environment.GetEnvironmentVariable("FORKPLUS_TEST_NATIVE_WIN32") == "1";
+
 		private static void StartAsync()
 		{
 			if (Interlocked.Exchange(ref startRequested, 1) == 0)
@@ -629,7 +634,7 @@ namespace ForkPlus.Tests
 						// ⚠️ 第一件事抢占 Dispatcher.UIThread 归属（进程级单例、首触线程拥有）：
 						// 必须发生在耗时的 JIT/App 构造之前，赶在任何并行测试线程触碰之前——
 						// 否则下方 Setup 里 Compositor 初始化的 VerifyAccess 直接崩掉 test host。
-						GC.KeepAlive(Dispatcher.UIThread);
+						if (!UseWindowsDesktop) GC.KeepAlive(Dispatcher.UIThread);
 						// SetupWithClassicDesktopLifetime（而非 SetupWithoutStarting）：挂上
 						// ClassicDesktopStyleApplicationLifetime——WpfApp.Windows / ShowDialog
 						// 兼容层从它取窗口列表；lifetime 赋值必须发生在 Setup 之前，不能用
@@ -644,9 +649,12 @@ namespace ForkPlus.Tests
 						// Noto Sans CJK SC 子集）。生产已启用该回退，测试环境保持一致才能
 						// 验证字体行为；内嵌字体与本机系统 Noto CJK 同源同字形，覆盖区间内
 						// 的文本度量不变，既有像素级回归不受影响。
-						AppBuilder.Configure<HeadlessRealApp>()
-							.UseSkia()
-							.UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+						var builder = AppBuilder.Configure<HeadlessRealApp>();
+						if (UseWindowsDesktop)
+							builder.UsePlatformDetect();
+						else
+							builder.UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+						builder
 							.WithInterFont()
 							.With(global::ForkPlus.FontSetup.CreateFontManagerOptions())
 							.SetupWithClassicDesktopLifetime(Array.Empty<string>(), delegate { });
@@ -692,7 +700,7 @@ namespace ForkPlus.Tests
 					// CurrentMutable.Bind<IPlatformDragSource>().ToConstant(代理)。
 					// 服务查询路径（DragDrop.cs 源码）：AvaloniaLocator.Current.GetService<T>——
 					// 静态构造 Current = CurrentMutable 同一实例，往 CurrentMutable 注册即生效。
-					RegisterHeadlessDragSource();
+					if (!UseWindowsDesktop) RegisterHeadlessDragSource();
 						// E2E 环境隔离（2026-09-09，CI 偶发红 "QuickFetch 不应弹窗: ErrorWindow →
 						// cannot lock ref"）：每个测试窗口都带一个 1 分钟首 tick 的
 						// AutomaticBackgroundFetchManager（FetchRemotesAutomatically 默认 true），
@@ -725,6 +733,7 @@ namespace ForkPlus.Tests
 				Dispatcher.UIThread.MainLoop(new CancellationToken());
 				});
 				t.IsBackground = true;
+				if (UseWindowsDesktop) t.SetApartmentState(ApartmentState.STA);
 				t.Start();
 			}
 		}

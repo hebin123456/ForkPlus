@@ -108,6 +108,47 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void LanguageBar_KeyboardMovesAcrossRowsAndBack()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				string original = ForkPlusSettings.Default.UiLanguage;
+				var window = new GitMmReferenceWindow { Width = 560, Height = 420 };
+				try
+				{
+					Show(window);
+					window.ManualLanguages.SelectedIndex = 0;
+					var first = Assert.IsType<ListBoxItem>(window.ManualLanguages.SelectedItem);
+					Assert.True(first.Focus(NavigationMethod.Tab));
+					void Press(PhysicalKey key)
+					{
+						window.KeyPressQwerty(key, RawInputModifiers.None);
+						window.KeyReleaseQwerty(key, RawInputModifiers.None);
+						Dispatcher.UIThread.RunJobs();
+					}
+					Press(PhysicalKey.ArrowRight);
+					Assert.Equal(1, window.ManualLanguages.SelectedIndex);
+					Assert.Contains("git mm 命令参考", Body(window));
+					Press(PhysicalKey.ArrowDown);
+					Assert.Equal(5, window.ManualLanguages.SelectedIndex);
+					Assert.True(window.ManualLanguages.IsKeyboardFocusWithin);
+					Press(PhysicalKey.ArrowUp);
+					Press(PhysicalKey.ArrowLeft);
+					Assert.Same(first, window.ManualLanguages.SelectedItem);
+					Assert.Contains("git mm Command Reference", Body(window));
+					window.Width = 860;
+					Dispatcher.UIThread.RunJobs();
+					Press(PhysicalKey.End);
+					Assert.Contains("Referencia de comandos git mm", Body(window));
+					Press(PhysicalKey.Home);
+					Assert.Same(first, window.ManualLanguages.SelectedItem);
+					Assert.Equal(original, ForkPlusSettings.Default.UiLanguage);
+				}
+				finally { window.Close(); }
+			});
+		}
+
+		[Fact]
 		public void PartialInstall_FallsBackAndRecoversFromAMissingDocument()
 		{
 			string root = Directory.CreateTempSubdirectory().FullName;
