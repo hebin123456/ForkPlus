@@ -1109,6 +1109,27 @@ namespace ForkPlus.UI.UserControls
 			catch (Exception ex) { Log.Warn("Cannot update undo index: " + ex.Message); }
 		}
 
+		internal void CreateRecoveryBranch(GitModule module, string sha, string name, Action<GitCommandResult> completed)
+		{
+			AddReferenceChange(PreferencesLocalization.Current("Create recovery branch"), monitor =>
+			{
+				GitCommandResult result;
+				try
+				{
+					result = module == GitModule ? RestoreSnapshotGitCommand.CreateRecoveryBranch(module, sha, name, monitor)
+						: RestoreSnapshotGitCommand.Changed();
+				}
+				catch (Exception ex) { result = GitCommandResult.Failure(ex); }
+				if (!result.Succeeded) monitor.Fail(result.Error.FriendlyDescription);
+				Dispatcher.Post(() =>
+				{
+					if (result.Succeeded && module == GitModule) InvalidateAndRefresh(SubDomain.All);
+					completed(result);
+				});
+				return result;
+			}, JobFlags.SaveToLog | JobFlags.ShowOnToolbar);
+		}
+
 		internal void JumpToReflog(GitModule module, UndoEntry expected, ReflogEntry target, Action<GitCommandResult> completed)
 		{
 			var name = PreferencesLocalization.FormatCurrent("Jump to HEAD@{{{0}}}", target.Index);

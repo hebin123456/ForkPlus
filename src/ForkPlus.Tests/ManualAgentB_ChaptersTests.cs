@@ -494,6 +494,9 @@ namespace ForkPlus.Tests
 							return reflog.ReflogListView.ItemsSource != null
 								&& reflog.ReflogListView.ItemsSource.OfType<ReflogViewItem>().Count() > 0;
 						}), "reflog 条目应装配（15s 超时）");
+						reflog.ReflogListView.SelectedIndex = 2;
+						UiClick.Click(reflog.PreviewButton);
+						Assert.True(UiClick.WaitFor(() => reflog.PreviewFiles.ItemCount > 0 && reflog.PreviewCommits.ItemCount > 0));
 						ManualScreenshotHelper.Snap(reflog, "06-reflog-window", "11-history-rewrite");
 						reflog.Close();
 					}

@@ -1994,6 +1994,7 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/UI/WpfCompat/WpfPropertyCompat.cs", "class", "ActionObserver", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/WpfCompat/WpfPropertyCompat.cs", "class", "WpfPropertyCompat", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Undo/ReflogHistoryProvider.cs", "class", "ReflogEntry", "UNIT-SOURCE-COVERAGE-001"),
+				new ClassCoverageEntry("src/ForkPlus/Undo/ReflogComparison.cs", "class", "ReflogComparison", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Undo/ReflogHistoryProvider.cs", "class", "ReflogHistoryProvider", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Undo/UndoEntry.cs", "class", "UndoEntry", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Undo/UndoIndexEntry.cs", "class", "UndoIndexEntry", "UNIT-SOURCE-COVERAGE-001"),

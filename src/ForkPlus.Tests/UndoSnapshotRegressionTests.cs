@@ -28,6 +28,51 @@ namespace ForkPlus.Tests
 		public void Dispose() => TestRepoFactory.Cleanup(_root);
 
 		[Fact]
+		public void ReflogRecoveryNeverChecksOutOrOverwritesExistingBranches()
+		{
+			var current = Capture();
+			var target = Git("rev-parse HEAD~2");
+			File.WriteAllText(FileAt("draft.txt"), "unsaved");
+			File.AppendAllText(FileAt("a.txt"), "staged");
+			Git("add a.txt");
+			File.AppendAllText(FileAt("a.txt"), "unstaged");
+			var status = Git("status --porcelain");
+			var index = Git("write-tree");
+			bool Create(string name, string sha) =>
+				RestoreSnapshotGitCommand.CreateRecoveryBranch(_module, sha, name, new JobMonitor()).Succeeded;
+			Assert.True(Create("recovery/saved", target));
+			Assert.False(Create("recovery/saved", current.HeadSha));
+			foreach (string name in new[] { "-f", "bad name", "a..b", "@{-1}", "HEAD", "", "bad\\name" })
+				Assert.False(Create(name, target));
+			Assert.Equal(target, Git("rev-parse refs/heads/recovery/saved"));
+			Assert.Equal(current.HeadSha, Git("rev-parse HEAD"));
+			Assert.Equal(current.CurrentBranchName, Git("branch --show-current"));
+			Assert.Equal(status, Git("status --porcelain"));
+			Assert.Equal(index, Git("write-tree"));
+			Assert.Equal("unsaved", File.ReadAllText(FileAt("draft.txt")));
+			Assert.EndsWith("stagedunstaged", File.ReadAllText(FileAt("a.txt")));
+		}
+
+		[Fact]
+		public void PreviewComparesBothSidesAndDoesNotIncludeDirtyFiles()
+		{
+			Git("checkout -b saved HEAD~1");
+			File.WriteAllText(FileAt("new file.txt"), "file");
+			Git("add .");
+			Git("commit -m alternate");
+			string target = Git("rev-parse HEAD");
+			Git("checkout main");
+			File.WriteAllText(FileAt("local.txt"), "draft");
+			var diff = ReflogComparison.Read(_module, Git("rev-parse HEAD"), target, new JobMonitor());
+			Assert.Equal(1, diff.Removed);
+			Assert.Equal(1, diff.Added);
+			Assert.Contains(diff.Commits, line => line.StartsWith("+") && line.EndsWith("alternate"));
+			Assert.Contains(diff.Commits, line => line.StartsWith("−") && line.EndsWith("add b.txt"));
+			Assert.Equal(new[] { "D   b.txt", "A   new file.txt" }, diff.Files);
+			Assert.Equal("draft", File.ReadAllText(FileAt("local.txt")));
+		}
+
+		[Fact]
 		public void EventTimeUsesHeadMovementInsteadOfCommitDate()
 		{
 			var position = Capture();

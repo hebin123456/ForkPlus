@@ -1,6 +1,14 @@
 <ui:CustomWindow x:Class="ForkPlus.UI.Dialogs.ReflogWindow" xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:ui="clr-namespace:ForkPlus.UI"
-    Title="Reflog" Height="660" Width="880" MinHeight="430" MinWidth="610" WindowStartupLocation="CenterOwner">
+    Title="Reflog" Height="742" Width="956" MinHeight="545" MinWidth="705" WindowStartupLocation="CenterOwner">
+  <ui:CustomWindow.Styles>
+    <Style Selector="CheckBox:checked /template/ Border#CheckBoxBorder">
+      <Setter Property="Background" Value="{DynamicResource TextBox.Selection.Background}"/>
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Path#OptionMark">
+      <Setter Property="Fill" Value="{DynamicResource TextBox.Selection.Foreground}"/>
+    </Style>
+  </ui:CustomWindow.Styles>
   <Grid Margin="18,14" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" Background="{DynamicResource BackgroundBrush}">
     <Grid ColumnDefinitions="Auto,*,Auto">
       <TextBlock x:Name="HeaderTitle" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -9,13 +17,14 @@
       <TextBlock Grid.Column="2" Name="HeadText" MaxWidth="275" Foreground="{DynamicResource LinkTextBrush}"
                  FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
     </Grid>
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,14,0,14">
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,14,0,14">
       <controls:PlaceholderTextBox x:Name="SearchBox" Height="30" Padding="8,3" VerticalContentAlignment="Center" TextChanged="SearchChanged"/>
       <CheckBox Grid.Column="1" x:Name="IndexedOnly" Content="ForkPlus" Margin="14,0" VerticalAlignment="Center"
                 IsCheckedChanged="FilterChanged"/>
-      <Button Grid.Column="2" x:Name="RefreshButton" Click="RefreshButton_Click" Height="30" Padding="14,0" Content="Refresh"/>
+      <CheckBox Grid.Column="2" x:Name="Tracks" IsChecked="True" Margin="0,0,14,0" VerticalAlignment="Center" IsCheckedChanged="FilterChanged"/>
+      <Button Grid.Column="3" x:Name="RefreshButton" Click="RefreshButton_Click" Height="30" Padding="14,0" Content="Refresh"/>
     </Grid>
-    <Grid Grid.Row="2" x:Name="HeaderColumns" ColumnDefinitions="28,118,*,136" Margin="6,0,6,6">
+    <Grid Grid.Row="2" x:Name="HeaderColumns" ColumnDefinitions="62,118,*,136" Margin="6,0,6,6">
       <TextBlock Grid.Column="1" x:Name="IndexHeader" Foreground="{DynamicResource SecondaryLabelBrush}" FontWeight="SemiBold"/>
       <TextBlock Grid.Column="2" x:Name="OperationHeader" Foreground="{DynamicResource SecondaryLabelBrush}" FontWeight="SemiBold"/>
       <TextBlock Grid.Column="3" x:Name="TimeHeader" Margin="0,0,8,0" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryLabelBrush}" FontWeight="SemiBold"/>
@@ -40,16 +49,31 @@
         <Style Selector="ListBoxItem:not(:selected) TextBlock.secondary">
           <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
         </Style>
+        <Style Selector="Path.track">
+          <Setter Property="Stroke" Value="{DynamicResource LinkTextBrush}"/>
+          <Setter Property="StrokeThickness" Value="2"/>
+        </Style>
+        <Style Selector="Path.track.alternate">
+          <Setter Property="Stroke" Value="{DynamicResource InteractiveRebase.Green}"/>
+        </Style>
+        <Style Selector="Path.track.third">
+          <Setter Property="Stroke" Value="{DynamicResource ReferenceBrush}"/>
+        </Style>
+        <Style Selector="ListBoxItem:selected Path.track">
+          <Setter Property="Stroke" Value="{DynamicResource TextBox.Selection.Foreground}"/>
+        </Style>
       </ListBox.Styles>
       <ListBox.ItemTemplate>
         <DataTemplate>
-          <Grid ColumnDefinitions="28,118,*,136" Height="52" ToolTip.Tip="{Binding TooltipText}">
-            <Grid RowDefinitions="*,*" Margin="0,0,6,0">
-              <Border Width="1" Background="{DynamicResource BorderBrush}" IsVisible="{Binding TimelineShowTopLine}"/>
-              <Border Grid.Row="1" Width="1" Background="{DynamicResource BorderBrush}" IsVisible="{Binding TimelineShowBottomLine}"/>
-              <Ellipse Grid.RowSpan="2" Classes="timeline-node-indexed" Width="10" Height="10" IsVisible="{Binding IsIndexedOperation}" Fill="{DynamicResource AccentBrush}"/>
-              <Ellipse Grid.RowSpan="2" Classes="timeline-node-plain" Width="7" Height="7" IsVisible="{Binding !IsIndexedOperation}" Fill="{DynamicResource SecondaryLabelBrush}"/>
-            </Grid>
+          <Grid ColumnDefinitions="62,118,*,136" Height="52" ToolTip.Tip="{Binding TooltipText}">
+            <Canvas Width="62" Height="52" IsHitTestVisible="False">
+              <Path Classes="track" Classes.alternate="{Binding AlternateTrack}" Classes.third="{Binding ThirdTrack}"
+                    Data="{Binding TrackPath}" Stretch="None"/>
+              <Ellipse Canvas.Left="{Binding DotLeft}" Canvas.Top="21" Classes="timeline-node-indexed" Width="10" Height="10" IsVisible="{Binding IsIndexedOperation}"
+                       Fill="{DynamicResource AccentBrush}" Stroke="{DynamicResource BackgroundBrush}" StrokeThickness="1.5"/>
+              <Ellipse Canvas.Left="{Binding DotLeft}" Canvas.Top="22" Classes="timeline-node-plain" Width="8" Height="8" IsVisible="{Binding !IsIndexedOperation}"
+                       Fill="{DynamicResource BackgroundBrush}" Stroke="{DynamicResource SecondaryLabelBrush}" StrokeThickness="2"/>
+            </Canvas>
             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
               <TextBlock Text="{Binding IndexDisplay}" FontWeight="SemiBold"/>
               <TextBlock Text="{Binding ShaDisplay}" Classes="secondary"/>
@@ -74,13 +98,30 @@
     </Grid>
     <Border Grid.Row="5" Padding="12" Background="{DynamicResource PanelBackgroundBrush}" CornerRadius="5"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-      <Grid ColumnDefinitions="*,Auto,Auto">
-        <StackPanel VerticalAlignment="Center" Margin="0,0,10,0" Spacing="3">
-          <TextBlock x:Name="TargetText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-          <TextBlock x:Name="DetailText" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}"/>
-        </StackPanel>
-        <Button Grid.Column="1" x:Name="CopyButton" Height="30" Padding="12,0" IsEnabled="False" Click="CopyClicked"/>
-        <Button Grid.Column="2" x:Name="JumpButton" Height="30" Padding="14,0" Margin="8,0,0,0" IsEnabled="False" Click="JumpButton_Click"/>
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel VerticalAlignment="Center" Margin="0,0,10,0" Spacing="3">
+            <TextBlock x:Name="TargetText" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="DetailText" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+          </StackPanel>
+          <Button Grid.Column="1" x:Name="CopyButton" Height="28" Padding="12,0" IsEnabled="False" Click="CopyClicked"/>
+        </Grid>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" Margin="0,10,0,0">
+          <Button x:Name="PreviewButton" HorizontalAlignment="Left" Height="30" Padding="14,0" Click="PreviewClicked"/>
+          <Button Grid.Column="1" x:Name="BranchButton" Height="30" Padding="14,0" Click="BranchClicked"/>
+          <Button Grid.Column="2" x:Name="JumpButton" Height="30" Padding="14,0" Margin="8,0,0,0" IsEnabled="False" Click="JumpButton_Click"/>
+        </Grid>
+        <Grid Grid.Row="2" x:Name="PreviewPanel" IsVisible="False" Margin="0,10,0,0" ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,128" RowSpacing="6">
+          <TextBlock x:Name="CommitCount" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Grid.Column="1" x:Name="FileCount" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <ListBox x:Name="PreviewCommits" Grid.Row="1" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+          <ListBox x:Name="PreviewFiles" Grid.Row="1" Grid.Column="1" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+        </Grid>
+        <Grid Grid.Row="3" x:Name="BranchPanel" IsVisible="False" Margin="0,10,0,0" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6">
+          <TextBlock x:Name="BranchHint" Grid.ColumnSpan="2" TextWrapping="Wrap"/>
+          <TextBox Grid.Row="1" x:Name="BranchName" Padding="6,2" Height="30" VerticalContentAlignment="Center"/>
+          <Button Grid.Row="1" Grid.Column="1" Margin="8,0,0,0" Height="30" Padding="14,0" x:Name="CreateButton" Click="CreateClicked"/>
+        </Grid>
       </Grid>
     </Border>
   </Grid>

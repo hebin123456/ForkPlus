@@ -1,13 +1,3 @@
-// WS9 ReflogWindow「操作历史时间线」E2E：1 用例。
-// 覆盖：真实临时仓库（CreateHistoryRewrite，7 条 reflog）+ 直接向 UndoIndexStore 写入
-// 一条 {HeadSha → 友好操作名}（模拟 AddUndoable 持久化路径，避免驱动完整 Undo E2E 的代价）
-// → 打开 ReflogWindow（构造即 LoadReflog → BuildViewItems join）断言：
-// 1) sha 命中条目带 IsIndexedOperation + 友好操作名；未命中条目降级原始 reflog 消息
-// 2) 徽标渲染：命中行显示 Accent 节点（timeline-node-indexed Ellipse 可见、灰节点不可见），
-//    未命中行反之（节点 Ellipse 用 Classes 标记，断言与主题色解耦）
-// 3) 相对时间列非空且非绝对格式；悬停提示保留原始 reflog 消息
-// 4) 图例文案走语言键（Tr 与窗口 ApplyLocalization 同源）
-// JumpTo 行为回归由 E2e13 Reflog_ListEntriesAndJumpResetsHead 覆盖，此处不重复。
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,6 +18,61 @@ namespace ForkPlus.Tests
 	public class ReflogTimelineWindowTests
 	{
 		[Fact]
+		public void PagingKeepsSelectorsAndRejectsAnExternalHeadMove()
+		{
+			string repo = TestRepoFactory.CreateHistoryRewrite();
+			try
+			{
+				var path = System.IO.Path.Combine(repo, ".git", "logs", "HEAD");
+				var last = System.IO.File.ReadLines(path).Last();
+				var prefix = last[..last.IndexOf('\t')];
+				System.IO.File.AppendAllLines(path, Enumerable.Range(0, 500).Select(i => prefix + "\tmove " + i));
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var dialog = new ReflogWindow(control);
+					try
+					{
+						dialog.Show();
+						var list = dialog.ReflogListView;
+						Assert.True(UiClick.WaitFor(() => list.ItemCount == 200 && dialog.MoreButton.IsEnabled));
+						var original = list.Items[0];
+						list.SelectedIndex = 100;
+						UiClick.Click(dialog.MoreButton);
+						Assert.True(UiClick.WaitFor(() => list.ItemCount == 400 && dialog.MoreButton.IsEnabled));
+						Assert.Same(original, list.Items[0]);
+						Assert.Equal(100, list.SelectedIndex);
+						Assert.Equal("move 299", Assert.IsType<ReflogViewItem>(list.Items[200]).RawReflogSubject);
+						Assert.Equal(Enumerable.Range(0, 400), list.Items.OfType<ReflogViewItem>().Select(row => row.Index));
+						TestRepoFactory.GitOutput(repo, "reset --keep HEAD");
+						UiClick.Click(dialog.MoreButton);
+						Assert.True(UiClick.WaitFor(() => !dialog.MoreButton.IsVisible && dialog.RefreshButton.IsEnabled));
+						Assert.Equal(400, list.ItemCount);
+						UiClick.Click(dialog.RefreshButton);
+						Assert.True(UiClick.WaitFor(() => list.ItemCount == 200 && dialog.MoreButton.IsVisible));
+						dialog.SearchBox.Text = "HEAD@{500}";
+						Assert.True(UiClick.WaitFor(() => list.ItemCount == 0));
+						UiClick.Click(dialog.MoreButton);
+						Assert.True(UiClick.WaitFor(() => dialog.MoreButton.IsEnabled));
+						Assert.Equal(0, list.ItemCount);
+						UiClick.Click(dialog.MoreButton);
+						Assert.True(UiClick.WaitFor(() => list.ItemCount == 1 && !dialog.MoreButton.IsVisible));
+						Assert.Equal(500, Assert.IsType<ReflogViewItem>(list.Items[0]).Index);
+						dialog.SearchBox.Text = "";
+						Assert.True(UiClick.WaitFor(() => list.ItemCount == 508));
+						Assert.True(Assert.IsType<ReflogViewItem>(list.Items[507]).IsLast);
+					}
+					finally
+					{
+						dialog.Close();
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
 		public void ReflogWindow_IndexedEntry_ShowsFriendlyNameBadgeAndRelativeTime()
 		{
 			string repo = TestRepoFactory.CreateHistoryRewrite();
@@ -42,7 +87,7 @@ namespace ForkPlus.Tests
 						List<ReflogEntry> reflog = new ReflogHistoryProvider().ReadHeadReflog(repoControl.GitModule);
 						Assert.True(reflog.Count >= 3, "CreateHistoryRewrite 应产生多段 reflog（实际 " + reflog.Count + " 条）");
 						ReflogEntry target = reflog[1];
-						string friendlyName = "Checkout 'main' (e2e timeline)";
+						string friendlyName = "Checkout 'main'";
 						new UndoIndexStore(repoControl.GitModule).Record(
 							new UndoIndexEntry(target.Sha, friendlyName, target.TimestampUtc.Value, "Checkout") { ReflogSubject = target.ReflogSubject });
 
@@ -138,7 +183,17 @@ namespace ForkPlus.Tests
 						var ink = Assert.IsAssignableFrom<ISolidColorBrush>(label.Foreground);
 						Assert.True(UI.ThemeContrast.Ratio(ink.Color, selection.Color) >= 4.5);
 					});
+					Assert.NotEqual(items[1].Lane, items[2].Lane);
+					Assert.Equal(items[0].Lane, items[^1].Lane);
+					dialog.Tracks.IsChecked = false;
+					Assert.All(dialog.ReflogListView.Items.OfType<ReflogViewItem>(), row => Assert.Equal(0, row.Lane));
+					dialog.Tracks.IsChecked = true;
+					dialog.ReflogListView.SelectedIndex = 2;
+					UiClick.Click(dialog.PreviewButton);
+					Assert.True(UiClick.WaitFor(() => dialog.PreviewFiles.ItemCount > 0 && dialog.PreviewCommits.ItemCount > 0));
+					ScreenshotHelper.Snap(dialog, "15-reflog-preview", "13-historyrewrite");
 					dialog.ReflogListView.SelectedIndex = 0;
+					Assert.False(dialog.PreviewPanel.IsVisible);
 					Assert.False(dialog.JumpButton.IsEnabled);
 					dialog.SearchBox.Text = hit.IndexDisplay;
 					Assert.True(UiClick.WaitFor(() => dialog.ReflogListView.ItemCount == 1));
@@ -151,6 +206,20 @@ namespace ForkPlus.Tests
 					dialog.SearchBox.Text = "no match 100%";
 					Assert.True(UiClick.WaitFor(() => dialog.ReflogListView.ItemCount == 0));
 					Assert.False(dialog.JumpButton.IsEnabled);
+					dialog.IndexedOnly.IsChecked = false;
+					dialog.SearchBox.Text = "";
+					Assert.True(UiClick.WaitFor(() => dialog.ReflogListView.ItemCount == items.Count));
+					dialog.ReflogListView.SelectedIndex = 2;
+					var before = TestRepoFactory.GitOutput(repo, "rev-parse HEAD");
+					UiClick.Click(dialog.BranchButton);
+					dialog.BranchName.Text = "recovery/test";
+					Dispatcher.UIThread.RunJobs();
+					ScreenshotHelper.Snap(dialog, "16-reflog-branch", "13-historyrewrite");
+					UiClick.Click(dialog.CreateButton);
+					Assert.True(UiClick.WaitFor(() => !dialog.BranchPanel.IsVisible && repoControl.JobQueue.IsIdle));
+					Assert.Equal(items[2].Sha, TestRepoFactory.GitOutput(repo, "rev-parse recovery/test").Trim());
+					Assert.Equal(before, TestRepoFactory.GitOutput(repo, "rev-parse HEAD"));
+					Assert.False(repoControl.UndoRedoStack.CanUndo);
 					dialog.Close();
 					}
 					finally

@@ -1455,6 +1455,7 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/UI/WpfCompat/WpfCompat.GridView.cs",
 				"src/ForkPlus/UI/WpfCompat/WpfCompat.More.cs",
 				"src/ForkPlus/UI/WpfCompat/WpfPropertyCompat.cs",
+				"src/ForkPlus/Undo/ReflogComparison.cs",
 				"src/ForkPlus/Undo/ReflogHistoryProvider.cs",
 				"src/ForkPlus/Undo/UndoEntry.cs",
 				"src/ForkPlus/Undo/UndoIndexEntry.cs",

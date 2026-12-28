@@ -61,10 +61,24 @@ namespace ForkPlus.Git.Commands
 			return GitCommandResult.Success();
 		}
 
+		// Pin the commit itself. A later checkout or a shifted reflog cannot redirect recovery.
+		internal static GitCommandResult CreateRecoveryBranch(GitModule module, string sha, string name, JobMonitor monitor)
+		{
+			if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+			if (!ReflogEntry.ValidSha(sha)) return Changed();
+			if (string.IsNullOrWhiteSpace(name) || name.StartsWith('-') || name.Contains('"') ||
+				name.Contains('\\') || name.Any(char.IsControl) || name == "HEAD" ||
+				!new GitRequest(module).Command("check-ref-format", ("refs/heads/" + name).Quotify()).Execute(silent: true).Success)
+				return GitCommandResult.Failure(new GitCommandError.GenericError(PreferencesLocalization.Current("Invalid branch name")));
+			if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+			// git branch without -f refuses existing refs atomically and does not touch the index.
+			return new CreateNewBranchGitCommand().Execute(module, name, false, new SymbolicReference(sha), monitor);
+		}
+
 		internal static GitCommandResult Jump(GitModule module, UndoEntry expected, ReflogEntry target, JobMonitor monitor)
 		{
 			if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
-			if (expected == null || target == null || target.Index < 0 || !Sha.TryParse(target.Sha, out _) ||
+			if (expected == null || target == null || target.Index < 0 || !ReflogEntry.ValidSha(target.Sha) ||
 				expected.HeadSha == target.Sha) return Changed();
 			var valid = CheckOperation(module);
 			if (!valid.Succeeded) return valid;

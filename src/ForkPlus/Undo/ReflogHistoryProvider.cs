@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
@@ -17,16 +18,16 @@ namespace ForkPlus.Undo
 			return read.Succeeded ? read.Result : [];
 		}
 
-		internal GitCommandResult<List<ReflogEntry>> Read(GitModule module, int maxCount)
+		internal GitCommandResult<List<ReflogEntry>> Read(GitModule module, int maxCount, int skip = 0)
 		{
 			List<ReflogEntry> entries = [];
-			if (module == null || maxCount <= 0) return GitCommandResult<List<ReflogEntry>>.Success(entries);
+			if (module == null || maxCount <= 0 || skip < 0) return GitCommandResult<List<ReflogEntry>>.Success(entries);
 			try
 			{
 				// %ci belongs to the commit. %gD with --date=unix dates the actual HEAD movement.
 				var git = new GitRequest(module);
 				var result = git.Command("reflog", "show", "--date=unix", "--no-color",
-					"--format=%H%x00%gs%x00%s%x00%gD", $"--max-count={maxCount}", "HEAD", "--").Execute(silent: true);
+					"--format=%H%x00%gs%x00%s%x00%gD", $"--skip={skip}", $"--max-count={maxCount}", "HEAD", "--").Execute(silent: true);
 				if (!result.Success)
 				{
 					// A repository before its first commit has no HEAD log yet.
@@ -38,12 +39,17 @@ namespace ForkPlus.Undo
 				{
 					var lines = result.Stdout.Split('\n');
 					for (int i = 0; i < lines.Length; i++)
-						if (ParseLine(lines[i].TrimEnd('\r'), i) is { } entry) entries.Add(entry);
+						if (ParseLine(lines[i].TrimEnd('\r'), skip + i) is { } entry) entries.Add(entry);
 				}
 				return GitCommandResult<List<ReflogEntry>>.Success(entries);
 			}
 			catch (Exception ex) { return GitCommandResult<List<ReflogEntry>>.Failure(ex); }
 		}
+
+		// Keep a one-event lookahead. A changed page boundary must never silently splice two histories.
+		internal static bool SameEvent(ReflogEntry left, ReflogEntry right) =>
+			left != null && right != null && left.Index == right.Index && left.Sha == right.Sha &&
+			left.TimestampUtc == right.TimestampUtc && left.ReflogSubject == right.ReflogSubject;
 
 		/// <summary>解析单行 reflog 输出。失败返回 null。internal 供单元测试直接调用。</summary>
 		internal static ReflogEntry ParseLine(string line, int index)
@@ -53,7 +59,7 @@ namespace ForkPlus.Undo
 				return null;
 			}
 			string[] parts = line.Split('\0');
-			if (parts.Length < 1 || parts[0].Length != 40)
+			if (parts.Length < 1 || !ReflogEntry.ValidSha(parts[0]))
 			{
 				return null;
 			}
@@ -103,6 +109,8 @@ namespace ForkPlus.Undo
 	{
 		/// <summary>commit sha（40 字符）。</summary>
 		public string Sha { get; set; }
+
+		internal static bool ValidSha(string sha) => sha?.Length == 40 && sha.All(char.IsAsciiHexDigit);
 
 		/// <summary>reflog subject，例如 "commit: fix: bug" / "reset: moving to HEAD~1" / "checkout: moving from main to feature/x"。</summary>
 		public string ReflogSubject { get; set; }
