@@ -494,8 +494,7 @@ namespace ForkPlus.Tests
 				TestRepoFactory.Cleanup(history);
 			}
 
-			// ----- 仓库概览 / 统计（统计硬门槛：活跃分支须 >2 提交——git log 无 refspec
-//      只走当前分支，故需 checkoutFeature 以 feature 活跃 4 提交，参照 E2E 模块 20） -----
+			// ----- 仓库概览 / 统计（feature 分支有 4 次提交） -----
 			string repo = TestRepoFactory.CreateHistoryRewrite(checkoutFeature: true);
 			try
 			{

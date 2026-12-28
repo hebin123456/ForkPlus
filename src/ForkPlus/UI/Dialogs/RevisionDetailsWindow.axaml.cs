@@ -57,7 +57,7 @@ namespace ForkPlus.UI.Dialogs
 		// 窗口位置从未恢复）。改 OnOpened override（CustomWindow 已提供 OnOpened 虚链）。
 		protected override void OnOpened(EventArgs e)
 		{
-			base.OnSourceInitialized(e);
+			base.OnOpened(e);
 			if (global::ForkPlus.DesignTimeHelper.IsInDesignMode())
 			{
 				return;

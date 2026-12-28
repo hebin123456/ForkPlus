@@ -1,127 +1,314 @@
-<UserControl xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.RepositoryHealthUserControl" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls">
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:ForkPlus.UI.Controls" x:Class="ForkPlus.UI.UserControls.RepositoryHealthUserControl">
+  <UserControl.Resources>
+    <DataTemplate x:Key="BranchRow">
+      <Grid Classes="line" ColumnDefinitions="Auto,*,Auto">
+        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsEnabled="{Binding CanDelete}" VerticalAlignment="Center"
+            AutomationProperties.Name="{Binding Name}" Margin="0,0,9,0"/>
+        <TextBlock Grid.Column="1" Classes="label" Text="{Binding Name}" ToolTip.Tip="{Binding Name}"/>
+        <TextBlock Grid.Column="2" Classes="detail" Classes.important="{Binding IsStale}" MaxWidth="190"
+            Text="{Binding DetailText}" ToolTip.Tip="{Binding DetailText}"/>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="DivergedRow">
+      <Grid Classes="line" ColumnDefinitions="*,Auto">
+        <TextBlock Classes="label" Text="{Binding Name}" ToolTip.Tip="{Binding Name}"/>
+        <TextBlock Grid.Column="1" Classes="detail" Text="{Binding DetailText}"/>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+  <UserControl.Styles>
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="{DynamicResource ListBox.Static.Background}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+    <Style Selector="Border.rows">
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
+      <Setter Property="Padding" Value="6,5"/>
+    </Style>
+    <Style Selector="Border.count">
+      <Setter Property="Padding" Value="6,1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Background" Value="{DynamicResource Window.Dialog.Background}"/>
+    </Style>
+    <Style Selector="ToggleButton.heading">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border x:Name="Hit" Background="Transparent" CornerRadius="4" Padding="14,0">
+            <Grid ColumnDefinitions="*,Auto">
+              <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center"/>
+              <Path Grid.Column="1" x:Name="Chevron" Data="M2 0L7 5L2 10" Width="10" Height="10" StrokeThickness="1.5"
+                  Stroke="{DynamicResource SecondaryLabelBrush}" VerticalAlignment="Center"/>
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ToggleButton.heading:checked /template/ Path#Chevron">
+      <Setter Property="Data" Value="M0 3L5 8L10 3"/>
+    </Style>
+    <Style Selector="ToggleButton.heading:pointerover /template/ Border#Hit, ToggleButton.heading:focus-visible /template/ Border#Hit">
+      <Setter Property="Background" Value="{DynamicResource Item.MouseOver.Background}"/>
+    </Style>
+    <Style Selector="Grid.line:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Item.MouseOver.Background}"/>
+    </Style>
+    <Style Selector="Grid.line">
+      <Setter Property="Height" Value="29"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Margin" Value="8,0"/>
+    </Style>
+    <Style Selector="ListBox.branches">
+      <Setter Property="MaxHeight" Value="232"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+    </Style>
+    <Style Selector="ListBox.branches ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0"/>
+    </Style>
+    <Style Selector="TextBlock.label, TextBlock.detail, TextBlock.number">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.detail, TextBlock.number">
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+    </Style>
+    <Style Selector="TextBlock.empty, TextBlock.detail, TextBlock.caption">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.empty">
+      <Setter Property="Margin" Value="8,8"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.important">
+      <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="ProgressBar.meter">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Height" Value="6"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{DynamicResource Window.Dialog.Background}" CornerRadius="3">
+            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="3" Background="{DynamicResource LinkTextBrush}"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Border#CheckBoxBorder">
+      <Setter Property="Background" Value="{DynamicResource TextBox.Selection.Background}"/>
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Path#OptionMark">
+      <Setter Property="Fill" Value="{DynamicResource TextBox.Selection.Foreground}"/>
+    </Style>
+  </UserControl.Styles>
   <Grid>
-    <!-- 分析完成后装配的折叠式分区内容；加载期间隐藏，仅显示 LoadingTextBlock。
-         修复（2026-09-30，"各区块宽度太窄"）：原为 StackPanel——垂直 StackPanel 以无限宽
-         测量子项，Expander/列表只收缩到内容宽。改用 Grid（7 行 Auto）：Grid 以自身宽
-         约束子项，HorizontalAlignment 默认 Stretch → 各分区占满父容器 100% 宽。 -->
-    <Grid x:Name="ContentContainer" MinWidth="760" Margin="30,15,20,15" IsVisible="False" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-      <!-- ============ 概览条（常驻，不折叠） ============ -->
-      <TextBlock Grid.Row="0" Text="Overview" FontSize="16" FontWeight="Medium" Margin="10,0,0,8" />
-      <WrapPanel Grid.Row="1" Margin="10,0,0,0">
-        <StackPanel Margin="0,0,36,8">
-          <TextBlock Text=".git size" Foreground="{DynamicResource SecondaryLabelBrush}" />
-          <TextBlock x:Name="GitSizeValueText" FontSize="15" FontWeight="Medium" Margin="0,3,0,0" />
-        </StackPanel>
-        <StackPanel Margin="0,0,36,8">
-          <TextBlock Text="Packed objects" Foreground="{DynamicResource SecondaryLabelBrush}" />
-          <TextBlock x:Name="PackedObjectsValueText" FontSize="15" FontWeight="Medium" Margin="0,3,0,0" />
-        </StackPanel>
-        <StackPanel Margin="0,0,36,8">
-          <TextBlock Text="Loose objects" Foreground="{DynamicResource SecondaryLabelBrush}" />
-          <TextBlock x:Name="LooseObjectsValueText" FontSize="15" FontWeight="Medium" Margin="0,3,0,0" />
-        </StackPanel>
-        <StackPanel Margin="0,0,36,8">
-          <TextBlock Text="Attention items" Foreground="{DynamicResource SecondaryLabelBrush}" />
-          <TextBlock x:Name="AttentionItemsValueText" FontSize="15" FontWeight="Medium" Margin="0,3,0,0" />
-        </StackPanel>
-      </WrapPanel>
-
-      <!-- ============ 陈旧分支（默认展开） ============ -->
-      <Expander Grid.Row="2" HorizontalAlignment="Stretch" Margin="0,20,0,0" IsExpanded="True" Header="Stale branches" x:Name="StaleBranchSection">
-        <Grid Margin="10,6,0,0" RowDefinitions="Auto,Auto,Auto">
-          <TextBlock Grid.Row="0" x:Name="StaleEmptyText" Text="No stale branches" IsVisible="False" Margin="0,4,0,4" />
-          <ItemsControl Grid.Row="1" x:Name="StaleBranchList">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Grid Margin="0,3" ColumnDefinitions="Auto,*,Auto">
-                  <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding DetailText}" Foreground="{Binding DetailBrush}" Margin="12,0,0,0" VerticalAlignment="Center" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Button Grid.Row="2" x:Name="StaleDeleteButton" Content="Delete selected branches" HorizontalAlignment="Left" Margin="0,10,0,0" Click="StaleDeleteButton_Click" />
+    <Grid x:Name="ContentContainer" IsVisible="False" RowDefinitions="Auto,*">
+      <Border Classes="panel" Padding="0,13" Margin="0,0,0,14">
+        <Grid ColumnDefinitions="1*,1.25*,1.25*,1*">
+          <Border Grid.Column="0" Padding="12,0" BorderThickness="0,0,0,0" BorderBrush="{DynamicResource BorderBrush}">
+            <StackPanel Spacing="5">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <Path Data="M3 5H10L12 8H21V20H3Z M3 10H21" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                <TextBlock Text=".git size" Classes="caption"/>
+              </StackPanel>
+              <TextBlock x:Name="GitSizeValueText" Classes="value" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="1" Padding="12,0" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderBrush}">
+            <StackPanel Spacing="5">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <Path Data="M3 7L12 2L21 7V17L12 22L3 17Z M3 7L12 12L21 7 M12 12V22 M8 5L17 10" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                <TextBlock Text="Pack files" Classes="caption"/>
+              </StackPanel>
+              <TextBlock x:Name="PackedObjectsValueText" Classes="value" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Padding="12,0" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderBrush}">
+            <StackPanel Spacing="5">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <Path Data="M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                <TextBlock Text="Loose objects" Classes="caption"/>
+              </StackPanel>
+              <TextBlock x:Name="LooseObjectsValueText" Classes="value" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="3" Padding="12,0" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderBrush}">
+            <StackPanel Spacing="5">
+              <StackPanel Orientation="Horizontal" Spacing="7">
+                <Path Data="M12 3L22 21H2Z M12 9V14 M12 16V18" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                <TextBlock Text="Attention items" Classes="caption"/>
+              </StackPanel>
+              <TextBlock x:Name="AttentionItemsValueText" Classes="value" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </StackPanel>
+          </Border>
         </Grid>
-      </Expander>
-
-      <!-- ============ 已合并分支（默认展开） ============ -->
-      <Expander Grid.Row="3" HorizontalAlignment="Stretch" Margin="0,20,0,0" IsExpanded="True" Header="Merged branches" x:Name="MergedBranchSection">
-        <Grid Margin="10,6,0,0" RowDefinitions="Auto,Auto,Auto">
-          <TextBlock Grid.Row="0" x:Name="MergedEmptyText" Text="No merged branches" IsVisible="False" Margin="0,4,0,4" />
-          <ItemsControl Grid.Row="1" x:Name="MergedBranchList">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Grid Margin="0,3" ColumnDefinitions="Auto,*,Auto">
-                  <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding DetailText}" Foreground="{Binding DetailBrush}" Margin="12,0,0,0" VerticalAlignment="Center" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <Button Grid.Row="2" x:Name="MergedDeleteButton" Content="Delete selected branches" HorizontalAlignment="Left" Margin="0,10,0,0" Click="MergedDeleteButton_Click" />
+      </Border>
+      <ScrollViewer Grid.Row="1" Background="{DynamicResource Window.Dialog.Background}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <Grid Background="{DynamicResource Window.Dialog.Background}" ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto" SizeChanged="Columns_SizeChanged">
+          <StackPanel x:Name="BranchColumn" Spacing="12">
+          <Border Classes="panel" x:Name="StaleBranchSection">
+            <Grid RowDefinitions="Auto,Auto">
+              <Grid ColumnDefinitions="*,Auto">
+                <ToggleButton Classes="heading" x:Name="StaleToggle" IsChecked="True">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Data="M4 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M16 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 7V17 M18 7C18 15 6 9 6 17" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="Local branches" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border Classes="count">
+                      <TextBlock x:Name="StaleCount" FontSize="12"/>
+                    </Border>
+                  </StackPanel>
+                </ToggleButton>
+                <Button Grid.Column="1" x:Name="StaleDeleteButton" Content="Delete" ToolTip.Tip="Delete selected branches"
+                    Margin="6,0,10,0" Height="24" Padding="10,0" IsEnabled="False" Click="StaleDeleteButton_Click"/>
+              </Grid>
+              <Border Grid.Row="1" Classes="rows" IsVisible="{Binding IsChecked, ElementName=StaleToggle}">
+                <StackPanel>
+                  <TextBlock x:Name="StaleEmptyText" Classes="empty" IsVisible="False"/>
+                  <TextBlock x:Name="StaleHint" Classes="caption" Margin="8,4,8,5" FontSize="12"/>
+                  <ListBox x:Name="StaleBranchList" Classes="branches" Theme="{DynamicResource NoSelectionListBoxStyle}"
+                      ItemTemplate="{StaticResource BranchRow}"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Border>
+          <Border Classes="panel" x:Name="MergedBranchSection">
+            <Grid RowDefinitions="Auto,Auto">
+              <Grid ColumnDefinitions="*,Auto">
+                <ToggleButton Classes="heading" x:Name="MergedToggle" IsChecked="True">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Data="M4 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M4 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M16 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M6 7V17 M6 7C6 15 18 8 18 16" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="Merged branches" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border Classes="count">
+                      <TextBlock x:Name="MergedCount" FontSize="12"/>
+                    </Border>
+                  </StackPanel>
+                </ToggleButton>
+                <Button Grid.Column="1" x:Name="MergedDeleteButton" Content="Delete" ToolTip.Tip="Delete selected branches"
+                    Margin="6,0,10,0" Height="24" Padding="10,0" IsEnabled="False" Click="MergedDeleteButton_Click"/>
+              </Grid>
+              <Border Grid.Row="1" Classes="rows" IsVisible="{Binding IsChecked, ElementName=MergedToggle}">
+                <StackPanel>
+                  <TextBlock x:Name="MergedEmptyText" Classes="empty" IsVisible="False"/>
+                  <ListBox x:Name="MergedBranchList" Classes="branches" Theme="{DynamicResource NoSelectionListBoxStyle}"
+                      ItemTemplate="{StaticResource BranchRow}"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Border>
+          <Border Classes="panel" x:Name="DivergedBranchSection">
+            <Grid RowDefinitions="Auto,Auto">
+              <Grid ColumnDefinitions="*,Auto">
+                <ToggleButton Classes="heading" x:Name="DivergedToggle" IsChecked="True">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Data="M12 21V16C12 10 5 13 5 7V3 M1 7L5 3L9 7 M12 16C12 10 19 13 19 7V3 M15 7L19 3L23 7" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="Diverged branches" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border Classes="count">
+                      <TextBlock x:Name="DivergedCount" FontSize="12"/>
+                    </Border>
+                  </StackPanel>
+                </ToggleButton>
+              </Grid>
+              <Border Grid.Row="1" Classes="rows" IsVisible="{Binding IsChecked, ElementName=DivergedToggle}">
+                <StackPanel>
+                  <TextBlock x:Name="DivergedEmptyText" Classes="empty" IsVisible="False"/>
+                  <ListBox x:Name="DivergedBranchList" Classes="branches" Theme="{DynamicResource NoSelectionListBoxStyle}"
+                      ItemTemplate="{StaticResource DivergedRow}"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Border>
+          </StackPanel>
+          <StackPanel x:Name="StorageColumn" Grid.Column="2" Spacing="12" Margin="14,0,0,0">
+          <Border Classes="panel" x:Name="SizeBreakdownSection">
+            <Grid RowDefinitions="Auto,Auto">
+              <Grid ColumnDefinitions="*,Auto">
+                <ToggleButton Classes="heading" x:Name="SizeToggle" IsChecked="True">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Data="M3 3V21H22 M8 16V10 M13 16V4 M18 16V8" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="Size breakdown" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border Classes="count">
+                      <TextBlock x:Name="SizeCount" FontSize="12"/>
+                    </Border>
+                  </StackPanel>
+                </ToggleButton>
+              </Grid>
+              <Border Grid.Row="1" Classes="rows" IsVisible="{Binding IsChecked, ElementName=SizeToggle}">
+                <StackPanel>
+                  <TextBlock x:Name="SizeEmptyText" Classes="empty" IsVisible="False"/>
+                  <ItemsControl x:Name="SizeBreakdownList">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="1.1*,*,58,86" Classes="line">
+                          <TextBlock Classes="label" Text="{Binding Name}" ToolTip.Tip="{Binding Name}"/>
+                          <ProgressBar Grid.Column="1" Value="{Binding Share}" Classes="meter"/>
+                          <TextBlock Grid.Column="2" Text="{Binding ShareText}" Classes="detail"/>
+                          <TextBlock Grid.Column="3" Text="{Binding SizeText}" Classes="number"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Border>
+          <Border Classes="panel" x:Name="LargestFilesSection">
+            <Grid RowDefinitions="Auto,Auto">
+              <Grid ColumnDefinitions="*,Auto">
+                <ToggleButton Classes="heading" x:Name="FilesToggle" IsChecked="True">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Path Data="M5 2H14L20 8V22H5Z M14 2V8H20 M9 13H16 M9 17H16" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="Largest files" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border Classes="count">
+                      <TextBlock x:Name="FilesCount" FontSize="12"/>
+                    </Border>
+                  </StackPanel>
+                </ToggleButton>
+              </Grid>
+              <Border Grid.Row="1" Classes="rows" IsVisible="{Binding IsChecked, ElementName=FilesToggle}">
+                <StackPanel>
+                  <TextBlock x:Name="FilesEmptyText" Classes="empty" IsVisible="False"/>
+                  <ItemsControl x:Name="LargestFilesList">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Grid ColumnDefinitions="*,90,84" Classes="line">
+                          <Grid.ContextMenu>
+                            <ContextMenu>
+                              <MenuItem Header="Copy Path" Click="BigBlobCopyPath_Click"/>
+                              <MenuItem Header="View file history" IsEnabled="{Binding HasPath}" Click="BigBlobViewHistory_Click"/>
+                            </ContextMenu>
+                          </Grid.ContextMenu>
+                          <TextBlock Classes="label" Text="{Binding Path}" ToolTip.Tip="{Binding Path}"/>
+                          <TextBlock Grid.Column="1" Classes="detail" Text="{Binding ShortId}" ToolTip.Tip="{Binding Id}"/>
+                          <TextBlock Grid.Column="2" Classes="number" Text="{Binding SizeText}"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </Border>
+          </StackPanel>
         </Grid>
-      </Expander>
-
-      <!-- ============ 分叉分支（默认折叠） ============ -->
-      <Expander Grid.Row="4" HorizontalAlignment="Stretch" Margin="0,20,0,0" IsExpanded="False" Header="Diverged branches" x:Name="DivergedBranchSection">
-        <Grid Margin="10,6,0,0" RowDefinitions="Auto,Auto">
-          <TextBlock Grid.Row="0" x:Name="DivergedEmptyText" Text="No diverged branches" IsVisible="False" Margin="0,4,0,4" />
-          <ItemsControl Grid.Row="1" x:Name="DivergedBranchList">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Grid Margin="0,3" ColumnDefinitions="Auto,*,Auto">
-                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding DetailText}" Foreground="{Binding DetailBrush}" Margin="12,0,0,0" VerticalAlignment="Center" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </Grid>
-      </Expander>
-
-      <!-- ============ 大文件 Top10（默认折叠，只读） ============ -->
-      <Expander Grid.Row="5" HorizontalAlignment="Stretch" Margin="0,20,0,0" IsExpanded="False" Header="Largest files" x:Name="LargestFilesSection">
-        <Grid Margin="10,6,0,0" RowDefinitions="Auto">
-          <ItemsControl Grid.Row="0" x:Name="LargestFilesList">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Grid Margin="0,3" ColumnDefinitions="*,Auto">
-                  <Grid.ContextMenu>
-                    <ContextMenu>
-                      <MenuItem Header="Copy Path" Click="BigBlobCopyPath_Click" />
-                      <MenuItem Header="View file history" Click="BigBlobViewHistory_Click" />
-                    </ContextMenu>
-                  </Grid.ContextMenu>
-                  <TextBlock Grid.Column="0" Text="{Binding Path}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Text="{Binding SizeText}" Margin="12,0,0,0" VerticalAlignment="Center" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </Grid>
-      </Expander>
-
-      <!-- ============ 体积明细（默认折叠） ============ -->
-      <Expander Grid.Row="6" HorizontalAlignment="Stretch" Margin="0,20,0,0" IsExpanded="False" Header="Size breakdown" x:Name="SizeBreakdownSection">
-        <Grid Margin="10,6,0,0" RowDefinitions="Auto">
-          <ItemsControl Grid.Row="0" x:Name="SizeBreakdownList">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate>
-                <Grid Margin="0,3" ColumnDefinitions="*,Auto,Auto">
-                  <TextBlock Grid.Column="0" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Text="{Binding ShareText}" Foreground="{DynamicResource SecondaryLabelBrush}" Margin="12,0,0,0" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding SizeText}" Margin="12,0,0,0" VerticalAlignment="Center" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </Grid>
-      </Expander>
+      </ScrollViewer>
     </Grid>
-
-    <!-- 加载态：正在分析 -->
-    <TextBlock x:Name="LoadingTextBlock" Text="Analyzing repository health..." Margin="30,15,20,15" FontSize="15" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <StackPanel x:Name="LoadingPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+      <TextBlock x:Name="LoadingTextBlock" Text="Analyzing repository health..." Classes="caption" HorizontalAlignment="Center"/>
+      <ProgressBar x:Name="LoadingProgress" IsIndeterminate="True" Width="200" Height="3"/>
+    </StackPanel>
   </Grid>
 </UserControl>

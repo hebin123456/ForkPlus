@@ -41,6 +41,7 @@ namespace ForkPlus.UI.Dialogs
 		private readonly ShowFileHistoryWindowCommand.Mode _mode;
 
 		private readonly DelayedAction<HistoryEntryViewModel[]> _delayedAction;
+		private bool _closed;
 
 		private bool _startUpFinished;
 
@@ -71,6 +72,12 @@ namespace ForkPlus.UI.Dialogs
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			HistoryTitleTextBlock.Text = Translate("History");
 			_delayedAction = new DelayedAction<HistoryEntryViewModel[]>(RefreshDiff);
+			Closed += (_, _) =>
+			{
+				_closed = true;
+				_delayedAction.Dispose();
+				_showDiffJob?.Monitor.Cancel();
+			};
 			TreeView.RootItem = _root;
 			if (mode is ShowFileHistoryWindowCommand.Mode.Directory || mode is ShowFileHistoryWindowCommand.Mode.Hunk)
 			{
@@ -162,7 +169,7 @@ namespace ForkPlus.UI.Dialogs
 		// 窗口位置从未恢复）。改 OnOpened override（CustomWindow 已提供 OnOpened 虚链）。
 		protected override void OnOpened(EventArgs e)
 		{
-			base.OnSourceInitialized(e);
+			base.OnOpened(e);
 			this.SetWindowLocationState(ForkPlusSettings.Default.HistoryWindowLocationState);
 		}
 
@@ -209,6 +216,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					BusyIndicator.Show();
 					GitCommandResult<(RevisionWithFiles[], string[])> gitCommandResult = await Task.Run(() => new GetFileHistoryGitCommand().Execute(GitModule, hunk.Path, hunk.LineRange, _targetReference?.Sha));
+					if (_closed) return;
 					BusyIndicator.Hide();
 					if (!gitCommandResult.Succeeded)
 					{
@@ -230,6 +238,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					BusyIndicator.Show();
 					GitCommandResult<RevisionWithFiles[]> gitCommandResult2 = await Task.Run(() => new GetFileHistoryGitCommand().Execute(GitModule, repositoryData.Submodules.Items, _mode.Path, _targetReference?.Sha));
+					if (_closed) return;
 					BusyIndicator.Hide();
 					if (!gitCommandResult2.Succeeded)
 					{
@@ -315,6 +324,8 @@ namespace ForkPlus.UI.Dialogs
 			{
 				_selectedHistoryEntries = SortEntriesByIndex(_selectedHistoryEntries);
 			}
+			_showDiffJob?.Monitor.Cancel();
+			_showDiffJob = null;
 			RefreshRevisionTimeLine(_selectedHistoryEntries);
 			_delayedAction.InvokeWithDelay(_selectedHistoryEntries);
 		}
@@ -584,7 +595,7 @@ namespace ForkPlus.UI.Dialogs
 			// 此处不守卫直接 NRE（WPF 原版同样存在，正常使用序不触发；Avalonia 迁移的
 			// NotificationCenter 全局事件更早可达——设置面板或其它窗口改偏好时，
 			// 历史窗口尚无选择即收到事件）。无选择 = 无 diff 可刷新，保持当前视图。
-			if (historyEntries == null || historyEntries.Length == 0)
+			if (_closed || historyEntries == null || historyEntries.Length == 0)
 			{
 				return;
 			}
@@ -687,7 +698,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void RefreshRevisionTimeLine(HistoryEntryViewModel[] selectedHistoryEntries)
 		{
-			RevisionTimeLine.ActiveRevision = selectedHistoryEntries[0].Revision.Sha;
+			RevisionTimeLine.ActiveRevision = selectedHistoryEntries.Length == 0 ? null : selectedHistoryEntries[0].Revision.Sha;
 			RevisionTimeLine.ActiveRevision2 = ((selectedHistoryEntries.Length == 2) ? new Sha?(selectedHistoryEntries[1].Revision.Sha) : null);
 		}
 

@@ -105,6 +105,105 @@ namespace ForkPlus.Tests
 			TestRepoFactory.GitOutput(repo, "commit -q -m " + message);
 		}
 
+		[Fact]
+		public void BenchmarkWindow_NoActiveRepositoryStopsAndAllowsRetry()
+		{
+			HeadlessAppBootstrap.Run(delegate
+			{
+				var dialog = new BenchmarkWindow(new RepositoryUserControl());
+				dialog.Show();
+				try
+				{
+					UiClick.Click(dialog.StartButton);
+					Assert.False(dialog.ProgressBar.IsVisible);
+					Assert.True(dialog.RefreshButton.IsVisible);
+					Assert.False(dialog.CopyReportButton.IsVisible);
+				}
+				finally { dialog.Close(); }
+			});
+		}
+
+		[Fact]
+		public void Timeline_UsesBothExtremesOfUnsortedAuthorDates()
+		{
+			static RevisionWithFiles Item(DateTime time) => new RevisionWithFiles(
+				new Revision(Sha.NullSha, new RevisionHeader(UserIdentity.Dummy, time, "test", false)), Array.Empty<ChangedFile>());
+			var (start, end) = RevisionTimeLine.Period(new[] { Item(new DateTime(2025, 1, 20)),
+				Item(new DateTime(2026, 7, 17)), Item(new DateTime(2024, 11, 30)) });
+			Assert.Equal(new DateTime(2024, 11, 1), start);
+			Assert.Equal(new DateTime(2026, 8, 1), end);
+		}
+
+		[Fact]
+		public void Statistics_UsesInclusiveLocalAuthorDaysAndSupportsSingleCommit()
+		{
+			var day = new DateTime(2026, 3, 13, 0, 0, 0, DateTimeKind.Local);
+			static string Row(DateTime time) => new DateTimeOffset(time).ToUnixTimeSeconds() + "\tTest\n";
+			string log = Row(day) + Row(day.AddDays(1)) + Row(day.AddSeconds(-1)) + Row(day.AddHours(23).AddMinutes(59));
+			var all = GetRepositoryStatsGitCommand.Aggregate(log, null);
+			Assert.Equal(day.AddDays(-1), all.Start);
+			Assert.Equal(day.AddDays(1), all.End);
+			var selected = GetRepositoryStatsGitCommand.Aggregate(log, new ForkPlus.Services.CalendarDateRange(day, day));
+			Assert.Equal(2, selected.CommitsByDayOfWeek[day.DayOfWeek]);
+			Assert.Equal(1, selected.CommitsByHourOfDay[23]);
+			Assert.Equal(2, Assert.Single(Assert.Single(selected.AuthorStat).CommitsByDate).Item2);
+			string repo = TestRepoFactory.CreateClean();
+			try
+			{
+				var module = new GitModule(repo, Path.Combine(repo, ".git"), null, null);
+				var result = new GetRepositoryStatsGitCommand().Execute(module, null);
+				Assert.True(result.Succeeded);
+				Assert.Equal(1, Assert.Single(result.Result.AuthorStat).TotalCommits);
+				Assert.Equal(result.Result.Start, result.Result.End);
+				AppendCommit(repo, "版本.txt", "history\n", "first");
+				AppendCommit(repo, "版本.txt", "history v2\n", "second");
+				var files = new GetBiggestBlobsGitCommand().ExecuteWithIds(module, 10);
+				Assert.True(files.Succeeded);
+				Assert.Equal(2, files.Result.Where(file => file.Path == "版本.txt").Select(file => file.Id).Distinct().Count());
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
+		[Fact]
+		public void BlameWindow_PureRenameKeepsPreviousLineOwnerAndFollowsOldPath()
+		{
+			string repo = TestRepoFactory.CreateClean();
+			try
+			{
+				string original = GitOf(repo, "rev-parse HEAD");
+				GitOf(repo, "mv a.txt renamed.txt");
+				GitOf(repo, "commit -qm rename");
+				HeadlessAppBootstrap.Run(delegate
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						var dialog = new BlameWindow(control, "renamed.txt", null, null);
+						dialog.Show();
+						try
+						{
+							Assert.True(UiClick.WaitFor(() => dialog.BlameListBox.ItemsSource != null),
+								dialog.CodeEditorFallbackUserControl.FallbackMessage);
+							var header = dialog.BlameListBox.ItemsSource.Cast<BlameItemViewModel>().First();
+							Assert.Equal(original, header.RevisionSha.ToString());
+							dialog.RevisionsComboBox.SelectedIndex = 1;
+							dialog.RevisionsComboBox.SelectedIndex = 0;
+							dialog.RevisionsComboBox.SelectedIndex = 1;
+							Assert.True(UiClick.WaitFor(() => dialog.UndoButton.IsEnabled));
+							Assert.Equal(original, dialog.RevisionTimeLine.ActiveRevision.ToString());
+							Assert.Equal("a.txt", dialog.FileNameTextBlock.FilePath);
+						}
+						finally { dialog.Close(); }
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
 		// ============================ 1) Blame 窗口 ============================
 
 		[Fact]
@@ -150,6 +249,9 @@ namespace ForkPlus.Tests
 						Assert.Equal(f1Sha, headers[0].RevisionSha.ToString());
 						Assert.Equal(headSha, headers[1].RevisionSha.ToString());
 						ScreenshotHelper.Snap(dialog, "01-blame-multicommit", ModuleDir);
+						var labels = dialog.BlameListBox.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text).ToArray();
+						Assert.Contains("f1second", labels);
+						Assert.DoesNotContain("dummy", labels);
 
 						// —— 修订导航 + Undo/Redo 栈生命周期 ——
 						Assert.False(dialog.UndoButton.IsEnabled, "单栈项 undo 应禁用");
@@ -230,6 +332,10 @@ namespace ForkPlus.Tests
 						var diffResult = (GitCommandResult<DiffContent>)dialog.FileDiffControl.Content;
 						Assert.True(diffResult.Succeeded, "diff 应成功: " + (diffResult.Error?.FriendlyDescription ?? ""));
 						ScreenshotHelper.Snap(dialog, "03-filehistory-file", ModuleDir);
+						dialog.TreeView.SelectedItems.Clear();
+						Dispatcher.UIThread.RunJobs();
+						Assert.Null(dialog.RevisionTimeLine.ActiveRevision);
+						Assert.Null(dialog.RevisionTimeLine.ActiveRevision2);
 
 						// Escape 关闭（OnKeyDown）
 						PressKey(dialog, Key.Escape);
@@ -381,9 +487,6 @@ namespace ForkPlus.Tests
 		[Fact]
 		public void RepositoryStatisticsWindow_AuthorStatsAndPlots()
 		{
-			// GetRepositoryStatsGitCommand 硬门槛：解析出 >2 个修订才出统计（<=2 → GenericError
-			// "no changes" → Fallback "Unable to generate statistics"，StatsContainer 永不 Show）。
-			// git log 无 refspec 只走当前分支：main 活跃仅 2 提交（base one/two）必踩门槛 →
 			// checkoutFeature（base one + feat:one/two/three = 4 提交，全部作者 Test）。
 			string repo = TestRepoFactory.CreateHistoryRewrite(checkoutFeature: true);
 			try
@@ -416,6 +519,10 @@ namespace ForkPlus.Tests
 						var lineSeries = Assert.IsType<OxyPlot.Series.LineSeries>(
 							Assert.Single(stats.LinePlot.Model.Series));
 						Assert.Equal("Test", lineSeries.Title);
+						var dates = Assert.IsType<OxyPlot.Axes.CategoryAxis>(stats.LinePlot.Model.Axes[1]);
+						Assert.Equal(stats.DateRangeButton.DateRange.Start.ToString("yyyy-MM"), Assert.Single(dates.Labels));
+						Assert.Null(stats.CodeLinesListBox.ItemsSource);
+						Assert.Null(stats.AiRangeComboBox.ItemsSource);
 						// 饼图：单切片，值 = 总提交数
 						var pieSeries = Assert.IsType<OxyPlot.Series.PieSeries>(
 							Assert.Single(stats.PiePlot.Model.Series));

@@ -1,7 +1,6 @@
 using System;
 using ForkPlus.UI.WpfCompat;
 using System.Globalization;
-using System.Linq;
 using Avalonia;
 using Avalonia.Media;
 using ForkPlus.Git;
@@ -18,7 +17,7 @@ namespace ForkPlus.UI.Controls
 
 		private Brush _labelBrush;
 
-		private Brush _alternationBrush;
+		private DateTime _start, _end;
 
 		private Pen _tickPen;
 
@@ -77,6 +76,8 @@ namespace ForkPlus.UI.Controls
 				if (_revisions != value)
 				{
 					_revisions = value;
+					if (value?.Length > 0)
+						(_start, _end) = Period(value);
 					InvalidateVisual();
 				}
 			}
@@ -92,15 +93,16 @@ namespace ForkPlus.UI.Controls
 		{
 			base.Render(drawingContext);
 			Size renderSize = base.Bounds.Size;
+			if (renderSize.Width < 1 || renderSize.Height <= 30) return;
 			drawingContext.DrawRectangle(global::ForkPlus.UI.Theme.RevisionTimeLine.BackgroundBrush, null, new Rect(new Point(0.0, 0.0), new Size(renderSize.Width, renderSize.Height - 30.0)));
 			RevisionWithFiles[] revisions = Revisions;
-			if (revisions == null || revisions.Length < 2)
+			if (revisions == null || revisions.Length == 0)
 			{
 				return;
 			}
 			drawingContext.DrawLine(_tickPen, new Point(0.0, renderSize.Height - 30.0), new Point(renderSize.Width, renderSize.Height - 30.0));
-			DateTime dateTime = FirstDayOfMonth(revisions.Map((RevisionWithFiles x) => x.AuthorDate).Min());
-			DateTime dateTime2 = FirstDayOfNextMonth(revisions[0].AuthorDate);
+			DateTime dateTime = _start;
+			DateTime dateTime2 = _end;
 			double num = (dateTime2 - dateTime).TotalHours / renderSize.Width;
 			DrawRuler(drawingContext, renderSize, dateTime, dateTime2, num);
 			RevisionWithFiles revisionWithFiles = null;
@@ -158,60 +160,32 @@ namespace ForkPlus.UI.Controls
 			ctx.DrawLine(_activeRevisionPen, new Point(x, 0.0), new Point(x, height));
 		}
 
-		private void DrawRuler(DrawingContext ctx, Size size, DateTime startPeriod, DateTime endPeriod, double ratio)
+		// Git history follows ancestry, not author time. Rebased commits may be older than their parents.
+		internal static (DateTime Start, DateTime End) Period(RevisionWithFiles[] revisions)
 		{
-			if (ratio < 10.0)
+			DateTime min = revisions[0].AuthorDate, max = min;
+			foreach (var revision in revisions)
 			{
-				DateTime dateTime = startPeriod;
-				while (dateTime <= endPeriod)
-				{
-					double x = GetX(startPeriod, dateTime, ratio);
-					ctx.DrawLine(_tickPen, new Point(x, size.Height - 25.0), new Point(x, size.Height - 30.0));
-					ctx.DrawText(CreateFormattedText(dateTime.Month + "/" + dateTime.Year), new Point(x, size.Height - 25.0));
-					dateTime = dateTime.AddMonths(1);
-				}
-				return;
+				if (revision.AuthorDate < min) min = revision.AuthorDate;
+				if (revision.AuthorDate > max) max = revision.AuthorDate;
 			}
-			if (ratio < 60.0)
+			var start = new DateTime(min.Year, min.Month, 1);
+			var last = new DateTime(max.Year, max.Month, 1);
+			return (start, last.Year == 9999 && last.Month == 12 ? DateTime.MaxValue : last.AddMonths(1));
+		}
+
+		private void DrawRuler(DrawingContext ctx, Size size, DateTime start, DateTime end, double ratio)
+		{
+			int months = (end.Year - start.Year) * 12 + end.Month - start.Month;
+			int step = Math.Max(1, (int)Math.Ceiling(months / Math.Max(1, Math.Floor(size.Width / 78))));
+			for (int i = 0; i < months; i += step)
 			{
-				DateTime dateTime2 = startPeriod;
-				while (dateTime2 < endPeriod)
-				{
-					DateTime dateTime3 = FirstDayOfNextYear(dateTime2);
-					double x2 = GetX(startPeriod, dateTime2, ratio);
-					double x3 = GetX(startPeriod, (dateTime3 < endPeriod) ? dateTime3 : endPeriod, ratio);
-					Rect rectangle = new Rect(new Point(x2, size.Height - 15.0), new Point(x3, size.Height - 30.0));
-					if (dateTime2.Year % 2 == 0)
-					{
-						ctx.DrawRectangle(_alternationBrush, null, rectangle);
-					}
-					ctx.DrawText(CreateFormattedText(dateTime2.Year.ToString()), new Point(rectangle.X + rectangle.Width / 2.0, size.Height - 14.0));
-					dateTime2 = ((dateTime3 < endPeriod) ? dateTime3 : endPeriod);
-				}
-				DateTime dateTime4 = startPeriod;
-				while (dateTime4 <= endPeriod)
-				{
-					double x4 = GetX(startPeriod, dateTime4, ratio);
-					ctx.DrawLine(_tickPen, new Point(x4, size.Height - 25.0), new Point(x4, size.Height - 30.0));
-					ctx.DrawText(CreateFormattedText(dateTime4.Month.ToString()), new Point(x4, size.Height - 26.0));
-					dateTime4 = dateTime4.AddMonths(1);
-				}
-				return;
-			}
-			DateTime dateTime5 = startPeriod;
-			while (dateTime5 <= endPeriod)
-			{
-				double x5 = GetX(startPeriod, dateTime5, ratio);
-				if (dateTime5.Month == 1)
-				{
-					ctx.DrawLine(_tickPen, new Point(x5, size.Height - 15.0), new Point(x5, size.Height - 25.0));
-					ctx.DrawText(CreateFormattedText(dateTime5.Year.ToString()), new Point(x5, size.Height - 15.0));
-				}
-				else
-				{
-					ctx.DrawLine(_tickPen, new Point(x5, size.Height - 20.0), new Point(x5, size.Height - 25.0));
-				}
-				dateTime5 = dateTime5.AddMonths(1);
+				var date = start.AddMonths(i);
+				double x = GetX(start, date, ratio);
+				ctx.DrawLine(_tickPen, new Point(x, size.Height - 30), new Point(x, size.Height - 24));
+				var text = CreateFormattedText(date.ToString("yyyy-MM", CultureInfo.InvariantCulture), TextAlignment.Left);
+				if (x + text.Width < size.Width)
+					ctx.DrawText(text, new Point(x, size.Height - 21));
 			}
 		}
 
@@ -224,25 +198,10 @@ namespace ForkPlus.UI.Controls
 		private FormattedText CreateFormattedText(string text, TextAlignment alignment = TextAlignment.Center)
 		{
 			// Migration note：WPF FormattedText 第 7 参 PixelsPerDip 在 Avalonia 不存在，直接省略。
-			return new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _typeface, 9.0, _labelBrush)
+			return new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _typeface, 11.0, _labelBrush)
 			{
 				TextAlignment = alignment
 			};
-		}
-
-		private static DateTime FirstDayOfNextMonth(DateTime dateTime)
-		{
-			return new DateTime(dateTime.Year, dateTime.Month, 1).AddMonths(1);
-		}
-
-		private static DateTime FirstDayOfMonth(DateTime dateTime)
-		{
-			return new DateTime(dateTime.Year, dateTime.Month, 1);
-		}
-
-		private static DateTime FirstDayOfNextYear(DateTime dateTime)
-		{
-			return new DateTime(dateTime.Year, 1, 1).AddYears(1);
 		}
 
 		private static double GetX(DateTime start, DateTime date, double ratio)
@@ -253,7 +212,6 @@ namespace ForkPlus.UI.Controls
 		private void RefreshBrushes()
 		{
 			_labelBrush = global::ForkPlus.UI.Theme.LabelBrush;
-			_alternationBrush = global::ForkPlus.UI.Theme.RevisionTimeLine.AlternationBrush;
 			_tickPen = new Pen(global::ForkPlus.UI.Theme.RevisionTimeLine.TickBrush, 1.0);
 			_revisionPen = new Pen(global::ForkPlus.UI.Theme.RevisionTimeLine.RevisionBrush, 1.0);
 			_activeRevisionBrush = global::ForkPlus.UI.Theme.SystemAccentBrush;

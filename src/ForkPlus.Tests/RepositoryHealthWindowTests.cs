@@ -17,6 +17,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.IO;
 using Avalonia.VisualTree;
 using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
@@ -27,6 +28,44 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class RepositoryHealthWindowTests
 	{
+		[Fact]
+		public void LinkedWorktree_IncludesSharedObjectsAndProtectsCheckedOutBranches()
+		{
+			string repo = TestRepoFactory.CreateWithWorktree();
+			string root = Path.GetDirectoryName(repo);
+			try
+			{
+				TestRepoFactory.GitOutput(repo, "repack -ad");
+				string linked = Path.Combine(root, "parent-worktrees", "wt-one");
+				HeadlessAppBootstrap.Run(delegate
+				{
+					var control = E2eMainWindowHarness.OpenRepository(linked, out var window);
+					try
+					{
+						Assert.True(UiClick.WaitFor(() => control.RepositoryData?.Worktrees.WorktreesByFullReference.ContainsKey("refs/heads/main") == true));
+						var dialog = new RepositoryHealthWindow(control);
+						dialog.Show();
+						var health = dialog.RepositoryHealthUserControl;
+						Assert.True(UiClick.WaitFor(() => health.ContentContainer.IsVisible, 45000));
+						Assert.StartsWith("1 · ", health.PackedObjectsValueText.Text);
+						var branches = health.StaleBranchList.ItemsSource.Cast<RepositoryHealthUserControl.BranchHealthItemViewModel>();
+						Assert.False(branches.Single(x => x.Name == "main").CanDelete);
+						Assert.False(branches.Single(x => x.Name == "feature/one").CanDelete);
+						Assert.True(branches.Single(x => x.Name == "feature/two").CanDelete);
+						dialog.Close();
+					}
+					finally
+					{
+						E2eMainWindowHarness.CloseRepositoryTab(window, linked);
+					}
+				});
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(root);
+			}
+		}
+
 		[Fact]
 		public void RepositoryHealthWindow_MergedBranchesSection_ListsMergedBranchesOnly()
 		{
@@ -60,13 +99,15 @@ namespace ForkPlus.Tests
 						Assert.True(health.MergedEmptyText.IsVisible == false, "有已合并分支时不应显示空状态");
 						Assert.True(health.MergedDeleteButton.IsVisible == true, "有已合并分支时应显示删除按钮");
 
-					// —— 区块 100% 宽（2026-09-30 修复，"各区块宽度太窄"）：内容容器由 StackPanel
-					// 改 Grid 后，分区应横向铺满容器（修复前垂直 StackPanel 收缩到内容宽）。
-					// ContentContainer.IsVisible 置位先于布局结算，宽度断言须 WaitFor 布局收敛。
-					Assert.True(UiClick.WaitFor(delegate
-					{
-						return health.StaleBranchSection.Bounds.Width >= health.ContentContainer.Bounds.Width - 1.0;
-					}), "陈旧分支分区应铺满内容容器宽度（实际 " + health.StaleBranchSection.Bounds.Width + " / 容器 " + health.ContentContainer.Bounds.Width + "）");
+						// Each section fills its own pane, and panes stack at compact widths.
+						Assert.True(UiClick.WaitFor(() => health.BranchColumn.Bounds.Width > 350
+							&& health.StorageColumn.Bounds.X > health.BranchColumn.Bounds.Right));
+						Assert.Equal(health.BranchColumn.Bounds.Width, health.StaleBranchSection.Bounds.Width, 1);
+						dialog.Width = 620;
+						Assert.True(UiClick.WaitFor(() => health.ContentContainer.Bounds.Width < 620
+							&& health.StorageColumn.Bounds.Y >= health.BranchColumn.Bounds.Bottom));
+						Assert.Equal(health.BranchColumn.Bounds.Width, health.StaleBranchSection.Bounds.Width, 1);
+						Assert.Equal(health.BranchColumn.Bounds.Width, health.StorageColumn.Bounds.Width, 1);
 
 						// —— 陈旧分支区：全部 3 个本地分支按 CommitterDate 升序（新提交非陈旧）——
 						var stale = health.StaleBranchList.ItemsSource as ObservableCollection<RepositoryHealthUserControl.BranchHealthItemViewModel>;
@@ -151,6 +192,15 @@ namespace ForkPlus.Tests
 						var breakdown = health.SizeBreakdownList.ItemsSource as System.Collections.Generic.List<RepositoryHealthUserControl.GitDirSizeItemViewModel>;
 						Assert.NotNull(breakdown);
 						Assert.NotEmpty(breakdown);
+						Assert.Equal(100d, breakdown.Sum(row => row.Share), 6);
+						Assert.True(breakdown.SequenceEqual(breakdown.OrderByDescending(row => row.Size)));
+						Assert.False(health.StaleDeleteButton.IsEnabled);
+						Assert.Equal(stale.Count.ToString(), health.StaleCount.Text);
+						Assert.Equal("0", health.MergedCount.Text);
+						Assert.True(dialog.RefreshButton.IsEnabled);
+						UiClick.Click(dialog.RefreshButton);
+						Assert.True(UiClick.WaitFor(() => dialog.RefreshButton.IsEnabled
+							&& health.ContentContainer.IsVisible && health.SizeBreakdownList.ItemsSource != breakdown));
 						dialog.Close();
 					}
 					finally

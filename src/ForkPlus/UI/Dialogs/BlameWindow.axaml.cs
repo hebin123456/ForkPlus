@@ -112,6 +112,8 @@ namespace ForkPlus.UI.Dialogs
 		private RevisionViewModel _selectedRevision;
 
 		private bool _initialized;
+		private bool _closed;
+		private BlameArgs _request;
 
 		private bool _startUpFinished;
 
@@ -136,6 +138,13 @@ namespace ForkPlus.UI.Dialogs
 		{
 			_repositoryUserControl = repositoryUserControl;
 			_refreshBlame = new DelayedAction<BlameArgs>(RefreshBlame);
+			Closed += (_, _) =>
+			{
+				_closed = true;
+				_request = null;
+				_refreshBlame.Dispose();
+				TextDiffControl.ScrollOffsetChanged -= SplitTextDiffControl_ScrollOffsetChanged;
+			};
 			base.Title = PathHelper.GetReadableFileName(filePath) + " - " + Translate("Blame");
 			base.ShowInTaskbar = true;
 			// 修复链 23：删除 CenterScreen（多显示器下居中到主显示器而非主窗口所在屏；打开方用 ShowAtOwnerScreen）。
@@ -167,7 +176,7 @@ namespace ForkPlus.UI.Dialogs
 		// 窗口位置从未恢复）。改 OnOpened override（CustomWindow 已提供 OnOpened 虚链）。
 		protected override void OnOpened(EventArgs e)
 		{
-			base.OnSourceInitialized(e);
+			base.OnOpened(e);
 			this.SetWindowLocationState(ForkPlusSettings.Default.BlameWindowLocationState);
 		}
 
@@ -198,57 +207,52 @@ namespace ForkPlus.UI.Dialogs
 			}
 		}
 
-		private void Initialize(string filePath, Sha? sha, [Null] ForkPlus.Git.Reference targetReference)
+		private async void Initialize(string filePath, Sha? sha, [Null] ForkPlus.Git.Reference targetReference)
 		{
-			RepositoryData repositoryData = _repositoryUserControl.RepositoryData;
-			if (repositoryData == null)
+			var data = _repositoryUserControl.RepositoryData;
+			var module = _repositoryUserControl.GitModule;
+			if (module == null || data == null)
 			{
-				return;
-			}
-			GitModule gitModule = _repositoryUserControl.GitModule;
-			if (gitModule == null)
-			{
+				ShowErrorFallback(Translate("No active repository."));
 				return;
 			}
 			BusyIndicator.Show();
-			new Task(delegate
+			try
 			{
-				GitCommandResult<Sha> shaResult = new GetFirstRevisionGitCommand().Execute(gitModule, filePath, sha);
-				if (!shaResult.Succeeded)
+				var history = await Task.Run(() => new GetFileHistoryGitCommand().Execute(module, data.Submodules.Items, filePath, targetReference?.Sha));
+				if (_closed || module != _repositoryUserControl.GitModule) return;
+				if (!history.Succeeded)
 				{
-					base.Dispatcher.Post(delegate
-					{
-						ShowErrorFallback(shaResult.Error);
-					});
+					ShowErrorFallback(history.Error);
+					return;
 				}
-				else
+				var entries = Array.FindAll(history.Result, r => r.ChangedFiles?.Length > 0);
+				if (entries.Length == 0)
 				{
-					GitCommandResult<RevisionWithFiles[]> fileHistoryResult = new GetFileHistoryGitCommand().Execute(gitModule, repositoryData.Submodules.Items, filePath, targetReference?.Sha);
-					if (!fileHistoryResult.Succeeded)
-					{
-						base.Dispatcher.Post(delegate
-						{
-							ShowErrorFallback(fileHistoryResult.Error);
-						});
-					}
-					else
-					{
-						RevisionViewModel[] revisions = fileHistoryResult.Result.Map((RevisionWithFiles x) => new RevisionViewModel(x));
-						base.Dispatcher.Post(delegate
-						{
-							_revisions = revisions;
-							RevisionsComboBox.ItemsSource = _revisions;
-							RevisionViewModel revisionViewModel = IReadOnlyListExtensions.FirstItem(_revisions, (RevisionViewModel x) => x.Sha == shaResult.Result) ?? _revisions.FirstItem();
-							RevisionsComboBox.SelectedItem = revisionViewModel;
-							RevisionTimeLine.Revisions = fileHistoryResult.Result;
-							RevisionTimeLine.ActiveRevision = revisionViewModel.Sha;
-							_selectedRevision = revisionViewModel;
-							_initialized = true;
-							_refreshBlame.InvokeNow(new BlameArgs(revisionViewModel.Sha, filePath));
-						});
-					}
+					ShowErrorFallback(Translate("No commits yet"));
+					return;
 				}
-			}).Start();
+				_revisions = entries.Map(x => new RevisionViewModel(x));
+				var selected = Array.Find(_revisions, r => r.Sha == sha);
+				if (sha.HasValue && selected == null)
+				{
+					var latest = await Task.Run(() => new GetFirstRevisionGitCommand().Execute(module, filePath, sha));
+					if (_closed || module != _repositoryUserControl.GitModule) return;
+					if (latest.Succeeded) selected = Array.Find(_revisions, r => r.Sha == latest.Result);
+				}
+				_selectedRevision = selected ?? _revisions[0];
+				RevisionsComboBox.ItemsSource = _revisions;
+				RevisionsComboBox.SelectedItem = _selectedRevision;
+				RevisionTimeLine.Revisions = entries;
+				RevisionTimeLine.ActiveRevision = _selectedRevision.Sha;
+				_initialized = true;
+				_request = new BlameArgs(_selectedRevision.Sha, _selectedRevision.FilePath);
+				_refreshBlame.InvokeNow(_request);
+			}
+			catch (Exception ex)
+			{
+				if (!_closed) ShowErrorFallback(ex.Message);
+			}
 		}
 
 		private void RefreshUndoControls()
@@ -257,87 +261,79 @@ namespace ForkPlus.UI.Dialogs
 			RedoButton.IsEnabled = _undoManager.IsRedoPossible;
 		}
 
-		private void RefreshBlame(BlameArgs args)
+		private async void RefreshBlame(BlameArgs args)
 		{
 			GitModule gitModule = _repositoryUserControl.GitModule;
-			if (gitModule == null)
-			{
-				return;
-			}
+			if (_closed || gitModule == null || args != _request) return;
+			bool IsCurrent() => !_closed && _request == args && gitModule == _repositoryUserControl.GitModule;
 			BusyIndicator.Show();
 			FileNameTextBlock.FilePath = args.Filepath;
-			global::Avalonia.Controls.ToolTip.SetTip(FileNameTextBlock,args.Filepath);
+			ToolTip.SetTip(FileNameTextBlock, args.Filepath);
+			RetryAttribution.IsVisible = false;
+			_retryAttribution = null;
 			int tabWidth = gitModule.Settings.TabWidth;
-			new Task(delegate
+			var selected = _selectedRevision;
+			try
 			{
-				ChangedFile changedFile = new ChangedFile(PathHelper.NormalizeUnix(args.Filepath), StatusType.Modified);
-				GitCommandResult<DiffContent> fileDiffResult = new GetRevisionFileChangesGitCommand().Execute(gitModule, new RevisionDiffTarget.Revision(args.Sha), changedFile, 1, tabWidth, ignoreWhitespaces: false, showEntireFile: true);
-				if (!fileDiffResult.Succeeded)
+				var file = selected.ChangedFile;
+				var target = new RevisionDiffTarget.Revision(args.Sha);
+				var result = await Task.Run(() => new GetRevisionFileChangesGitCommand().Execute(gitModule,
+					target, file, 1, tabWidth, ignoreWhitespaces: false, showEntireFile: true));
+				if (!IsCurrent()) return;
+				// Pure renames have no hunks. Load the destination as a whole file and
+				// use blame at that revision for its original line owners.
+				bool renameOnly = result.Succeeded && file.OldPath != null && result.Result is ParsedDiffContent renamed
+					&& renamed.Diff?.Chunks.Length == 0;
+				if (renameOnly)
 				{
-					base.Dispatcher.Post(delegate
-					{
-						ShowErrorFallback(fileDiffResult.Error);
-					});
+					var destination = new ChangedFile(args.Filepath, StatusType.Modified);
+					result = await Task.Run(() => new GetRevisionFileChangesGitCommand().Execute(gitModule,
+						target, destination, 1, tabWidth, ignoreWhitespaces: false, showEntireFile: true));
+					if (!IsCurrent()) return;
 				}
-				else if (!(fileDiffResult.Result is ParsedDiffContent parsedDiffContent) || parsedDiffContent.Diff.Chunks.Length == 0)
+				if (!result.Succeeded)
 				{
-					base.Dispatcher.Post(delegate
-					{
-						ShowErrorFallback(Translate("Blame can only be used for text files"));
-					});
+					ShowErrorFallback(result.Error);
+					return;
 				}
-				else
+				if (result.Result is not ParsedDiffContent parsed || parsed.Diff?.Chunks.Length is not > 0)
 				{
-					Diff diff = parsedDiffContent.Diff;
-				base.Dispatcher.Post(delegate
-				{
-					CodeEditorFallbackUserControl.Hide();
-					TextDiffControl.Show();
-					RetryAttribution.IsVisible = false;
-					_retryAttribution = null;
-					TextDiffControl.SetDiff(diff, tabWidth, entireFile: true, DiffLocation.Revision);
-				});
-				// git-ai 行级归属与 git blame 并行执行（同为后台线程）：
-				// git-ai 首次调用可能冷启动 daemon（秒级耗时，超时上限 15 秒），
-				// blame 首屏不等它——归属数据到达后经 ApplyAiAttributions 异步补 AI 徽标。
-				Task<List<GitAiLineAttribution>> aiAttributionTask = Task.Factory.StartNew(delegate
-				{
-					return GetAiAttributions(gitModule, args);
-				});
-				GitCommandResult<GetBlameGitCommand.BlameChunk[]> blameResult = new GetBlameGitCommand().Execute(gitModule, args.Filepath, $"{args.Sha}~");
-				if (!blameResult.Succeeded)
-				{
-					base.Dispatcher.Post(delegate
-					{
-						ShowErrorFallback(blameResult.Error);
-					});
+					ShowErrorFallback(Translate("Blame can only be used for text files"));
+					return;
 				}
-				else
+
+				var blame = await Task.Run(() => new GetBlameGitCommand().Execute(gitModule,
+					renameOnly ? args.Filepath : file.OldPath ?? args.Filepath, renameOnly ? args.Sha.ToString() : $"{args.Sha}~"));
+				if (!IsCurrent()) return;
+				if (!blame.Succeeded)
 				{
-					base.Dispatcher.Post(delegate
-					{
-						if (TextDiffControl.VisualPatch.VisualDiff.Node == diff)
-						{
-							BusyIndicator.Hide();
-							_undoManager.Add(args);
-							RefreshUndoControls();
-							Revision revision = IReadOnlyListExtensions.FirstItem(_revisions, (RevisionViewModel x) => x.Sha == args.Sha).Revision.Revision;
-							List<BlameBlockContext> blockContexts = new List<BlameBlockContext>();
-							BlameListBox.ItemsSource = CreateBlameItems(blameResult.Result, TextDiffControl.VisualPatch, revision, blockContexts);
-							if (RevisionListScrollViewer != null)
-							{
-								RevisionListScrollViewer.ScrollChanged -= RevisionListScrollViewer_ScrollChanged;
-								RevisionListScrollViewer.ScrollChanged += RevisionListScrollViewer_ScrollChanged;
-							}
-							RevisionListFallbackBorder.Hide();
-							RevisionListFallbackUserControl.Hide();
-							BlameListBox.Show();
-							ApplyAiAttributions(diff, aiAttributionTask, blockContexts, gitModule, args);
-						}
-					});
+					ShowErrorFallback(blame.Error);
+					return;
 				}
+
+				CodeEditorFallbackUserControl.Hide();
+				TextDiffControl.Show();
+				TextDiffControl.SetDiff(parsed.Diff, tabWidth, entireFile: true, DiffLocation.Revision);
+				var blocks = new List<BlameBlockContext>();
+				BlameListBox.ItemsSource = CreateBlameItems(blame.Result, TextDiffControl.VisualPatch, selected.Revision.Revision, blocks, renameOnly);
+				if (RevisionListScrollViewer is { } scroller)
+				{
+					scroller.ScrollChanged -= RevisionListScrollViewer_ScrollChanged;
+					scroller.ScrollChanged += RevisionListScrollViewer_ScrollChanged;
 				}
-			}).Start();
+				BusyIndicator.Hide();
+				_undoManager.Add(args);
+				RefreshUndoControls();
+				RevisionListFallbackBorder.Hide();
+				RevisionListFallbackUserControl.Hide();
+				BlameListBox.Show();
+				if (blocks.Count > 0 && App.IsAiAttributionEnabled)
+					ApplyAiAttributions(parsed.Diff, Task.Run(() => GetAiAttributions(gitModule, args)), blocks, gitModule, args);
+			}
+			catch (Exception ex)
+			{
+				if (IsCurrent()) ShowErrorFallback(ex.Message);
+			}
 		}
 
 		/// <summary>
@@ -345,7 +341,7 @@ namespace ForkPlus.UI.Dialogs
 		/// 记录头部项与块内新文件行号（1-based），供 git-ai 归属数据异步到达后
 		/// 补 AI 徽标（见 ApplyAiAttributions）；旧提交块不打徽标（git-ai diff 只查当前提交）。
 		/// </summary>
-		private static BlameItemViewModel[] CreateBlameItems(GetBlameGitCommand.BlameChunk[] blameChunks, VisualPatch visualPatch, Revision newCommit, List<BlameBlockContext> blockContexts)
+		private static BlameItemViewModel[] CreateBlameItems(GetBlameGitCommand.BlameChunk[] blameChunks, VisualPatch visualPatch, Revision newCommit, List<BlameBlockContext> blockContexts, bool renameOnly = false)
 		{
 			Revision[] array = Expand(blameChunks);
 			List<Revision> list = new List<Revision>();
@@ -380,7 +376,7 @@ namespace ForkPlus.UI.Dialogs
 					}
 					for (int m = visualSubChunk.AddedLines.Start; m < visualSubChunk.AddedLines.End; m++)
 					{
-						list.Add(newCommit);
+						list.Add(renameOnly ? array[num2 - 1] : newCommit);
 						newFileLineNumbers.Add(num2);
 						num2++;
 					}
@@ -393,6 +389,7 @@ namespace ForkPlus.UI.Dialogs
 					}
 				}
 			}
+			if (list.Count == 0) return Array.Empty<BlameItemViewModel>();
 			List<BlameItemViewModel> list2 = new List<BlameItemViewModel>();
 			int num3 = 0;
 			for (int num4 = 0; num4 < list.Count; num4++)
@@ -490,48 +487,46 @@ namespace ForkPlus.UI.Dialogs
 			try { lines = await task; }
 			catch (Exception ex)
 			{
-				if (TextDiffControl.VisualPatch?.VisualDiff?.Node != diff || blocks.Count == 0) return;
+				if (args != _request || TextDiffControl.VisualPatch?.VisualDiff?.Node != diff || blocks.Count == 0) return;
 				RetryAttribution.Content = "git-ai · " + PreferencesLocalization.Current("Retry");
 				ToolTip.SetTip(RetryAttribution, ex.Message);
 				_retryAttribution = () => ApplyAiAttributions(diff, Task.Run(() => GetAiAttributions(module, args)), blocks, module, args);
 				RetryAttribution.IsVisible = true;
 				return;
 			}
-			if (TextDiffControl.VisualPatch?.VisualDiff?.Node != diff) return;
+			if (args != _request || TextDiffControl.VisualPatch?.VisualDiff?.Node != diff) return;
 			_retryAttribution = null;
 			RetryAttribution.IsVisible = false;
 			foreach (var block in blocks) MatchAiAttribution(block, lines);
 		}
 
-		/// <summary>
-		/// 块内新文件行号逐个与归属区间比对，取命中行数最多的区间作为该块的归属
-		/// （一个块通常只落在一个 agent 的生成区间内；命中行数用于 tooltip 的
-		/// "n of m lines" 部分归属描述）。
-		/// </summary>
-		private static void MatchAiAttribution(BlameBlockContext blockContext, List<GitAiLineAttribution> aiAttributions)
+		// Both decoded ranges and block line numbers are ordered by new-file position.
+		// Combine disjoint ranges from the same agent and count overlapping lines once.
+		private static void MatchAiAttribution(BlameBlockContext block, List<GitAiLineAttribution> ranges)
 		{
-			GitAiLineAttribution bestAttribution = null;
-			int bestHitCount = 0;
-			foreach (GitAiLineAttribution attribution in aiAttributions)
+			var lines = block.NewFileLineNumbers;
+			if (lines.Count == 0 || ranges.Count == 0) return;
+			var counts = new Dictionary<(string Tool, string Model, string Author), int>();
+			GitAiLineAttribution best = null;
+			int bestCount = 0, next = 0;
+			foreach (var range in ranges)
 			{
-				int hitCount = 0;
-				foreach (int lineNumber in blockContext.NewFileLineNumbers)
+				if (next == lines.Count || range.StartLine > lines[^1]) break;
+				if (range.EndLine < lines[next]) continue;
+				while (next < lines.Count && lines[next] < range.StartLine) next++;
+				int first = next;
+				while (next < lines.Count && lines[next] <= range.EndLine) next++;
+				if (next == first) continue;
+				var key = (range.Tool, range.Model, range.HumanAuthor);
+				int count = counts[key] = counts.GetValueOrDefault(key) + next - first;
+				if (count > bestCount)
 				{
-					if (attribution.Contains(lineNumber))
-					{
-						hitCount++;
-					}
-				}
-				if (hitCount > bestHitCount)
-				{
-					bestAttribution = attribution;
-					bestHitCount = hitCount;
+					best = range;
+					bestCount = count;
 				}
 			}
-			if (bestAttribution != null)
-			{
-				blockContext.HeaderItem.SetAiAttribution(bestAttribution, bestHitCount, blockContext.NewFileLineNumbers.Count);
-			}
+			if (best != null)
+				block.HeaderItem.SetAiAttribution(best, bestCount, lines.Count);
 		}
 
 		private static Revision[] Expand(GetBlameGitCommand.BlameChunk[] chunks)
@@ -737,14 +732,12 @@ namespace ForkPlus.UI.Dialogs
 
 		private void RevisionsComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
 		{
-			if (_initialized)
+			if (_initialized && RevisionsComboBox.SelectedItem is RevisionViewModel selectedRevision)
 			{
-				if (RevisionsComboBox.SelectedItem is RevisionViewModel selectedRevision)
-				{
-					_selectedRevision = selectedRevision;
-					RevisionTimeLine.ActiveRevision = _selectedRevision.Sha;
-				}
-				_refreshBlame.InvokeWithDelay(new BlameArgs(_selectedRevision.Sha, _selectedRevision.FilePath));
+				_selectedRevision = selectedRevision;
+				RevisionTimeLine.ActiveRevision = selectedRevision.Sha;
+				_request = new BlameArgs(selectedRevision.Sha, selectedRevision.FilePath);
+				_refreshBlame.InvokeWithDelay(_request);
 			}
 		}
 
@@ -786,6 +779,10 @@ namespace ForkPlus.UI.Dialogs
 		private void ShowErrorFallback(string errorString)
 		{
 			BusyIndicator.Hide();
+			TextDiffControl.Hide();
+			BlameListBox.Hide();
+			RevisionListFallbackBorder.Hide();
+			RetryAttribution.IsVisible = false;
 			CodeEditorFallbackUserControl.Show();
 			CodeEditorFallbackUserControl.FallbackTitle = Translate("Error");
 			CodeEditorFallbackUserControl.FallbackMessage = errorString;

@@ -1,20 +1,13 @@
-<dialogs:ForkPlusDialogWindow Title="Repository Statistics" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.RepositoryStatisticsWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:usercontrols="clr-namespace:ForkPlus.UI.UserControls" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <DockPanel>
-      <TextBlock Text="Statistics" DockPanel.Dock="Left" Margin="4,0,0,2" FontSize="16" FontWeight="Medium" VerticalAlignment="Center" />
-      <controls:AutoTooltipTextBlock Margin="8,0,0,0" FontSize="14" VerticalAlignment="Center" x:Name="RepositoryNameTextBlock" />
-    </DockPanel>
-    <Grid Grid.Row="1">
-      <Border BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
-        <controls:TouchpadAwareScrollViewer ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto">
-          <usercontrols:StatisticsUserControl HorizontalAlignment="Stretch" x:Name="StatisticsUserControl" />
-        </controls:TouchpadAwareScrollViewer>
-      </Border>
+<dialogs:ForkPlusDialogWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:controls="clr-namespace:ForkPlus.UI.Controls"
+    xmlns:usercontrols="clr-namespace:ForkPlus.UI.UserControls" x:Class="ForkPlus.UI.Dialogs.RepositoryStatisticsWindow"
+    Title="Repository Statistics" Width="1024" Height="746" MinWidth="660" MinHeight="460">
+  <Grid RowDefinitions="Auto,*">
+    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,14">
+      <TextBlock Text="Repository Statistics" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <controls:AutoTooltipTextBlock Grid.Column="1" x:Name="RepositoryNameTextBlock" Margin="14,0"
+          Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
     </Grid>
+    <usercontrols:StatisticsUserControl Grid.Row="1" x:Name="StatisticsUserControl"/>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

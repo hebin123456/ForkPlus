@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
-using CalendarDateRange = ForkPlus.Services.CalendarDateRange;
+using System.Linq;
 using ForkPlus.Git.Interaction;
+using CalendarDateRange = ForkPlus.Services.CalendarDateRange;
 
 namespace ForkPlus.Git.Commands
 {
@@ -11,104 +12,76 @@ namespace ForkPlus.Git.Commands
 		{
 			public int Compare(AuthorStats x, AuthorStats y)
 			{
-				return -1 * x.TotalCommits.CompareTo(y.TotalCommits);
+				int byCount = y.TotalCommits.CompareTo(x.TotalCommits);
+				return byCount != 0 ? byCount : string.CompareOrdinal(x.Name, y.Name);
 			}
 		}
 
 		public GitCommandResult<RepositoryStats> Execute(GitModule gitModule, CalendarDateRange? dateRange)
 		{
-			GitCommand gitCommand = new GitCommand("log", "--no-show-signature", "--date-order", "--pretty=format:" + RevisionParser.Format);
-			if (dateRange != null)
+			// Only author time and name are needed. Git's --since/--until use committer time,
+			// which can be much later after a rebase. Filter the local author day inclusively.
+			var log = new GitRequest(gitModule).Command("log", "--no-show-signature", "--no-notes",
+				"--format=%at%x09%an", "--").Execute();
+			if (!log.Success)
+				return GitCommandResult<RepositoryStats>.Failure(log.ToGitCommandError());
+
+			return GitCommandResult<RepositoryStats>.Success(Aggregate(log.Stdout, dateRange));
+		}
+
+		internal static RepositoryStats Aggregate(string log, CalendarDateRange? dateRange)
+		{
+			var monthly = new Dictionary<(string Author, DateTime Month), int>();
+			var totals = new Dictionary<string, int>(StringComparer.Ordinal);
+			var days = new Dictionary<DateTime, Dictionary<string, int>>();
+			var weekdays = Enum.GetValues<DayOfWeek>().ToDictionary(day => day, _ => 0);
+			var hours = Enumerable.Range(0, 24).ToDictionary(hour => hour, _ => 0);
+			var first = DateTime.MaxValue;
+			var last = DateTime.MinValue;
+			foreach (var line in log.AsSpan().EnumerateLines())
 			{
-				gitCommand.Add($"--since={ConvertToUnixTime(dateRange.Value.Start)}");
-				gitCommand.Add($"--until={ConvertToUnixTime(dateRange.Value.End)}");
+				int tab = line.IndexOf('\t');
+				if (tab < 1 || !long.TryParse(line[..tab], out long seconds)
+					|| seconds < -62135596800L || seconds > 253402300799L)
+					continue;
+				DateTime time = DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime;
+				DateTime day = time.Date;
+				if (dateRange is { } range && (day < range.Start.Date || day > range.End.Date))
+					continue;
+
+				if (day < first) first = day;
+				if (day > last) last = day;
+				string author = line[(tab + 1)..].ToString();
+				var key = (author, new DateTime(day.Year, day.Month, 1));
+				monthly[key] = monthly.GetValueOrDefault(key) + 1;
+				totals[author] = totals.GetValueOrDefault(author) + 1;
+				weekdays[day.DayOfWeek]++;
+				hours[time.Hour]++;
+				if (!days.TryGetValue(day, out var authors))
+					days[day] = authors = new Dictionary<string, int>();
+				authors[author] = authors.GetValueOrDefault(author) + 1;
 			}
-			gitCommand.Add("--");
-			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command(gitCommand).Execute();
-			if (!gitRequestResult.Success)
+
+			DateTime start = dateRange?.Start.Date ?? (days.Count == 0 ? DateTime.Today : first);
+			DateTime end = dateRange?.End.Date ?? (days.Count == 0 ? DateTime.Today : last);
+			var contributions = days.ToDictionary(d => d.Key, d => new DayContributionInfo(d.Value.Values.Sum(), d.Value));
+			var authorsByCount = totals.Select(t => new AuthorStats(t.Key, t.Value, Array.Empty<Tuple<DateTime, int>>())).ToArray();
+			Array.Sort(authorsByCount, new AuthorStatsComparer());
+			// Only the plotted contributors need dense monthly series.
+			DateTime month = new DateTime(start.Year, start.Month, 1);
+			int months = (end.Year - start.Year) * 12 + end.Month - start.Month + 1;
+			for (int i = 0; i < Math.Min(authorsByCount.Length, 20); i++)
 			{
-				return GitCommandResult<RepositoryStats>.Failure(gitRequestResult.ToGitCommandError());
-			}
-			string[] array = gitRequestResult.Stdout.Split(Consts.Chars.NewLine);
-			List<Revision> list = new List<Revision>(array.Length / 6);
-			int i = 0;
-			while (i < array.Length)
-			{
-				Revision revision = RevisionParser.ParseRevision(array, ref i);
-				if (revision != null)
+				var author = authorsByCount[i];
+				var points = new Tuple<DateTime, int>[months];
+				for (int m = 0; m < months; m++)
 				{
-					list.Add(revision);
+					var date = month.AddMonths(m);
+					points[m] = Tuple.Create(date, monthly.GetValueOrDefault((author.Name, date)));
 				}
+				authorsByCount[i] = new AuthorStats(author.Name, author.TotalCommits, points);
 			}
-			if (list.Count <= 2)
-			{
-				return GitCommandResult<RepositoryStats>.Failure(new GitCommandError.GenericError("no changes"));
-			}
-			Dictionary<string, int> dictionary = new Dictionary<string, int>();
-			Dictionary<DayOfWeek, int> dictionary2 = new Dictionary<DayOfWeek, int>(7);
-			for (int j = 0; j < 7; j++)
-			{
-				dictionary2[(DayOfWeek)j] = 0;
-			}
-			Dictionary<int, int> dictionary3 = new Dictionary<int, int>(24);
-		for (int k = 0; k < 24; k++)
-		{
-			dictionary3[k] = 0;
-		}
-		Dictionary<DateTime, DayContributionInfo> dictionary4 = new Dictionary<DateTime, DayContributionInfo>();
-		HashSet<string> hashSet = new HashSet<string>();
-		foreach (Revision item in list)
-		{
-			DateTime authorDate = item.AuthorDate;
-			hashSet.Add(item.Author.Name);
-			string key = Key(item.Author.Name, authorDate);
-			dictionary.TryGetValue(key, out var value);
-			dictionary[key] = value + 1;
-			dictionary2[authorDate.ToUniversalTime().DayOfWeek]++;
-			dictionary3[authorDate.Hour]++;
-			DateTime day = authorDate.Date;
-			DayContributionInfo existing = dictionary4.TryGetValue(day, out var info) ? info : new DayContributionInfo();
-			dictionary4[day] = existing.AddCommit(item.Author.Name);
-		}
-			DateTime dateTime = TrimTime(list[list.Count - 1].AuthorDate);
-			DateTime dateTime2 = TrimTime(list[0].AuthorDate);
-			List<AuthorStats> list2 = new List<AuthorStats>(1024);
-			foreach (string item2 in hashSet)
-			{
-				List<Tuple<DateTime, int>> list3 = new List<Tuple<DateTime, int>>(128);
-				int num = 0;
-				DateTime dateTime3 = dateTime;
-				while (dateTime3 <= dateTime2)
-				{
-					string key2 = Key(item2, dateTime3);
-					if (!dictionary.TryGetValue(key2, out var value2))
-					{
-						value2 = 0;
-					}
-					num += value2;
-					list3.Add(new Tuple<DateTime, int>(dateTime3, value2));
-					dateTime3 = dateTime3.AddMonths(1);
-				}
-				list2.Add(new AuthorStats(item2, num, list3.ToArray()));
-			}
-			list2.Sort(new AuthorStatsComparer());
-			return GitCommandResult<RepositoryStats>.Success(new RepositoryStats(dateTime, dateTime2, list2.ToArray(), dictionary2, dictionary3, dictionary4));
-		}
-
-		private static DateTime TrimTime(DateTime dateTime)
-		{
-			return new DateTime(dateTime.Year, dateTime.Month, 1);
-		}
-
-		private static string Key(string author, DateTime date)
-		{
-			return author + "_" + date.Year + "-" + date.Month;
-		}
-
-		private static long ConvertToUnixTime(DateTime datetime)
-		{
-			DateTime dateTime = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-			return (long)(datetime - dateTime).TotalSeconds;
+			return new RepositoryStats(start, end, authorsByCount, weekdays, hours, contributions);
 		}
 	}
 }

@@ -31,7 +31,7 @@ namespace ForkPlus.Tests
 		[Fact]
 		public void DeleteSelectedBranches_ConfirmDialogCancel_KeepsBranches()
 		{
-			string repo = TestRepoFactory.CreateClean();
+			string repo = TestRepoFactory.CreateBranches();
 			try
 			{
 				HeadlessAppBootstrap.EnsureStarted();
@@ -62,9 +62,13 @@ namespace ForkPlus.Tests
 							RepositoryHealthUserControl health = healthDialog.GetVisualDescendants().OfType<RepositoryHealthUserControl>().First();
 							var stale = health.StaleBranchList.ItemsSource as ObservableCollection<RepositoryHealthUserControl.BranchHealthItemViewModel>;
 							Assert.NotNull(stale);
-							Assert.True(stale.Count >= 1, "CreateClean 应至少有 main 一个本地分支");
-							// 勾选第一个分支（main）——生产里用户勾选后点"删除选中分支"
-							stale[0].IsChecked = true;
+							Assert.False(health.StaleDeleteButton.IsEnabled);
+							var active = stale.Single(x => x.Name == "main");
+							active.IsChecked = true;
+							Assert.False(active.IsChecked);
+							Assert.False(health.StaleDeleteButton.IsEnabled);
+							stale.Single(x => x.Name == "feature/one").IsChecked = true;
+							Assert.True(health.StaleDeleteButton.IsEnabled);
 
 							// 点击动作投进模态 frame：Footer chrome 延迟装配，自重投轮询直到
 							// 确认窗 + Footer 就绪再点 Cancel（重投上限防死循环）
@@ -128,7 +132,8 @@ namespace ForkPlus.Tests
 					Assert.False(boxVisibleAfterClick, "点击取消后确认窗未关闭");
 					Assert.True(deleteReturned.Wait(60000), "删除流程未随确认窗关闭返回");
 					Assert.Null(modalError);
-					Assert.True(branchCountAfter >= 1, "取消路径不应删除分支（列表应保持不变）");
+					Assert.True(branchCountAfter >= 3, "取消路径不应删除分支（列表应保持不变）");
+					Assert.Equal("feature/one", TestRepoFactory.GitOutput(repo, "branch --list feature/one").Trim());
 				}
 				finally
 				{

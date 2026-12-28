@@ -11,6 +11,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using ForkPlus.Git;
 using ForkPlus.Settings;
+using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
 using Xunit;
 
@@ -40,7 +41,7 @@ namespace ForkPlus.Tests
 			return candidates.FirstOrDefault(File.Exists);
 		}
 
-		/// <summary>建测试仓库：1 个人类提交 + 1 个 mock_ai checkpoint 提交（+2 AI 行）。</summary>
+		/// <summary>建测试仓库：3 个人类提交 + 1 个 mock_ai checkpoint 提交（+2 AI 行）。</summary>
 		private static string CreateAiTestRepo(string gitAi)
 		{
 			string root = Path.Combine(Path.GetTempPath(), "fpaistats_" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -52,8 +53,6 @@ namespace ForkPlus.Tests
 			Run("git", "init -q");
 			Run("git", "config user.email test@example.com");
 			Run("git", "config user.name Test");
-			// GetRepositoryStatsGitCommand 原版基线：提交数 <= 2 视为 "no changes" 不出统计，
-			// 故先造 3 个人类提交让主统计可用，再做 AI checkpoint 提交。
 			for (int i = 1; i <= 3; i++)
 			{
 				File.WriteAllText(Path.Combine(root, "human.txt"), "human line " + i + "\nhuman line 2\n");
@@ -120,6 +119,89 @@ namespace ForkPlus.Tests
 			return p.ExitCode == 0 ? stdout : null;
 		}
 
+		// Exercise the CLI boundary even on builders without a running git-ai service.
+		[Fact]
+		public void AiAuthorship_RefreshReplacesCachedResultsAndBlameCountsSeparateRanges()
+		{
+			if (OperatingSystem.IsWindows()) return;
+			HeadlessAppBootstrap.EnsureStarted();
+			var settings = ForkPlusSettings.Default;
+			var saved = (settings.GitAiInstancePath, settings.AiAttributionEnabled);
+			string repo = TestRepoFactory.CreateClean();
+			try
+			{
+				File.WriteAllText(Path.Combine(repo, "new.txt"), "one\ntwo\nthree\nfour\n");
+				TestRepoFactory.GitOutput(repo, "add new.txt");
+				TestRepoFactory.GitOutput(repo, "commit -qm mixed");
+				TestRepoFactory.GitOutput(repo, "notes --ref=ai add -m fixture");
+				string cli = Path.Combine(repo, "git-ai");
+				File.WriteAllText(cli, """
+					#!/bin/sh
+					[ "$3" = "--json" ] || exit 1
+					case "$1" in
+					  stats) cat stats.json ;;
+					  diff) echo '{"sessions":{"s_a":{"agent_id":{"tool":"writer","model":"v1"}}},"hunks":[{"file_path":"new.txt","session_id":"s_a","hunk_kind":"addition","start_line":3,"end_line":4},{"file_path":"new.txt","session_id":"s_a","hunk_kind":"addition","start_line":1,"end_line":1},{"file_path":"new.txt","session_id":"s_a","hunk_kind":"deletion","start_line":2,"end_line":2}]}' ;;
+					  *) exit 1 ;;
+					esac
+					""".Replace("\r", ""));
+				File.SetUnixFileMode(cli, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+				settings.GitAiInstancePath = cli;
+				settings.AiAttributionEnabled = true;
+				string data = Path.Combine(repo, "stats.json");
+				File.WriteAllText(data, """
+					{"authorship_stats":{"total_commits":2,"commits_with_authorship":1},"range_stats":{"human_additions":1,"unknown_additions":1,"ai_additions":3,"ai_accepted":3,"git_diff_added_lines":5,"tool_model_breakdown":{"writer::v1":{"ai_additions":3,"ai_accepted":3}}}}
+					""");
+				HeadlessAppBootstrap.Run(delegate
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var main);
+					var dialog = new RepositoryStatisticsWindow(control.GitModule);
+					var blame = new BlameWindow(control, "new.txt", null, null);
+					try
+					{
+						dialog.Show();
+						Dispatcher.UIThread.RunJobs();
+						var stats = dialog.StatisticsUserControl;
+						UiClick.Click(stats.AiTab);
+						Assert.True(UiClick.WaitFor(() => stats.AiResults.IsVisible && stats.AiRefreshButton.IsEnabled),
+							stats.AiStatsError.Text ?? stats.AiStatsSummary.Text);
+						Assert.Contains("60%", stats.AiStatsSummary.Text);
+						Assert.Equal(3, stats.AiLegend.Children.Count);
+						Assert.Contains("writer", Assert.Single(stats.AiBreakdownListBox.ItemsSource.Cast<StatisticsUserControl.AiAgentViewModel>()).Name);
+						File.WriteAllText(data, "{}");
+						UiClick.Click(stats.AiRefreshButton);
+						Assert.True(UiClick.WaitFor(() => stats.AiStatsError.IsVisible));
+						Assert.False(stats.AiResults.IsVisible);
+						Assert.False(stats.AiLegend.IsVisible);
+						File.WriteAllText(data, """{"unknown_additions":5,"git_diff_added_lines":5}""");
+						UiClick.Click(stats.AiRefreshButton);
+						Assert.True(UiClick.WaitFor(() => stats.AiResults.IsVisible));
+						Assert.DoesNotContain("%", stats.AiStatsSummary.Text);
+						Assert.False(stats.AiBreakdown.IsVisible);
+						Assert.Single(stats.AiLegend.Children);
+
+						blame.Show();
+						Assert.True(UiClick.WaitFor(() => blame.BlameListBox.ItemsSource?.Cast<BlameItemViewModel>()
+							.FirstOrDefault()?.HasAiAttribution == true));
+						var header = blame.BlameListBox.ItemsSource.Cast<BlameItemViewModel>().First();
+						Assert.Equal("writer", header.AiAttribution.Tool);
+						Assert.Equal(3, header.AiAttributedLineCount);
+						Assert.Equal(4, header.TotalLineCount);
+					}
+					finally
+					{
+						blame.Close();
+						dialog.Close();
+						E2eMainWindowHarness.CloseRepositoryTab(main, repo);
+					}
+				});
+			}
+			finally
+			{
+				(settings.GitAiInstancePath, settings.AiAttributionEnabled) = saved;
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
 		[Fact]
 		public void StatisticsControl_AiAuthorship_ShowsAiDataAndBreakdown()
 		{
@@ -151,6 +233,7 @@ namespace ForkPlus.Tests
 					window.Show();
 					Dispatcher.UIThread.RunJobs();
 					control.ShowStatistics(module);
+					UiClick.Click(control.AiTab);
 
 					// 轮询等 AI 统计任务完成（JobQueue 后台线程 → Dispatcher.Post 回投），
 					// 同时等仓库统计完成（StatsContainer 可见，否则截图只有 Fallback）

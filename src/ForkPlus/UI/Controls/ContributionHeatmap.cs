@@ -152,8 +152,11 @@ namespace ForkPlus.UI.Controls
 
 		private void ApplicationThemeChanged(object sender, EventArgs<ThemeType> e)
 		{
+			_summaryText.Foreground = global::ForkPlus.UI.Theme.SecondaryLabelBrush;
 			RebuildCells();
 		}
+
+		public DateTime? EndDate { get; set; }
 
 		private void RebuildCells()
 		{
@@ -164,7 +167,7 @@ namespace ForkPlus.UI.Controls
 				_summaryText.Text = "";
 				return;
 			}
-			DateTime today = DateTime.Today;
+			DateTime today = EndDate ?? DateTime.Today;
 			int todayDow = (int)today.DayOfWeek;
 			DateTime lastSunday = today.AddDays(-todayDow);
 			DateTime startDate = lastSunday.AddDays(-(WeeksCount - 1) * 7);

@@ -26,6 +26,7 @@ namespace ForkPlus.UI.Dialogs
 		private Job _activeJob;
 
 		private string _benchmarkLog;
+		private int _runId;
 
 		public BenchmarkWindow(RepositoryUserControl repositoryUserControl)
 		{
@@ -40,6 +41,7 @@ namespace ForkPlus.UI.Dialogs
 
 		protected override void OnClosing(global::Avalonia.Controls.WindowClosingEventArgs e)
 		{
+			++_runId;
 			_activeJob?.Monitor.Cancel();
 			_activeJob = null;
 			base.OnClosing(e);
@@ -65,11 +67,14 @@ namespace ForkPlus.UI.Dialogs
 		private void Refresh()
 		{
 			_activeJob?.Monitor.Cancel();
+			int runId = ++_runId;
 			RefreshControls(null, null);
 			RepositoryUserControl repositoryUserControl = _repositoryUserControl;
 			GitModule gitModule = _repositoryUserControl.GitModule;
 			if (gitModule == null)
 			{
+				ProgressBar.Hide();
+				RefreshButton.Show();
 				return;
 			}
 			_activeJob = _repositoryUserControl.JobQueue.Add(Translate("Benchmark"), delegate(JobMonitor monitor)
@@ -78,6 +83,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					base.Dispatcher.Post(delegate
 					{
+						if (runId != _runId || monitor.IsCanceled) return;
 						RefreshControls(monitor, benchmark);
 					});
 				};
@@ -86,6 +92,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					base.Dispatcher.Post(delegate
 					{
+						if (runId != _runId || monitor.IsCanceled) return;
 						_benchmarkLog = response.Result.BenchmarkLog;
 						ProgressBar.Hide();
 						Brush scoreBrush = GetScoreBrush(response.Result.Score, 20.0, 60.0);
@@ -102,6 +109,9 @@ namespace ForkPlus.UI.Dialogs
 				{
 					base.Dispatcher.Post(delegate
 					{
+						if (runId != _runId || monitor.IsCanceled) return;
+						ProgressBar.Hide();
+						RefreshButton.Show();
 						new ErrorWindow(repositoryUserControl, response.Error).ShowDialog();
 					});
 				}
@@ -110,7 +120,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void RefreshControls([Null] JobMonitor monitor, [Null] BenchmarkResult benchmark)
 		{
-			SystemLatencyTextBlock.Foreground = GetElapsedBrush(benchmark?.SystemLatency, 70.0, 100.0);
+			SystemLatencyTextBlock.Foreground = GetElapsedBrush(benchmark?.SystemLatency, 0.070, 0.100);
 			SystemLatencyTextBlock.Text = ((benchmark != null && benchmark.SystemLatency.HasValue) ? $"{benchmark.SystemLatency:0.000}s" : "--");
 			StatusTextBlock.Foreground = GetElapsedBrush(benchmark?.Status, 0.3, 0.6);
 			StatusTextBlock.Text = ((benchmark != null && benchmark.Status.HasValue) ? $"{benchmark.Status:0.000}s" : "--");

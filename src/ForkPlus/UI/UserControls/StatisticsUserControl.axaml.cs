@@ -3,6 +3,7 @@ using ForkPlus.UI.WpfCompat;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -18,7 +19,6 @@ using ForkPlus.UI.UserControls.Preferences;
 using ForkPlus.UI;
 using OxyPlot;
 using OxyPlot.Axes;
-using OxyPlot.Legends;
 using OxyPlot.Series;
 using OxyPlot.Avalonia;
 using Avalonia.Layout;
@@ -31,9 +31,7 @@ using BarSeries = global::OxyPlot.Series.BarSeries;
 using Axis = global::OxyPlot.Axes.Axis;
 using LinearAxis = global::OxyPlot.Axes.LinearAxis;
 using CategoryAxis = global::OxyPlot.Axes.CategoryAxis;
-using DateTimeAxis = global::OxyPlot.Axes.DateTimeAxis;
 using Series = global::OxyPlot.Series.Series;
-using Legend = global::OxyPlot.Legends.Legend;
 
 namespace ForkPlus.UI.UserControls
 {
@@ -44,6 +42,7 @@ namespace ForkPlus.UI.UserControls
 			public string Name { get; }
 
 			public int TotalCommits { get; }
+			public string Color { get; }
 
 			public event PropertyChangedEventHandler PropertyChanged
 			{
@@ -55,10 +54,11 @@ namespace ForkPlus.UI.UserControls
 				}
 			}
 
-			public AuthorStatViewModel(string name, int totalCommits)
+			public AuthorStatViewModel(string name, int totalCommits, string color)
 			{
 				Name = name;
 				TotalCommits = totalCommits;
+				Color = color;
 			}
 		}
 
@@ -90,34 +90,25 @@ namespace ForkPlus.UI.UserControls
 			{
 				PlotModel obj = new PlotModel
 				{
-					Legends = { (LegendBase)new Legend
-					{
-						LegendPosition = LegendPosition.BottomLeft,
-						LegendOrientation = LegendOrientation.Vertical,
-						LegendPlacement = LegendPlacement.Outside,
-						LegendMaxHeight = 70.0,
-						LegendSymbolMargin = 8.0,
-						LegendColumnSpacing = 20.0
-					} },
 					Axes = 
 					{
 						(Axis)new LinearAxis
 						{
-							MajorStep = 50.0,
+							Position = AxisPosition.Left,
+							MinimumMajorStep = 1,
 							Minimum = 0.0,
 							IsZoomEnabled = false,
 							TickStyle = TickStyle.None,
 							MajorGridlineStyle = LineStyle.Solid,
 							MinorGridlineStyle = LineStyle.Dot
 						},
-						(Axis)new DateTimeAxis
+						(Axis)new CategoryAxis
 						{
-							Angle = -45.0,
-							StringFormat = "MMM yyyy",
+							Position = AxisPosition.Bottom,
+							Angle = 0,
+							IsPanEnabled = false,
 							IsZoomEnabled = false,
 							TickStyle = TickStyle.None,
-							MinorIntervalType = DateTimeIntervalType.Months,
-							IntervalType = DateTimeIntervalType.Months,
 							MajorGridlineStyle = LineStyle.Dot
 						}
 					}
@@ -130,11 +121,13 @@ namespace ForkPlus.UI.UserControls
 			{
 				PlotModel obj = new PlotModel
 				{
-					Padding = new OxyThickness(40.0, 30.0, 40.0, 30.0),
+					Padding = new OxyThickness(4),
 					PlotMargins = new OxyThickness(0.0, 0.0, 0.0, 0.0),
 					Series = { (Series)new PieSeries
 					{
-						InnerDiameter = 0.3,
+						InnerDiameter = 0.60,
+						InsideLabelFormat = null,
+						OutsideLabelFormat = null,
 						ExplodedDistance = 0.0,
 						StrokeThickness = 0.0,
 						StartAngle = 0.0,
@@ -158,8 +151,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				PlotModel obj = new PlotModel
 				{
-					Padding = new OxyThickness(40.0, 0.0, 0.0, 40.0),
-					PlotMargins = new OxyThickness(0.0, 10.0, 0.0, 0.0),
+					Padding = new OxyThickness(4),
 					Axes = 
 					{
 						(Axis)new LinearAxis
@@ -187,7 +179,7 @@ namespace ForkPlus.UI.UserControls
 					XAxisKey = "Value",
 					YAxisKey = "Category",
 					StrokeThickness = 0.0,
-					FillColor = _colors[2]
+					FillColor = _colors[0]
 					// 2026-09-11：移除 TrackerFormatString，先用默认 tracker（与 PieSeries 一致），
 					// 排查柱状图 tooltip 不显示的根因。若默认能显示再调格式。
 				} }
@@ -200,14 +192,13 @@ namespace ForkPlus.UI.UserControls
 			{
 				PlotModel plotModel = new PlotModel
 				{
-					Padding = new OxyThickness(40.0, 0.0, 0.0, 40.0),
-					PlotMargins = new OxyThickness(0.0, 10.0, 0.0, 0.0)
+					Padding = new OxyThickness(4)
 				};
 				plotModel.Axes.Add(new LinearAxis
 				{
 					Key = "Value",
 					Position = AxisPosition.Left,
-					Minimum = -1.0,
+					Minimum = 0.0,
 					IsZoomEnabled = false,
 					TickStyle = TickStyle.None,
 					MajorGridlineStyle = LineStyle.Solid,
@@ -232,7 +223,7 @@ namespace ForkPlus.UI.UserControls
 				XAxisKey = "Value",
 				YAxisKey = "Category",
 				StrokeThickness = 0.0,
-				FillColor = _colors[2]
+				FillColor = _colors[0]
 				// 2026-09-11：移除 TrackerFormatString，先用默认 tracker 排查。
 			});
 				RefreshPlotColors(plotModel);
@@ -242,22 +233,14 @@ namespace ForkPlus.UI.UserControls
 			public static void RefreshPlotColors(PlotModel plot)
 			{
 				plot.Background = BackgroundColor;
-				plot.PlotAreaBorderColor = BorderColor;
+				plot.PlotAreaBorderColor = OxyColors.Transparent;
 				plot.PlotAreaBackground = BackgroundColor;
-				if (plot.Legends.FirstItem((LegendBase x) => x is Legend) is Legend)
-				{
-					plot.Legends[0].LegendTextColor = SecondaryLabelColor;
-				}
 				if (plot.Axes.FirstItem((Axis x) => x is LinearAxis) is LinearAxis linearAxis)
 				{
+					linearAxis.MinimumMajorStep = 1;
 					linearAxis.MajorGridlineColor = BorderColor;
 					linearAxis.MinorGridlineColor = BorderColor;
 					linearAxis.TextColor = SecondaryLabelColor;
-				}
-				if (plot.Axes.FirstItem((Axis x) => x is DateTimeAxis) is DateTimeAxis dateTimeAxis)
-				{
-					dateTimeAxis.MajorGridlineColor = BorderColor;
-					dateTimeAxis.TextColor = SecondaryLabelColor;
 				}
 				if (plot.Axes.FirstItem((Axis x) => x is CategoryAxis) is CategoryAxis categoryAxis)
 				{
@@ -274,9 +257,9 @@ namespace ForkPlus.UI.UserControls
 
 		private static readonly OxyColor[] _colors = new OxyColor[13]
 		{
-			((Color)ColorConverter.ConvertFromString("#FF9502")).ToOxyColor(),
-			((Color)ColorConverter.ConvertFromString("#64DA38")).ToOxyColor(),
-			((Color)ColorConverter.ConvertFromString("#1CADF8")).ToOxyColor(),
+			((Color)ColorConverter.ConvertFromString("#3982DD")).ToOxyColor(),
+			((Color)ColorConverter.ConvertFromString("#27AD88")).ToOxyColor(),
+			((Color)ColorConverter.ConvertFromString("#E8913E")).ToOxyColor(),
 			((Color)ColorConverter.ConvertFromString("#FF3B30")).ToOxyColor(),
 			((Color)ColorConverter.ConvertFromString("#A2845E")).ToOxyColor(),
 			((Color)ColorConverter.ConvertFromString("#CB73E1")).ToOxyColor(),
@@ -291,9 +274,9 @@ namespace ForkPlus.UI.UserControls
 
 		private static readonly OxyColor[] _pieChartColors = new OxyColor[13]
 		{
-			((Color)ColorConverter.ConvertFromString("#B3FF9502")).ToOxyColor(),
-			((Color)ColorConverter.ConvertFromString("#B364DA38")).ToOxyColor(),
-			((Color)ColorConverter.ConvertFromString("#B31CADF8")).ToOxyColor(),
+			((Color)ColorConverter.ConvertFromString("#B33982DD")).ToOxyColor(),
+			((Color)ColorConverter.ConvertFromString("#B327AD88")).ToOxyColor(),
+			((Color)ColorConverter.ConvertFromString("#B3E8913E")).ToOxyColor(),
 			((Color)ColorConverter.ConvertFromString("#B3FF3B30")).ToOxyColor(),
 			((Color)ColorConverter.ConvertFromString("#B3A2845E")).ToOxyColor(),
 			((Color)ColorConverter.ConvertFromString("#B3CB73E1")).ToOxyColor(),
@@ -310,7 +293,9 @@ namespace ForkPlus.UI.UserControls
 		private GitModule _gitModule;
 
 		[Null]
-		private RepositoryStats _stats;
+		private string _initialRef;
+		private bool _activityLoaded, _codeLoaded, _aiLoaded;
+		private int _activityToken, _codeToken;
 
 		private PlotModel _linePlotModel;
 
@@ -348,9 +333,6 @@ namespace ForkPlus.UI.UserControls
 		/// <summary>防止 Ref 列表初始化 SelectionChanged 事件触发查询。</summary>
 		private bool _isCodeLinesRefInitializing;
 
-		/// <summary>待执行的"滚动到代码行数统计区域"请求。由 ShowStatistics(scrollToCodeLines=true) 置位，
-		/// 在 UpdatePreview 异步统计完成、StatsContainer.Show() 后消费，确保布局已完成 BringIntoView 才有效。</summary>
-		private bool _pendingScrollToCodeLines;
 
 		/// <summary>Ref 下拉的全部项（Workspace + 本地分支 + tag），用于 Popup 内 ListBox 绑定 + 搜索过滤。</summary>
 		private System.Collections.ObjectModel.ObservableCollection<CodeLineRefItem> _codeLineRefs;
@@ -362,7 +344,7 @@ namespace ForkPlus.UI.UserControls
 
 		private static OxyColor BorderColor => global::ForkPlus.UI.Theme.BorderBrush.ToOxyColor();
 
-		private static OxyColor BackgroundColor => global::ForkPlus.UI.Theme.BackgroundBrush.ToOxyColor();
+		private static OxyColor BackgroundColor => global::ForkPlus.UI.Theme.RevisionList.ItemBackgroundBrush.ToOxyColor();
 
 		private static OxyColor SecondaryLabelColor => global::ForkPlus.UI.Theme.SecondaryLabelBrush.ToOxyColor();
 
@@ -391,7 +373,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				if (!_isCalendarUpdatingInProgress)
 				{
-				UpdatePreview(_gitModule, DateRangeButton.DateRange.ToServiceCalendarDateRange());
+					UpdatePreview(_gitModule, DateRangeButton.DateRange.ToServiceCalendarDateRange());
 				}
 			};
 			StatsContainer.Collapse();
@@ -405,29 +387,88 @@ namespace ForkPlus.UI.UserControls
 			FallbackUserControl.FallbackTitle = Translate(FallbackUserControl.FallbackTitle);
 		}
 
+		internal void StopLoading()
+		{
+			_gitModule = null;
+			_activityToken++;
+			_codeToken++;
+			_aiStatsRefreshToken++;
+		}
+
 		public void ShowStatistics(GitModule gitModule)
 		{
 			ShowStatistics(gitModule, null, false);
 		}
 
 		/// <param name="initialRef">初始统计的 refSpec（分支/tag/sha）。null 或空 = Workspace snapshot。</param>
-		/// <param name="scrollToCodeLines">是否在显示后滚动到代码行数统计区域（Row 6）。</param>
+		/// <param name="scrollToCodeLines">直接打开代码行数页。</param>
 		public void ShowStatistics(GitModule gitModule, [Null] string initialRef, bool scrollToCodeLines)
 		{
+			bool changed = _gitModule != gitModule;
 			_gitModule = gitModule;
-			// 记录待滚动请求，等 UpdatePreview 异步统计完成、StatsContainer 显示后再执行 BringIntoView，
-			// 否则 StatsContainer 还在 Collapsed 状态，CodeLinesSection 实际高度为 0，滚动无效。
-			_pendingScrollToCodeLines = scrollToCodeLines;
-			UpdatePreview(gitModule, null);
-			// 初始化代码行数 ref 下拉并触发首次查询（按 initialRef 选择初始项）
-			InitializeCodeLinesRefComboBox(gitModule);
-			SelectCodeLineRef(initialRef);
-			RefreshCodeLines(_currentCodeLinesRef);
-			// 初始化 AI 作者归属范围下拉并触发首次查询（默认最近 100 个提交）
-			InitializeAiRangeComboBox();
+			_initialRef = initialRef;
+			_activityToken++;
+			_codeToken++;
+			_aiStatsRefreshToken++;
+			_activityLoaded = _codeLoaded = _aiLoaded = false;
+			if (changed) CodeLinesExcludeBox.Text = "";
+			Button active = AiPage.IsVisible ? AiTab : CodeLinesPage.IsVisible ? LinesTab : ActivityTab;
+			ShowPage(scrollToCodeLines ? LinesTab : changed ? ActivityTab : active);
 		}
 
-		/// <summary>在 _codeLineRefs 中找到 RefSpec == refSpec 的项并选中；找不到则回退到 Workspace（第一项）。</summary>
+		private void Page_Click(object sender, RoutedEventArgs e) => ShowPage((Button)sender);
+
+		private void ShowPage(Button tab)
+		{
+			ActivityPage.IsVisible = DateRangeButton.IsVisible = tab == ActivityTab;
+			CodeLinesPage.IsVisible = tab == LinesTab;
+			AiPage.IsVisible = tab == AiTab;
+			foreach (var button in new[] { ActivityTab, LinesTab, AiTab })
+				button.Classes.Set("active", button == tab);
+
+			if (_gitModule == null) return;
+			if (tab == ActivityTab && !_activityLoaded)
+			{
+				_activityLoaded = true;
+				UpdatePreview(_gitModule, null);
+			}
+			else if (tab == LinesTab && !_codeLoaded)
+			{
+				_codeLoaded = true;
+				InitializeCodeLinesRefComboBox(_gitModule);
+				SelectCodeLineRef(_initialRef);
+				RefreshCodeLines(_currentCodeLinesRef);
+			}
+			else if (tab == AiTab && !_aiLoaded)
+			{
+				_aiLoaded = true;
+				InitializeAiRangeComboBox();
+			}
+		}
+
+		private void Charts_SizeChanged(object sender, SizeChangedEventArgs e)
+		{
+			bool stacked = e.NewSize.Width < 810;
+			ArrangePair(MonthlyPanel, AuthorsPanel, 2, stacked);
+			ArrangePair(WeekPanel, HourPanel, 2, stacked);
+		}
+
+		private void Breakdown_SizeChanged(object sender, SizeChangedEventArgs e)
+		{
+			var grid = (Grid)sender;
+			ArrangePair(grid.Children[0], grid.Children[1], 1, !grid.Children[0].IsVisible || e.NewSize.Width < 820);
+		}
+
+		private static void ArrangePair(Control first, Control second, int column, bool stacked)
+		{
+			Grid.SetColumnSpan(first, stacked ? column + 1 : 1);
+			Grid.SetColumnSpan(second, stacked ? column + 1 : 1);
+			Grid.SetColumn(second, stacked ? 0 : column);
+			Grid.SetRow(second, stacked ? 1 : 0);
+			second.Margin = stacked ? new Thickness(0, 12, 0, 0) : new Thickness(column == 1 ? 12 : 0, 0, 0, 0);
+		}
+
+		/// <summary>在 _codeLineRefs 中找到 RefSpec == refSpec 的项并选中；未命名的提交可以直接使用 SHA。</summary>
 		private void SelectCodeLineRef([Null] string refSpec)
 		{
 			if (_codeLineRefs == null || _codeLineRefs.Count == 0)
@@ -449,6 +490,12 @@ namespace ForkPlus.UI.UserControls
 			if (target == null)
 			{
 				target = _codeLineRefs[0]; // Workspace
+				if (!string.IsNullOrWhiteSpace(refSpec))
+				{
+					// History can open this page at a SHA that is neither a branch nor a tag.
+					target = new CodeLineRefItem(refSpec, refSpec);
+					_codeLineRefs.Add(target);
+				}
 			}
 			_isCodeLinesRefInitializing = true;
 			CodeLinesRefListBox.SelectedItem = target;
@@ -459,66 +506,54 @@ namespace ForkPlus.UI.UserControls
 
 		private void ApplicationThemeChanged(object sender, EventArgs<ThemeType> e)
 		{
-			if (_stats != null)
+			foreach (var plot in new[] { LinePlot, PiePlot, WeekDayPlot, DayHourPlot, CodeLinesPiePlot, AiPiePlot })
 			{
-				PlotHelper.RefreshPlotColors(_linePlotModel);
-				PlotHelper.RefreshPlotColors(_piePlotModel);
-				PlotHelper.RefreshPlotColors(_weekDayPlotModel);
-				PlotHelper.RefreshPlotColors(_dayHourPlotModel);
-				PlotHelper.RefreshPlotColors(_codeLinesPieModel);
-				PlotHelper.RefreshPlotColors(_aiPieModel);
-				CodeLinesPiePlot.InvalidatePlot();
-				AiPiePlot.InvalidatePlot();
+				if (plot.Model is not PlotModel model) continue;
+				PlotHelper.RefreshPlotColors(model);
+				plot.InvalidatePlot();
 			}
 		}
 
-private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.CalendarDateRange? dateRange)
-                {
-                        StatsContainer.Collapse();
+		private async void UpdatePreview(GitModule gitModule, ForkPlus.Services.CalendarDateRange? dateRange)
+		{
+			if (_gitModule != gitModule || gitModule == null) return;
+			int token = ++_activityToken;
+			if (dateRange.HasValue)
+			{
+				await Task.Delay(180);
+				if (token != _activityToken || _gitModule != gitModule) return;
+			}
+			StatsContainer.Collapse();
 			FallbackUserControl.FallbackTitle = Translate("Generating statistics...");
 			FallbackUserControl.Show();
-			if (_gitModule != gitModule)
+			RepositoryStats stats = null;
+			try
 			{
+				var result = await Task.Run(() => new GetRepositoryStatsGitCommand().Execute(gitModule, dateRange));
+				if (result.Succeeded) stats = result.Result;
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("Cannot load repository statistics: " + ex.Message);
+			}
+			if (token != _activityToken || _gitModule != gitModule) return;
+			if (stats == null || stats.AuthorStat.Length == 0)
+			{
+				FallbackUserControl.FallbackTitle = Translate(stats == null ? "Unable to generate statistics" : "No commits yet");
+				_activityLoaded = false;
 				return;
 			}
-			new Task(delegate
+			_isCalendarUpdatingInProgress = true;
+			if (dateRange == null)
 			{
-				GitCommandResult<RepositoryStats> statsResponse = new GetRepositoryStatsGitCommand().Execute(gitModule, dateRange);
-				base.Dispatcher.Post(delegate
-				{
-					if (_gitModule == gitModule)
-					{
-						if (!statsResponse.Succeeded)
-						{
-							FallbackUserControl.FallbackTitle = Translate("Unable to generate statistics");
-							FallbackUserControl.Show();
-						}
-						else
-						{
-							FallbackUserControl.Hide();
-							StatsContainer.Show();
-							_stats = statsResponse.Result;
-							_isCalendarUpdatingInProgress = true;
-							if (dateRange == null)
-							{
-								DateRangeButton.MinDate = _stats.Start;
-								DateRangeButton.MaxDate = _stats.End;
-							}
-							DateRangeButton.DateRange = new CalendarDateRange(_stats.Start, _stats.End);
-							_isCalendarUpdatingInProgress = false;
-							UpdatePlots(_stats);
-							// 消费待滚动请求：此时 StatsContainer 已 Show，UpdatePlots 已渲染各图表，
-							// 延迟到 Render 优先级确保 WPF 完成布局测量后再 BringIntoView。
-							if (_pendingScrollToCodeLines)
-							{
-								_pendingScrollToCodeLines = false;
-								Dispatcher.InvokeAsync(new Action(() => CodeLinesSection.BringIntoView()),
-									global::Avalonia.Threading.DispatcherPriority.Render);
-							}
-						}
-					}
-				});
-			}).Start();
+				DateRangeButton.MinDate = stats.Start;
+				DateRangeButton.MaxDate = stats.End;
+			}
+			DateRangeButton.DateRange = new CalendarDateRange(stats.Start, stats.End);
+			_isCalendarUpdatingInProgress = false;
+			UpdatePlots(stats);
+			FallbackUserControl.Hide();
+			StatsContainer.Show();
 		}
 
 		private void UpdatePlots(RepositoryStats stat)
@@ -535,13 +570,27 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 				_linePlotModel.Series.Add(CreateLineSeries(authorStat2, i));
 				(_piePlotModel.Series[0] as PieSeries).Slices.Add(CreatePieSlice(authorStat2, i));
 			}
-			AuthorStatListBox.ItemsSource = authorStat.Map((AuthorStats x) => new AuthorStatViewModel(x.Name, x.TotalCommits));
-		LinePlot.InvalidatePlot();
-		PiePlot.InvalidatePlot();
-		UpdateCommitsPerWeekDayPlot(stat.CommitsByDayOfWeek);
-		UpdateCommitsPerDayHourPlot(stat.CommitsByHourOfDay);
-		Heatmap.CommitsByDate = stat.CommitsByDate;
-	}
+			if (authorStat.Length > 20)
+				(_piePlotModel.Series[0] as PieSeries).Slices.Add(new PieSlice(Translate("Other"), authorStat.Skip(20).Sum(a => a.TotalCommits)) { Fill = _pieChartColors[7] });
+			CommitTotal.Text = Translate("Commits") + "  " + authorStat.Sum(a => a.TotalCommits).ToString("N0");
+			AuthorStatListBox.ItemsSource = authorStat.Select((x, i) =>
+				new AuthorStatViewModel(x.Name, x.TotalCommits, OxyColorToHex(_colors[i < 20 ? i % _colors.Length : 7]))).ToArray();
+			var dates = (CategoryAxis)_linePlotModel.Axes[1];
+			var points = authorStat[0].CommitsByDate;
+			dates.Labels.Clear();
+			foreach (var point in points)
+				dates.Labels.Add(point.Item1.ToString("yyyy-MM", CultureInfo.InvariantCulture));
+			dates.Minimum = -0.5;
+			dates.Maximum = points.Length - 0.5;
+			dates.MajorStep = Math.Max(1, Math.Ceiling(points.Length / 6d));
+			_linePlotModel.ResetAllAxes();
+			Heatmap.EndDate = stat.End;
+			LinePlot.InvalidatePlot();
+			PiePlot.InvalidatePlot();
+			UpdateCommitsPerWeekDayPlot(stat.CommitsByDayOfWeek);
+			UpdateCommitsPerDayHourPlot(stat.CommitsByHourOfDay);
+			Heatmap.CommitsByDate = stat.CommitsByDate;
+		}
 
 		private void UpdateCommitsPerWeekDayPlot(Dictionary<DayOfWeek, int> commitsPerWeekDay)
 		{
@@ -581,13 +630,13 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 			return new global::OxyPlot.Series.LineSeries
 			{
 				Title = authorStat.Name,
-				DataFieldX = "Item1",
-				DataFieldY = "Item2",
-				InterpolationAlgorithm = InterpolationAlgorithms.CatmullRomSpline,
+				MarkerType = authorStat.CommitsByDate.Length <= 36 ? MarkerType.Circle : MarkerType.None,
+				MarkerSize = 3,
+				MarkerFill = _colors[colorIndex % _colors.Length],
 				CanTrackerInterpolatePoints = false,
-				TrackerFormatString = "{2},\n{0}: {4}",
+				TrackerFormatString = "{2}\n{0}: {4}",
 				Color = _colors[colorIndex % _colors.Length],
-				ItemsSource = authorStat.CommitsByDate
+				ItemsSource = authorStat.CommitsByDate.Select((p, index) => new DataPoint(index, p.Item2)).ToArray()
 			};
 		}
 
@@ -793,13 +842,15 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 			// 复制一份当前排除 patterns（按钮点击瞬间快照，后续输入框变化不影响本次查询）
 			List<string> excludePatterns = ReadExcludePatterns();
 			GitModule gitModule = _gitModule;
+			int token = ++_codeToken;
+			CodeLinesResults.IsVisible = false;
 			_codeLinesJobQueue.Add("CodeLinesStats", delegate (JobMonitor monitor)
 			{
 				var result = new GetCodeLineStatsGitCommand().Execute(gitModule, refSpecCopy, monitor, excludePatterns);
 				Dispatcher.Post(delegate
 				{
 					// 用户可能在此期间又触发了新查询，校验是否还是当前选中的 ref
-					if (refSpecCopy != _currentCodeLinesRef)
+					if (token != _codeToken || gitModule != _gitModule || refSpecCopy != _currentCodeLinesRef)
 					{
 						return;
 					}
@@ -825,8 +876,7 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 			pieSeries.Slices.Clear();
 			var listItems = new List<CodeLineLanguageViewModel>(stats.Languages.Length);
 			// 饼图最多显示 Top 12 语言（颜色有限），其余合并为 "Other"
-			long otherCode = 0;
-			int otherCount = 0;
+			long otherCode = 0, otherCount = 0, otherComments = 0, otherBlanks = 0;
 			for (int i = 0; i < stats.Languages.Length; i++)
 			{
 				var lang = stats.Languages[i];
@@ -843,10 +893,12 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 				else
 				{
 					otherCode += lang.Code;
-					otherCount += (int)lang.Files;
+					otherCount += lang.Files;
+					otherComments += lang.Comments;
+					otherBlanks += lang.Blanks;
 				}
 			}
-			if (otherCode > 0)
+			if (stats.Languages.Length > 12)
 			{
 				int idx = 12;
 				pieSeries.Slices.Add(new PieSlice(Translate("Other"), otherCode)
@@ -854,9 +906,12 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 					Fill = _pieChartColors[idx % _pieChartColors.Length]
 				});
 				listItems.Add(new CodeLineLanguageViewModel(
-					Translate("Other"), otherCount, otherCode, 0, 0,
+					Translate("Other"), otherCount, otherCode, otherComments, otherBlanks,
 					OxyColorToHex(_colors[idx % _colors.Length])));
 			}
+			CodeLinesPiePlot.IsVisible = stats.TotalCode > 0;
+			ArrangePair(CodeLinesPiePlot, CodeLinesResults.Children[1], 1, !CodeLinesPiePlot.IsVisible || CodeLinesResults.Bounds.Width < 820);
+			CodeLinesResults.IsVisible = listItems.Count > 0;
 			CodeLinesListBox.ItemsSource = listItems;
 			CodeLinesPiePlot.InvalidatePlot();
 
@@ -989,10 +1044,14 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 			}
 			_currentAiRangeCount = commitCount;
 			int token = ++_aiStatsRefreshToken;
+			AiLegend.IsVisible = AiResults.IsVisible = false;
 			AiStatsError.IsVisible = false;
-			if (!App.IsAiAttributionEnabled)
+			string cli = ForkPlusSettings.Default.AiAttributionEnabled ? App.GitAiPath : null;
+			if (cli == null)
 			{
-				AiStatsSummary.Text = Translate("Enable AI attribution in Preferences → Git to see AI authorship statistics.");
+				AiStatsSummary.Text = ForkPlusSettings.Default.AiAttributionEnabled
+					? Translate("git-ai not found. Select an instance in Preferences → Git.")
+					: Translate("Enable AI attribution in Preferences → Git to see AI authorship statistics.");
 				ClearAiStatsPlot();
 				AiRefreshButton.IsEnabled = true;
 				AiRangeComboBox.IsEnabled = true;
@@ -1009,7 +1068,7 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 				try
 				{
 					string revSpec = ResolveAiRevSpec(gitModule, commitCount);
-					result = new GetGitAiStatsGitCommand().Execute(gitModule, App.GitAiPath, revSpec, forceRefresh);
+					result = new GetGitAiStatsGitCommand().Execute(gitModule, cli, revSpec, forceRefresh);
 				}
 				catch (Exception ex)
 				{
@@ -1020,6 +1079,11 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 					// 期间用户又切了范围/仓库，丢弃过期结果
 					if (token != _aiStatsRefreshToken || _gitModule != gitModule)
 					{
+						return;
+					}
+					if (!ForkPlusSettings.Default.AiAttributionEnabled || App.GitAiPath != cli)
+					{
+						RefreshAiStats(commitCount);
 						return;
 					}
 					AiRefreshButton.IsEnabled = true;
@@ -1114,6 +1178,21 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 				pieSeries.Slices.Add(new PieSlice(Translate("Unknown"), unknown) { Fill = _pieChartColors[7] });
 			}
 			AiPiePlot.InvalidatePlot();
+			AiLegend.Children.Clear();
+			foreach (var slice in pieSeries.Slices)
+			{
+				AiLegend.Children.Add(new StackPanel
+				{
+					Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 22, 0),
+					Children =
+					{
+						new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(2),
+							Background = SolidColorBrush.Parse(OxyColorToHex(slice.Fill)), VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center },
+						new TextBlock { Text = $"{slice.Label}  {slice.Value:N0}", Margin = new Thickness(6, 0, 0, 0) }
+					}
+				});
+			}
+			AiLegend.IsVisible = pieSeries.Slices.Count > 0;
 
 			// 细分列表：按 tool · model 维度，Share = 该 agent AI 行数占 AI 总行数比例
 			var breakdownItems = new List<AiAgentViewModel>(stats.Breakdown.Length);
@@ -1129,9 +1208,18 @@ private void UpdatePreview(GitModule gitModule, [Null] ForkPlus.Services.Calenda
 					share,
 					OxyColorToHex(_colors[i % _colors.Length])));
 			}
+			AiBreakdown.IsVisible = breakdownItems.Count > 0;
+			AiPiePlot.IsVisible = pieSeries.Slices.Count > 0;
+			ArrangePair(AiPiePlot, AiBreakdown, 1, !AiPiePlot.IsVisible || AiResults.Bounds.Width < 820);
+			AiResults.IsVisible = AiPiePlot.IsVisible || AiBreakdown.IsVisible;
 			AiBreakdownListBox.ItemsSource = breakdownItems;
 
 			// 摘要：范围内 AI 生成行数占比；区间模式追加带归属数据的提交数
+			if (unknown > 0 && ai == 0 && human == 0)
+			{
+				AiStatsSummary.Text = Translate("No attribution data for the added lines in this range.");
+				return;
+			}
 			string label = AiRangeLabel(commitCount);
 			if (commitCount > 0 && stats.TotalCommits is long actual && actual != commitCount)
 				label = PreferencesLocalization.FormatCurrent("Range covering {0} commits", actual);

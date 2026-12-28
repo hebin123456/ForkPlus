@@ -50,11 +50,11 @@
   </figure>
 
   <h2>贡献统计（Statistics）</h2>
-  <p>「统计」窗口基于当前活跃分支的提交进行作者聚合：</p>
+  <p>「仓库统计」分为「提交」「代码行数」和「AI 作者归属」三页。每页首次打开时才开始计算。「提交」页默认统计当前分支，右上角可以选择日期范围，起止两天均包含在内。</p>
   <ul>
-    <li><strong>每月提交数</strong>：线/柱图展示提交的时间分布。</li>
+    <li><strong>每月提交数</strong>：按本地时间统计作者每月的提交次数。</li>
     <li><strong>贡献热力图</strong>：GitHub 风格的格子图，绿色深浅表示某日提交活跃度；下方给出「总计」「最长连续」「最活跃」指标。</li>
-    <li><strong>作者聚合</strong>：通过「所有贡献者 / 主要贡献者」切换，查看各作者的提交总数。</li>
+    <li><strong>作者聚合</strong>：环形图展示前 20 名贡献者和其他人的合计占比。下方列表显示每位作者的提交数。</li>
   </ul>
   <p>同时还有饼图、按星期几/小时的提交柱状图等，帮助理解团队的提交节奏。</p>
 
@@ -63,10 +63,10 @@
     <figcaption>图 20-4　统计窗口：提交热力图、每月提交图表与作者聚合（总计 4 次提交）</figcaption>
   </figure>
 
-  <div class="tip"><strong>小贴士：</strong>统计需要当前分支有<b>多于 2 个</b>提交才会生成全部图表；提交过少时窗口会提示无法生成统计。</div>
+  <div class="tip"><strong>小贴士：</strong>只有一次提交也可以查看统计。如果所选时间段内没有提交，请调整右上角的日期范围。</div>
 
   <h2>代码行数统计（Code Lines）</h2>
-  <p>「统计」窗口底部提供 <strong>代码行数统计</strong> 面板，基于 <code>tokei</code> 工具扫描仓库，按编程语言聚合代码行、注释行与空白行，帮助你快速了解仓库的规模与技术构成。面板同样位于"统计"窗口内，向下滚动即可看到。</p>
+  <p>打开「仓库统计」的 <strong>代码行数</strong> 页，基于 <code>tokei</code> 工具扫描仓库，按编程语言聚合代码行、注释行与空白行，帮助你快速了解仓库的规模与技术构成。</p>
   <ul>
     <li><strong>统计范围</strong>：默认统计当前工作区；通过右上角的 <strong>Ref</strong> 下拉（可搜索的分支/标签/提交选择器）可改统计任一历史版本——ForkPlus 会先用 <code>git archive</code> 导出该版本再统计，不影响工作区。</li>
     <li><strong>语言饼图</strong>：展示 Top 12 语言的代码行占比，其余语言合并为 <code>Other</code>。</li>
@@ -76,10 +76,15 @@
   </ul>
   <figure>
     <img src="screenshots/20-viewers/08-code-lines-tokei.png" alt="代码行数统计面板" loading="lazy">
-    <figcaption>图 20-8　代码行数统计：按语言列出文件/代码/注释/空白行，右侧为语言占比环形图</figcaption>
+    <figcaption>图 20-8　代码行数统计：按语言列出文件/代码/注释/空白行，左侧为语言占比环形图</figcaption>
   </figure>
 
   <div class="tip"><strong>小贴士：</strong>代码行数统计依赖 <code>tokei</code>。若提示 "tokei not found"，请从 <a href="https://github.com/XAMPPRocky/tokei/releases" target="_blank" rel="noopener">tokei 官方发布页</a> 下载对应平台的可执行文件放到 ForkPlus 程序目录（或安装到系统 PATH），再点「Refresh」重试。</div>
+
+  <h2>AI 作者归属</h2>
+  <p>在「偏好设置 → Git」选择 <code>git-ai</code> 并启用 AI 归属。打开「仓库统计 → AI 作者归属」，可以选择最近 100、500、1000 次提交或全部历史。合并提交可能让统计范围包含更多提交，请以摘要显示的实际数量为准。</p>
+  <p>统计页比较范围起点和终点的文件内容。AI 占比按净差异中的新增行计算，分母包括归属未知的行。未知行没有可靠的归属记录，不能据此判断是人工编写还是 AI 生成。工具列表的占比只以 AI 行为分母。同步归属记录后，点击「刷新」重新计算。</p>
+  <p>追溯窗口会为所选提交的新增行查询 AI 归属。将鼠标移到 AI 徽标上，可查看该块内命中行数最多的工具及模型。查询失败时可重试，普通 Git 追溯仍可使用。</p>
 
   <h2>修订详情（Revision Details）</h2>
   <p>对某个具体提交（修订）打开详情窗口，集中查看其作者、提交说明、改动文件列表及 diff，适合在不切换主工作区的情况下单独审查某一个提交。</p>
@@ -98,19 +103,19 @@
   </figure>
 
   <h2>仓库健康检查（Repository Health，v4.2.1）</h2>
-  <p>「仓库健康检查」窗口一次性地把仓库的「体检」结果分区展示（菜单栏位于「基准测试」之上，<strong>Quick Launch</strong> 中也同步提供）。窗口定宽 900，各分区横向铺满、可折叠；内容由仓库 JobQueue 后台计算完成后装配：</p>
+  <p>「仓库健康检查」窗口一次性地把仓库的「体检」结果分区展示（菜单栏位于「基准测试」之上，<strong>Quick Launch</strong> 中也同步提供）。分支和存储占用并排显示，缩窄窗口后自动切换为单列。各分区可折叠，点击右上角的刷新按钮可重新计算。</p>
   <ul>
     <li><strong>概览 Overview</strong>：Packed / Loose 对象体积、.git 目录体积，以及「关注项」计数（待处理的陈旧 + 已合并 + 分叉分支数）。</li>
-    <li><strong>陈旧分支 Stale branches</strong>：全部本地分支按提交时间列出，勾选后可<strong>批量删除</strong>；删除前弹出二次确认（列出所选分支名，超过 15 个截断显示），受保护分支（仓库设置中配置）会被专用确认窗口拦截。</li>
+    <li><strong>本地分支 Local branches</strong>按提交时间列出，并单独统计至少 90 天未更新的分支。当前分支和其他工作树已检出的分支不可勾选。选择其他分支后可<strong>批量删除</strong>，删除前弹出二次确认（列出所选分支名，超过 15 个截断显示），受保护分支（仓库设置中配置）会被专用确认窗口拦截。</li>
     <li><strong>已合并分支 Merged branches</strong>：已合入当前基准的分支列表（删除分支后与陈旧 / 分叉区联动刷新）。</li>
     <li><strong>分叉分支 Diverged branches</strong>：相对上游尚未推送 / 含分支独有提交的分支。</li>
-    <li><strong>最大的文件 Largest files</strong>：仓库里体积最大的对象（右键可复制路径 / 查看文件历史）。</li>
-    <li><strong>体积明细 Size breakdown</strong>：.git 各目录（objects / refs / hooks 等）的大小与占比。</li>
+    <li><strong>最大的文件 Largest files</strong>：按大小列出历史文件，路径相同时用对象短 ID 区分版本。右键可复制路径或查看文件历史。</li>
+    <li><strong>体积明细 Size breakdown</strong>：显示 Git 目录中各项的大小与占比。关联工作树使用共享的 Git 目录计算。</li>
   </ul>
 
   <figure>
     <img src="screenshots/20-viewers/07-repository-health.png" alt="仓库健康检查窗口" loading="lazy">
-    <figcaption>图 20-7　仓库健康检查窗口：概览条 + 陈旧 / 已合并 / 分叉分支 + 大文件 / 体积明细分区，勾选后可批量清理</figcaption>
+    <figcaption>图 20-7　仓库健康检查窗口：总览分支状态、目录占用和大文件，勾选分支后可批量清理</figcaption>
   </figure>
 </main>
 <footer class="manual-footer">

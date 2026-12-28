@@ -27,7 +27,7 @@ namespace ForkPlus.UI.Dialogs
 		}
 
 		/// <param name="initialRef">初始统计的 refSpec（分支/tag/sha）。null/空 = Workspace snapshot。</param>
-		/// <param name="scrollToCodeLines">显示后是否滚动到代码行数统计区域。</param>
+		/// <param name="scrollToCodeLines">打开时是否选择代码行数页。</param>
 		public RepositoryStatisticsWindow(GitModule gitModule, [Null] string initialRef, bool scrollToCodeLines)
 		{
 			_gitModule = gitModule;
@@ -41,6 +41,7 @@ namespace ForkPlus.UI.Dialogs
 			ResizeMode = ResizeMode.CanResizeWithGrip;
 			RepositoryNameTextBlock.Text = gitModule.Path;
 			base.Loaded += RepositoryStatisticsWindow_Loaded;
+			base.Closed += (_, _) => StatisticsUserControl.StopLoading();
 		}
 
 		private void RepositoryStatisticsWindow_Loaded(object sender, RoutedEventArgs e)

@@ -60,7 +60,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					return null;
 				}
-				string text = Translate("AI-generated") + ": " + attribution.DisplayName;
+				string text = Translate("AI-generated") + (string.IsNullOrEmpty(attribution.Tool) ? "" : ": " + attribution.DisplayName);
 				if (AiAttributedLineCount > 0 && TotalLineCount > AiAttributedLineCount)
 				{
 					text += "\n" + string.Format(Translate("{0} of {1} lines in this block"), AiAttributedLineCount, TotalLineCount);

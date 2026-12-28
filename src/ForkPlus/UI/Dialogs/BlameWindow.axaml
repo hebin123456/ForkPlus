@@ -8,6 +8,10 @@
           <Border Margin="-4,0,-4,0" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}" />
         </Grid>
       </DataTemplate>
+      <!-- Avalonia selects the first assignable template. Body rows (including padding) must precede their base class. -->
+<DataTemplate DataType="dialogs:BlameItemBodyViewModel">
+        <Grid Height="16.393333333333334" />
+      </DataTemplate>
 <DataTemplate DataType="dialogs:BlameItemViewModel">
         <Grid Height="16.393333333333334">
           <Grid.ColumnDefinitions>
@@ -62,9 +66,6 @@
             <Image Source="{DynamicResource OpenInSeparateWindowIcon}" Height="12" Width="12" />
           </Button>
         </Grid>
-      </DataTemplate>
-<DataTemplate DataType="dialogs:BlameItemBodyViewModel">
-        <Grid Height="16.393333333333334" />
       </DataTemplate>
   </ui:CustomWindow.DataTemplates>
   <Grid Margin="20,2,20,20">

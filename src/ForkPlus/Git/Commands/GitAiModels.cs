@@ -139,6 +139,9 @@ namespace ForkPlus.Git.Commands
 			}
 			JObject root = JObject.Parse(json);
 			Dictionary<string, GitAiSession> sessions = DecodeSessions(root["sessions"] as JObject);
+			// Legacy git-ai IDs point to prompts instead of sessions.
+			foreach (var prompt in DecodeSessions(root["prompts"] as JObject))
+				sessions.TryAdd(prompt.Key, prompt.Value);
 			// 优先用 hunks（带行号区间 + 直接关联 session），annotations 作为兜底。
 			Dictionary<string, List<GitAiLineAttribution>> files = new Dictionary<string, List<GitAiLineAttribution>>(StringComparer.Ordinal);
 			JArray hunks = root["hunks"] as JArray;
@@ -149,17 +152,20 @@ namespace ForkPlus.Git.Commands
 					DecodeHunk(hunkToken as JObject, sessions, files);
 				}
 			}
-			if (files.Count == 0)
-			{
-				DecodeAnnotations(root["files"] as JObject, sessions, files);
-			}
+			DecodeAnnotations(root["files"] as JObject, sessions, files);
+			foreach (var ranges in files.Values)
+				ranges.Sort((a, b) => a.StartLine.CompareTo(b.StartLine));
 			return new GitAiDiffAttribution(sessions, files);
 		}
 
 		/// <summary>解析单个 hunk。带 session_id/prompt_id 的 hunk 是 AI 写的；带 human_id 的是人类写的（跳过）。</summary>
 		private static void DecodeHunk(JObject hunk, Dictionary<string, GitAiSession> sessions, Dictionary<string, List<GitAiLineAttribution>> files)
 		{
-			if (hunk == null)
+			// Deleted ranges refer to the old file. Reusing those line numbers
+			// would credit an unrelated replacement in the new file to AI.
+			string kind = hunk?["hunk_kind"]?.Value<string>();
+			if (hunk == null || string.Equals(kind, "deletion", StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(kind, "delete", StringComparison.OrdinalIgnoreCase))
 			{
 				return;
 			}
@@ -169,10 +175,7 @@ namespace ForkPlus.Git.Commands
 			if (string.IsNullOrEmpty(sessionId) && !string.IsNullOrEmpty(promptId))
 			{
 				int separatorIndex = promptId.IndexOf("::", StringComparison.Ordinal);
-				if (separatorIndex > 0)
-				{
-					sessionId = promptId.Substring(0, separatorIndex);
-				}
+				sessionId = separatorIndex > 0 ? promptId.Substring(0, separatorIndex) : promptId;
 			}
 			if (string.IsNullOrEmpty(sessionId))
 			{
@@ -208,6 +211,7 @@ namespace ForkPlus.Git.Commands
 			}
 			foreach (KeyValuePair<string, JToken> fileKv in filesNode)
 			{
+				if (files.ContainsKey(fileKv.Key)) continue;
 				JObject fileNode = fileKv.Value as JObject;
 				JObject annotations = fileNode?["annotations"] as JObject;
 				if (annotations == null || annotations.Count == 0)
@@ -229,13 +233,16 @@ namespace ForkPlus.Git.Commands
 					}
 					foreach (JToken rangeToken in ranges)
 					{
-						JArray range = rangeToken as JArray;
-						if (range == null || range.Count < 2)
+						// LineRange is either a single integer or an inclusive [start, end].
+						int start, end;
+						if (rangeToken.Type == JTokenType.Integer)
+							start = end = rangeToken.Value<int>();
+						else if (rangeToken is JArray range && range.Count == 2)
 						{
-							continue;
+							start = range[0].Value<int>();
+							end = range[1].Value<int>();
 						}
-						int start = range[0].Value<int>();
-						int end = range[1].Value<int>();
+						else continue;
 						if (start > 0 && end >= start)
 						{
 							list.Add(new GitAiLineAttribution(start, end, session?.AgentId?.Tool ?? "", session?.AgentId?.Model ?? "", session?.HumanAuthor ?? ""));

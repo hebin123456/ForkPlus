@@ -7,7 +7,7 @@ using System.IO;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Media;
+using Avalonia;
 using Avalonia.Threading;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
@@ -19,18 +19,9 @@ using ForkPlus.UI.WpfCompat;
 
 namespace ForkPlus.UI.UserControls
 {
-	// WS4 仓库健康仪表盘内容区：单页折叠布局。
-	//   概览条（常驻）：.git 体积 / pack 数与体积 / 松散对象数与体积 / 关注项计数
-	//   陈旧分支（默认展开）：全部本地分支按 CommitterDate 升序，≥90 天标黄，可勾选批量删除
-	//   已合并分支（默认展开）：GetMergedBranchesGitCommand（排除基准与当前分支），可勾选批量删除
-	//   分叉分支（默认折叠）：UpstreamStatusCache 中 Ahead>0 且 Behind>0 的分支
-	//   大文件 Top10（默认折叠，只读）：GetBiggestBlobsGitCommand，右键复制路径/看文件历史
-	//   体积明细（默认折叠）：.git 顶层子项体积分类
-	// 加载走 RepositoryUserControl.JobQueue + 令牌防过期（仿 StatisticsUserControl 的
-	// RefreshAiStats 写法）；数据在后台线程算好 VM 再 Dispatcher.Post 回 UI 渲染。
 	public partial class RepositoryHealthUserControl : UserControl, ILocalizableControl
 	{
-		/// <summary>陈旧分支阈值（天）：CommitterDate 距今超过该值标为陈旧。</summary>
+		/// <summary>陈旧分支阈值（天）：CommitterDate 距今达到该值标为陈旧。</summary>
 		private const int StaleBranchDays = 90;
 
 		/// <summary>大文件 Top-N。与 GetBiggestBlobsGitCommand.DefaultMaxCount 保持一致。</summary>
@@ -45,10 +36,8 @@ namespace ForkPlus.UI.UserControls
 
 			public string DetailText { get; }
 
-			public IBrush DetailBrush { get; }
+			public bool CanDelete { get; }
 
-			/// <summary>是否陈旧（≥阈值天数）。删除联动刷新关注项计数用（陈旧区含全部
-			/// 本地分支，其余区恒 false；渲染文案仍用 DetailText/DetailBrush）。</summary>
 			public bool IsStale { get; }
 
 			private bool _isChecked;
@@ -61,7 +50,7 @@ namespace ForkPlus.UI.UserControls
 				}
 				set
 				{
-					if (_isChecked != value)
+					if (CanDelete && _isChecked != value)
 					{
 						_isChecked = value;
 						PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("IsChecked"));
@@ -71,12 +60,12 @@ namespace ForkPlus.UI.UserControls
 
 			public event PropertyChangedEventHandler PropertyChanged;
 
-			public BranchHealthItemViewModel(string fullReference, string name, string detailText, IBrush detailBrush, bool isStale = false)
+			public BranchHealthItemViewModel(string fullReference, string name, string detailText, bool isStale = false, bool canDelete = true)
 			{
 				FullReference = fullReference;
 				Name = name;
 				DetailText = detailText;
-				DetailBrush = detailBrush;
+				CanDelete = canDelete;
 				IsStale = isStale;
 			}
 		}
@@ -90,9 +79,15 @@ namespace ForkPlus.UI.UserControls
 
 			public string SizeText { get; }
 
-			public BigBlobItemViewModel(string path, long size, string sizeText)
+			public string Id { get; }
+			public string ShortId => HasPath ? Id[..8] : "";
+			public bool HasPath { get; }
+
+			public BigBlobItemViewModel(string path, long size, string sizeText, string id)
 			{
-				Path = path;
+				HasPath = !string.IsNullOrEmpty(path);
+				Path = HasPath ? path : id[..10];
+				Id = id;
 				Size = size;
 				SizeText = sizeText;
 			}
@@ -107,14 +102,17 @@ namespace ForkPlus.UI.UserControls
 
 			public string SizeText { get; }
 
+			public double Share { get; }
+
 			public string ShareText { get; }
 
-			public GitDirSizeItemViewModel(string name, long size, string sizeText, string shareText)
+			public GitDirSizeItemViewModel(string name, long size, string sizeText, double share)
 			{
 				Name = name;
 				Size = size;
 				SizeText = sizeText;
-				ShareText = shareText;
+				Share = share;
+				ShareText = share.ToString("0.#", CultureInfo.CurrentUICulture) + "%";
 			}
 		}
 
@@ -126,7 +124,8 @@ namespace ForkPlus.UI.UserControls
 			public long PackSize;
 			public int LooseCount;
 			public long LooseSize;
-			public int StaleCount;
+			public bool MergedUnavailable;
+			public bool FilesUnavailable;
 			public ObservableCollection<BranchHealthItemViewModel> StaleBranches;
 			public ObservableCollection<BranchHealthItemViewModel> MergedBranches;
 			public ObservableCollection<BranchHealthItemViewModel> DivergedBranches;
@@ -141,15 +140,22 @@ namespace ForkPlus.UI.UserControls
 		private GitModule _gitModule;
 
 		/// <summary>刷新令牌：每次 ShowHealth 自增，过期任务的回投结果直接丢弃。</summary>
-		private int _refreshToken;
+		private volatile int _refreshToken;
 
 		public RepositoryHealthUserControl()
 		{
 			InitializeComponent();
 			ApplyLocalization();
-			StaleEmptyText.Foreground = global::ForkPlus.UI.Theme.ApplicationColors.GreenBrush;
-			MergedEmptyText.Foreground = global::ForkPlus.UI.Theme.ApplicationColors.GreenBrush;
-			DivergedEmptyText.Foreground = global::ForkPlus.UI.Theme.ApplicationColors.GreenBrush;
+		}
+
+		private void Columns_SizeChanged(object sender, SizeChangedEventArgs e)
+		{
+			bool stacked = e.NewSize.Width < 840;
+			Grid.SetColumnSpan(BranchColumn, stacked ? 3 : 1);
+			Grid.SetColumn(StorageColumn, stacked ? 0 : 2);
+			Grid.SetColumnSpan(StorageColumn, stacked ? 3 : 1);
+			Grid.SetRow(StorageColumn, stacked ? 1 : 0);
+			StorageColumn.Margin = stacked ? new Thickness(0, 12, 0, 0) : new Thickness(14, 0, 0, 0);
 		}
 
 		public void ApplyLocalization()
@@ -158,34 +164,40 @@ namespace ForkPlus.UI.UserControls
 		}
 
 		/// <summary>开始分析并渲染。git 命令与目录枚举全部在 JobQueue 后台线程执行。</summary>
-		public void ShowHealth(RepositoryUserControl repositoryUserControl)
+		public void ShowHealth(RepositoryUserControl repositoryUserControl, Action finished)
 		{
 			_repositoryUserControl = repositoryUserControl;
 			_gitModule = repositoryUserControl.GitModule;
 			LoadingTextBlock.Text = Translate("Analyzing repository health...");
-			LoadingTextBlock.Show();
+			LoadingPanel.IsVisible = true;
+			LoadingProgress.IsVisible = true;
 			ContentContainer.Collapse();
 			int token = ++_refreshToken;
 			GitModule gitModule = _gitModule;
 			// RepositoryData 是不可变快照，后台线程只读安全
-			RepositoryReferences references = repositoryUserControl.RepositoryData?.References;
-			UpstreamStatusCache upstreamStatus = repositoryUserControl.RepositoryData?.UpstreamStatus;
+			RepositoryData snapshot = repositoryUserControl.RepositoryData;
 			// LeanBranchingMainBranch 在 UI 线程读好快照（设置读取不跨线程）
 			string mergedBaseRef = ResolveMergedBaseRef(gitModule);
-			// 主题 Brush 必须在 UI 线程预取：Application.Current.TryGetResource 有线程亲和，
-			// 后台线程取会抛 InvalidOperationException（JobQueue 吞掉 → 仪表盘永不开张）。
-			// 预取后仅传引用，VM 渲染发生在 UI 线程，无跨线程访问。
-			global::Avalonia.Media.IBrush staleBrush = global::ForkPlus.UI.Theme.ApplicationColors.YellowBrush;
-			global::Avalonia.Media.IBrush normalBrush = global::ForkPlus.UI.Theme.SecondaryLabelBrush;
-			global::Avalonia.Media.IBrush mergedBrush = global::ForkPlus.UI.Theme.ApplicationColors.GreenBrush;
 			repositoryUserControl.JobQueue.Add("RepositoryHealth", delegate (JobMonitor monitor)
 			{
-				RepositoryHealthData data = ComputeHealthData(gitModule, references, upstreamStatus, mergedBaseRef, staleBrush, normalBrush, mergedBrush);
-				Dispatcher.Post(delegate
+				RepositoryHealthData data = null;
+				try
 				{
-					// 窗口重开/仓库切换后 token 变化，丢弃过期结果
+					data = ComputeHealthData(gitModule, snapshot, mergedBaseRef, token);
+				}
+				catch (Exception ex)
+				{
+					Log.Warn("Repository health analysis failed: " + ex.Message);
+				}
+				Dispatcher.Post(() =>
+				{
 					if (token != _refreshToken)
+						return;
+					finished();
+					if (data == null || gitModule != repositoryUserControl.GitModule)
 					{
+						LoadingProgress.IsVisible = false;
+						LoadingTextBlock.Text = Translate("Repository analysis failed. Refresh to try again.");
 						return;
 					}
 					RenderHealthData(data);
@@ -193,9 +205,11 @@ namespace ForkPlus.UI.UserControls
 			}, JobFlags.LongRunning, showMessageWhenDone: false);
 		}
 
+		internal void StopAnalysis() => ++_refreshToken;
+
 		private static string ResolveMergedBaseRef([Null] GitModule gitModule)
 		{
-			string baseRef = gitModule?.Settings.LeanBranchingMainBranch;
+			string baseRef = gitModule?.Settings?.LeanBranchingMainBranch;
 			if (string.IsNullOrWhiteSpace(baseRef))
 			{
 				baseRef = "HEAD";
@@ -205,7 +219,7 @@ namespace ForkPlus.UI.UserControls
 
 		// ============================ 后台计算 ============================
 
-		private RepositoryHealthData ComputeHealthData([Null] GitModule gitModule, [Null] RepositoryReferences references, [Null] UpstreamStatusCache upstreamStatus, string mergedBaseRef, global::Avalonia.Media.IBrush staleBrush, global::Avalonia.Media.IBrush normalBrush, global::Avalonia.Media.IBrush mergedBrush)
+		private RepositoryHealthData ComputeHealthData([Null] GitModule gitModule, [Null] RepositoryData snapshot, string mergedBaseRef, int token)
 		{
 			RepositoryHealthData data = new RepositoryHealthData();
 			data.StaleBranches = new ObservableCollection<BranchHealthItemViewModel>();
@@ -217,112 +231,108 @@ namespace ForkPlus.UI.UserControls
 			{
 				return data;
 			}
-			ComputeOverviewAndBreakdown(gitModule, data);
-			ComputeBranchSections(gitModule, references, upstreamStatus, mergedBaseRef, data, staleBrush, normalBrush, mergedBrush);
+			ComputeOverviewAndBreakdown(gitModule, data, token);
+			if (token != _refreshToken) return null;
+			ComputeBranchSections(gitModule, snapshot, mergedBaseRef, data);
+			if (token != _refreshToken) return null;
 			ComputeLargestFiles(gitModule, data);
 			return data;
 		}
 
-		/// <summary>概览条 + 体积明细：.NET 枚举 GitDir()（目录不存在/符号链接均兜底）。</summary>
-		private void ComputeOverviewAndBreakdown(GitModule gitModule, RepositoryHealthData data)
+		// Linked worktrees share objects, refs and pack files. Classify each file once so
+		// the overview and percentages agree even when Git is changing the repository.
+		private void ComputeOverviewAndBreakdown(GitModule gitModule, RepositoryHealthData data, int token)
 		{
-			string gitDir = gitModule.GitDir();
-			if (!Directory.Exists(gitDir))
+			var root = new DirectoryInfo(gitModule.CommonGitDir ?? gitModule.GitDir());
+			var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+			var sizes = new Dictionary<string, long>(StringComparer.Ordinal);
+			var pending = new Stack<(DirectoryInfo Directory, string Category)>();
+			pending.Push((root, null));
+			while (pending.TryPop(out var entry))
 			{
-				return;
-			}
-			data.GitSize = GetDirectorySize(gitDir);
-			string objectsDir = Path.Combine(gitDir, "objects");
-			string packDir = Path.Combine(objectsDir, "pack");
-			string infoDir = Path.Combine(objectsDir, "info");
-			int packCount = 0;
-			long packSize = 0;
-			if (Directory.Exists(packDir))
-			{
-				foreach (string file in SafeEnumerateFiles(packDir))
+				if (token != _refreshToken) return;
+				try
 				{
-					if (file.EndsWith(".pack", StringComparison.OrdinalIgnoreCase))
+					foreach (var item in entry.Directory.EnumerateFileSystemInfos("*", options))
 					{
-						packCount++;
-						packSize += SafeFileSize(file);
+						if (token != _refreshToken) return;
+						if (item is DirectoryInfo dir)
+						{
+							string category = entry.Category switch
+							{
+								null => dir.Name,
+								"objects" => dir.Name switch
+								{
+									"pack" => "objects/pack",
+									"info" => "objects/info",
+									_ when dir.Name.Length == 2 && dir.Name.All(Uri.IsHexDigit) => "objects/loose",
+									_ => "objects/other"
+								},
+								_ => entry.Category
+							};
+							pending.Push((dir, category));
+							continue;
+						}
+						if (item is not FileInfo file) continue;
+						long size = file.Length;
+						string key = entry.Category ?? "";
+						sizes[key] = sizes.GetValueOrDefault(key) + size;
+						data.GitSize += size;
+						if (key == "objects/pack" && file.Name.EndsWith(".pack", StringComparison.OrdinalIgnoreCase))
+						{
+							data.PackCount++;
+							data.PackSize += size;
+						}
+						else if (key == "objects/loose")
+						{
+							data.LooseCount++;
+							data.LooseSize += size;
+						}
 					}
 				}
-			}
-			data.PackCount = packCount;
-			data.PackSize = packSize;
-			int looseCount = 0;
-			long looseSize = 0;
-			if (Directory.Exists(objectsDir))
-			{
-				foreach (string dir in SafeEnumerateDirectories(objectsDir))
+				catch (DirectoryNotFoundException) when (entry.Directory != root)
 				{
-					string name = Path.GetFileName(dir);
-					if (name == "pack" || name == "info")
-					{
-						continue;
-					}
-					foreach (string file in SafeEnumerateFiles(dir))
-					{
-						looseCount++;
-						looseSize += SafeFileSize(file);
-					}
+					// A concurrent prune may remove a fan-out directory.
 				}
 			}
-			data.LooseCount = looseCount;
-			data.LooseSize = looseSize;
-
-			// 体积明细：pack 目录 / 松散对象（含 objects/info）/ .git 顶层各目录 / 其余顶层文件合并为 Other
-			long packDirSize = Directory.Exists(packDir) ? GetDirectorySize(packDir) : 0;
-			long objectsSize = Directory.Exists(objectsDir) ? GetDirectorySize(objectsDir) : 0;
-			long infoSize = Directory.Exists(infoDir) ? GetDirectorySize(infoDir) : 0;
-			AddSizeBreakdownRow(data, Translate("Packed objects"), packDirSize, data.GitSize);
-			AddSizeBreakdownRow(data, Translate("Loose objects"), objectsSize - packDirSize - infoSize, data.GitSize);
-			AddSizeBreakdownRow(data, "info", infoSize, data.GitSize);
-			foreach (string dir in SafeEnumerateDirectories(gitDir))
+			foreach (var (key, size) in sizes.OrderByDescending(item => item.Value))
 			{
-				string name = Path.GetFileName(dir);
-				if (name == "objects")
+				string name = key switch
 				{
-					continue;
-				}
-				AddSizeBreakdownRow(data, name, GetDirectorySize(dir), data.GitSize);
+					"" => Translate("Other"),
+					"objects/pack" => Translate("Packed objects"),
+					"objects/loose" => Translate("Loose objects"),
+					_ => key
+				};
+				if (size > 0)
+					data.SizeBreakdown.Add(new GitDirSizeItemViewModel(name, size,
+						ReadableSize(size), size * 100.0 / data.GitSize));
 			}
-			long otherSize = 0;
-			foreach (string file in SafeEnumerateFiles(gitDir))
-			{
-				otherSize += SafeFileSize(file);
-			}
-			AddSizeBreakdownRow(data, Translate("Other"), otherSize, data.GitSize);
-			// 按体积降序展示（"Packed objects"/"Loose objects" 本就是大头，通常会靠前）
-			data.SizeBreakdown.Sort((GitDirSizeItemViewModel lhs, GitDirSizeItemViewModel rhs) => rhs.Size.CompareTo(lhs.Size));
 		}
 
-		/// <summary>陈旧/已合并/分叉三区。Brush 由 UI 线程预取传入（FindBrush 线程亲和，见 ShowHealth）。</summary>
-		private void ComputeBranchSections(GitModule gitModule, [Null] RepositoryReferences references, [Null] UpstreamStatusCache upstreamStatus, string mergedBaseRef, RepositoryHealthData data, global::Avalonia.Media.IBrush staleBrush, global::Avalonia.Media.IBrush normalBrush, global::Avalonia.Media.IBrush mergedBrush)
+		private void ComputeBranchSections(GitModule gitModule, [Null] RepositoryData snapshot, string mergedBaseRef, RepositoryHealthData data)
 		{
+			var references = snapshot?.References;
+			var upstreamStatus = snapshot?.UpstreamStatus;
+			bool CheckedOut(LocalBranch branch) => branch.IsActive || snapshot?.Worktrees?.WorktreesByFullReference.ContainsKey(branch.FullReference) == true;
 			if (references == null)
 			{
 				return;
 			}
+			var now = DateTime.Now;
 			LocalBranch[] branchesByDate = references.LocalBranches.OrderBy((LocalBranch x) => x.CommitterDate).ToArray();
 			// —— 陈旧分支：全部本地分支按 CommitterDate 升序，≥阈值标黄 ——
 			foreach (LocalBranch branch in branchesByDate)
 			{
-				int daysOld = Math.Max(0, (int)(DateTime.Now - branch.CommitterDate).TotalDays);
+				int daysOld = Math.Max(0, (int)(now - branch.CommitterDate).TotalDays);
 				bool isStale = daysOld >= StaleBranchDays;
-				if (isStale)
-				{
-					data.StaleCount++;
-				}
-				data.StaleBranches.Add(new BranchHealthItemViewModel(
-					branch.FullReference,
-					branch.Name,
-					string.Format(CultureInfo.CurrentUICulture, Translate("{0} days old"), daysOld),
-					isStale ? staleBrush : normalBrush,
-					isStale));
+				string age = daysOld == 0 ? Translate("Today") : string.Format(CultureInfo.CurrentUICulture, Translate("{0} days old"), daysOld);
+				string detail = CheckedOut(branch) ? Translate(branch.IsActive ? "Current" : "Worktree") + " · " + age : age;
+				data.StaleBranches.Add(new BranchHealthItemViewModel(branch.FullReference, branch.Name, detail, isStale, !CheckedOut(branch)));
 			}
 			// —— 已合并分支：GetMergedBranchesGitCommand 结果含基准自身，需排除基准与当前分支 ——
 			GitCommandResult<string[]> mergedResult = new GetMergedBranchesGitCommand().Execute(gitModule, mergedBaseRef);
+			data.MergedUnavailable = !mergedResult.Succeeded && references.HeadSha.HasValue;
 			if (mergedResult.Succeeded)
 			{
 				HashSet<string> mergedSet = new HashSet<string>(mergedResult.Result, StringComparer.Ordinal);
@@ -338,8 +348,8 @@ namespace ForkPlus.UI.UserControls
 						data.MergedBranches.Add(new BranchHealthItemViewModel(
 							branch.FullReference,
 							branch.Name,
-							"✓ " + string.Format(CultureInfo.CurrentUICulture, Translate("Merged into {0}"), mergedBaseRef),
-							mergedBrush));
+							string.Format(CultureInfo.CurrentUICulture, Translate("Merged into {0}"), mergedBaseRef),
+							canDelete: !CheckedOut(branch)));
 					}
 				}
 			}
@@ -358,8 +368,7 @@ namespace ForkPlus.UI.UserControls
 						data.DivergedBranches.Add(new BranchHealthItemViewModel(
 							branch.FullReference,
 							branch.Name,
-							string.Format(CultureInfo.CurrentUICulture, Translate("ahead {0}, behind {1}"), status.Value.Ahead, status.Value.Behind),
-							staleBrush));
+							string.Format(CultureInfo.CurrentUICulture, Translate("ahead {0}, behind {1}"), status.Value.Ahead, status.Value.Behind)));
 					}
 				}
 			}
@@ -367,88 +376,15 @@ namespace ForkPlus.UI.UserControls
 
 		private void ComputeLargestFiles(GitModule gitModule, RepositoryHealthData data)
 		{
-			GitCommandResult<(string Path, long Size)[]> blobsResult = new GetBiggestBlobsGitCommand().Execute(gitModule, LargestFilesCount);
+			var blobsResult = new GetBiggestBlobsGitCommand().ExecuteWithIds(gitModule, LargestFilesCount);
 			if (!blobsResult.Succeeded)
 			{
+				data.FilesUnavailable = true;
 				return;
 			}
-			foreach ((string blobPath, long blobSize) in blobsResult.Result)
+			foreach (var (blobPath, blobSize, id) in blobsResult.Result)
 			{
-				data.LargestFiles.Add(new BigBlobItemViewModel(blobPath, blobSize, FileHelper.GetReadableFileSize(blobSize, addSizeInBytes: false)));
-			}
-		}
-
-		private void AddSizeBreakdownRow(RepositoryHealthData data, string name, long size, long totalSize)
-		{
-			if (size <= 0)
-			{
-				return;
-			}
-			string share = totalSize > 0
-				? Math.Round(size * 100.0 / totalSize, 1).ToString("0.#", CultureInfo.CurrentUICulture) + "%"
-				: "-";
-			data.SizeBreakdown.Add(new GitDirSizeItemViewModel(name, size, FileHelper.GetReadableFileSize(size, addSizeInBytes: false), share));
-		}
-
-		/// <summary>递归目录体积。跳过符号链接（ReparsePoint）防循环；单条目失败静默跳过。</summary>
-		private static long GetDirectorySize(string path)
-		{
-			long total = 0;
-			foreach (string file in SafeEnumerateFiles(path))
-			{
-				total += SafeFileSize(file);
-			}
-			foreach (string dir in SafeEnumerateDirectories(path))
-			{
-				try
-				{
-					if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0)
-					{
-						continue;
-					}
-				}
-				catch
-				{
-					continue;
-				}
-				total += GetDirectorySize(dir);
-			}
-			return total;
-		}
-
-		private static IEnumerable<string> SafeEnumerateFiles(string path)
-		{
-			try
-			{
-				return Directory.Exists(path) ? Directory.EnumerateFiles(path) : Array.Empty<string>();
-			}
-			catch
-			{
-				return Array.Empty<string>();
-			}
-		}
-
-		private static IEnumerable<string> SafeEnumerateDirectories(string path)
-		{
-			try
-			{
-				return Directory.Exists(path) ? Directory.EnumerateDirectories(path) : Array.Empty<string>();
-			}
-			catch
-			{
-				return Array.Empty<string>();
-			}
-		}
-
-		private static long SafeFileSize(string path)
-		{
-			try
-			{
-				return new FileInfo(path).Length;
-			}
-			catch
-			{
-				return 0;
+				data.LargestFiles.Add(new BigBlobItemViewModel(blobPath, blobSize, ReadableSize(blobSize), id));
 			}
 		}
 
@@ -456,29 +392,57 @@ namespace ForkPlus.UI.UserControls
 
 		private void RenderHealthData(RepositoryHealthData data)
 		{
-			LoadingTextBlock.Collapse();
+			LoadingPanel.IsVisible = false;
 			ContentContainer.Show();
-			GitSizeValueText.Text = FileHelper.GetReadableFileSize(data.GitSize, addSizeInBytes: false);
-			PackedObjectsValueText.Text = data.PackCount.ToString("N0", CultureInfo.CurrentUICulture) + " · " + FileHelper.GetReadableFileSize(data.PackSize, addSizeInBytes: false);
-			LooseObjectsValueText.Text = data.LooseCount.ToString("N0", CultureInfo.CurrentUICulture) + " · " + FileHelper.GetReadableFileSize(data.LooseSize, addSizeInBytes: false);
-			AttentionItemsValueText.Text = (data.StaleCount + data.MergedBranches.Count + data.DivergedBranches.Count).ToString("N0", CultureInfo.CurrentUICulture);
-
-			StaleEmptyText.Text = "✓ " + Translate("No stale branches");
-			StaleEmptyText.IsVisible = data.StaleBranches.Count == 0;
+			GitSizeValueText.Text = ReadableSize(data.GitSize);
+			PackedObjectsValueText.Text = data.PackCount.ToString("N0", CultureInfo.CurrentUICulture) + " · " + ReadableSize(data.PackSize);
+			LooseObjectsValueText.Text = data.LooseCount.ToString("N0", CultureInfo.CurrentUICulture) + " · " + ReadableSize(data.LooseSize);
+			StaleEmptyText.Text = Translate("No local branches");
+			MergedEmptyText.Text = Translate(data.MergedUnavailable ? "Unavailable" : "No merged branches");
+			DivergedEmptyText.Text = Translate("No diverged branches");
+			FilesEmptyText.Text = Translate(data.FilesUnavailable ? "Unavailable" : "No files");
+			SizeEmptyText.Text = Translate("Not available");
+			FilesEmptyText.IsVisible = data.LargestFiles.Count == 0;
+			SizeEmptyText.IsVisible = data.SizeBreakdown.Count == 0;
+			FilesCount.Text = data.FilesUnavailable ? "—" : data.LargestFiles.Count.ToString("N0");
+			SizeCount.Text = data.SizeBreakdown.Count.ToString("N0");
 			StaleBranchList.ItemsSource = data.StaleBranches;
-			StaleDeleteButton.IsVisible = data.StaleBranches.Count > 0;
-
-			MergedEmptyText.Text = "✓ " + Translate("No merged branches");
-			MergedEmptyText.IsVisible = data.MergedBranches.Count == 0;
 			MergedBranchList.ItemsSource = data.MergedBranches;
-			MergedDeleteButton.IsVisible = data.MergedBranches.Count > 0;
-
-			DivergedEmptyText.Text = "✓ " + Translate("No diverged branches");
-			DivergedEmptyText.IsVisible = data.DivergedBranches.Count == 0;
 			DivergedBranchList.ItemsSource = data.DivergedBranches;
-
+			foreach (var item in data.StaleBranches)
+				item.PropertyChanged += (_, _) => UpdateDeleteButton(StaleDeleteButton, data.StaleBranches);
+			foreach (var item in data.MergedBranches)
+				item.PropertyChanged += (_, _) => UpdateDeleteButton(MergedDeleteButton, data.MergedBranches);
 			LargestFilesList.ItemsSource = data.LargestFiles;
 			SizeBreakdownList.ItemsSource = data.SizeBreakdown;
+			UpdateBranchSummary(data.StaleBranches, data.MergedBranches, data.DivergedBranches);
+			if (data.MergedUnavailable) MergedCount.Text = "—";
+		}
+
+		private static void UpdateDeleteButton(Button button, IEnumerable<BranchHealthItemViewModel> items)
+		{
+			int count = items.Count(x => x.IsChecked);
+			button.IsEnabled = count > 0;
+			button.Content = count == 0 ? Translate("Delete") : Translate("Delete") + " (" + count + ")";
+			ToolTip.SetTip(button, Translate("Delete selected branches"));
+		}
+
+		private void UpdateBranchSummary(ObservableCollection<BranchHealthItemViewModel> local,
+			ObservableCollection<BranchHealthItemViewModel> merged, ObservableCollection<BranchHealthItemViewModel> diverged)
+		{
+			int stale = local.Count(x => x.IsStale);
+			AttentionItemsValueText.Text = (stale + merged.Count + diverged.Count).ToString("N0");
+			StaleCount.Text = local.Count.ToString("N0");
+			StaleHint.Text = string.Format(Translate("Inactive for {0}+ days · {1}"), StaleBranchDays, stale);
+			MergedCount.Text = merged.Count.ToString("N0");
+			DivergedCount.Text = diverged.Count.ToString("N0");
+			StaleEmptyText.IsVisible = local.Count == 0;
+			MergedEmptyText.IsVisible = merged.Count == 0;
+			DivergedEmptyText.IsVisible = diverged.Count == 0;
+			StaleDeleteButton.IsVisible = local.Count > 0;
+			MergedDeleteButton.IsVisible = merged.Count > 0;
+			UpdateDeleteButton(StaleDeleteButton, local);
+			UpdateDeleteButton(MergedDeleteButton, merged);
 		}
 
 		// ============================ 删除选中分支 ============================
@@ -504,7 +468,7 @@ namespace ForkPlus.UI.UserControls
 			List<BranchHealthItemViewModel> selected = new List<BranchHealthItemViewModel>();
 			foreach (BranchHealthItemViewModel item in items)
 			{
-				if (item.IsChecked)
+				if (item.CanDelete && item.IsChecked)
 				{
 					selected.Add(item);
 				}
@@ -583,15 +547,7 @@ namespace ForkPlus.UI.UserControls
 			RemoveDeletedItems(stale, deletedRefs);
 			RemoveDeletedItems(merged, deletedRefs);
 			RemoveDeletedItems(diverged, deletedRefs);
-			// 关注项计数 = 陈旧分支数（IsStale 标记）+ 已合并数 + 分叉数，与 ComputeBranchSections 口径一致
-			int staleCount = stale?.Count((BranchHealthItemViewModel x) => x.IsStale) ?? 0;
-			AttentionItemsValueText.Text = (staleCount + (merged?.Count ?? 0) + (diverged?.Count ?? 0)).ToString("N0", CultureInfo.CurrentUICulture);
-			// 空态文案 + 删除按钮可见性（与 RenderHealthData 同规则）
-			StaleEmptyText.IsVisible = stale == null || stale.Count == 0;
-			StaleDeleteButton.IsVisible = stale != null && stale.Count > 0;
-			MergedEmptyText.IsVisible = merged == null || merged.Count == 0;
-			MergedDeleteButton.IsVisible = merged != null && merged.Count > 0;
-			DivergedEmptyText.IsVisible = diverged == null || diverged.Count == 0;
+			UpdateBranchSummary(stale, merged, diverged);
 		}
 
 		/// <summary>从分区集合移除已删除的引用（倒序遍历防索引位移）。</summary>
@@ -624,7 +580,7 @@ namespace ForkPlus.UI.UserControls
 		private void BigBlobViewHistory_Click(object sender, RoutedEventArgs e)
 		{
 			BigBlobItemViewModel item = ResolveBigBlobItem(sender);
-			if (item != null && _repositoryUserControl != null)
+			if (item?.HasPath == true && _repositoryUserControl != null)
 			{
 				// 与 CommitUserControl 右键菜单同款打开方式（Commands 是 RepositoryUserControl 的静态字段）
 				RepositoryUserControl.Commands.ShowFileHistoryWindow.Execute(
@@ -650,6 +606,8 @@ namespace ForkPlus.UI.UserControls
 			}
 			return null;
 		}
+
+		private static string ReadableSize(long bytes) => bytes < 1024 ? bytes + " B" : FileHelper.GetReadableFileSize(bytes, addSizeInBytes: false);
 
 		private static string Translate(string text)
 		{

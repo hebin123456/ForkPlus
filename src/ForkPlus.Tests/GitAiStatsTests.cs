@@ -123,6 +123,27 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void DiffAttribution_UsesNewLinesAndPerFileFallbackForLegacyPrompts()
+		{
+			var data = GitAiDiffAttribution.Decode("""
+				{
+				  "prompts":{"legacy":{"agent_id":{"tool":"assistant","model":"test"}}},
+				  "hunks":[
+				    {"file_path":"old","hunk_kind":"deletion","prompt_id":"legacy","start_line":1,"end_line":4},
+				    {"file_path":"new","hunk_kind":"addition","prompt_id":"legacy","start_line":3,"end_line":4}
+				  ],
+				  "files":{"new":{"annotations":{"legacy":[[3,4]]}},"other":{"annotations":{"legacy":[5,[1,2]]}}}
+				}
+				""");
+			Assert.Empty(data.GetAttributions("old"));
+			Assert.Equal("assistant", Assert.Single(data.GetAttributions("new")).Tool);
+			var fallback = data.GetAttributions("other");
+			Assert.Equal(2, fallback.Count);
+			Assert.Equal((1, 2), (fallback[0].StartLine, fallback[0].EndLine));
+			Assert.Equal((5, 5, "test"), (fallback[1].StartLine, fallback[1].EndLine, fallback[1].Model));
+		}
+
+		[Fact]
 		public void DiffAttribution_GetAttributions_MatchesPathCaseInsensitively()
 		{
 			string json =
