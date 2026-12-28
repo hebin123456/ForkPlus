@@ -329,6 +329,13 @@ namespace ForkPlus
 			{
 				return false;
 			}
+			// A stable release supersedes the corresponding UI preview. Avoid
+			// lexical comparisons such as 7.0.0 < 7.0.0-preview.1 when upgrading.
+			string normalizedCurrent = NormalizeVersion(current);
+			int preview = normalizedCurrent.IndexOf("-preview.", StringComparison.OrdinalIgnoreCase);
+			if (preview > 0 && Version.TryParse(normalizedCurrent[..preview], out var previewBase) &&
+				Version.TryParse(NormalizeVersion(latest), out var stable))
+				return stable >= previewBase;
 			if (Version.TryParse(NormalizeVersion(latest), out Version lv) &&
 				Version.TryParse(NormalizeVersion(current), out Version cv))
 			{

@@ -33,6 +33,54 @@ namespace ForkPlus.Tests
 		// ============================ 用例1：用户路径回归 ============================
 
 		[Fact]
+		public void FastEnterUsesLatestQueryAndIgnoresEmptyResults()
+		{
+			string repo = TestRepoFactory.CreateWorkingDir();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var launch = new QuickLaunchWindow();
+					try
+					{
+						launch.Show();
+						var box = launch.CommandTextBox;
+						var list = launch.RepositoriesListBox;
+						void Press(Key key) => box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+						Assert.True(UiClick.WaitFor(() => list.SelectedItem is CommandProviderItem and not HeaderCommandProviderItem));
+						WorkspaceNavigationTests.SaveWorkspace(launch, "quick-launch");
+						list.SelectedItem = list.Items.OfType<PaletteCommandItem>().Single(i => i.Command.Name == "Switch Workspace");
+						box.Text = "zzzzzz-no-such-command-zzzzzz";
+						Press(Key.Return);
+						Assert.True(launch.IsVisible);
+						Assert.True(launch.EmptyHint.IsVisible);
+						Assert.Null(box.CommandDescriptor);
+						Assert.Null(list.SelectedItem);
+						box.Text = "switch workspace";
+						Press(Key.Return);
+						Assert.Equal("Switch Workspace", box.CommandDescriptor?.Name);
+						Assert.False(launch.EmptyHint.IsVisible);
+						Assert.IsType<WorkspaceItem>(list.SelectedItem);
+						Press(Key.Down);
+						Assert.IsType<WorkspaceItem>(list.SelectedItem);
+						Press(Key.Escape);
+						Assert.False(launch.IsVisible);
+					}
+					finally
+					{
+						if (launch.IsVisible) launch.Close();
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
+		[Fact]
 		public void QuickLaunch_ClickSwitchWorkspace_EntersArgumentState_WithoutNullTextCrash()
 		{
 			string repo = TestRepoFactory.CreateWorkingDir();

@@ -2,6 +2,11 @@
   "code": "ko-KR",
   "name": "한국어",
   "translations": {
+    "Show navigation rail": "탐색 모음 표시",
+    "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  이동     Enter  선택     Esc  닫기",
+    "No matching results": "일치하는 결과 없음",
+    "Hide sidebar": "사이드바 숨기기",
+    "Show sidebar": "사이드바 표시",
     "{0} and Push": "{0} 후 푸시",
     "Viewing {0}": "{0} 보는 중",
     "Staged {0}  ·  Unstaged {1}": "스테이징됨 {0}  ·  스테이징 안 됨 {1}",

@@ -2,6 +2,11 @@
   "code": "fr-FR",
   "name": "Français",
   "translations": {
+    "Show navigation rail": "Afficher la barre de navigation",
+    "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  Parcourir     Entrée  Sélectionner     Échap  Fermer",
+    "No matching results": "Aucun résultat correspondant",
+    "Hide sidebar": "Masquer la barre latérale",
+    "Show sidebar": "Afficher la barre latérale",
     "{0} and Push": "{0} et pousser",
     "Viewing {0}": "Affichage de {0}",
     "Staged {0}  ·  Unstaged {1}": "Indexés {0}  ·  Non indexés {1}",

@@ -29,13 +29,13 @@ namespace ForkPlus.UI
 			var resources = application.Resources;
 			resources["InterfaceMenuFontSize"] = (double)settings.MenuFontSize;
 			resources["InterfaceSidebarFontSize"] = (double)settings.SidebarFontSize;
-			resources["SidebarRowHeight"] = System.Math.Max(22.0, settings.SidebarFontSize * 1.6);
+			resources["SidebarRowHeight"] = System.Math.Max(26.0, settings.SidebarFontSize * 1.8);
 			resources["InterfaceRevisionFontSize"] = (double)settings.RevisionListFontSize;
 			resources["RevisionTitleFontSize"] = settings.RevisionListFontSize + 1.5;
 			// The graph and its containing row must always have the same height.
 			int extra = System.Math.Max(0, settings.RevisionListFontSize - 12);
-			resources["SingleRevisionHeight"] = 23.0 + 2 * extra;
-			resources["DoubleRevisionHeight"] = 42.0 + 4 * extra;
+			resources["SingleRevisionHeight"] = 28.0 + 2 * extra;
+			resources["DoubleRevisionHeight"] = 48.0 + 4 * extra;
 		}
 
 		public static void RefreshLayoutScaling(this Application application)

@@ -61,6 +61,9 @@ namespace ForkPlus
 		{
 			return new FontManagerOptions
 			{
+				// With(FontManagerOptions) replaces the options installed by WithInterFont.
+				// Keep the bundled Latin family and the CJK fallback in the same options.
+				DefaultFamilyName = "fonts:Inter#Inter",
 				FontFallbacks = new FontFallback[]
 				{
 					new FontFallback

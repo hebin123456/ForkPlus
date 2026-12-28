@@ -457,7 +457,7 @@ namespace ForkPlus.UI.UserControls
 		private void HeaderGrid_SizeChanged(object sender, global::Avalonia.Controls.SizeChangedEventArgs e)
 		{
 			if (Math.Abs(e.PreviousSize.Width - e.NewSize.Width) < 0.01) return;
-			bool narrow = e.NewSize.Width < 380;
+			bool narrow = e.NewSize.Width < 344;
 			TextModeButtonsContainer.Classes.Set("compact", e.NewSize.Width < 240);
 			TextModeNavigationButtonsContainer.Classes.Set("compact", e.NewSize.Width < 240);
 			Grid.SetColumn(PathContainer, narrow ? 1 : 2);

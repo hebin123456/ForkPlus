@@ -91,6 +91,29 @@ namespace ForkPlus.UI
 				: background;
 			var common = new[] { background, workspace, Surface("PanelBackgroundColor"), Surface("SecondaryBackgroundColor"),
 				Surface("Sidebar.Static.BackgroundColor"), Surface("ListBox.Static.BackgroundColor"), Surface("Window.Dialog.BackgroundColor") };
+			// Use the palette's accent for compact navigation, selected rows and
+			// primary actions. Keep badges legible even with a very light custom accent.
+			Color accent = Surface("AccentColor");
+			bool dark = Luminance(background) < 0.179;
+			Color soft = Mix(background, accent, dark ? 0.23 : 0.105);
+			Color ink = Surface("ForegroundColor");
+			Color primary = Readable(accent, background, Surface("PanelBackgroundColor"));
+			Color onPrimary = Ratio(Colors.White, primary) >= 4.5 ? Colors.White : Colors.Black;
+			void Brush(string name, Color color) => overrides[name] = new SolidColorBrush(color);
+			var rail = Mix(Color.FromRgb(17, 29, 51), primary, dark ? 0.055 : 0.19);
+			Brush("RailBackground", rail);
+			Brush("RailForeground", Color.FromRgb(230, 238, 255));
+			Brush("RailActive", Mix(rail, primary, dark ? 0.36 : 0.56));
+			Brush("RailHover", Mix(rail, Colors.White, 0.14));
+			Brush("WorkspaceAccent", primary);
+			Brush("WorkspaceOnAccent", onPrimary);
+			Brush("WorkspaceTint", soft);
+			Brush("WorkspaceTintText", Readable(accent, soft));
+			Brush("WorkspaceSelectionText", Readable(ink, soft));
+			Brush("WorkspaceHover", Mix(background, accent, dark ? 0.13 : 0.055));
+			Brush("WorkspaceStroke", Mix(background, accent, dark ? 0.54 : 0.3));
+			Brush("WorkspacePositive", Readable(dark ? Color.FromRgb(97, 215, 169) : Color.FromRgb(8, 126, 90), background));
+			Brush("WorkspaceNegative", Readable(dark ? Color.FromRgb(255, 142, 149) : Color.FromRgb(191, 53, 80), background));
 			Add("ForegroundBrush", "ForegroundColor", common);
 			Add("LabelBrush", "LabelColor", common);
 			Add("SecondaryLabelBrush", "SecondaryLabelColor", common);

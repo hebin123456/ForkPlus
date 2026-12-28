@@ -23,6 +23,16 @@ namespace ForkPlus.Tests
 			_output = output;
 		}
 
+		[Theory]
+		[InlineData("v6.6.4", false)]
+		[InlineData("v7.0.0", true)]
+		[InlineData("v7.0.1", true)]
+		[InlineData("v10.0.0", true)]
+		public void PreviewCanUpdateToStableRelease(string latest, bool update)
+		{
+			Assert.Equal(update, UpdateChecker.IsNewerVersion(latest, "7.0.0-preview.1"));
+		}
+
 		[Fact]
 		public void SettingsSave_WritesFileAndLoadRoundTripsGuid()
 		{
@@ -31,11 +41,13 @@ namespace ForkPlus.Tests
 				string path = Path.Combine(App.ForkDirectoryPath, "settings.json");
 				string? originalContent = File.Exists(path) ? File.ReadAllText(path) : null;
 				string? originalGuid = ForkPlusSettings.Default.Guid;
+				bool rail = ForkPlusSettings.Default.ShowNavigationRail;
 				try
 				{
 					// 生产调用序（WelcomeWindow.OnSubmit 完成）：赋 Guid + Save
 					string marker = "e2e-persist-roundtrip-" + Guid.NewGuid().ToString("N").Substring(0, 8);
 					ForkPlusSettings.Default.Guid = marker;
+					ForkPlusSettings.Default.ShowNavigationRail = !rail;
 					ForkPlusSettings.Default.Save();
 
 					Assert.True(File.Exists(path), "settings.json 应落盘（Linux 写路径验证）");
@@ -46,6 +58,7 @@ namespace ForkPlus.Tests
 					// 回读（下次启动的 Load 路径）
 					ForkPlusSettings reloaded = ForkPlusSettings.Load();
 					Assert.Equal(marker, reloaded.Guid);
+					Assert.Equal(!rail, reloaded.ShowNavigationRail);
 					_output.WriteLine($"reload-guid={reloaded.Guid}");
 				}
 				finally
@@ -60,6 +73,7 @@ namespace ForkPlus.Tests
 						File.Delete(path);
 					}
 					ForkPlusSettings.Default.Guid = originalGuid;
+					ForkPlusSettings.Default.ShowNavigationRail = rail;
 				}
 			});
 		}

@@ -6,6 +6,8 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ForkPlus.Settings;
+using ForkPlus.UI.UserControls.Preferences;
 using ForkPlus.UI.Controls;
 using ForkPlus.UI.UserControls;
 using Xunit;
@@ -15,6 +17,54 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class ToolbarGlyphTests
 	{
+		[Fact]
+		public void CommandsStayReachableAtAllBreakpointsAndInEveryLanguage()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var language = ForkPlusSettings.Default.UiLanguage;
+				var toolbar = new ToolbarUserControl();
+				var window = new Window { Height = 115, Width = 650, Content = toolbar };
+				var failures = new System.Collections.Generic.List<string>();
+				try
+				{
+					window.Show();
+					var langs = PreferencesLocalization.GetLanguages();
+					Assert.True(langs.Length >= 8);
+					foreach (var option in langs)
+					{
+						ForkPlusSettings.Default.UiLanguage = option.Code;
+						toolbar.ApplyLocalization();
+						foreach (var width in new[] { 650, 809, 810, 944, 1010, 1240, 1490, 1800 })
+						{
+							window.Width = width;
+							Dispatcher.UIThread.RunJobs();
+							window.UpdateLayout();
+							var actions = toolbar.GetVisualDescendants().OfType<ContentControl>()
+								.Where(btn => btn is ToolbarButton or ToolbarDropDownButton).ToList();
+							Assert.Equal(14, actions.Count);
+							foreach (var btn in actions)
+							{
+								var origin = btn.TranslatePoint(default, window)!.Value;
+								if (!btn.IsEffectivelyVisible || btn.Bounds.Width < 28 || origin.X < 0 ||
+									origin.X + btn.Bounds.Width > window.ClientSize.Width + 1)
+									failures.Add($"{option.Code} at {width}: {btn.Name} {origin} {btn.Bounds.Size}");
+								Assert.NotNull(ToolTip.GetTip(btn));
+							}
+							if (toolbar.StatusUserControl.Bounds.Width < 150)
+								failures.Add($"{option.Code} at {width}: status width {toolbar.StatusUserControl.Bounds.Width}");
+						}
+					}
+					Assert.True(failures.Count == 0, string.Join("; ", failures));
+				}
+				finally
+				{
+					ForkPlusSettings.Default.UiLanguage = language;
+					window.Close();
+				}
+			});
+		}
+
 		[Fact]
 		public void Toolbar_UsesSharedGridAndUpdatesInkWithoutRecreatingButtons()
 		{

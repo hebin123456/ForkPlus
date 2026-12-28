@@ -2,6 +2,13 @@
   "code": "en",
   "name": "English",
   "translations": {
+    "Show navigation rail": "Show navigation rail",
+    "Repository Manager": "Repository Manager",
+    "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  Navigate     Enter  Select     Esc  Close",
+    "No matching results": "No matching results",
+    "{0} results": "{0} results",
+    "Hide sidebar": "Hide sidebar",
+    "Show sidebar": "Show sidebar",
     "{0} and Push": "{0} and Push",
     "Viewing {0}": "Viewing {0}",
     "Staged {0}  ·  Unstaged {1}": "Staged {0}  ·  Unstaged {1}",

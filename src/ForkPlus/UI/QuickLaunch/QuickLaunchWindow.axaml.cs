@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -20,6 +21,8 @@ namespace ForkPlus.UI.QuickLaunch
 	public partial class QuickLaunchWindow : CustomWindow
 	{
 		private bool _closing;
+		private string _displayedQuery;
+		private string Query => (CommandTextBox.Text ?? string.Empty).Trim().ToLowerInvariant();
 
 		private ICommandProvider _currentCommandProvider = new DummyCommandProvider();
 
@@ -37,9 +40,18 @@ namespace ForkPlus.UI.QuickLaunch
 				base.Title = PreferencesLocalization.Current("Quick Launch");
 				return;
 			}
+			Title = PreferencesLocalization.Current("Quick Launch");
+			KeyGuide.Text = PreferencesLocalization.Current("↑ ↓  Navigate     Enter  Select     Esc  Close");
+			EmptyHint.Text = PreferencesLocalization.Current("No matching results");
+			ToolTip.SetTip(Dismiss, PreferencesLocalization.Current("Close"));
 			this.SetOwnerCompat(MainWindow.Instance); // Migration note：扩展方法不能 base. 调用
 			_showCheckout = showCheckout;
 			_refreshCommandListAction = new DelayedAction<bool>(RefreshCommandList, 0.1);
+			Closed += (_, _) =>
+			{
+				_closing = true;
+				_refreshCommandListAction.Dispose();
+			};
 			base.Loaded += delegate
 			{
 				_refreshCommandListAction.InvokeNow(parameter: false);
@@ -96,6 +108,10 @@ namespace ForkPlus.UI.QuickLaunch
 
 		private void HandleNavigationKey(KeyEventArgs e)
 		{
+			if (e.Handled || _closing) return;
+			// A fast Enter must never execute the result of an earlier query.
+			if ((e.Key is Key.Return or Key.Up or Key.Down) && _displayedQuery != Query)
+				_refreshCommandListAction.InvokeNow(false);
 			if (e.Key == Key.Escape)
 			{
 				e.Handled = true;
@@ -134,10 +150,8 @@ namespace ForkPlus.UI.QuickLaunch
 			{
 				return;
 			}
-			if (item is HeaderCommandProviderItem)
-			{
-				return;
-			}
+			if (item is HeaderCommandProviderItem || _displayedQuery != Query) return;
+			RepositoriesListBox.SelectedItem = item;
 			SubmitSelectedItem();
 		}
 
@@ -155,7 +169,8 @@ namespace ForkPlus.UI.QuickLaunch
 			}
 			else
 			{
-				if (!(RepositoriesListBox?.SelectedItem is CommandProviderItem commandProviderItem))
+				if (RepositoriesListBox?.SelectedItem is not CommandProviderItem commandProviderItem ||
+					commandProviderItem is HeaderCommandProviderItem)
 				{
 					return;
 				}
@@ -192,14 +207,25 @@ namespace ForkPlus.UI.QuickLaunch
 			}
 		}
 
+		private void Dismiss_Click(object sender, global::Avalonia.Interactivity.RoutedEventArgs e) => CloseWindow();
+
 		private void RefreshCommandList(bool _)
 		{
+			if (_closing) return;
+			var previous = _currentCommandProvider;
 			_currentCommandProvider = RefreshCommandProvider(CommandTextBox.CurrentCommandArgument);
-			// Migration note：防御层——Text 理论上不应为 null（构造回填 + PushSection 已改写 string.Empty），
-			// 但任何第三方路径再把 Text 置 null 都不应导致快速启动崩溃（与 CommandTextBox 构造期回填同一模式）。
-			string filterString = (CommandTextBox.Text ?? string.Empty).Trim().ToLower();
-			_currentCommandProvider.Refresh(filterString);
-			RepositoriesListBox.ItemsSource = _currentCommandProvider.Items;
+			var query = Query;
+			// An asynchronous repository rescan should not move a selection that
+			// the user has already made with the keyboard.
+			var selected = _displayedQuery == query && previous == _currentCommandProvider
+				? RepositoriesListBox.SelectedItem as CommandProviderItem : null;
+			_displayedQuery = query;
+			_currentCommandProvider.Refresh(query);
+			var items = _currentCommandProvider.Items;
+			RepositoriesListBox.ItemsSource = items;
+			int count = items.Count(x => x is not HeaderCommandProviderItem);
+			EmptyHint.IsVisible = count == 0;
+			ResultSummary.Text = PreferencesLocalization.FormatCurrent("{0} results", count);
 			if (_showCheckout)
 			{
 				_showCheckout = false;
@@ -208,9 +234,13 @@ namespace ForkPlus.UI.QuickLaunch
 					int row = RepositoriesListBox.Items.IndexOf(item);
 					RepositoriesListBox.SelectAndScrollIntoView(row, focus: false);
 					SubmitSelectedItem();
+					return;
 				}
 			}
-			RepositoriesListBox.SelectNextRow(0, loop: true, (object x) => !(x is HeaderCommandProviderItem));
+			int index = selected == null ? -1 : Array.FindIndex(items, item => item.GetType() == selected.GetType()
+				&& item.Title == selected.Title && item.SecondaryTitle == selected.SecondaryTitle);
+			if (index < 0) index = Array.FindIndex(items, item => item is not HeaderCommandProviderItem);
+			if (index >= 0) RepositoriesListBox.SelectAndScrollIntoView(index, focus: false);
 		}
 
 		private ICommandProvider RefreshCommandProvider(Argument argument)

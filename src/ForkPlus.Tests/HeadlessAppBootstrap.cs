@@ -44,6 +44,7 @@ namespace ForkPlus.Tests
 		{
 			public override void OnFrameworkInitializationCompleted()
 			{
+				global::ForkPlus.UI.Theme.Refresh();
 			}
 		}
 
@@ -646,6 +647,7 @@ namespace ForkPlus.Tests
 						AppBuilder.Configure<HeadlessRealApp>()
 							.UseSkia()
 							.UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+							.WithInterFont()
 							.With(global::ForkPlus.FontSetup.CreateFontManagerOptions())
 							.SetupWithClassicDesktopLifetime(Array.Empty<string>(), delegate { });
 						// 默认 ShutdownMode.OnLastWindowClose：单个测试关闭唯一窗口会把

@@ -179,23 +179,28 @@
   <ControlTheme x:Key="ToolbarButton" TargetType="controls:ToolbarButton">
     
     <Setter Property="Background" Value="{DynamicResource ToolbarButton.Static.Background}" />
-    <Setter Property="Padding" Value="10,0,10,0" />
+    <Setter Property="Padding" Value="6,0" />
     <Setter Property="Margin" Value="0" />
-    <Setter Property="Height" Value="34" />
+    <Setter Property="Height" Value="36" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BorderBrush" Value="#00FFFFFF" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Focusable" Value="False" />
-    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="controls:ToolbarButton">
           <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" x:Name="Border">
-            <StackPanel>
-              <ContentPresenter Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
-              <TextBlock Text="{TemplateBinding controls:ToolbarButton.Title}" Theme="{DynamicResource ToolbarButtonTitle}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0">
+              <ContentPresenter Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
+              <TextBlock x:Name="Caption" Text="{TemplateBinding controls:ToolbarButton.Title}" MaxWidth="88"
+                         TextTrimming="CharacterEllipsis" Theme="{DynamicResource ToolbarButtonTitle}" />
+              <Border x:Name="KeyCap" CornerRadius="4" BorderThickness="1" Padding="5,1" Margin="6,0,1,0"
+                      BorderBrush="{DynamicResource WorkspaceStroke}">
+                <TextBlock Text="Ctrl P" FontSize="11" Foreground="{DynamicResource WorkspaceTintText}" />
+              </Border>
             </StackPanel>
           </Border>
           
@@ -203,6 +208,24 @@
       </Setter.Value>
     </Setter>
   
+
+    <Style Selector="^.compact /template/ TextBlock#Caption">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+
+    <Style Selector="^ /template/ Border#KeyCap">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="^.shortcut /template/ Border#KeyCap">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^.launcher">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceTint}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}" />
+    </Style>
+    <Style Selector="^.launcher /template/ TextBlock#Caption">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}" />
+    </Style>
     <Style Selector="^:pointerover /template/ Border#Border">
         <Setter Value="{DynamicResource ToolbarButton.MouseOver.Background}" Property="Background" />
         <Setter Value="{DynamicResource ToolbarButton.MouseOver.Border}" Property="BorderBrush" />
@@ -216,7 +239,7 @@
         <Setter Property="Opacity" Value="0.6" />
     </Style></ControlTheme>
   <ControlTheme x:Key="StashToolbarButtonStyle" TargetType="controls:ToolbarButton" BasedOn="{StaticResource ToolbarButton}">
-    <Setter Property="CornerRadius" Value="3,0,0,3" />
+    <Setter Property="CornerRadius" Value="8,0,0,8" />
     
   
     <Style Selector="^:pointerover">
@@ -228,7 +251,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource ToolbarButton.MouseOver.Background}" />
     </Style></ControlTheme>
   <ControlTheme x:Key="BranchToolbarButtonStyle" TargetType="controls:ToolbarButton" BasedOn="{StaticResource ToolbarButton}">
-    <Setter Property="CornerRadius" Value="3,0,0,3" />
+    <Setter Property="CornerRadius" Value="8,0,0,8" />
     
   
     <Style Selector="^:pointerover">
@@ -243,15 +266,15 @@
     
     <Setter Property="Background" Value="{DynamicResource ToolbarButton.Static.Background}" />
     <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
-    <Setter Property="Padding" Value="8,0,8,0" />
+    <Setter Property="Padding" Value="6,0" />
     <Setter Property="Margin" Value="0" />
-    <Setter Property="Height" Value="34" />
+    <Setter Property="Height" Value="36" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BorderBrush" Value="#00FFFFFF" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Focusable" Value="False" />
-    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ToggleButton">
@@ -285,16 +308,13 @@
       <Setter.Value>
         <ControlTemplate TargetType="controls:ToolbarDropDownButton">
           <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" x:Name="Border">
-            <StackPanel>
-              <Grid Width="42">
-                <ContentPresenter Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="contentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
-                <Path HorizontalAlignment="Center" Margin="32,3,0,0" VerticalAlignment="Center" Fill="{DynamicResource ToolbarForeground}" Data="{DynamicResource ArrowGeometry}">
-                  <Path.IsVisible>
-                    <Binding Path="IsArrowVisible" RelativeSource="{RelativeSource TemplatedParent}" />
-                  </Path.IsVisible>
-                </Path>
-              </Grid>
-              <TextBlock Text="{TemplateBinding controls:ToolbarDropDownButton.Title}" Theme="{DynamicResource ToolbarButtonTitle}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0">
+              <ContentPresenter Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="contentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
+              <TextBlock x:Name="Caption" Text="{TemplateBinding controls:ToolbarDropDownButton.Title}" MaxWidth="88"
+                         TextTrimming="CharacterEllipsis" Theme="{DynamicResource ToolbarButtonTitle}" />
+              <Path HorizontalAlignment="Center" Margin="4,0,0,0" VerticalAlignment="Center"
+                    Fill="{DynamicResource ToolbarForeground}" Data="{DynamicResource ArrowGeometry}"
+                    IsVisible="{TemplateBinding IsArrowVisible}" />
             </StackPanel>
           </Border>
           
@@ -302,6 +322,15 @@
       </Setter.Value>
     </Setter>
   
+
+    <Style Selector="^.compact /template/ TextBlock#Caption">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+
+    <Style Selector="^">
+      <Setter Property="Height" Value="36"/>
+      <Setter Property="CornerRadius" Value="8"/>
+    </Style>
     <Style Selector="^:pointerover /template/ Border#Border">
         <Setter Value="{DynamicResource ToolbarButton.MouseOver.Background}" Property="Background" />
         <Setter Value="{DynamicResource ToolbarButton.MouseOver.Border}" Property="BorderBrush" />

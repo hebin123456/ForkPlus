@@ -2,6 +2,11 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "Show navigation rail": "顯示應用程式導覽列",
+    "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  移動     Enter  選取     Esc  關閉",
+    "No matching results": "查無相符結果",
+    "Hide sidebar": "收合側邊欄",
+    "Show sidebar": "展開側邊欄",
     "{0} and Push": "{0}並推送",
     "Viewing {0}": "正在檢視 {0}",
     "Staged {0}  ·  Unstaged {1}": "已暫存 {0}  ·  未暫存 {1}",

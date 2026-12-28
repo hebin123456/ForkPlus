@@ -2,6 +2,11 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "Show navigation rail": "ナビゲーションバーを表示",
+    "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  移動     Enter  選択     Esc  閉じる",
+    "No matching results": "一致する結果がありません",
+    "Hide sidebar": "サイドバーを非表示",
+    "Show sidebar": "サイドバーを表示",
     "{0} and Push": "{0}してプッシュ",
     "Viewing {0}": "{0} を表示中",
     "Staged {0}  ·  Unstaged {1}": "ステージ済み {0}  ·  未ステージ {1}",

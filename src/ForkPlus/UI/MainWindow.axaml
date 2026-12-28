@@ -19,7 +19,7 @@
                       <RowDefinition Height="Auto" />
                       <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Border Grid.Row="0" Background="{DynamicResource Window.TitleBar.Background}" BorderThickness="0" Padding="0" x:Name="PART_WindowHeader">
+                    <Border Grid.Row="0" Background="{DynamicResource Window.TitleBar.Background}" BorderThickness="0" Padding="0" MinHeight="32" x:Name="PART_WindowHeader">
                       <DockPanel>
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                           <ToggleButton ToolTip.Tip="Notifications" x:Name="Part_NotificationManagerToggleButton" Theme="{DynamicResource WindowRoundedToggleButton}">
@@ -50,7 +50,7 @@
                               <ColumnDefinition Width="Auto" />
                               <ColumnDefinition />
                             </Grid.ColumnDefinitions>
-                            <Menu Grid.Column="0" HorizontalAlignment="Left" Background="{DynamicResource Window.TitleBar.Background}" x:Name="PART_MainMenu" />
+                            <Menu Grid.Column="0" Margin="6,0,0,0" HorizontalAlignment="Left" Background="{DynamicResource Window.TitleBar.Background}" x:Name="PART_MainMenu" />
                             <Border Grid.Column="1" x:Name="PART_TitleDragArea" Background="Transparent" Margin="0,6,0,0" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,90,0" IsHitTestVisible="False">
                               <Image Source="{TemplateBinding Icon}" />
@@ -83,16 +83,43 @@
       </ControlTheme>
     </ResourceDictionary>
   </ui:CustomWindow.Resources>
-  <Grid>
+  <Grid ColumnDefinitions="Auto,*">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
-    <userControls:ToolbarUserControl Grid.Row="0" x:Name="Toolbar" />
-    <Border Grid.Row="1" Background="{DynamicResource BackgroundBrush}" IsHitTestVisible="False" ClipToBounds="True">
+    <Border Grid.RowSpan="2" x:Name="NavigationRail" Width="56" Background="{DynamicResource RailBackground}">
+      <Grid RowDefinitions="Auto,*,Auto" Margin="0,9">
+        <StackPanel Spacing="5">
+          <Button Classes="rail" x:Name="RailRepositories" Click="RailRepositories_Click">
+            <Image Width="29" Height="29" Source="avares://ForkPlus/Assets/ForkPlusIcon.png" />
+          </Button>
+          <Border Classes="railRule"/>
+          <Button Classes="rail" x:Name="RailOverview" Click="RailOverview_Click">
+            <Path Classes="railGlyph" Data="M2.5 2.5 H8.5 V10 H2.5 Z M11.5 2.5 H17.5 V7 H11.5 Z M2.5 13 H8.5 V17.5 H2.5 Z M11.5 10 H17.5 V17.5 H11.5 Z"/>
+          </Button>
+          <Button Classes="rail" x:Name="RailOpen" Click="RailOpen_Click">
+            <Path Classes="railGlyph" Data="M2 15.5 V5 Q2 3.5 3.5 3.5 H7.5 L9.5 5.5 H15 Q16.5 5.5 16.5 7 V8 M2 16 H16 L18.5 8.5 H5 Z"/>
+          </Button>
+          <Button Classes="rail" x:Name="RailClone" Click="RailClone_Click">
+            <Path Classes="railGlyph" Data="M10 2.5 V12.5 M6 8.5 L10 12.5 L14 8.5 M3 12.5 V16 Q3 17 4 17 H16 Q17 17 17 16 V12.5"/>
+          </Button>
+        </StackPanel>
+        <StackPanel Grid.Row="2" Spacing="4">
+          <Button Classes="rail" x:Name="RailGuide" Click="RailGuide_Click">
+            <Path Classes="railGlyph" Data="M18 10 A8 8 0 1 1 2 10 A8 8 0 1 1 18 10 M7.5 7.5 C7.5 4.5 13 4.5 13 7.5 Q13 9 11.2 10 Q10 10.6 10 11.6 M10 14.2 V14.5"/>
+          </Button>
+          <Button Classes="rail" x:Name="RailSettings" Click="RailSettings_Click">
+            <Path Classes="railGlyph" Data="M8 2 H12 L12.5 4 Q13.5 4.4 14.2 5 L16.4 4.7 L18.2 8 L16.5 9.4 V10.6 L18.2 12 16.4 15.3 14.2 15 Q13.5 15.6 12.5 16 L12 18 H8 L7.5 16 Q6.5 15.6 5.8 15 L3.6 15.3 1.8 12 3.5 10.6 V9.4 L1.8 8 3.6 4.7 5.8 5 Q6.5 4.4 7.5 4 Z M13 10 A3 3 0 1 1 7 10 A3 3 0 1 1 13 10"/>
+          </Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <userControls:ToolbarUserControl Grid.Column="1" Grid.Row="0" x:Name="Toolbar" />
+    <Border Grid.Column="1" Grid.Row="1" Background="{DynamicResource BackgroundBrush}" IsHitTestVisible="False" ClipToBounds="True">
       <Image x:Name="WorkspaceImage" Stretch="UniformToFill" />
     </Border>
-    <controls:ClosableTabControl Grid.Row="1" x:Name="TabControl">
+    <controls:ClosableTabControl Grid.Column="1" Grid.Row="1" x:Name="TabControl">
 <!-- Migration note：WPF controls:ClosableTabControl.FocusVisualStyle 块已删（Avalonia 无 FocusVisualStyle） -->
 
     </controls:ClosableTabControl>

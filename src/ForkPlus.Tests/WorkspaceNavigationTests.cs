@@ -23,7 +23,7 @@ namespace ForkPlus.Tests
 		private readonly ITestOutputHelper _output;
 		public WorkspaceNavigationTests(ITestOutputHelper output) => _output = output;
 
-		private static void SaveWorkspace(Window window, string name, bool wide = false)
+		internal static void SaveWorkspace(Window window, string name, bool wide = false)
 		{
 			if (Environment.GetEnvironmentVariable("FORKPLUS_UI_SCREENSHOTS") is not { Length: > 0 } dir) return;
 			Directory.CreateDirectory(dir);
@@ -112,7 +112,19 @@ namespace ForkPlus.Tests
 						Assert.DoesNotContain("HEAD", control.WorkspaceSelection.Text);
 						Assert.Equal(branch, control.CheckedOutBranch.Text);
 						Assert.Equal(head, TestRepoFactory.GitOutput(repo, "rev-parse HEAD").Trim());
-						if (!detached) SaveWorkspace(window, "history", wide: true);
+						if (!detached)
+						{
+							SaveWorkspace(window, "history", wide: true);
+							double oldWidth = control.RepositoryUserControlGrid.ColumnDefinitions[0].ActualWidth;
+							UiClick.Click(control.ToggleNavigation);
+							Assert.True(UiClick.WaitFor(() => !control.RepositorySidebarContainer.IsVisible &&
+								control.RepositoryUserControlGrid.ColumnDefinitions[0].ActualWidth == 0));
+							Assert.Equal(target.Sha, graph.SelectedRevision?.Sha);
+							control.SidebarActivateSearchTab();
+							Assert.True(UiClick.WaitFor(() => control.RepositorySidebarContainer.IsVisible));
+							control.SidebarActivateRepositoryTab();
+							Assert.Equal(oldWidth, control.RepositoryUserControlGrid.ColumnDefinitions[0].ActualWidth);
+						}
 						UiClick.Click(control.LocateHead);
 						Assert.True(UiClick.WaitFor(() => control.WorkspaceSelection.Text.StartsWith("HEAD") &&
 							graph.SelectedRevision?.Sha.ToString() == head));

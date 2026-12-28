@@ -11,25 +11,26 @@
       <p:Setter Property="Background" Value="{DynamicResource Toolbar.PullPushBadgeDivergedBrush}" />
     </p:Style>
   </p:UserControl.Styles>
-  <p:Grid>
+  <p:Grid RowDefinitions="Auto,Auto" Margin="0" MinHeight="48">
     <p:Grid.Background>
       <p:DynamicResource ResourceKey="ToolbarBackgroundBrush" />
     </p:Grid.Background>
     <p:Grid.ColumnDefinitions>
-      <p:ColumnDefinition />
-      <p:ColumnDefinition Width="300" />
-      <p:ColumnDefinition />
+      <p:ColumnDefinition Width="Auto" />
+      <p:ColumnDefinition Width="*" />
+      <p:ColumnDefinition Width="Auto" />
     </p:Grid.ColumnDefinitions>
     <p:Grid.Children>
-      <p:StackPanel Orientation="Horizontal" Grid.Column="0">
+      <p:StackPanel Orientation="Horizontal" Grid.Column="0" VerticalAlignment="Center" Margin="0,3">
         <p:StackPanel.Children>
-          <fuc:ToolbarButton Margin="8,3,0,3" Title="Quick Launch" x:Name="OpenQuicklyToolbarButton">
+          <fuc:ToolbarButton Margin="10,3,0,3" Classes="launcher" Title="Quick Launch" x:Name="OpenQuicklyToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
             <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.QuickLaunch}" />
           </fuc:ToolbarButton>
-          <fuc:ToolbarButton Margin="16,3,0,3" Title="Fetch" x:Name="FetchToolbarButton">
+          <p:Border Height="20" VerticalAlignment="Center" Width="1" Background="{DynamicResource BorderBrush}" Margin="7,0" />
+          <fuc:ToolbarButton Margin="0,3,0,3" Title="Fetch" x:Name="FetchToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
@@ -47,7 +48,8 @@
             </fuc:ToolbarButton.Theme>
             <Path Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.Push}" />
           </fuc:ToolbarButton>
-          <p:StackPanel Orientation="Horizontal" Margin="20,3,0,3">
+          <p:Border Height="20" VerticalAlignment="Center" Width="1" Background="{DynamicResource BorderBrush}" Margin="7,0" />
+          <p:StackPanel Orientation="Horizontal" Margin="0,3,0,3">
             <p:StackPanel.Children>
               <fuc:ToolbarButton Title="Stash" Padding="4,0,4,0" x:Name="StashToolbarButton">
                 <fuc:ToolbarButton.Theme>
@@ -73,7 +75,7 @@
               </fuc:DropDownButton>
             </p:StackPanel.Children>
           </p:StackPanel>
-          <p:StackPanel Orientation="Horizontal" Margin="8,3,0,3">
+          <p:StackPanel Orientation="Horizontal" Margin="2,3,0,3">
             <p:StackPanel.Children>
               <fuc:ToolbarButton Title="Undo" Padding="4,0,4,0" x:Name="UndoToolbarButton">
                 <fuc:ToolbarButton.Theme>
@@ -125,7 +127,7 @@
               </fuc:DropDownButton>
             </p:StackPanel.Children>
           </p:StackPanel>
-          <fuc:ToolbarButton Margin="8,3,0,3" Title="View Reflog..." x:Name="ReflogToolbarButton">
+          <fuc:ToolbarButton Margin="2,3,0,3" Title="View Reflog..." x:Name="ReflogToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
@@ -164,10 +166,10 @@
           </p:Border>
         </p:Canvas.Children>
       </p:Canvas>
-      <userControls:StatusUserControl p:Grid.Column="1" Margin="0,0,0,3" Height="36" x:Name="StatusUserControl" />
-      <p:DockPanel Grid.Column="2" LastChildFill="False">
+      <userControls:StatusUserControl p:Grid.Column="1" Margin="6,0" Height="36" MaxWidth="320" VerticalAlignment="Center" x:Name="StatusUserControl" />
+      <p:DockPanel Grid.Column="2" VerticalAlignment="Center" LastChildFill="False">
         <p:DockPanel.Children>
-          <p:StackPanel Orientation="Horizontal" Margin="10,3,0,3">
+          <p:StackPanel Orientation="Horizontal" Margin="0,3,0,3">
             <p:StackPanel.Children>
               <fuc:ToolbarButton Title="Branch" Padding="4,0,4,0" x:Name="BranchToolbarButton">
                 <fuc:ToolbarButton.Theme>

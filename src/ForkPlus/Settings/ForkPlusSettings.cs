@@ -2509,6 +2509,8 @@ namespace ForkPlus.Settings
 		public bool WorkspaceImageEnabled { get; set; }
 
 		/// <summary>主窗口仓库标签条布局（顶部/左侧/右侧）。缺省 Top（水平，旧版行为）。</summary>
+		public bool ShowNavigationRail { get; set; } = true;
+
 		public TabBarLayout TabBarLayout
 		{
 			get
@@ -3258,6 +3260,7 @@ namespace ForkPlus.Settings
 				RevisionListOrientation = revisionListOrientation,
 				WorkspaceImageOpacity = json["WorkspaceImageOpacity"]?.Value<int>() ?? 10,
 				WorkspaceImageEnabled = json["WorkspaceImageEnabled"]?.Value<bool>() ?? false,
+				ShowNavigationRail = json["ShowNavigationRail"]?.Value<bool>() ?? true,
 				TabBarLayout = tabBarLayout,
 				TabStripWidth = tabStripWidth,
 				TabStripCollapsed = tabStripCollapsed,
@@ -3829,6 +3832,9 @@ namespace ForkPlus.Settings
 				},
 				{
 					"WorkspaceImageEnabled", new JValue(target.WorkspaceImageEnabled)
+				},
+				{
+					"ShowNavigationRail", new JValue(target.ShowNavigationRail)
 				},
 				{
 					"TabBarLayout",

@@ -378,8 +378,8 @@
   <ControlTheme x:Key="ClosableTabItemTheme" TargetType="controls:ClosableTabItem">
     
     <Setter Property="Foreground" Value="{DynamicResource TabItem.Static.Foreground}" />
-    <Setter Property="Padding" Value="8,4,5,4" />
-    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Padding" Value="12,5,9,5" />
+    <Setter Property="MinHeight" Value="40" />
     <Setter Property="MinWidth" Value="134" />
     <Setter Property="MaxWidth" Value="232" />
     <Setter Property="BorderBrush" Value="{DynamicResource ClosableTabItem.Static.Border}" />
@@ -391,10 +391,10 @@
       <Setter.Value>
         <ControlTemplate TargetType="controls:ClosableTabItem">
           <Grid>
-            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ClosableTabItem.TopBorder}" x:Name="TopBorder" />
-            <Border BorderThickness="0,0,0,1" Margin="0,1,0,0" CornerRadius="4,4,0,0" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" x:Name="Bd" />
-            <Border Margin="0,4,0,4" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource ClosableTabItem.SeparatorBorder}" x:Name="TabSeparatorBorder" />
-            <Border x:Name="ActiveMark" IsVisible="False" IsHitTestVisible="False" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,3,0,0" Margin="4,0" />
+            <Border IsVisible="False" x:Name="TopBorder" />
+            <Border BorderThickness="0" Margin="3,4" CornerRadius="8" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" x:Name="Bd" />
+            <Border Margin="0,10" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource ClosableTabItem.SeparatorBorder}" x:Name="TabSeparatorBorder" />
+            <Border x:Name="ActiveMark" IsVisible="False" IsHitTestVisible="False" BorderBrush="{DynamicResource WorkspaceAccent}" CornerRadius="1" BorderThickness="3,0,0,0" Margin="6,11,0,11" />
             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Stretch" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="Content" Content="{TemplateBinding Header}" />
           </Grid>
           
@@ -434,15 +434,15 @@
     </Style>
     <Style Selector="^:selected /template/ Border#Bd">
         <Setter Value="{DynamicResource ClosableTabItem.Selected.Background}" Property="Background" />
-        <Setter Property="BorderThickness" Value="1,1,1,0" />
-        <Setter Property="Margin" Value="-1,0,0,0" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Margin" Value="3,4" />
         <Setter Value="{DynamicResource ClosableTabItem.Selected.Border}" Property="BorderBrush" />
     </Style>
     <Style Selector="^[IsSelected=false]:pointerover /template/ Border#Bd">
         <Setter Value="{DynamicResource ClosableTabItem.MouseOver.Background}" Property="Background" />
         <Setter Value="{DynamicResource ClosableTabItem.MouseOver.Border}" Property="BorderBrush" />
         <Setter Property="BorderThickness" Value="1,1,1,1" />
-        <Setter Property="Margin" Value="-1,0,0,0" />
+        <Setter Property="Margin" Value="3,4" />
     </Style>
     <Style Selector="^:disabled /template/ Border#Bd">
         <Setter Value="{DynamicResource ClosableTabItem.Disabled.Background}" Property="Background" />

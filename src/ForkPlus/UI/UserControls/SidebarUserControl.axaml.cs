@@ -233,10 +233,7 @@ namespace ForkPlus.UI.UserControls
 			global::Avalonia.Controls.ToolTip.SetTip(RepositorySettingsDropdownButton,Preferences.PreferencesLocalization.Translate("Repository Settings", language));
 			FilterTextBox.Placeholder = Preferences.PreferencesLocalization.Translate("Filter", language);
 			AllCommitsTextBlock.Text = Preferences.PreferencesLocalization.Translate("All Commits", language);
-			if (RepositoryUserControl?.RepositoryStatus == null)
-			{
-				ChangesTextBlock.Text = Preferences.PreferencesLocalization.Translate("Changes", language);
-			}
+			ChangesTextBlock.Text = Preferences.PreferencesLocalization.Translate("Local Changes", language);
 			global::Avalonia.Controls.ToolTip.SetTip(BranchesRadioButton,Preferences.PreferencesLocalization.Translate("Branches", language));
 			global::Avalonia.Controls.ToolTip.SetTip(SearchRadioButton,Preferences.PreferencesLocalization.Translate("Search Commits", language));
 			global::Avalonia.Controls.ToolTip.SetTip(ServiceRadioButton,Preferences.PreferencesLocalization.Translate("Pull Requests", language));
@@ -311,9 +308,9 @@ namespace ForkPlus.UI.UserControls
 			Submodule[] dirtySubmodules = repositoryStatus.ChangedFiles.CompactMap((ChangedFile x) => (x as SubmoduleChangedFile)?.Submodule);
 			UpdateChangedSubmodules(_submodules, dirtySubmodules);
 			int filesCount = repositoryStatus.FilesCount;
-			string localChanges = Preferences.PreferencesLocalization.Current("Local Changes");
-			string text = ((filesCount > 0) ? $"{localChanges} ({filesCount})" : localChanges);
-			ChangesTextBlock.Text = text;
+			ChangesTextBlock.Text = Preferences.PreferencesLocalization.Current("Local Changes");
+			ChangesCountBadge.IsVisible = filesCount > 0;
+			ChangesCount.Text = filesCount.ToString();
 		}
 
 		public void OnDirectoryItemIsExpandedChanged()

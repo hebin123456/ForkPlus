@@ -37,8 +37,8 @@
     <Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
     <Setter Property="BorderThickness" Value="0,0,0,1"/>
-    <Setter Property="Padding" Value="12,4,10,4"/>
-    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Padding" Value="10,5,12,5"/>
+    <Setter Property="MinHeight" Value="44"/>
   </Style>
   <Style Selector="TextBlock.workspaceHint">
     <Setter Property="FontSize" Value="12"/>
@@ -46,12 +46,19 @@
     <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
   </Style>
   <Style Selector="Button.workspaceLink">
-    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="MinHeight" Value="30"/>
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="Margin" Value="0"/>
     <Setter Property="Padding" Value="9,2"/>
-    <Setter Property="CornerRadius" Value="5"/>
+    <Setter Property="CornerRadius" Value="7"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.workspaceLink.locate">
+    <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}" />
+    <Setter Property="Background" Value="{DynamicResource WorkspaceTint}" />
+    <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Padding" Value="12,3" />
   </Style>
   <Style Selector="Border.stageHeading">
     <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
@@ -91,5 +98,47 @@
   </Style>
   <Style Selector="Button.workspaceMode:focus-visible /template/ Border#Border">
     <Setter Property="BorderBrush" Value="{DynamicResource ForegroundBrush}"/>
+  </Style>
+  <Style Selector="Border.railRule">
+    <Setter Property="Background" Value="{DynamicResource RailForeground}" />
+    <Setter Property="Opacity" Value="0.2"/>
+    <Setter Property="Height" Value="1"/>
+    <Setter Property="Margin" Value="12,6"/>
+  </Style>
+  <Style Selector="Button.rail">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border x:Name="Target" Background="{TemplateBinding Background}" CornerRadius="10">
+          <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="MinWidth" Value="40"/>
+    <Setter Property="Width" Value="40"/>
+    <Setter Property="Height" Value="40"/>
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="Path.railGlyph">
+    <Setter Property="Width" Value="20"/>
+    <Setter Property="Height" Value="20"/>
+    <Setter Property="Stroke" Value="{DynamicResource RailForeground}"/>
+    <Setter Property="StrokeThickness" Value="1.65"/>
+    <Setter Property="StrokeLineCap" Value="Round"/>
+    <Setter Property="StrokeJoin" Value="Round"/>
+    <Setter Property="Stretch" Value="None"/>
+    <Setter Property="IsHitTestVisible" Value="False"/>
+  </Style>
+  <Style Selector="Button.rail.current">
+    <Setter Property="Background" Value="{DynamicResource RailActive}"/>
+  </Style>
+  <Style Selector="Button.rail:pointerover, Button.rail:focus-visible">
+    <Setter Property="Background" Value="{DynamicResource RailHover}"/>
+  </Style>
+  <Style Selector="Button.rail:pressed">
+    <Setter Property="Background" Value="{DynamicResource RailActive}"/>
   </Style>
 </Styles>

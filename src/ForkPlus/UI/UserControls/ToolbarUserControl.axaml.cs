@@ -35,6 +35,8 @@ namespace ForkPlus.UI.UserControls
 		public ToolbarUserControl()
 		{
 			InitializeComponent();
+			SizeChanged += (_, e) => AdaptToolbar(e.NewSize.Width);
+			AdaptToolbar(1000);
 			global::Avalonia.Controls.ToolTip.SetTip(FetchToolbarButton,Preferences.PreferencesLocalization.Current("Fetch") + Environment.NewLine + Preferences.PreferencesLocalization.Current("Hold Ctrl for Quick Fetch"));
 			global::Avalonia.Controls.ToolTip.SetTip(PullToolbarButton,Preferences.PreferencesLocalization.Current("Pull") + Environment.NewLine + Preferences.PreferencesLocalization.Current("Hold Ctrl for Quick Pull"));
 			global::Avalonia.Controls.ToolTip.SetTip(PushToolbarButton,Preferences.PreferencesLocalization.Current("Push") + Environment.NewLine + Preferences.PreferencesLocalization.Current("Hold Ctrl for Quick Push"));
@@ -45,6 +47,62 @@ namespace ForkPlus.UI.UserControls
 		// v4.x：标签条布局切换后重建外观菜单，同步"标签布局"组勾选状态（同主题切换模式）。
 		WeakEventManager<NotificationCenter, EventArgs<TabBarLayout>>.AddHandler(NotificationCenter.Current, "TabBarLayoutChanged", TabBarLayoutChanged);
 	}
+
+		// Reserve the icon buttons, dropdown arrows and a useful status field.
+		// Measure localized captions only when their text changes, never on resize.
+		private double _primaryThreshold = 1060, _secondaryThreshold = 1340, _fullThreshold = 1720;
+
+		private void MeasureCaptions()
+		{
+			var typeface = new Typeface(FontFamily, global::Avalonia.Media.FontStyle.Normal, global::Avalonia.Media.FontWeight.Medium);
+			double Label(string text) => 9 + Math.Min(88, Math.Ceiling(new FormattedText(text ?? string.Empty,
+				System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface, 12, Brushes.Black).Width));
+			_primaryThreshold = 828 + Label(OpenQuicklyToolbarButton.Title) + Label(FetchToolbarButton.Title)
+				+ Label(PullToolbarButton.Title) + Label(PushToolbarButton.Title);
+			_secondaryThreshold = _primaryThreshold + 58 + Label(StashToolbarButton.Title)
+				+ Label(BranchToolbarButton.Title) + Label(AiDevelopmentToolbarButton.Title);
+			_fullThreshold = _secondaryThreshold + Label(UndoToolbarButton.Title) + Label(RedoToolbarButton.Title)
+				+ Label(ReflogToolbarButton.Title) + Label(OpenInDropDownButton.Title)
+				+ Label(OpenInConsoleToolbarButton.Title) + Label(AppearanceToolbarDropdownButton.Title)
+				+ Label(WorkspacesToolbarDropdownButton.Title);
+			AdaptToolbar(Bounds.Width > 0 ? Bounds.Width : 1000);
+		}
+
+		private void AdaptToolbar(double width)
+		{
+			bool small = width < _primaryThreshold;
+			bool narrow = width < 810;
+			bool medium = width < _secondaryThreshold;
+			bool large = width >= _fullThreshold;
+			OpenQuicklyToolbarButton.Classes.Set("compact", small);
+			OpenQuicklyToolbarButton.Classes.Set("shortcut", !medium);
+			FetchToolbarButton.Classes.Set("compact", small);
+			PullToolbarButton.Classes.Set("compact", small);
+			PushToolbarButton.Classes.Set("compact", small);
+			StashToolbarButton.Classes.Set("compact", medium);
+			UndoToolbarButton.Classes.Set("compact", !large);
+			RedoToolbarButton.Classes.Set("compact", !large);
+			ReflogToolbarButton.Classes.Set("compact", !large);
+			BranchToolbarButton.Classes.Set("compact", medium);
+			OpenInDropDownButton.Classes.Set("compact", !large);
+			AiDevelopmentToolbarButton.Classes.Set("compact", medium);
+			OpenInConsoleToolbarButton.Classes.Set("compact", !large);
+			AppearanceToolbarDropdownButton.Classes.Set("compact", !large);
+			WorkspacesToolbarDropdownButton.Classes.Set("compact", !large);
+			Grid.SetColumn(StatusUserControl, narrow ? 0 : 1);
+			Grid.SetColumnSpan(StatusUserControl, narrow ? 3 : 1);
+			Grid.SetRow(StatusUserControl, narrow ? 1 : 0);
+			StatusUserControl.MaxWidth = narrow ? double.PositiveInfinity : 320;
+			StatusUserControl.Margin = narrow ? new Thickness(10, 0, 10, 6) : new Thickness(6, 0);
+		}
+
+		protected override Size ArrangeOverride(Size finalSize)
+		{
+			var size = base.ArrangeOverride(finalSize);
+			if (PullBadge.IsVisible) RefreshBadgePosition(PullBadge, PullToolbarButton);
+			if (PushBadge.IsVisible) RefreshBadgePosition(PushBadge, PushToolbarButton);
+			return size;
+		}
 
 	private void TabBarLayoutChanged(object sender, EventArgs<TabBarLayout> args)
 	{
@@ -215,6 +273,8 @@ namespace ForkPlus.UI.UserControls
 		public void RefreshWorkspacesButton()
 		{
 			WorkspacesToolbarDropdownButton.Title = ForkPlusSettings.Default.Workspaces.ActiveWorkspace.Name.Split(Consts.Chars.Slash).LastItem();
+			global::Avalonia.Controls.ToolTip.SetTip(WorkspacesToolbarDropdownButton, WorkspacesToolbarDropdownButton.Title);
+			MeasureCaptions();
 		}
 
 		public void ApplyLocalization()
@@ -237,6 +297,16 @@ namespace ForkPlus.UI.UserControls
 			global::Avalonia.Controls.ToolTip.SetTip(PullToolbarButton,Preferences.PreferencesLocalization.Translate("Pull", language) + Environment.NewLine + Preferences.PreferencesLocalization.Translate("Hold Ctrl for Quick Pull", language));
 			global::Avalonia.Controls.ToolTip.SetTip(PushToolbarButton,Preferences.PreferencesLocalization.Translate("Push", language) + Environment.NewLine + Preferences.PreferencesLocalization.Translate("Hold Ctrl for Quick Push", language));
 			RefreshWorkspacesButton();
+			global::Avalonia.Controls.ToolTip.SetTip(OpenQuicklyToolbarButton, OpenQuicklyToolbarButton.Title + "  (Ctrl+P)");
+			global::Avalonia.Controls.ToolTip.SetTip(BranchToolbarButton, BranchToolbarButton.Title);
+			global::Avalonia.Controls.ToolTip.SetTip(AiDevelopmentToolbarButton, AiDevelopmentToolbarButton.Title);
+			global::Avalonia.Controls.ToolTip.SetTip(ReflogToolbarButton, ReflogToolbarButton.Title);
+			global::Avalonia.Controls.ToolTip.SetTip(OpenInConsoleToolbarButton, OpenInConsoleToolbarButton.Title);
+			global::Avalonia.Controls.ToolTip.SetTip(OpenInDropDownButton, OpenInDropDownButton.Title);
+			global::Avalonia.Controls.ToolTip.SetTip(AppearanceToolbarDropdownButton, AppearanceToolbarDropdownButton.Title);
+			global::Avalonia.Controls.ToolTip.SetTip(StashToolbarButton, StashToolbarButton.Title);
+			global::Avalonia.Controls.ToolTip.SetTip(UndoToolbarButton, UndoToolbarButton.Title);
+			global::Avalonia.Controls.ToolTip.SetTip(RedoToolbarButton, RedoToolbarButton.Title);
 			StatusUserControl.ApplyLocalization();
 		}
 
@@ -549,6 +619,19 @@ namespace ForkPlus.UI.UserControls
 			dialog.ShowDialog();
 		};
 		contextMenu.Items.Add(background);
+		var navigation = new MenuItem
+		{
+			Header = Preferences.PreferencesLocalization.Translate("Show navigation rail", language),
+			ToggleType = global::Avalonia.Controls.MenuItemToggleType.CheckBox,
+			IsChecked = ForkPlusSettings.Default.ShowNavigationRail
+		};
+		navigation.Click += (_, _) =>
+		{
+			ForkPlusSettings.Default.ShowNavigationRail = navigation.IsChecked;
+			ForkPlusSettings.Default.Save();
+			_mainWindow?.UpdateRailVisibility();
+		};
+		contextMenu.Items.Add(navigation);
 			// WPF 版用负 Margin 让分隔线“向左延伸”；Avalonia 下会被菜单边框裁剪导致看不到。
 			// 这里用普通 Separator，保证各分组（Theme / Language / Tab Layout / Commit List Layout）有清晰分隔。
 			contextMenu.Items.Add(new Separator());

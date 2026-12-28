@@ -116,6 +116,7 @@ namespace ForkPlus.UI.UserControls
 		public RepositoryUserControl()
 		{
 			InitializeComponent();
+			SizeChanged += (_, _) => AdaptNavigation();
 			WeakEventManager<NotificationCenter, EventArgs<string>>.AddHandler(NotificationCenter.Current, "RepositoryNameChanged", RepositoryNameChanged);
 			WeakEventManager<NotificationCenter, EventArgs<RepositoryManager.Repository>>.AddHandler(NotificationCenter.Current, "RepositoryColorChanged", RepositoryColorChanged);
 			WeakEventManager<NotificationCenter, EventArgs<int>>.AddHandler(NotificationCenter.Current, "UpdateRepoStatusAutomaticallyChanged", UpdateRepoStatusAutomaticallyChanged);
@@ -302,7 +303,9 @@ namespace ForkPlus.UI.UserControls
 			if (HistoryContext == null) return;
 			var references = RepositoryData?.References;
 			HistoryContext.IsVisible = references != null;
+			AdaptNavigation();
 			if (references == null) return;
+			RefreshNavigationTip();
 			var active = references.ActiveBranch;
 			var head = references.HeadSha;
 			string branch = active?.Name ?? head?.ToAbbreviatedString() ?? PreferencesLocalization.Current("No commits yet");
@@ -349,8 +352,9 @@ namespace ForkPlus.UI.UserControls
 		private void HistoryContext_SizeChanged(object sender, SizeChangedEventArgs e)
 		{
 			double width = e.NewSize.Width;
-			BranchKind.IsVisible = width >= 520;
-			UpstreamSummary.IsVisible = width >= 420;
+			BranchKind.IsVisible = width >= 540;
+			UpstreamSummary.IsVisible = width >= 470;
+			WorkspaceSelection.IsVisible = width >= 360;
 			WorkspaceSelection.MaxWidth = Math.Clamp(width * 0.35, 50, 300);
 		}
 
@@ -441,16 +445,19 @@ namespace ForkPlus.UI.UserControls
 
 		public void SidebarRevealActiveBranch()
 		{
+			if (!RepositorySidebarContainer.IsVisible) SetNavigationVisibility(true);
 			Sidebar.RevealActiveBranch();
 		}
 
 		public void SidebarActivateRepositoryTab()
 		{
+			if (!RepositorySidebarContainer.IsVisible) SetNavigationVisibility(true);
 			Sidebar.ActivateRepositoryTab();
 		}
 
 		public void SidebarActivateSearchTab()
 		{
+			if (!RepositorySidebarContainer.IsVisible) SetNavigationVisibility(true);
 			Sidebar.ActivateSearchTab();
 		}
 
@@ -921,15 +928,52 @@ namespace ForkPlus.UI.UserControls
 			return true;
 		}
 
+		private double _expandedSidebarWidth;
+		private bool? _navigationPreference;
+
+		private void ToggleNavigation_Click(object sender, global::Avalonia.Interactivity.RoutedEventArgs e)
+			=> SetNavigationVisibility(!RepositorySidebarContainer.IsVisible);
+
+		private void SetNavigationVisibility(bool visible)
+		{
+			_navigationPreference = visible;
+			AdaptNavigation();
+		}
+
+		private void RefreshNavigationTip()
+		{
+			var label = PreferencesLocalization.Current(RepositorySidebarContainer.IsVisible ? "Hide sidebar" : "Show sidebar");
+			ToolTip.SetTip(ToggleNavigation, label);
+			global::Avalonia.Automation.AutomationProperties.SetName(ToggleNavigation, label);
+		}
+
+		private void AdaptNavigation()
+		{
+			if (_expandedSidebarWidth <= 0 || Bounds.Width <= 0) return;
+			bool visible = !HistoryContext.IsVisible || (_navigationPreference ?? Bounds.Width >= 800);
+			var column = RepositoryUserControlGrid.ColumnDefinitions[0];
+			// Clamp only the visible pane. Keep the last user width when returning
+			// from a small window, and never persist the collapsed value.
+			column.MinWidth = visible ? 120 : 0;
+			double width = visible ? Math.Min(_expandedSidebarWidth, Math.Max(120, Bounds.Width - 365)) : 0;
+			column.Width = new GridLength(width);
+			if (visible == RepositorySidebarContainer.IsVisible) return;
+			RepositorySidebarContainer.IsVisible = SidebarGridSplitter.IsVisible = visible;
+			RefreshNavigationTip();
+		}
+
 		private void RestoreSidebarColumnWidth()
 		{
-			double sidebarColumnWidth = ForkPlusSettings.Default.SidebarColumnWidth;
-			RepositoryUserControlGrid.ColumnDefinitions[0].Width = new GridLength(sidebarColumnWidth, GridUnitType.Pixel);
+			_expandedSidebarWidth = Math.Clamp(ForkPlusSettings.Default.SidebarColumnWidth, 120, 600);
+			RepositoryUserControlGrid.ColumnDefinitions[0].Width = new GridLength(_expandedSidebarWidth);
+			AdaptNavigation();
 		}
 
 		private void SaveSidebarColumnWidth()
 		{
+			if (!RepositorySidebarContainer.IsVisible) return;
 			double value = RepositoryUserControlGrid.ColumnDefinitions[0].Width.Value;
+			_expandedSidebarWidth = value;
 			ForkPlusSettings.Default.SidebarColumnWidth = value;
 			ForkPlusSettings.Default.Save();
 		}

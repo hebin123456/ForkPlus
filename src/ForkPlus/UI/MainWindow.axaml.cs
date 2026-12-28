@@ -191,6 +191,50 @@ namespace ForkPlus.UI
 			}
 			(global::Avalonia.Application.Current?.ApplicationLifetime as global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow = this;
 			TabManager = new TabManager(TabControl);
+			TabControl.SelectedTabItemChanged += (_, _) => UpdateRailSelection();
+			SizeChanged += (_, _) => UpdateRailVisibility();
+			UpdateRailVisibility();
+			LocalizeNavigation();
+		}
+
+		internal void UpdateRailVisibility()
+		{
+			NavigationRail.IsVisible = ForkPlusSettings.Default.ShowNavigationRail &&
+				(Bounds.Width == 0 || (Bounds.Width >= 930 && Bounds.Height >= 390));
+		}
+
+		private void UpdateRailSelection()
+		{
+			var mode = TabManager.ActiveTab?.Mode;
+			RailRepositories.Classes.Set("current", mode == TabItemMode.RepositoryManager);
+			RailOverview.Classes.Set("current", mode == TabItemMode.Workspace);
+		}
+
+		private void LocalizeNavigation()
+		{
+			static void Describe(Button button, string key, string shortcut = null)
+			{
+				string text = PreferencesLocalization.Current(key).TrimEnd('.');
+				ToolTip.SetTip(button, shortcut == null ? text : $"{text}  ({shortcut})");
+				button.SetValue(ToolTip.PlacementProperty, PlacementMode.Right);
+				global::Avalonia.Automation.AutomationProperties.SetName(button, text);
+			}
+			Describe(RailRepositories, "Repository Manager", "Ctrl+T");
+			Describe(RailOverview, Commands.ShowWorkspaceOverview.Title);
+			Describe(RailOpen, Commands.OpenRepository.Title, "Ctrl+O");
+			Describe(RailClone, Commands.ShowCloneWindow.Title, "Ctrl+N");
+			Describe(RailGuide, Commands.ShowOnboardingTour.Title);
+			Describe(RailSettings, Commands.ShowPreferencesWindow.Title, "Ctrl+,");
+		}
+
+		private void RailRepositories_Click(object sender, RoutedEventArgs e) => TabManager.NewTab();
+		private void RailOverview_Click(object sender, RoutedEventArgs e) => TabManager.ShowWorkspaceOverview();
+		private void RailOpen_Click(object sender, RoutedEventArgs e) => Commands.OpenRepository.Execute();
+		private void RailClone_Click(object sender, RoutedEventArgs e) => Commands.ShowCloneWindow.Execute();
+		private void RailGuide_Click(object sender, RoutedEventArgs e) => Commands.ShowOnboardingTour.Execute();
+		private void RailSettings_Click(object sender, RoutedEventArgs e)
+		{
+			Commands.ShowPreferencesWindow.Execute();
 		}
 
 		// 修复（2026-09-05，测试宿主 Stack overflow）：ApplyLocalization 末尾把本轮刷新扇出给
@@ -225,6 +269,7 @@ namespace ForkPlus.UI
 		global::ForkPlus.Plugins.PluginEnvironment.RaiseLanguageChanged(ForkPlusSettings.Default.UiLanguage);
 		_menuManager?.ApplyLocalization();
 		Toolbar.ApplyLocalization();
+		LocalizeNavigation();
 		TabManager?.RefreshTabTitles();
 		if (_templatePartNotificationManagerToggleButton != null)
 		{

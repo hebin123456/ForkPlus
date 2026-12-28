@@ -1,9 +1,9 @@
-<UserControl Width="300" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:fuu="clr-namespace:ForkPlus.UI.UserControls" xmlns:local="clr-namespace:ForkPlus.UI.UserControls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.StatusUserControl" xmlns:fuc="clr-namespace:ForkPlus.UI.Controls">
-  <Border>
+<UserControl  xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:fuu="clr-namespace:ForkPlus.UI.UserControls" xmlns:local="clr-namespace:ForkPlus.UI.UserControls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.StatusUserControl" xmlns:fuc="clr-namespace:ForkPlus.UI.Controls">
+  <Border BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
     <Border.Background>
       <DynamicResource ResourceKey="StatusBar.Background" />
     </Border.Background>
-    <Border.CornerRadius>3</Border.CornerRadius>
+    <Border.CornerRadius>8</Border.CornerRadius>
     <Border.Child>
       <Grid>
         <Grid.ColumnDefinitions>

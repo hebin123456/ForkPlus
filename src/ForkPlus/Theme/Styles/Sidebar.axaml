@@ -15,46 +15,43 @@
 <!-- Migration note：WPF Setter Property=TextDecorations 已删（Avalonia 该类型无此属性） -->
     </Style></ControlTheme>
   <ControlTheme x:Key="SidebarButton" TargetType="RadioButton">
-    
-    <Setter Property="Background" Value="{DynamicResource Sidebar.Static.Background}" />
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
-    <Setter Property="Padding" Value="12 4 10 4" />
-    <Setter Property="Margin" Value="3,0,3,1" />
-    <Setter Property="MinHeight" Value="{DynamicResource SidebarRowHeight}" />
-    <Setter Property="BorderThickness" Value="3,0,0,0" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="HorizontalContentAlignment" Value="Left" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
-    
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="Margin" Value="10,1,10,2" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
-          <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" Margin="{TemplateBinding Margin}" CornerRadius="5" x:Name="border">
-            <ContentPresenter Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="contentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
+          <Border Background="{TemplateBinding Background}" CornerRadius="8" x:Name="border">
+            <ContentPresenter Margin="{TemplateBinding Padding}" Content="{TemplateBinding Content}"
+                              VerticalAlignment="Center" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" />
           </Border>
-          
         </ControlTemplate>
       </Setter.Value>
     </Setter>
-  
-    <Style Selector="^:checked /template/ Border#border">
-        <Setter Value="{DynamicResource Sidebar.SelectionActive.Background}" Property="Background" />
-        <Setter Value="{DynamicResource AccentBrush}" Property="BorderBrush" />
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceHover}" />
     </Style>
-    <Style Selector="^:unchecked /template/ Border#border">
-        <Setter Value="{DynamicResource Sidebar.Static.Background}" Property="Background" />
+    <Style Selector="^:checked">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceOnAccent}" />
+      <Setter Property="Background" Value="{DynamicResource WorkspaceAccent}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-    <Style Selector="^:pressed /template/ Border#border">
-        <Setter Value="{DynamicResource Sidebar.Static.Background}" Property="Background" />
-    </Style></ControlTheme>
+    <Style Selector="^:focus-visible /template/ Border#border">
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}"/>
+    </Style>
+  </ControlTheme>
   <ControlTheme x:Key="SidebarPathImageRadioButtonStyle" TargetType="RadioButton">
     <Setter Property="Margin" Value="0,1,0,1" />
     <Setter Property="Padding" Value="5,2,5,2" />
-    <Setter Property="Width" Value="40" />
-    <Setter Property="Height" Value="24" />
+    <Setter Property="Width" Value="42" />
+    <Setter Property="Height" Value="30" />
     <Setter Property="Background" Value="#00FFFFFF" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="3" />
+    <Setter Property="CornerRadius" Value="7" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <!-- Migration note：原重复 VerticalContentAlignment setter 已删（Avalonia 12 重复 setter 抛异常） -->
@@ -69,8 +66,11 @@
       </Setter.Value>
     </Setter>
   
+    <Style Selector="^:checked">
+        <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+    </Style>
     <Style Selector="^:checked /template/ Path#ImagePath">
-        <Setter Value="{DynamicResource SystemAccentBrush}" Property="Fill" />
+        <Setter Value="{DynamicResource WorkspaceTintText}" Property="Fill" />
     </Style>
     <Style Selector="^:pointerover /template/ Border#border">
         <Setter Value="{DynamicResource Button.MouseOver.Background}" Property="Background" />

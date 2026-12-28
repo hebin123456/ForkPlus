@@ -2,6 +2,11 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Show navigation rail": "显示应用导航栏",
+    "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  移动     Enter  选择     Esc  关闭",
+    "No matching results": "没有匹配的结果",
+    "Hide sidebar": "收起侧栏",
+    "Show sidebar": "展开侧栏",
     "{0} and Push": "{0}并推送",
     "Viewing {0}": "正在浏览 {0}",
     "Staged {0}  ·  Unstaged {1}": "已暂存 {0}  ·  未暂存 {1}",

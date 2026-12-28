@@ -15,17 +15,21 @@
       <ContentControl Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" x:Name="RepositorySidebarContainer" />
       <Border Grid.Row="1" Grid.Column="2" x:Name="HistoryContext" SizeChanged="HistoryContext_SizeChanged" IsVisible="False" Classes="workspaceBar">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-          <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="7">
-            <Image Source="{DynamicResource BranchIcon}" Width="16" Height="16" VerticalAlignment="Center"/>
+          <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
+            <Button Classes="workspaceLink" Padding="5" Click="ToggleNavigation_Click" x:Name="ToggleNavigation">
+              <Path Theme="{DynamicResource ToolbarGlyph}" Data="M2 4 H18 V16 H2 Z M7 4 V16" />
+            </Button>
             <TextBlock Grid.Column="1" Classes="workspaceHint" x:Name="BranchKind"/>
-            <TextBlock Grid.Column="2" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                       VerticalAlignment="Center" x:Name="CheckedOutBranch"/>
-            <TextBlock Grid.Column="3" Classes="workspaceHint" x:Name="UpstreamSummary"/>
+            <Path Grid.Column="2" Theme="{DynamicResource ToolbarGlyph}" Data="{DynamicResource Toolbar.CreateBranch}"
+                  Stroke="{DynamicResource WorkspaceTintText}"/>
+            <TextBlock Grid.Column="3" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" Foreground="{DynamicResource WorkspaceTintText}" x:Name="CheckedOutBranch"/>
+            <TextBlock Grid.Column="4" Classes="workspaceHint" Foreground="{DynamicResource WorkspacePositive}" x:Name="UpstreamSummary"/>
           </Grid>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
             <TextBlock Classes="workspaceHint" TextTrimming="CharacterEllipsis"
                        x:Name="WorkspaceSelection" MaxWidth="280"/>
-            <Button Classes="workspaceLink" x:Name="LocateHead" Click="LocateHead_Click"/>
+            <Button Classes="workspaceLink locate" x:Name="LocateHead" Click="LocateHead_Click"/>
           </StackPanel>
         </Grid>
       </Border>

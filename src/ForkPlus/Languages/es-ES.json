@@ -2,6 +2,11 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "Show navigation rail": "Mostrar la barra de navegación",
+    "↑ ↓  Navigate     Enter  Select     Esc  Close": "↑ ↓  Navegar     Intro  Seleccionar     Esc  Cerrar",
+    "No matching results": "No hay resultados coincidentes",
+    "Hide sidebar": "Ocultar barra lateral",
+    "Show sidebar": "Mostrar barra lateral",
     "{0} and Push": "{0} y enviar",
     "Viewing {0}": "Viendo {0}",
     "Staged {0}  ·  Unstaged {1}": "Preparados {0}  ·  Sin preparar {1}",
