@@ -233,22 +233,10 @@ namespace ForkPlus.Tests
 			return (window, etb);
 		}
 
-		// 换肤（与 App.InitializeTheme 同机制：加新皮肤 include 再移除旧的）
+		// Keep Fluent, ForkPlus controls and contrast overrides on the same skin.
 		private static void SwitchSkin(string skin)
 		{
-			var app = global::Avalonia.Application.Current!;
-			var oldInclude = app.Resources.MergedDictionaries
-				.OfType<global::Avalonia.Markup.Xaml.Styling.ResourceInclude>()
-				.FirstOrDefault(i => i.Source?.OriginalString.Contains("Theme/Generic.") == true);
-			var newInclude = new global::Avalonia.Markup.Xaml.Styling.ResourceInclude(new Uri("avares://ForkPlus/App.axaml"))
-			{
-				Source = new Uri("avares://ForkPlus/Theme/Generic." + skin + ".axaml")
-			};
-			app.Resources.MergedDictionaries.Add(newInclude);
-			if (oldInclude != null)
-			{
-				app.Resources.MergedDictionaries.Remove(oldInclude);
-			}
+			new UI.Commands.SwitchApplicationThemeCommand().Execute(Enum.Parse<UI.ThemeType>(skin));
 			Dispatcher.UIThread.RunJobs();
 		}
 
@@ -335,6 +323,7 @@ namespace ForkPlus.Tests
 		(int leftGapInk, int topGapInk, int textInk) = (0, 0, 0);
 		Dispatcher.UIThread.InvokeAsync(delegate
 		{
+			SwitchSkin("Light");
 			// ── 场景 1：普通 TextBox（主题默认 Padding=2,1，Light 皮肤）──
 			var tb = new TextBox { Text = "padding-check 0123", Width = 220, Height = 30, FontSize = 13 };
 			var w1 = new Window { Width = 300, Height = 90, Content = tb };

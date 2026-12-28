@@ -87,6 +87,9 @@ namespace ForkPlus.Tests
 
 			Dispatcher.UIThread.InvokeAsync(delegate
 			{
+				// Pixel expectations below use the Light palette, independent of test order.
+				new UI.Commands.SwitchApplicationThemeCommand().Execute(UI.ThemeType.Light);
+				Dispatcher.UIThread.RunJobs();
 				var window = new ForkPlus.UI.CustomWindow
 				{
 					Width = 1000,
