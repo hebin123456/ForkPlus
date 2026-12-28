@@ -50,7 +50,7 @@ namespace ForkPlus.UI.Controls
 		// 若模板/主题未生效（回落到默认 TabItem 模板），用运行时 header chrome 兜底：
 		// 右键菜单/关闭按钮/颜色标记不会缺失。
 		private bool _useFallbackHeaderChrome;
-		private CenteredDockPanel _fallbackHeader;
+		private DockPanel _fallbackHeader;
 		private Ellipse _fallbackEllipse;
 		private EditableTextBlock _fallbackTitle;
 		private Button _fallbackClose;
@@ -96,6 +96,8 @@ namespace ForkPlus.UI.Controls
 		protected override void OnPropertyChanged(global::Avalonia.AvaloniaPropertyChangedEventArgs change)
 		{
 			base.OnPropertyChanged(change);
+			if (change.Property == IsSelectedProperty || change.Property == IsPointerOverProperty)
+				UpdateCloseVisibility();
 			if (change.Property == TagBrushProperty || change.Property == IsDirtyProperty)
 			{
 				SyncHeaderChromeFromState();
@@ -217,11 +219,20 @@ namespace ForkPlus.UI.Controls
 			Close();
 		}
 
+		private void UpdateCloseVisibility()
+		{
+			if (_fallbackClose == null) return;
+			// Reserve the same space on hover so long titles do not jump.
+			bool visible = IsSelected || IsPointerOver || _fallbackClose.IsKeyboardFocusWithin;
+			_fallbackClose.Opacity = visible ? 1 : 0;
+			_fallbackClose.IsHitTestVisible = visible;
+		}
+
 		private void EnsureFallbackHeaderChrome()
 		{
 			if (_fallbackHeader == null)
 			{
-				_fallbackHeader = new CenteredDockPanel
+				_fallbackHeader = new DockPanel
 				{
 					Background = Brushes.Transparent,
 					Name = "PART_Header",
@@ -231,7 +242,7 @@ namespace ForkPlus.UI.Controls
 				{
 					Width = 8,
 					Height = 8,
-					Margin = new Thickness(3, 0, 3, -2),
+					Margin = new Thickness(1, 0, 6, 0),
 					HorizontalAlignment = HorizontalAlignment.Left,
 					VerticalAlignment = VerticalAlignment.Center,
 					StrokeThickness = 2,
@@ -243,6 +254,7 @@ namespace ForkPlus.UI.Controls
 				{
 					Width = 16,
 					Height = 16,
+					Margin = new Thickness(6, 0, 0, 0),
 					HorizontalAlignment = HorizontalAlignment.Right,
 					VerticalAlignment = VerticalAlignment.Center,
 				};
@@ -250,6 +262,9 @@ namespace ForkPlus.UI.Controls
 				{
 					_fallbackClose.Theme = controlTheme;
 				}
+				_fallbackClose.GotFocus += (_, _) => UpdateCloseVisibility();
+				_fallbackClose.LostFocus += (_, _) => UpdateCloseVisibility();
+				UpdateCloseVisibility();
 				_fallbackClose.Click += delegate { Close(); };
 				_fallbackClose.AddHandler(InputElement.PointerPressedEvent, CloseButton_PointerPressed, global::Avalonia.Interactivity.RoutingStrategies.Tunnel | global::Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
 				_fallbackClose.AddHandler(InputElement.PointerReleasedEvent, CloseButton_PointerReleased, global::Avalonia.Interactivity.RoutingStrategies.Tunnel | global::Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);

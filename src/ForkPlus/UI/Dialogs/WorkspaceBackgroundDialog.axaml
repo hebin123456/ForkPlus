@@ -1,0 +1,31 @@
+<dialogs:ForkPlusDialogWindow xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs"
+    x:Class="ForkPlus.UI.Dialogs.WorkspaceBackgroundDialog" Width="520" SizeToContent="Height">
+  <Grid ColumnDefinitions="0,*" RowDefinitions="Auto,Auto,Auto">
+    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,14" Spacing="14" x:Name="Editor">
+      <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="7"
+              Background="{DynamicResource BackgroundBrush}" Height="180" ClipToBounds="True">
+        <Grid>
+          <Image x:Name="Preview" Stretch="UniformToFill" />
+          <StackPanel Spacing="8" Margin="22" VerticalAlignment="Center">
+            <TextBlock Text="ForkPlus" FontWeight="SemiBold" FontSize="18" Foreground="{DynamicResource ForegroundBrush}" />
+            <TextBlock Text="master" Foreground="{DynamicResource SecondaryLabelBrush}" />
+            <TextBlock Text="README.md" Foreground="{DynamicResource LinkTextBrush}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <TextBlock x:Name="IntensityLabel" VerticalAlignment="Center" />
+        <Slider x:Name="Intensity" Grid.Column="1" Minimum="2" Maximum="18" TickFrequency="1"
+                IsSnapToTickEnabled="True" Margin="14,0" VerticalAlignment="Center" />
+        <TextBlock x:Name="Percent" Grid.Column="2" Width="42" TextAlignment="Right" VerticalAlignment="Center" />
+      </Grid>
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <Button x:Name="Choose" Padding="14,0" />
+        <Button x:Name="RemoveImage" Padding="14,0" />
+      </StackPanel>
+      <TextBlock x:Name="Hint" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryLabelBrush}" />
+      <TextBlock x:Name="Error" IsVisible="False" TextWrapping="Wrap" Foreground="{DynamicResource ForegroundBrush}" />
+    </StackPanel>
+  </Grid>
+</dialogs:ForkPlusDialogWindow>

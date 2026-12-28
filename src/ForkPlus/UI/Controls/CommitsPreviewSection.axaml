@@ -50,7 +50,7 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <Grid ColumnDefinitions="Auto,*" Margin="0,1">
-                <TextBlock Grid.Column="0" Text="{Binding Sha}" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" TextDecorations="Underline" Cursor="Hand" Tag="{Binding FullSha}" PointerPressed="ShaText_PointerPressed" />
+                <TextBlock Grid.Column="0" Text="{Binding Sha}" FontSize="12" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource LinkTextBrush}" TextDecorations="Underline" Cursor="Hand" Tag="{Binding FullSha}" PointerPressed="ShaText_PointerPressed" />
                 <TextBlock Grid.Column="1" Text="{Binding Subject}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
               </Grid>
             </DataTemplate>

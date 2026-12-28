@@ -271,6 +271,7 @@ namespace ForkPlus.UI
 			// SystemAccentBrush 一律取当前主题 AccentBrush（各 Colors.*.axaml 的 AccentColor），
 			// 保证任意主题下强调色与主题配色一致（与 App.RefreshWindowBorderBrush 同一策略）。
 			resourceDictionary.Add("SystemAccentBrush", AccentBrush);
+			ThemeContrast.AddBrushes(resourceDictionary);
 			Application.Current.Resources.MergedDictionaries.Add(resourceDictionary);
 			if (_systemAccentBrushes != null)
 			{

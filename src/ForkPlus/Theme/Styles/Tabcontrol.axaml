@@ -233,6 +233,9 @@
         <Setter Value="{DynamicResource ClosableTabItem.MouseOver.Border}" Property="BorderBrush" />
     </Style>
     <!-- 代码维护的 class：朝右箭头（默认朝左）。后写者赢。 -->
+    <Style Selector="^:disabled /template/ Path#chevron">
+      <Setter Property="Opacity" Value="0.35" />
+    </Style>
     <Style Selector="^.point-right /template/ Path#chevron">
       <Setter Property="Data" Value="{DynamicResource TabStripChevronRight}" />
     </Style>
@@ -241,12 +244,12 @@
   <ControlTheme x:Key="ClosableTabControlTheme" TargetType="controls:ClosableTabControl">
     <Setter Property="BorderThickness" Value="0,0,0,0" />
     <Setter Property="BorderBrush" Value="{DynamicResource ClosableTabItem.Static.Background}" />
-    <Setter Property="Background" Value="{DynamicResource BackgroundBrush}" />
+    <Setter Property="Background" Value="{DynamicResource WorkspaceSurface}" />
     
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="controls:ClosableTabControl">
-          <Grid Background="{DynamicResource ClosableTabItem.Static.Background}">
+          <Grid Background="{DynamicResource WorkspaceFrame}">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
@@ -255,9 +258,17 @@
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="24" />
             </Grid.ColumnDefinitions>
-            <ItemsPresenter Grid.Row="0" Grid.Column="0" x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+            <DockPanel Grid.Row="0" Grid.Column="0" MinHeight="32" Background="{DynamicResource ClosableTabItem.Static.Background}">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" x:Name="PART_TabNavigation" IsVisible="False">
+                <Button x:Name="PART_ScrollLeft" Theme="{DynamicResource TabStripToggleStyle}" Width="24" Height="24" />
+                <Button x:Name="PART_ScrollRight" Classes="point-right" Theme="{DynamicResource TabStripToggleStyle}" Width="24" Height="24" />
+              </StackPanel>
+              <ScrollViewer x:Name="PART_TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Background="Transparent">
+                <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+              </ScrollViewer>
+            </DockPanel>
             <Border Grid.Column="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ClosableTabItem.TopBorder}" />
-            <Button Grid.Row="0" Grid.Column="1" x:Name="PART_Add" Theme="{DynamicResource AddButtonStyle}" />
+            <Button Grid.Row="0" Grid.Column="1" Height="22" VerticalAlignment="Center" x:Name="PART_Add" Theme="{DynamicResource AddButtonStyle}" />
             <Border Grid.Column="1" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ClosableTabItem.Static.Border}" />
             <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" x:Name="Border">
               <ContentPresenter x:Name="PART_SelectedContentHost" />
@@ -266,11 +277,7 @@
         </ControlTemplate>
       </Setter.Value>
     </Setter>
-    <!-- items 面板（UniformGrid，由 ClosableTabControl 构造函数 FuncTemplate 提供）的背景，
-         原 WPF UniformGrid IsItemsHost=True 上的 Background -->
-    <Style Selector="^ /template/ ItemsPresenter > UniformGrid">
-      <Setter Property="Background" Value="{DynamicResource ClosableTabItem.Static.Background}" />
-    </Style>
+
     <!-- v4.x：垂直标签条（VSCode 风格）。ClosableTabControl.ApplyTabBarLayout 附加 tabbar-left /
          tabbar-right class 命中以下模板（默认模板 = 顶部水平，保持原样）。结构：
          标签条（固定宽度，PART_TabStripHost，"+"按钮沉底，可滚动）+ GridSplitter（拖拽调宽，
@@ -279,7 +286,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="controls:ClosableTabControl">
-            <Grid Background="{DynamicResource ClosableTabItem.Static.Background}">
+            <Grid Background="{DynamicResource WorkspaceFrame}">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="220" MinWidth="120" MaxWidth="600" />
                 <ColumnDefinition Width="Auto" />
@@ -312,7 +319,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="controls:ClosableTabControl">
-            <Grid Background="{DynamicResource ClosableTabItem.Static.Background}">
+            <Grid Background="{DynamicResource WorkspaceFrame}">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -371,8 +378,10 @@
   <ControlTheme x:Key="ClosableTabItemTheme" TargetType="controls:ClosableTabItem">
     
     <Setter Property="Foreground" Value="{DynamicResource TabItem.Static.Foreground}" />
-    <Setter Property="Padding" Value="2,0,2,0" />
-    <Setter Property="Height" Value="24" />
+    <Setter Property="Padding" Value="8,4,5,4" />
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="MinWidth" Value="134" />
+    <Setter Property="MaxWidth" Value="232" />
     <Setter Property="BorderBrush" Value="{DynamicResource ClosableTabItem.Static.Border}" />
     <Setter Property="Background" Value="{DynamicResource ClosableTabItem.Static.Background}" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -385,6 +394,7 @@
             <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ClosableTabItem.TopBorder}" x:Name="TopBorder" />
             <Border BorderThickness="0,0,0,1" Margin="0,1,0,0" CornerRadius="4,4,0,0" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" x:Name="Bd" />
             <Border Margin="0,4,0,4" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource ClosableTabItem.SeparatorBorder}" x:Name="TabSeparatorBorder" />
+            <Border x:Name="ActiveMark" IsVisible="False" IsHitTestVisible="False" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,3,0,0" Margin="4,0" />
             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Stretch" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="Content" Content="{TemplateBinding Header}" />
           </Grid>
           
@@ -415,12 +425,18 @@
     <Style Selector="^:selected /template/ Border#TabSeparatorBorder">
         <Setter Property="IsVisible" Value="False" />
     </Style>
+    <Style Selector="^:selected /template/ Border#ActiveMark">
+        <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="^.vertical /template/ Border#ActiveMark">
+        <Setter Property="BorderThickness" Value="3,0,0,0" />
+        <Setter Property="Margin" Value="0,4" />
+    </Style>
     <Style Selector="^:selected /template/ Border#Bd">
         <Setter Value="{DynamicResource ClosableTabItem.Selected.Background}" Property="Background" />
         <Setter Property="BorderThickness" Value="1,1,1,0" />
         <Setter Property="Margin" Value="-1,0,0,0" />
         <Setter Value="{DynamicResource ClosableTabItem.Selected.Border}" Property="BorderBrush" />
-        <Setter Value="{DynamicResource ClosableTabItemShadow}" Property="Effect" />
     </Style>
     <Style Selector="^[IsSelected=false]:pointerover /template/ Border#Bd">
         <Setter Value="{DynamicResource ClosableTabItem.MouseOver.Background}" Property="Background" />
@@ -442,8 +458,9 @@
     <Style Selector="^.vertical">
         <!-- 修复（2026-09-28）：Height 是 double，"Auto" 是 GridLength 语法（AVLN1000），自动高度用 NaN。 -->
         <Setter Property="Height" Value="NaN" />
-        <Setter Property="MinHeight" Value="26" />
-        <Setter Property="Padding" Value="6,3" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MaxWidth" Value="Infinity" />
+        <Setter Property="Padding" Value="9,4,6,4" />
     </Style>
     <Style Selector="^.vertical /template/ Border#TopBorder">
         <Setter Property="BorderThickness" Value="0" />
@@ -453,8 +470,9 @@
         <Setter Property="Margin" Value="0" />
     </Style>
     <Style Selector="^.vertical /template/ Border#TabSeparatorBorder">
+        <Setter Property="Opacity" Value="0.3" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />
-        <Setter Property="Margin" Value="4,0,4,0" />
+        <Setter Property="Margin" Value="9,0" />
     </Style>
     <Style Selector="^.vertical:selected /template/ Border#Bd">
         <Setter Property="Margin" Value="0" />

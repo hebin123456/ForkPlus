@@ -1254,7 +1254,6 @@ namespace ForkPlus
 					Application.Current.Resources.MergedDictionaries.Remove(_windowsBorderResourceDictionary);
 				}
 				_windowsBorderResourceDictionary = resourceDictionary;
-				global::ForkPlus.UI.Theme.Refresh();
 			}
 		}
 
@@ -1412,7 +1411,7 @@ namespace ForkPlus
 			SyncThemeVariant(ForkPlusSettings.Default.Theme);
 			global::ForkPlus.UI.Theme.SubscribeToSystemEvents();
 			InitializeTextEditorContextMenuStyle();
-			ApplyCustomColors();
+			ApplyCustomColors(reloadTheme: false);
 		}
 
 		/// <summary>根据 ForkPlusSettings.Default.CustomColors 构建动态 ResourceDictionary 并 merge 到
@@ -1439,7 +1438,9 @@ namespace ForkPlus
 	///
 	/// 末尾 raise ApplicationThemeChanged 事件，通知 18 个订阅控件（DiffEditor/Heatmap 等）
 	/// 主动刷新缓存的 Color 值（这些控件缓存 Color 值类型，必须靠事件刷新）。</summary>
-	public static void ApplyCustomColors()
+	public static void ApplyCustomColors() => ApplyCustomColors(reloadTheme: true);
+
+	internal static void ApplyCustomColors(bool reloadTheme)
 	{
 		// 移除旧的自定义颜色字典
 		if (_customColorsResourceDictionary != null)
@@ -1455,7 +1456,7 @@ namespace ForkPlus
 		// 这一步强制 WPF 让所有 DynamicResource 失效并重新解析，所有 SolidColorBrush 实例
 		// 被重建，所有引用 Brush 的控件（含 Style/Popup/已渲染控件）都会刷新——
 		// 这是"主题切换能立即生效"的根因，自定义颜色同样需要走这条路径。
-		ReloadThemeDictionary();
+		if (reloadTheme) ReloadThemeDictionary();
 
 		// 构建新的覆盖字典并 Add 到 MergedDictionaries 末尾
 		if (hasCustomColors)

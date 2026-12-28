@@ -8,6 +8,8 @@
   <SolidColorBrush x:Key="ForegroundBrush.DimGray" Color="{DynamicResource ForegroundColor.DimGray}" />
   <SolidColorBrush x:Key="ForegroundBrush.Gray" Color="{DynamicResource ForegroundColor.Gray}" />
   <SolidColorBrush x:Key="BorderBrush" Color="{DynamicResource BorderColor}" />
+  <SolidColorBrush x:Key="WorkspaceSurface" Color="{DynamicResource BackgroundColor}" />
+  <SolidColorBrush x:Key="WorkspaceFrame" Color="{DynamicResource ClosableTabItem.Static.BackgroundColor}" />
   <SolidColorBrush x:Key="BackgroundBrush" Color="{DynamicResource BackgroundColor}" />
   <SolidColorBrush x:Key="SecondaryBackgroundBrush" Color="{DynamicResource SecondaryBackgroundColor}" />
   <SolidColorBrush x:Key="GroupBoxBackgroundBrush" Color="{DynamicResource GroupBoxBackgroundColor}" />
@@ -20,6 +22,7 @@
   <SolidColorBrush x:Key="MouseOver.BackgroundBrush" Color="{DynamicResource MouseOver.BackgroundColor}" />
   <SolidColorBrush x:Key="Disabled.ForegroundBrush" Color="{DynamicResource Disabled.ForegroundColor}" />
   <SolidColorBrush x:Key="BusyIndicatorBrush" Color="{DynamicResource BusyIndicatorColor}" />
+  <SolidColorBrush x:Key="LinkTextBrush" Color="{DynamicResource AccentColor}" />
   <SolidColorBrush x:Key="AccentBrush" Color="{DynamicResource AccentColor}" />
   <SolidColorBrush x:Key="AccentSecondaryBrush" Color="{DynamicResource AccentSecondaryColor}" />
   <SolidColorBrush x:Key="ReferenceBrush" Color="{DynamicResource ReferenceColor}" />

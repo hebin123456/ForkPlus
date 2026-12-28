@@ -646,7 +646,7 @@
         <Setter Property="Opacity" Value="0.7" />
     </Style></ControlTheme>
   <ControlTheme x:Key="TextButtonStyle" TargetType="Button" BasedOn="{StaticResource TransparentButtonStyle}">
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource LinkTextBrush}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -657,7 +657,7 @@
     </Setter>
   
     <Style Selector="^:pointerover /template/ TextBlock#textBlock">
-        <Setter Value="{DynamicResource AccentBrush}" Property="Foreground" />
+        <Setter Value="{DynamicResource LinkTextBrush}" Property="Foreground" />
 <!-- Migration note：WPF Setter Property=TextDecorations 已删（Avalonia 该类型无此属性） -->
     </Style>
     <Style Selector="^:pointerover">
@@ -667,7 +667,7 @@
         <Setter Value="{DynamicResource Button.Disabled.Foreground}" Property="Foreground" />
     </Style></ControlTheme>
   <ControlTheme x:Key="MultilineTextButtonStyle" TargetType="Button" BasedOn="{StaticResource TransparentButtonStyle}">
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource LinkTextBrush}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
@@ -680,7 +680,7 @@
     </Setter>
   
     <Style Selector="^:pointerover /template/ TextBlock#textBlock">
-        <Setter Value="{DynamicResource AccentBrush}" Property="Foreground" />
+        <Setter Value="{DynamicResource LinkTextBrush}" Property="Foreground" />
 <!-- Migration note：WPF Setter Property=TextDecorations 已删（Avalonia 该类型无此属性） -->
     </Style>
     <Style Selector="^:pointerover">

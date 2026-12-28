@@ -1,0 +1,96 @@
+using System;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+
+namespace ForkPlus.UI
+{
+	// Only override rendered brushes. The palette remains editable/exportable as entered.
+	internal static class ThemeContrast
+	{
+		private static double Channel(byte value)
+		{
+			double c = value / 255d;
+			return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+		}
+
+		private static double Luminance(Color color) =>
+			0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);
+
+		internal static double Ratio(Color a, Color b)
+		{
+			double x = Luminance(a), y = Luminance(b);
+			return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+		}
+
+		private static Color Mix(Color from, Color to, double amount)
+		{
+			byte Blend(byte a, byte b) => (byte)Math.Round(a + (b - a) * amount);
+			return Color.FromRgb(Blend(from.R, to.R), Blend(from.G, to.G), Blend(from.B, to.B));
+		}
+
+		internal static Color Readable(Color requested, params Color[] surfaces)
+		{
+			bool Passes(Color color) => surfaces.All(bg => Ratio(color, bg) >= 4.5);
+			if (Passes(requested)) return requested;
+			Color target = surfaces.Min(bg => Ratio(Colors.White, bg)) > surfaces.Min(bg => Ratio(Colors.Black, bg))
+				? Colors.White : Colors.Black;
+			// Contradictory custom surfaces can make it impossible to satisfy both.
+			if (!Passes(target))
+				return Ratio(Colors.White, surfaces[0]) > Ratio(Colors.Black, surfaces[0]) ? Colors.White : Colors.Black;
+
+			double low = 0, high = 1;
+			for (int i = 0; i < 10; i++)
+			{
+				double mid = (low + high) / 2;
+				if (Passes(Mix(requested, target, mid))) high = mid;
+				else low = mid;
+			}
+			return Mix(requested, target, high);
+		}
+
+		internal static void AddBrushes(ResourceDictionary overrides)
+		{
+			var app = Application.Current;
+			Color? Read(string key) => app.TryGetResource(key, app.ActualThemeVariant, out var value) && value is Color c ? c : null;
+			if (Read("BackgroundColor") is not Color background) return;
+			Color Surface(string key) => Read(key) is Color c ? Mix(background, c, c.A / 255d) : background;
+			void Add(string brush, string color, params Color[] surfaces)
+			{
+				if (Read(color) is not Color raw) return;
+				Color text = Mix(surfaces[0], raw, raw.A / 255d);
+				var safe = Readable(text, surfaces);
+				if (safe != text || brush == "LinkTextBrush") overrides[brush] = new SolidColorBrush(safe);
+			}
+
+			// Include the worst-case photo (white on dark / black on light).
+			// Only the workspace brushes are shared with these transparent surfaces.
+			var settings = Settings.ForkPlusSettings.Default;
+			Color workspace = settings.WorkspaceImageEnabled
+				? Mix(background, Luminance(background) < 0.179 ? Colors.White : Colors.Black, settings.WorkspaceImageOpacity / 100d)
+				: background;
+			var common = new[] { background, workspace, Surface("PanelBackgroundColor"), Surface("SecondaryBackgroundColor"),
+				Surface("Sidebar.Static.BackgroundColor"), Surface("ListBox.Static.BackgroundColor") };
+			Add("ForegroundBrush", "ForegroundColor", common);
+			Add("LabelBrush", "LabelColor", common);
+			Add("SecondaryLabelBrush", "SecondaryLabelColor", common);
+			Add("ForegroundBrush.Gray", "ForegroundColor.Gray", common);
+			Add("ForegroundBrush.DimGray", "ForegroundColor.DimGray", common);
+			Add("LinkTextBrush", "AccentColor", common);
+			Add("ReferenceBrush", "ReferenceColor", common);
+			Add("TabItem.Static.Foreground", "TabItem.Static.ForegroundColor", Surface("ClosableTabItem.Static.BackgroundColor"),
+				Surface("ClosableTabItem.MouseOver.BackgroundColor"), Surface("TabItem.Static.BackgroundColor"));
+			Add("TabItem.Selected.Foreground", "TabItem.Selected.ForegroundColor", Surface("ClosableTabItem.Selected.BackgroundColor"),
+				Surface("TabItem.Selected.BackgroundColor"));
+			Add("ToolbarForeground", "Toolbar.ForegroundColor", Surface("Toolbar.BackgroundColor"));
+			Add("MainMenu.Static.Foreground", "MainMenu.Static.ForegroundColor", Surface("Window.TitleBar.BackgroundColor"));
+			var menu = new[] { Surface("MenuItem.Static.BackgroundColor"), Surface("MenuItem.MouseOver.BackgroundColor") };
+			Add("Menu.MenuItem.Static.Foreground", "ForegroundColor", menu);
+			Add("Menu.MenuItem.Static.Gesture.Foreground", "ForegroundColor.Gray", menu);
+			Add("Button.Foreground", "Button.ForegroundColor", Surface("Button.Static.BackgroundColor"), Surface("Button.MouseOver.BackgroundColor"));
+			Add("LineNumberTextBrush", "LineNumber.ForegroundColor", Surface("CodeEditor.BackgroundColor"));
+			Add("CodeEditorForeground", "CodeEditor.ForegroundColor", Surface("CodeEditor.BackgroundColor"));
+		}
+	}
+}

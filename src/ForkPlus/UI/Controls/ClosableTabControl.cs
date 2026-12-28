@@ -4,6 +4,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Layout;
+using Avalonia.Threading;
+using ForkPlus.UI.UserControls.Preferences;
 using Avalonia.Styling;
 using Avalonia.Interactivity;
 using ForkPlus.Settings;
@@ -113,7 +115,7 @@ namespace ForkPlus.UI.Controls
 		/// <summary>
 		/// 应用标签条布局：顶部（水平，默认）/ 左侧 / 右侧（垂直）。
 		/// 1) 设置模板 class → Tabcontrol.axaml 里 tabbar-left/tabbar-right 命中垂直 ControlTemplate；
-		/// 2) 切换 ItemsPanel（UniformGrid Rows=1 ↔ 纵向 StackPanel，标签随条宽横向拉伸）；
+		/// 2) 切换 ItemsPanel（横向 StackPanel ↔ 纵向 StackPanel，标签随条宽横向拉伸）；
 		/// 3) 同步所有已存在标签页的 "vertical" class（新建标签由 ClosableTabItem 构造函数自理）。
 		/// </summary>
 		public void ApplyTabBarLayout(TabBarLayout layout)
@@ -141,7 +143,7 @@ namespace ForkPlus.UI.Controls
 			if (layout == TabBarLayout.Top)
 			{
 				ItemsPanel = new global::Avalonia.Controls.Templates.FuncTemplate<global::Avalonia.Controls.Panel>(
-					() => new global::Avalonia.Controls.Primitives.UniformGrid { Rows = 1 });
+					() => new StackPanel { Orientation = Orientation.Horizontal });
 			}
 			else
 			{
@@ -228,6 +230,32 @@ namespace ForkPlus.UI.Controls
 		protected override void OnApplyTemplate(global::Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
 		{
 			base.OnApplyTemplate(e);
+			if (this.GetTemplateChild("PART_TabScroll") is ScrollViewer scroll &&
+				this.GetTemplateChild("PART_TabNavigation") is StackPanel navigation &&
+				this.GetTemplateChild("PART_ScrollLeft") is Button left &&
+				this.GetTemplateChild("PART_ScrollRight") is Button right)
+			{
+				ToolTip.SetTip(left, PreferencesLocalization.Current("Scroll tabs left"));
+				ToolTip.SetTip(right, PreferencesLocalization.Current("Scroll tabs right"));
+				void Move(double delta) => scroll.Offset = new Vector(scroll.Offset.X + delta, 0);
+				left.Click += (_, _) => Move(-Math.Max(134, scroll.Viewport.Width * 0.75));
+				right.Click += (_, _) => Move(Math.Max(134, scroll.Viewport.Width * 0.75));
+				scroll.ScrollChanged += (_, _) =>
+				{
+					double remaining = scroll.Extent.Width - scroll.Viewport.Width;
+					navigation.IsVisible = remaining > (navigation.IsVisible ? navigation.Bounds.Width : 0) + 0.5;
+					left.IsEnabled = scroll.Offset.X > 0.5;
+					right.IsEnabled = remaining - scroll.Offset.X > 0.5;
+				};
+				scroll.AddHandler(PointerWheelChangedEvent, (_, args) =>
+				{
+					if (args.Delta.X != 0 || args.KeyModifiers != 0 || !navigation.IsVisible) return;
+					Move(-args.Delta.Y * 100);
+					args.Handled = true;
+				}, RoutingStrategies.Tunnel);
+				scroll.SizeChanged += (_, _) => RevealSelection();
+			}
+			RevealSelection();
 			if (this.GetTemplateChild("PART_Add") is Button button)
 			{
 				button.Click += AddButton_Clicked;
@@ -383,8 +411,23 @@ namespace ForkPlus.UI.Controls
 			return base.Items.IndexOf(item);
 		}
 
+		private bool _revealPending;
+
+		private void RevealSelection()
+		{
+			if (_revealPending) return;
+			_revealPending = true;
+			Dispatcher.UIThread.Post(() =>
+			{
+				_revealPending = false;
+				if (_tabBarLayout == TabBarLayout.Top || !_tabStripCollapsed)
+					SelectedTab?.BringIntoView();
+			}, DispatcherPriority.Loaded);
+		}
+
 		protected void OnSelectionChanged(SelectionChangedEventArgs e)
 		{
+			if (e.Source == this) RevealSelection();
 			if (!StopSelectionChangedEventWhileDropInProgress)
 			{
 				SelectedTabItemChanged?.Invoke(this, new EventArgs<ClosableTabItem>(base.SelectedItem as ClosableTabItem));

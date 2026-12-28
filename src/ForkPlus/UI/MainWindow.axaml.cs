@@ -97,6 +97,31 @@ namespace ForkPlus.UI
 
 		public JobQueue JobQueue { get; }
 
+		private int _workspaceImageGeneration;
+
+		private async void RestoreWorkspaceImage(object sender, EventArgs e)
+		{
+			if (!ForkPlusSettings.Default.WorkspaceImageEnabled || WorkspaceImage.Source != null) return;
+			int generation = ++_workspaceImageGeneration;
+			try
+			{
+				var image = await Task.Run(() => WorkspaceBackground.Read(WorkspaceBackground.Location).Image);
+				if (generation == _workspaceImageGeneration) SetWorkspaceImage(image);
+				else image.Dispose();
+			}
+			catch (Exception ex) { Log.Warn("Could not load workspace background: " + ex.Message); }
+		}
+
+		internal void SetWorkspaceImage(Avalonia.Media.Imaging.Bitmap image)
+		{
+			_workspaceImageGeneration++;
+			var previous = WorkspaceImage.Source as IDisposable;
+			WorkspaceImage.Source = image;
+			WorkspaceImage.Opacity = ForkPlusSettings.Default.WorkspaceImageOpacity / 100d;
+			WorkspaceBackground.SetSurfaces(TabControl, image != null);
+			if (!ReferenceEquals(previous, image)) previous?.Dispose();
+		}
+
 		public MainWindow()
 		{
 			bool flag = global::ForkPlus.DesignTimeHelper.IsInDesignMode();
@@ -115,6 +140,12 @@ namespace ForkPlus.UI
 				};
 			}
 			InitializeComponent();
+			Opened += RestoreWorkspaceImage;
+			Closed += (_, _) =>
+			{
+				_workspaceImageGeneration++;
+				(WorkspaceImage.Source as IDisposable)?.Dispose();
+			};
 			// Migration note：WPF Window.OnDrop override → Avalonia DragDrop.DropEvent 订阅转发。
 			global::Avalonia.Input.DragDrop.SetAllowDrop(this, true);
 			AddHandler(global::Avalonia.Input.DragDrop.DropEvent, (s, e) => OnDrop(e));

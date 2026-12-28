@@ -339,6 +339,9 @@ namespace ForkPlus.UI
 				dialog.ShowDialog();
 			};
 			themeParent.Items.Add(customColorsItem);
+			var background = new MenuItem { Header = PreferencesLocalization.Translate("Background image", language) + "…" };
+			background.Click += (_, _) => new ForkPlus.UI.Dialogs.WorkspaceBackgroundDialog().ShowDialog();
+			themeParent.Items.Add(background);
 			return themeParent;
 		}
 

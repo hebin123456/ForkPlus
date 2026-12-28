@@ -599,6 +599,14 @@ namespace ForkPlus.UI.UserControls
 			InitializeAppearanceToolBarButtonContextMenu();
 		};
 		contextMenu.Items.Add(customColorsItem);
+		var background = new MenuItem { Header = Preferences.PreferencesLocalization.Translate("Background image", language) + "…" };
+		background.Click += (_, _) =>
+		{
+			var dialog = new ForkPlus.UI.Dialogs.WorkspaceBackgroundDialog();
+			dialog.SetOwnerAndCenter(TopLevel.GetTopLevel(this) as Window);
+			dialog.ShowDialog();
+		};
+		contextMenu.Items.Add(background);
 			// WPF 版用负 Margin 让分隔线“向左延伸”；Avalonia 下会被菜单边框裁剪导致看不到。
 			// 这里用普通 Separator，保证各分组（Theme / Language / Tab Layout / Commit List Layout）有清晰分隔。
 			contextMenu.Items.Add(new Separator());

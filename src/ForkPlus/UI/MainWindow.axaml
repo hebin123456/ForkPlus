@@ -88,6 +88,9 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
     <userControls:ToolbarUserControl Grid.Row="0" x:Name="Toolbar" />
+    <Border Grid.Row="1" Background="{DynamicResource BackgroundBrush}" IsHitTestVisible="False" ClipToBounds="True">
+      <Image x:Name="WorkspaceImage" Stretch="UniformToFill" />
+    </Border>
     <controls:ClosableTabControl Grid.Row="1" x:Name="TabControl">
 <!-- Migration note：WPF controls:ClosableTabControl.FocusVisualStyle 块已删（Avalonia 无 FocusVisualStyle） -->
 

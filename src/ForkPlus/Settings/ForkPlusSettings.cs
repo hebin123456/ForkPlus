@@ -2498,6 +2498,16 @@ namespace ForkPlus.Settings
 			}
 		}
 
+		private int _workspaceImageOpacity = 10;
+
+		public int WorkspaceImageOpacity
+		{
+			get => _workspaceImageOpacity;
+			set => _workspaceImageOpacity = Math.Clamp(value, 2, 18);
+		}
+
+		public bool WorkspaceImageEnabled { get; set; }
+
 		/// <summary>主窗口仓库标签条布局（顶部/左侧/右侧）。缺省 Top（水平，旧版行为）。</summary>
 		public TabBarLayout TabBarLayout
 		{
@@ -3246,6 +3256,8 @@ namespace ForkPlus.Settings
 				CustomColors = customColors,
 				UseCustomColors = useCustomColors,
 				RevisionListOrientation = revisionListOrientation,
+				WorkspaceImageOpacity = json["WorkspaceImageOpacity"]?.Value<int>() ?? 10,
+				WorkspaceImageEnabled = json["WorkspaceImageEnabled"]?.Value<bool>() ?? false,
 				TabBarLayout = tabBarLayout,
 				TabStripWidth = tabStripWidth,
 				TabStripCollapsed = tabStripCollapsed,
@@ -3811,6 +3823,12 @@ namespace ForkPlus.Settings
 			{
 				"RevisionListOrientation",
 				new JValue((long)target.RevisionListOrientation)
+				},
+				{
+					"WorkspaceImageOpacity", new JValue(target.WorkspaceImageOpacity)
+				},
+				{
+					"WorkspaceImageEnabled", new JValue(target.WorkspaceImageEnabled)
 				},
 				{
 					"TabBarLayout",

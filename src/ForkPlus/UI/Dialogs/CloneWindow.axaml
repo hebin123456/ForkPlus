@@ -56,7 +56,7 @@
           <ContextMenu Opened="NetworkProtocolContextMenu_Opened" />
         </controls:DropDownButton.ContextMenu>
         <StackPanel Orientation="Horizontal">
-          <TextBlock Text="HTTPS" Margin="2,0,2,0" FontWeight="Medium" Foreground="{DynamicResource AccentBrush}" x:Name="NetworkProtocolTextBlock" />
+          <TextBlock Text="HTTPS" Margin="2,0,2,0" FontWeight="Medium" Foreground="{DynamicResource LinkTextBrush}" x:Name="NetworkProtocolTextBlock" />
           <Path Data="F1M0,0L2.667,2.66665 5.3334,0 5.3334,-1.78168 2.6667,0.88501 0,-1.78168 0,0z" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Margin="2,2,2,2" VerticalAlignment="Center" x:Name="arrow" />
         </StackPanel>
       </controls:DropDownButton>
