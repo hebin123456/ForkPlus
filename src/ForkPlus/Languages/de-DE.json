@@ -2,6 +2,9 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "Go regexp · One LF separates title and body. Use (?s) to let . match newlines.": "Go-Regexp · Ein LF trennt Titel und Text. Mit (?s) erfasst . auch Zeilenumbrüche.",
+    "Invalid Go regular expression: {0}": "Ungültiger regulärer Go-Ausdruck: {0}",
+    "Could not run the Go regular expression checker.": "Die Prüfung des regulären Go-Ausdrucks konnte nicht gestartet werden.",
     "HEAD tracks": "HEAD-Spuren",
     "Curves show checkouts. Gaps indicate hidden events.": "Kurven zeigen Checkouts. Lücken stehen für ausgeblendete Aktionen.",
     "Create recovery branch": "Rettungsbranch erstellen",

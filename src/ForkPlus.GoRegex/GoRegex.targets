@@ -1,0 +1,26 @@
+<Project>
+  <!-- Build the small standard-library helper for the target, not the publishing host. -->
+  <PropertyGroup>
+    <_RegexRid>$(RuntimeIdentifier)</_RegexRid>
+    <_RegexRid Condition="'$(_RegexRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_RegexRid>
+    <_RegexOS Condition="$(_RegexRid.StartsWith('win'))">windows</_RegexOS>
+    <_RegexOS Condition="$(_RegexRid.StartsWith('linux'))">linux</_RegexOS>
+    <_RegexOS Condition="$(_RegexRid.StartsWith('osx'))">darwin</_RegexOS>
+    <_RegexArch Condition="$(_RegexRid.EndsWith('-x64'))">amd64</_RegexArch>
+    <_RegexArch Condition="$(_RegexRid.EndsWith('-arm64'))">arm64</_RegexArch>
+    <_RegexExe>ForkPlus.GoRegex</_RegexExe>
+    <_RegexExe Condition="'$(_RegexOS)' == 'windows'">ForkPlus.GoRegex.exe</_RegexExe>
+    <_RegexSource>$(MSBuildThisFileDirectory)main.go</_RegexSource>
+    <_RegexOutput>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'GoRegex', '$(Configuration)', '$(_RegexRid)', '$(_RegexExe)'))</_RegexOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(_RegexOutput)" Link="$(_RegexExe)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(MSBuildThisFileDirectory)LICENSE" Link="Docs/Go/LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="BuildGoRegex" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="$(_RegexSource);$(MSBuildThisFileFullPath)" Outputs="$(_RegexOutput)">
+    <Error Condition="'$(_RegexOS)' == '' or '$(_RegexArch)' == ''" Text="Unsupported Go regex target: $(_RegexRid)" />
+    <Exec EnvironmentVariables="GOOS=$(_RegexOS);GOARCH=$(_RegexArch);CGO_ENABLED=0;GOTOOLCHAIN=local"
+          Command="go build -buildvcs=false -trimpath -ldflags=&quot;-s -w&quot; -o &quot;$(_RegexOutput)&quot; &quot;$(_RegexSource)&quot;" />
+  </Target>
+</Project>

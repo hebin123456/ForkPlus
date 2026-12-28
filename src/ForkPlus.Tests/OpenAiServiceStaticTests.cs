@@ -290,14 +290,46 @@ namespace ForkPlus.Tests
 			Assert.Null(error);
 		}
 
+		[Theory]
+		[InlineData("[")]
+		[InlineData("(?=feat)feat")]
+		[InlineData(@"(fix)\1")]
+		[InlineData("a{1001}")]
+		public void MatchesCommitMessageRegex_InvalidGoSyntax_ShowsParserError(string pattern)
+		{
+			Assert.False(OpenAiService.MatchesCommitMessageRegex("anything", pattern, out string error));
+			Assert.Contains("error parsing regexp", error);
+		}
+
+		[Theory]
+		[InlineData(@"^(?P<kind>feat|fix): \p{Han}+\z", "fix: 修复", true)]
+		[InlineData(@"^\Q[fix]\E[[:digit:]]+$", "[fix]42", true)]
+		[InlineData(@"(?U)^\x{1F680}.+$", "🚀发布", true)]
+		[InlineData("^.$", "🚀", true)]
+		[InlineData(@"^\w+$", "中文", false)]
+		[InlineData(@"^\d+$", "١", false)]
+		[InlineData(@"^\s$", "\u00a0", false)]
+		[InlineData(@"\bfix\b", "fix标题", true)]
+		[InlineData(@"(?m)^fix$", "title\r\n\r\nfix\r\nnotes", true)]
+		[InlineData(@"^title\nbody\n\nnotes\z", "title\r\rbody\r\rnotes\r", true)]
+		[InlineData(@"^.+$", "", false)]
+		[InlineData(@"^$", null, true)]
+		public void MatchesCommitMessageRegex_UsesGoSyntaxAndRunes(string pattern, string message, bool expected)
+		{
+			Assert.Null(CommitMessageRule.Check(pattern));
+			bool matches = OpenAiService.MatchesCommitMessageRegex(message, pattern, out string warning);
+			Assert.Equal(expected, matches);
+			Assert.Equal(expected, warning == null);
+			if (!expected)
+				Assert.Contains(pattern, warning);
+		}
+
 		[Fact]
-	public void MatchesCommitMessageRegex_InvalidPattern_ReturnsTrueFallback()
-	{
-		// 非法正则不应抛异常，容错返回 true（catch 块不调用 PreferencesLocalization）
-		bool ok = OpenAiService.MatchesCommitMessageRegex("anything", "[", out string error);
-		Assert.True(ok);
-		Assert.Null(error);
-	}
+		public void MatchesCommitMessageRegex_NestedRepetition_LongNonMatch()
+		{
+			Assert.False(OpenAiService.MatchesCommitMessageRegex(new string('a', 100000) + "!", "^(a+)+$", out var error));
+			Assert.Contains("^(a+)+$", error);
+		}
 
 		[Fact]
 		public void MatchesCommitMessageRegex_MultiLineMessage_NormalizesCrlf()

@@ -2,6 +2,9 @@
   "code": "fr-FR",
   "name": "Français",
   "translations": {
+    "Go regexp · One LF separates title and body. Use (?s) to let . match newlines.": "Expression régulière Go · Un LF sépare le titre du corps. Avec (?s), . inclut les sauts de ligne.",
+    "Invalid Go regular expression: {0}": "Expression régulière Go invalide : {0}",
+    "Could not run the Go regular expression checker.": "Impossible d’exécuter le vérificateur d’expressions régulières Go.",
     "HEAD tracks": "Pistes HEAD",
     "Curves show checkouts. Gaps indicate hidden events.": "Les courbes indiquent les changements de branche, les coupures les événements masqués.",
     "Create recovery branch": "Créer une branche de secours",

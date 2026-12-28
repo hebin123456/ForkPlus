@@ -439,13 +439,18 @@ namespace ForkPlus.Tests
 							Assert.True(gitModule.Settings.SignOff);
 							UiClick.Toggle(commit.SkipCommitMessageCheckBox, true);
 							Assert.True(gitModule.Settings.SkipCommitMessage);
+							Assert.Null(CommitMessageRule.Resolve(gitModule));
 							Assert.False(commit.CommitMessageRegexTextBox.IsEnabled, "跳过提交消息时正则框应禁用");
 							UiClick.Toggle(commit.SkipCommitMessageCheckBox, false);
 							Assert.True(commit.CommitMessageRegexTextBox.IsEnabled, "恢复时正则框应启用");
 
 							// —— 正则写回（TextChanged）——
+							SetText(commit.CommitMessageRegexTextBox, "(?=fix)");
+							Assert.True(UiClick.WaitFor(() => commit.CommitRegexHint.Text?.Contains("error parsing regexp") == true));
 							SetText(commit.CommitMessageRegexTextBox, "^(feat|fix): .+");
 							Assert.Equal("^(feat|fix): .+", gitModule.Settings.CommitMessageRegex);
+							Assert.Equal("^(feat|fix): .+", CommitMessageRule.Resolve(gitModule));
+							Assert.DoesNotContain("error parsing regexp", commit.CommitRegexHint.Text);
 
 							// —— 取消勾选全局 → SaveCommitTemplate（空内容）+ Refresh → 本地模板模式 ——
 							UiClick.Toggle(commit.UseGlobalCommitTemplateCheckBox, false);

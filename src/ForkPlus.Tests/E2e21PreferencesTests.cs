@@ -463,7 +463,10 @@ namespace ForkPlus.Tests
 						Assert.Equal(72, ForkPlusSettings.Default.PageGuideLinePosition);
 
 						// —— 提交消息正则 ——
+						SetText(commit.CommitMessageRegexTextBox, @"(fix)\1");
+						Assert.True(UiClick.WaitFor(() => commit.CommitRegexHint.Text?.Contains("error parsing regexp") == true));
 						SetText(commit.CommitMessageRegexTextBox, "^(fix|feat): .+");
+						Assert.DoesNotContain("error parsing regexp", commit.CommitRegexHint.Text);
 						Assert.Equal("^(fix|feat): .+", ForkPlusSettings.Default.CommitMessageRegex);
 
 						// 切到 Commit tab 截图（TabControl_SelectionChanged → 状态清空本地化应用）

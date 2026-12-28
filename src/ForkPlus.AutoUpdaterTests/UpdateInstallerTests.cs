@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.IO.Compression;
 using System.Threading;
 using ForkPlus.AutoUpdater;
@@ -57,9 +58,8 @@ namespace ForkPlus.AutoUpdaterTests
 		public void Extract_RestoresOnlyKnownUnixExecutables(string prefix)
 		{
 			if (OperatingSystem.IsWindows()) return;
-			string[] names = { "ForkPlus", "ForkPlus.AskPass", "ForkPlus.RI", "ForkPlus.AutoUpdater", "tokei" };
-			string zip = CreateZip("app.zip", prefix + names[0], prefix + names[1], prefix + names[2],
-				prefix + names[3], prefix + names[4], prefix + "settings.json");
+			string[] names = { "ForkPlus", "ForkPlus.AskPass", "ForkPlus.RI", "ForkPlus.AutoUpdater", "ForkPlus.GoRegex", "tokei" };
+			string zip = CreateZip("app.zip", names.Append("settings.json").Select(name => prefix + name).ToArray());
 			var installer = new UpdateInstaller(Path.Combine(_root, "app"), "unused");
 			string root = installer.Extract(zip, Path.Combine(_root, "stage"));
 			foreach (string name in names)

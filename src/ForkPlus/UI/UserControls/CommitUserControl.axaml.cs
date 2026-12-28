@@ -122,7 +122,7 @@ namespace ForkPlus.UI.UserControls
 		{
 			get
 			{
-				string result = CommitSubjectTextBox.Text.Trim(Consts.Chars.NewLines);
+				string result = CommitSubjectTextBox.Text?.Trim(Consts.Chars.NewLines) ?? "";
 				if (!string.IsNullOrEmpty(CommitDescriptionTextBox.Text))
 				{
 					result = CommitSubjectTextBox.Text ?? "";
@@ -432,6 +432,17 @@ namespace ForkPlus.UI.UserControls
 (object sender, global::System.EventArgs e)			{
 				_updateDiffAction.ReinvokeNow();
 			});
+			WeakEventManager<NotificationCenter, EventArgs<GitModule>>.AddHandler(NotificationCenter.Current,
+				nameof(NotificationCenter.CommitMessageRuleChanged), (object _, EventArgs<GitModule> e) =>
+				{
+					if (RepositoryUserControl?.GitModule != null && (e.Value == null || e.Value == GitModule))
+					{
+						if (IsActiveRepository())
+							UpdateCommitSection();
+						else
+							_pendingRepositoryStatusUiRefresh = true;
+					}
+				});
 			WeakEventManager<NotificationCenter, EventArgs<int>>.AddHandler(NotificationCenter.Current,"CommitSubjectLowLimitChanged",delegate
 (object sender, global::System.EventArgs e)			{
 				RefreshSubjectLengthLimitToolTip();
@@ -2127,23 +2138,22 @@ namespace ForkPlus.UI.UserControls
 			CommitButton.IsEnabled = IsCommitAllowed;
 		}
 
+		private readonly CommitMessageRule _commitRule = new();
+
 		private void UpdateCommitWarningMessage()
 		{
-			GitModule gitModule = RepositoryUserControl?.GitModule;
-			bool skipRegex = gitModule?.Settings?.SkipCommitMessage ?? false;
-			if (!skipRegex)
+			GitModule module = RepositoryUserControl?.GitModule;
+			UpdateRepositoryWarning(module);
+			string pattern = CommitMessageRule.Resolve(module);
+			_commitRule.Schedule(pattern, string.IsNullOrWhiteSpace(pattern) ? null : FullCommitMessage, warning =>
 			{
-				string commitMessageRegex = gitModule?.Settings?.CommitMessageRegex;
-				if (string.IsNullOrWhiteSpace(commitMessageRegex))
-				{
-					commitMessageRegex = ForkPlusSettings.Default.CommitMessageRegex;
-				}
-				if (!OpenAiService.MatchesCommitMessageRegex(FullCommitMessage, commitMessageRegex, out string commitRegexWarning))
-				{
-					ShowCommitWarning(commitRegexWarning, isError: true);
-					return;
-				}
-			}
+				if (module == RepositoryUserControl?.GitModule && pattern == CommitMessageRule.Resolve(module))
+					ShowCommitWarning(warning, isError: true);
+			});
+		}
+
+		private void UpdateRepositoryWarning(GitModule gitModule)
+		{
 			if (IsCommitAllowed && !RebaseInProgress)
 			{
 				if (gitModule != null)

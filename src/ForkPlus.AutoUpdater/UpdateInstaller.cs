@@ -47,7 +47,7 @@ namespace ForkPlus.AutoUpdater
 			var entries = Directory.EnumerateFileSystemEntries(extractDir).Take(2).ToArray();
 			string root = entries.Length == 1 && Directory.Exists(entries[0]) ? entries[0] : extractDir;
 			// Older ZIPs can lose the executable bits during artifact transport.
-			foreach (var name in new[] { "ForkPlus", "ForkPlus.AutoUpdater", "ForkPlus.AskPass", "ForkPlus.RI", "tokei" })
+			foreach (var name in new[] { "ForkPlus", "ForkPlus.AutoUpdater", "ForkPlus.AskPass", "ForkPlus.RI", "ForkPlus.GoRegex", "tokei" })
 				EnsureExecutable(Path.Combine(root, name));
 			return root;
 		}

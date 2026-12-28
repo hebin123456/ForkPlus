@@ -57,11 +57,7 @@ namespace ForkPlus.Accounts.AiServices
 			int commitSubjectLowLimit = ForkPlusSettings.Default.CommitSubjectLowLimit;
 			int commitSubjectHighLimit = ForkPlusSettings.Default.CommitSubjectHighLimit;
 			string responseLanguage = CommitMessageResponseLanguage();
-			string commitMessageRegex = gitModule?.Settings?.CommitMessageRegex;
-			if (string.IsNullOrWhiteSpace(commitMessageRegex))
-			{
-				commitMessageRegex = ForkPlusSettings.Default.CommitMessageRegex;
-			}
+			string commitMessageRegex = GetValidCommitRule(gitModule, monitor);
 			string regexInstruction = string.IsNullOrWhiteSpace(commitMessageRegex) ? "" : $"\nThe commit message must match this Go regular expression when represented as `title\\ndescription` using one LF between the title and description:\n`{commitMessageRegex}`\nIf there is no description, match the title only. If the regex implies a required prefix, issue id, type, scope, or format, follow it strictly.\n";
 			string text = $"\nWrite a commit message for my changes.\nThe commit message must be written in {responseLanguage}.\nExplain what were the changes and why the changes were done.\nFocus the most important changes.\nUse the present tense.\nUse a single word lowercase commit prefix only if it is natural for {responseLanguage} and allowed by the configured format.\nHard wrap lines at {pageGuideLinePosition} characters.\nEnsure the title is less than {commitSubjectLowLimit} (soft limit) and {commitSubjectHighLimit} (hard limit).\nDo not start any lines with the hash symbol.{regexInstruction}\nOnly respond with the commit message.\n\nBelow is my git diff:\n\n```\n{patchString}\n```\n";
 			monitor.AppendOutputLine(PreferencesLocalization.Current("Message:\n"));
@@ -103,46 +99,20 @@ namespace ForkPlus.Accounts.AiServices
 
 		public static bool MatchesCommitMessageRegex(string message, string pattern, out string error)
 		{
-			error = null;
-			if (string.IsNullOrWhiteSpace(pattern))
-			{
-				return true;
-			}
-			try
-			{
-				// 修复（2026-09-16）：AI 提示词声明的是「Go regular expression」，Go RE2 默认
-				// `.` 不跨换行；原先 RegexOptions.Singleline 让 `.` 匹配 `\n`，导致本地校验
-				// 通过、Go 服务端却拒绝（如 `^feat: .+$` 带 description 时）。
-				// 现与 Go 默认语义对齐：不加 Singleline；需要跨行时可在正则里用 (?s) 或 [\s\S]。
-				if (Regex.IsMatch(NormalizeCommitMessageForRegex(message), pattern, RegexOptions.None))
-				{
-					return true;
-				}
-				error = PreferencesLocalization.FormatCurrent("Commit message does not match configured regex: {0}", pattern);
-				return false;
-			}
-			catch (Exception ex)
-			{
-				Log.Warn("Cannot validate Go commit message regex locally with .NET regex engine: " + ex.Message);
-				return true;
-			}
+			error = CommitMessageRule.Check(pattern, message ?? "");
+			return error == null;
 		}
 
-		private static string NormalizeCommitMessageForRegex(string message)
+		private static string GetValidCommitRule(GitModule module, JobMonitor monitor)
 		{
-			string normalized = (message ?? "").Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd('\n');
-			int lineBreakIndex = normalized.IndexOf('\n');
-			if (lineBreakIndex < 0)
-			{
-				return normalized;
-			}
-			string title = normalized.Substring(0, lineBreakIndex).TrimEnd();
-			string description = normalized.Substring(lineBreakIndex + 1).TrimStart('\n');
-			if (string.IsNullOrEmpty(description))
-			{
-				return title;
-			}
-			return title + "\n" + description;
+			string pattern = CommitMessageRule.Resolve(module);
+			string warning = CommitMessageRule.Check(pattern);
+			if (warning == null)
+				return pattern;
+
+			// An invalid local rule cannot be fixed by regenerating the draft.
+			monitor.AppendOutputLine(warning);
+			return null;
 		}
 
 		private static string CommitMessageResponseLanguage()
@@ -337,14 +307,10 @@ namespace ForkPlus.Accounts.AiServices
 			int commitSubjectLowLimit = ForkPlusSettings.Default.CommitSubjectLowLimit;
 			int commitSubjectHighLimit = ForkPlusSettings.Default.CommitSubjectHighLimit;
 			string responseLanguage = CommitMessageResponseLanguage();
-			string commitMessageRegex = gitModule?.Settings?.CommitMessageRegex;
-			if (string.IsNullOrWhiteSpace(commitMessageRegex))
-			{
-				commitMessageRegex = ForkPlusSettings.Default.CommitMessageRegex;
-			}
+			string commitMessageRegex = GetValidCommitRule(gitModule, monitor);
 			string regexInstruction = string.IsNullOrWhiteSpace(commitMessageRegex)
 				? ""
-				: $"\nEach commit subject must match this Go regular expression:\n`{commitMessageRegex}`\nIf the regex implies a required prefix, issue id, type, scope, or format, follow it strictly for every group's subject.\n";
+				: $"\nEach commit must match this Go regular expression as subject alone or `subject\\nbody` with one LF if a body is present:\n`{commitMessageRegex}`\nIf the regex implies a required prefix, issue id, type, scope, or format, follow it strictly for every group.\n";
 
 			string fileList = stagedFilePaths == null || stagedFilePaths.Length == 0
 				? "(no staged files provided)"

@@ -2,6 +2,9 @@
   "code": "ko-KR",
   "name": "한국어",
   "translations": {
+    "Go regexp · One LF separates title and body. Use (?s) to let . match newlines.": "Go 정규식 · 제목과 본문은 LF 하나로 구분합니다. (?s)를 쓰면 .이 줄바꿈에도 일치합니다.",
+    "Invalid Go regular expression: {0}": "잘못된 Go 정규식: {0}",
+    "Could not run the Go regular expression checker.": "Go 정규식 검사기를 실행할 수 없습니다.",
     "HEAD tracks": "HEAD 경로",
     "Curves show checkouts. Gaps indicate hidden events.": "곡선은 체크아웃을, 끊긴 부분은 숨긴 작업을 나타냅니다.",
     "Create recovery branch": "복구 브랜치 만들기",

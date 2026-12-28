@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup;
+using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.Settings;
 using ForkPlus.UI.UserControls.Preferences;
@@ -43,6 +44,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			CommitSubjectHighLimitTextBox.Text = ForkPlusSettings.Default.CommitSubjectHighLimit.ToString();
 			PageGuideLinePositionTextBox.Text = ForkPlusSettings.Default.PageGuideLinePosition.ToString();
 			CommitMessageRegexTextBox.Text = ForkPlusSettings.Default.CommitMessageRegex;
+			UpdateRegexHint(_commitRule, CommitMessageRegexTextBox, CommitRegexHint);
 			// WS：全局默认签名开关。真实状态存 git config --global commit.gpgsign（而非 ForkPlusSettings），
 			// 与单仓库开关（--local）同一存储，local 覆盖 global 的语义由 git 保证。
 			_initialized = true;
@@ -120,11 +122,28 @@ namespace ForkPlus.UI.UserControls.Preferences
 			NotificationCenter.Current.RaiseCommitSubjectHighLimitChanged(this, result);
 		}
 
+		private readonly CommitMessageRule _commitRule = new();
+
+		internal static void UpdateRegexHint(CommitMessageRule rule, TextBox input, TextBlock hint)
+		{
+			if (hint == null)
+				return;
+
+			hint.IsVisible = input.IsEnabled;
+			hint.Text = PreferencesLocalization.Current("Go regexp · One LF separates title and body. Use (?s) to let . match newlines.");
+			rule.Schedule(input.IsEnabled ? input.Text : null, null, error => hint.Text = error);
+		}
+
 		private void CommitMessageRegexTextBox_TextChanged(object sender, TextChangedEventArgs e)
 		{
 			if (_initialized)
 			{
-				ForkPlusSettings.Default.CommitMessageRegex = CommitMessageRegexTextBox.Text ?? "";
+				if (ForkPlusSettings.Default.CommitMessageRegex != (CommitMessageRegexTextBox.Text ?? ""))
+				{
+					ForkPlusSettings.Default.CommitMessageRegex = CommitMessageRegexTextBox.Text ?? "";
+					NotificationCenter.Current.RaiseCommitMessageRuleChanged(this, null);
+				}
+				UpdateRegexHint(_commitRule, CommitMessageRegexTextBox, CommitRegexHint);
 			}
 		}
 

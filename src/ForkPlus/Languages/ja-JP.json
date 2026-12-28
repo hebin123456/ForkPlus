@@ -2,6 +2,9 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "Go regexp · One LF separates title and body. Use (?s) to let . match newlines.": "Go 正規表現 · 件名と本文は LF 1 つで区切ります。(?s) で . が改行にも一致します。",
+    "Invalid Go regular expression: {0}": "Go 正規表現が無効です: {0}",
+    "Could not run the Go regular expression checker.": "Go 正規表現チェッカーを実行できませんでした。",
     "HEAD tracks": "HEAD の軌跡",
     "Curves show checkouts. Gaps indicate hidden events.": "曲線はチェックアウト、途切れは非表示の操作を示します。",
     "Create recovery branch": "復旧ブランチを作成",

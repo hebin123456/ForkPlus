@@ -118,6 +118,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Go for commit message validation
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
@@ -251,14 +257,18 @@ jobs:
           # （plugins/<AssemblyName>/，目录根带 plugin.json 清单，宿主据此扫描/校验兼容性），
           # 故这里同时断言主 DLL 与清单文件存在，让同类回归在 CI 直接红灯。
           for f in ForkPlus.dll ForkPlus.runtimeconfig.json \
-                   "ForkPlus.AskPass${ext}" ForkPlus.AskPass.dll ForkPlus.AskPass.runtimeconfig.json ForkPlus.AskPass.deps.json \
+                   "ForkPlus.GoRegex${ext}" "ForkPlus.AskPass${ext}" ForkPlus.AskPass.dll ForkPlus.AskPass.runtimeconfig.json ForkPlus.AskPass.deps.json \
                    "ForkPlus.RI${ext}" ForkPlus.RI.dll ForkPlus.RI.runtimeconfig.json ForkPlus.RI.deps.json \
                    "ForkPlus.AutoUpdater${ext}" ForkPlus.AutoUpdater.dll ForkPlus.AutoUpdater.runtimeconfig.json ForkPlus.AutoUpdater.deps.json \
-                   Docs/RELEASE_NOTE.md OxyPlot.Avalonia.dll \
+                   Docs/RELEASE_NOTE.md Docs/Go/LICENSE OxyPlot.Avalonia.dll \
                    plugins/ForkPlus.Plugins.Image/ForkPlus.Plugins.Image.dll plugins/ForkPlus.Plugins.Image/plugin.json \
                    plugins/ForkPlus.Plugins.Hex/ForkPlus.Plugins.Hex.dll plugins/ForkPlus.Plugins.Hex/plugin.json; do
             [ -f "$f" ] || { echo "MISSING: $f"; missing=1; }
           done
+          # Native runners can exercise the actual published Go binary.
+          if [[ "${{ matrix.name }}" != macos-* ]]; then
+            printf '%s' '{"Pattern":"^(?P<type>fix): [[:digit:]]+$","Message":"fix: 42"}' | "./ForkPlus.GoRegex$ext"
+          fi
           case "${{ matrix.name }}" in
             windows-x64)   native=biturbo.dll; tokei_file=tokei.exe; clr=coreclr.dll; policy=hostpolicy.dll ;;
             windows-arm64) native=biturbo.dll; tokei_file=tokei.exe; clr=coreclr.dll; policy=hostpolicy.dll ;;
@@ -383,6 +393,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup Go for commit message validation
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
@@ -478,6 +494,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Go for commit message validation
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
         with:
@@ -565,7 +587,7 @@ jobs:
             # download-artifact normalizes files to 0644, including Unix apphosts.
             case "$name" in
               ForkPlus-linux-*|ForkPlus-macos-*)
-                chmod 755 "$name"/{ForkPlus,ForkPlus.AskPass,ForkPlus.RI,ForkPlus.AutoUpdater,tokei} ;;
+                chmod 755 "$name"/{ForkPlus,ForkPlus.AskPass,ForkPlus.RI,ForkPlus.AutoUpdater,ForkPlus.GoRegex,tokei} ;;
             esac
             zip -qr -n .gz "ForkPlus-${tag}-${name#ForkPlus-}.zip" "$name"
             ls -la "ForkPlus-${tag}-${name#ForkPlus-}.zip"
@@ -586,7 +608,7 @@ jobs:
               with zipfile.ZipFile(f"artifacts/ForkPlus-{version}-{platform}.zip") as archive:
                   digest = hashlib.sha256(archive.read(name)).hexdigest()
                   if system in ("linux", "osx"):
-                      for exe in ("ForkPlus", "ForkPlus.AskPass", "ForkPlus.RI", "ForkPlus.AutoUpdater", "tokei"):
+                      for exe in ("ForkPlus", "ForkPlus.AskPass", "ForkPlus.RI", "ForkPlus.AutoUpdater", "ForkPlus.GoRegex", "tokei"):
                           info = archive.getinfo(f"ForkPlus-{platform}/{exe}")
                           if not (info.external_attr >> 16) & 0o100:
                               raise SystemExit(f"Missing execute permission: {info.filename}")

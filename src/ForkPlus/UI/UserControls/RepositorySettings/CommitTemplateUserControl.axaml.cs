@@ -68,6 +68,8 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 			}
 		}
 
+		private readonly CommitMessageRule _commitRule = new();
+
 		private void SkipCommitMessageCheckBox_Changed(object sender, RoutedEventArgs e)
 		{
 			if (!_updateInProgress)
@@ -76,6 +78,8 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 				_gitModule.Settings.SkipCommitMessage = skip;
 				_gitModule.Settings.Save();
 				CommitMessageRegexTextBox.IsEnabled = !skip;
+				NotificationCenter.Current.RaiseCommitMessageRuleChanged(this, _gitModule);
+				CommitPreferencesUserControl.UpdateRegexHint(_commitRule, CommitMessageRegexTextBox, CommitRegexHint);
 			}
 		}
 
@@ -84,6 +88,8 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 			if (!_updateInProgress && _gitModule != null)
 			{
 				_gitModule.Settings.CommitMessageRegex = CommitMessageRegexTextBox.Text ?? "";
+				NotificationCenter.Current.RaiseCommitMessageRuleChanged(this, _gitModule);
+				CommitPreferencesUserControl.UpdateRegexHint(_commitRule, CommitMessageRegexTextBox, CommitRegexHint);
 				_gitModule.Settings.Save();
 			}
 		}
@@ -96,6 +102,7 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 			SkipCommitMessageCheckBox.IsChecked = skip;
 			CommitMessageRegexTextBox.Text = _gitModule.Settings.CommitMessageRegex ?? "";
 			CommitMessageRegexTextBox.IsEnabled = !skip;
+			CommitPreferencesUserControl.UpdateRegexHint(_commitRule, CommitMessageRegexTextBox, CommitRegexHint);
 			GitCommandResult<CommitTemplate> gitCommandResult = _gitModule == null ? GitCommandResult<CommitTemplate>.Failure(new GitCommandError.GenericError("Module is null")) : new GetCommitTemplateGitCommand().Execute(_gitModule, GitConfigLocation.Local);
 			if (gitCommandResult.Succeeded)
 			{

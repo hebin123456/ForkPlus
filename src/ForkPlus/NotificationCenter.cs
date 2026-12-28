@@ -81,6 +81,8 @@ namespace ForkPlus
 
 		public event EventHandler<EventArgs<int>> PageGuideLinePositionChanged;
 
+		public event EventHandler<EventArgs<GitModule>> CommitMessageRuleChanged;
+
 		public event EventHandler<EventArgs<int>> CommitSubjectLowLimitChanged;
 
 		public event EventHandler<EventArgs<int>> CommitSubjectHighLimitChanged;
@@ -226,6 +228,11 @@ namespace ForkPlus
 		public void RaisePageGuideLinePositionChanged(object sender, int newValue)
 		{
 			this.PageGuideLinePositionChanged?.Invoke(this, new EventArgs<int>(newValue));
+		}
+
+		public void RaiseCommitMessageRuleChanged(object sender, GitModule module)
+		{
+			CommitMessageRuleChanged?.Invoke(sender, new EventArgs<GitModule>(module));
 		}
 
 		public void RaiseCommitSubjectLowLimitChanged(object sender, int newValue)

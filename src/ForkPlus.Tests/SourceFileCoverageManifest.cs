@@ -394,6 +394,7 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/Git/Commands/UpdateUserColorGitCommand.cs",
 				"src/ForkPlus/Git/Commands/ValidateRepositoryPathGitCommand.cs",
 				"src/ForkPlus/Git/CommitMessageHelper.cs",
+				"src/ForkPlus/Git/CommitMessageRule.cs",
 				"src/ForkPlus/Git/CommitSignatureStatus.cs",
 				"src/ForkPlus/Git/Content.cs",
 				"src/ForkPlus/Git/CredentialHelperArguments.cs",

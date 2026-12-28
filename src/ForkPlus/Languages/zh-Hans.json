@@ -2,6 +2,9 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Go regexp · One LF separates title and body. Use (?s) to let . match newlines.": "Go 正则表达式。标题和正文用一个换行符（LF）分隔。可用 (?s) 让 . 匹配换行。",
+    "Invalid Go regular expression: {0}": "Go 正则表达式无效：{0}",
+    "Could not run the Go regular expression checker.": "无法运行 Go 正则校验程序。",
     "HEAD tracks": "HEAD 轨道",
     "Curves show checkouts. Gaps indicate hidden events.": "弯道表示检出切换，断开处有被筛选隐藏的操作。",
     "Create recovery branch": "创建恢复分支",

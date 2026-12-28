@@ -77,7 +77,7 @@ for name in ("ForkPlus.Plugins.Abstractions", "ForkPlus.Plugins.Ui"):
 for name in ("ForkPlus.Plugins.Image", "ForkPlus.Plugins.Hex"):
     verify_managed(root / "plugins" / name / (name + ".dll"), 0x14C)
 
-for path in [root / "tokei", *root.rglob("*.dylib")]:
+for path in [root / "tokei", root / "ForkPlus.GoRegex", *root.rglob("*.dylib")]:
     info = subprocess.check_output(["file", "-b", str(path)], text=True)
     # tokei is currently Intel-only. Rosetta 2 is required only for code statistics.
     expected = "x86_64" if path == root / "tokei" else arch

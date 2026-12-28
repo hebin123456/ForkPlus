@@ -129,6 +129,7 @@ namespace ForkPlus.UI.Dialogs
 			GroupsListBox.Items.Clear();
 			FilesListBox.Items.Clear();
 			ReasonTextBlock.Text = "";
+			UpdateRuleWarning(null);
 			SubjectTextBox.Text = "";
 			BodyTextBox.Text = "";
 			UnassignedFilesHint.Text = "";
@@ -287,6 +288,7 @@ namespace ForkPlus.UI.Dialogs
 			{
 				FilesListBox.Items.Clear();
 				ReasonTextBlock.Text = "";
+				UpdateRuleWarning(null);
 				SubjectTextBox.Text = "";
 				BodyTextBox.Text = "";
 			}
@@ -316,11 +318,25 @@ namespace ForkPlus.UI.Dialogs
 				ReasonTextBlock.Text = string.IsNullOrEmpty(group.Reason) ? "" : PreferencesLocalization.FormatCurrent("Reason: {0}", group.Reason);
 				SubjectTextBox.Text = group.Subject ?? "";
 				BodyTextBox.Text = group.Body ?? "";
+				UpdateRuleWarning(group);
 			}
 			finally
 			{
 				_suppressTextBoxSync = false;
 			}
+		}
+
+		private readonly CommitMessageRule _commitRule = new();
+
+		private void UpdateRuleWarning(WipCommitGroup group)
+		{
+			RuleWarning.IsVisible = false;
+			_commitRule.Schedule(group == null ? null : CommitMessageRule.Resolve(_gitModule), group?.BuildFullMessage(), warning =>
+			{
+				RuleWarning.Text = warning;
+				ToolTip.SetTip(RuleWarning, warning);
+				RuleWarning.IsVisible = true;
+			});
 		}
 
 		private void SubjectTextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -332,6 +348,7 @@ namespace ForkPlus.UI.Dialogs
 			if (GroupsListBox.SelectedItem is ListBoxItem item && item.Tag is WipCommitGroup group)
 			{
 				group.Subject = SubjectTextBox.Text;
+				UpdateRuleWarning(group);
 				// 同步刷新左侧 ListBox 文案
 				int idx = GroupsListBox.SelectedIndex;
 				if (idx >= 0)
@@ -350,6 +367,7 @@ namespace ForkPlus.UI.Dialogs
 			if (GroupsListBox.SelectedItem is ListBoxItem item && item.Tag is WipCommitGroup group)
 			{
 				group.Body = BodyTextBox.Text;
+				UpdateRuleWarning(group);
 			}
 		}
 

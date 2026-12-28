@@ -2,6 +2,9 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "Go regexp · One LF separates title and body. Use (?s) to let . match newlines.": "Go 正規表示式。標題和內文以一個換行字元（LF）分隔。可用 (?s) 讓 . 比對換行。",
+    "Invalid Go regular expression: {0}": "Go 正規表示式無效：{0}",
+    "Could not run the Go regular expression checker.": "無法執行 Go 正規表示式檢查程式。",
     "HEAD tracks": "HEAD 軌道",
     "Curves show checkouts. Gaps indicate hidden events.": "彎道表示檢出切換，中斷處有被篩選隱藏的操作。",
     "Create recovery branch": "建立復原分支",

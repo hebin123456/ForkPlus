@@ -97,6 +97,54 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void CommitView_GoRegexWarnsWithoutBlockingAndClearsAfterEditing()
+		{
+			string repo = TestRepoFactory.CreateWorkingDir();
+			try
+			{
+				HeadlessAppBootstrap.Run(delegate
+				{
+					RepositoryUserControl repoControl = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						repoControl.ActivateCommitView();
+						Dispatcher.UIThread.RunJobs();
+						CommitUserControl commit = repoControl.Content.CommitUserControl;
+						WaitForWorkingDirStatus(commit);
+						repoControl.GitModule.Settings.CommitMessageRegex = @"^fix: [[:digit:]]+\n\p{Han}+$";
+						commit.FullCommitMessage = "fix: ١\n\n说明";
+						Assert.True(UiClick.WaitFor(() => commit.WarningMessageContainer.IsVisible
+							&& commit.WarningTextBlock.Text?.Contains("fix:") == true));
+						Assert.True(commit.CommitButton.IsEnabled);
+
+						commit.CommitSubjectTextBox.Text = "fix: 42";
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !commit.WarningMessageContainer.IsVisible));
+						commit.CommitDescriptionTextBox.Text = "wrong";
+						Assert.True(UiClick.WaitFor(() => commit.WarningMessageContainer.IsVisible));
+						Assert.True(commit.CommitButton.IsEnabled);
+
+						repoControl.GitModule.Settings.CommitMessageRegex = "(?=fix)";
+						NotificationCenter.Current.RaiseCommitMessageRuleChanged(this, repoControl.GitModule);
+						Assert.True(UiClick.WaitFor(() => commit.WarningTextBlock.Text?.Contains("error parsing") == true));
+						Assert.True(commit.CommitButton.IsEnabled);
+						repoControl.GitModule.Settings.SkipCommitMessage = true;
+						NotificationCenter.Current.RaiseCommitMessageRuleChanged(this, repoControl.GitModule);
+						Assert.False(commit.WarningMessageContainer.IsVisible);
+					}
+					finally
+					{
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
+		[Fact]
 		public void CommitView_StageAndUnstageSelectedFile_ViaToolbarButtons()
 		{
 			string repo = TestRepoFactory.CreateWorkingDir();

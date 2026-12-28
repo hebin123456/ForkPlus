@@ -541,6 +541,7 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/UpdateUserColorGitCommand.cs", "class", "UpdateUserColorGitCommand", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/ValidateRepositoryPathGitCommand.cs", "class", "ValidateRepositoryPathGitCommand", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/CommitMessageHelper.cs", "class", "CommitMessageHelper", "UNIT-SOURCE-COVERAGE-001"),
+				new ClassCoverageEntry("src/ForkPlus/Git/CommitMessageRule.cs", "class", "CommitMessageRule", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/CommitSignatureStatus.cs", "enum", "CommitSignatureStatus", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Content.cs", "class", "Content", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/CredentialHelperArguments.cs", "class", "CredentialHelperArguments", "UNIT-SOURCE-COVERAGE-001"),
