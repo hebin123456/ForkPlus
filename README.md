@@ -16,6 +16,7 @@ ForkPlus 是一款跨平台 Git 桌面客户端。你可以沿提交轨道图追
 ## 主要特性
 
 - **提交与历史**　查看提交轨道图、文件历史和差异，按行或按块暂存，交互式变基，撤销支持的本地操作。在合并提交中回顾冲突解决，在 Reflog 中对比变基前后的补丁。
+- **[稀疏检出](docs/manual/ch-15-submodule-worktree.html#sparse)**　按目录缩小当前工作树，只保留需要的项目。可以先预览文件范围，之后恢复完整检出。
 - **[工作区总览](docs/evidence/e2e/workspace-overview/01-workspace.png)**　对照仓库、关联工作树和 Git MM 子仓库的改动、冲突及上游差异。可以锁定工作树或修复移动后的目录。轨道图上的工作树标记显示改动数，点击可打开对应路径。批量获取或仅快进拉取后，可按仓库、结果和提交号筛选报告。
 - **[批量获取](docs/evidence/e2e/workspace-overview/02-fetch.png)**　勾选多个仓库获取远端更新，可中途停止或只重试失败项。获取不会合并代码。需要更新本地分支时，另选「仅快进拉取」，核对可更新的仓库和跳过原因后再确认。
 - **Git MM 同步**　[预检](docs/evidence/e2e/git-mm-sync/01-preflight.png)会检查本地发现的仓库，包括隐藏项。操作结束后可打开[同步报告](docs/evidence/e2e/git-mm-sync/02-report.png)，对照前后分支、HEAD、文件变化和本地改动数。强制同步需逐次确认。

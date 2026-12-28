@@ -383,6 +383,8 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/WorkspaceFetch.cs", "class", "WorkspaceFetch", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/HistoryReview.cs", "class", "HistoryReview", "HistoryReviewTests"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/HistoryReviewWindow.axaml.cs", "class", "HistoryReviewWindow", "HistoryReviewTests"),
+				new ClassCoverageEntry("src/ForkPlus/Git/Commands/SparseCheckout.cs", "class", "SparseCheckout", "SparseCheckoutTests"),
+				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/SparseCheckoutWindow.axaml.cs", "class", "SparseCheckoutWindow", "SparseCheckoutTests"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/WorkspaceOperations.cs", "class", "WorkspaceOperations", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/WorkspaceFetch.cs", "enum", "WorkspaceFetchState", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/WorkspaceScanner.cs", "class", "PendingStatus", "UNIT-SOURCE-COVERAGE-001"),

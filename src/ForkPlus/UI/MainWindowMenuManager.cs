@@ -204,6 +204,17 @@ namespace ForkPlus.UI
 			directories.Click += async (_, _) => await GitWorkflowWindow.ShowDirectories(repositoryUserControl);
 			yield return directories;
 			bool modern = GitWorkflowCommands.Supported;
+			var sparse = new MenuItem { Header = PreferencesLocalization.MenuHeader("Sparse checkout"), IsEnabled = modern };
+			if (!modern) ToolTip.SetTip(sparse, PreferencesLocalization.Current("Requires Git 2.56 or later"));
+			sparse.Click += (_, _) =>
+			{
+				if (gitModule != repositoryUserControl.GitModule) return;
+				var dialog = new SparseCheckoutWindow(gitModule.Path);
+				dialog.ShowDialog();
+				if (dialog.Modified && gitModule == repositoryUserControl.GitModule)
+					repositoryUserControl.InvalidateAndRefresh(SubDomain.All);
+			};
+			yield return sparse;
 			var merged = new MenuItem { Header = PreferencesLocalization.MenuHeader("Preview merged branches"), IsEnabled = modern };
 			if (!modern) ToolTip.SetTip(merged, PreferencesLocalization.Current("Requires Git 2.56 or later"));
 			merged.Click += async (_, _) => await GitWorkflowWindow.ShowMerged(repositoryUserControl);

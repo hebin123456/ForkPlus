@@ -289,7 +289,8 @@ namespace ForkPlus.Git.Commands
 
 		// Consume ordinary NUL records directly from the buffer. Only split records
 		// need stitching, and the parser retains branch metadata, never the file list.
-		internal static async Task<int> ReadAsync(string path, GitCommand command, Action<ReadOnlySpan<char>> accept, CancellationToken token, bool legacyLines = false)
+		internal static async Task<int> ReadAsync(string path, GitCommand command, Action<ReadOnlySpan<char>> accept, CancellationToken token,
+			bool legacyLines = false, Func<Stream, CancellationToken, Task> writeInput = null)
 		{
 			token.ThrowIfCancellationRequested();
 			using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -307,10 +308,18 @@ namespace ForkPlus.Git.Commands
 			using var process = Process.Start(start) ?? throw new IOException("Could not start Git");
 			try
 			{
-				process.StandardInput.Close();
+				async Task Feed()
+				{
+					try
+					{
+						if (writeInput != null) await writeInput(process.StandardInput.BaseStream, ct);
+					}
+					finally { process.StandardInput.Close(); }
+				}
 				var errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null, ct);
+				var input = Feed();
 				await ReadFieldsAsync(process.StandardOutput, accept, ct, legacyLines).WaitAsync(ct);
-				await Task.WhenAll(errors, process.WaitForExitAsync(ct)).WaitAsync(ct);
+				await Task.WhenAll(input, errors, process.WaitForExitAsync(ct)).WaitAsync(ct);
 				return process.ExitCode;
 			}
 			catch

@@ -70,6 +70,17 @@
   <figure><img src="screenshots/current/worktree-actions.png" alt="工作树锁定原因与解锁按钮" loading="lazy"><figcaption>选中已锁定的工作树后可查看原因并解锁</figcaption></figure>
   <p>若工作树已移动，请从可用的工作树打开总览，选中原来的失效路径，点击「修复工作树…」并选择新目录。ForkPlus 核对新目录的 Git 登记和旧路径，确认后执行 <code>git worktree repair</code>。若目录已删除，修复无法恢复文件。</p>
 
+  <h2 id="sparse">稀疏检出</h2>
+  <p>大仓库只需要一部分目录时，打开「仓库 → 稀疏检出」。使用内置 Git 2.56 或更高版本。目录来自 Git 索引，因此也能找到目前未检出的目录。已启用稀疏检出时会勾选当前规则中的目录。</p>
+  <ol>
+    <li>搜索并勾选要保留的目录，可切换「仅看已选目录」。筛选不会清空选择。勾选父目录将包含整个子树。</li>
+    <li>点击「预览检出范围」。右侧显示保留和隐藏的跟踪文件总数，两组各显示前 100 条。锥形模式还会保留根目录和所选目录的各级父目录直属文件。例如只选 <code>src/app</code> 仍会保留 <code>README.md</code> 和 <code>src/base.cs</code>。</li>
+    <li>点击「应用」，核对工作树路径、命令和目录后确认。被隐藏的跟踪文件会从当前工作树移除，提交历史保持不变。其他关联工作树保留各自的检出范围。</li>
+    <li>要恢复所有跟踪文件，重新打开窗口，点击「恢复完整检出」并确认。</li>
+  </ol>
+  <figure><img loading="lazy" src="screenshots/current/sparse-checkout.png" alt="稀疏检出范围预览"><figcaption>勾选子目录后，预览要保留和隐藏的文件。</figcaption></figure>
+  <p>操作前请先处理未提交改动和未跟踪文件。Git 缩小范围时可能清理被忽略的文件，检测到风险会提示路径。请先保管好文件再刷新。非锥形规则、含子模块或部分特殊路径的工作树暂不支持修改。预览统计的是索引路径，实际节省空间取决于文件大小。</p>
+
   <h2>把分支检出为 Worktree</h2>
   <p>若想把某个已经存在的分支单独放到独立的 Worktree 目录中（而不是切换当前目录的检出），可使用「检出为 Worktree」对话框，选择目标分支后预览 <code>git worktree add</code> 命令。</p>
 

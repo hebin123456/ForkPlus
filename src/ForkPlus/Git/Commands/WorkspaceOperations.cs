@@ -63,6 +63,10 @@ namespace ForkPlus.Git.Commands
 			return updated != null && (destination != null ? !updated.IsPrunable : updated.IsLocked != selected.IsLocked);
 		}
 
+		internal static bool OperationInProgress(string git) =>
+			new[] { "rebase-merge", "rebase-apply", "sequencer", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_START", "index.lock" }
+				.Any(marker => Path.Exists(Path.Combine(git, marker)));
+
 		internal sealed record PullPlan(string Common, string Branch, string Commit, string Upstream,
 			string Remote, string RemoteRef, string Skip);
 
@@ -81,8 +85,7 @@ namespace ForkPlus.Git.Commands
 			var dirs = new ReadGitDirectoryGitCommand().Execute(path);
 			if (!dirs.Succeeded) return Skip("Repository unavailable");
 			string git = dirs.Result.worktreeGitDir ?? dirs.Result.commonGitDir;
-			foreach (string marker in new[] { "rebase-merge", "rebase-apply", "sequencer", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_START", "index.lock" })
-				if (Path.Exists(Path.Combine(git, marker))) return Skip("Resolve unfinished operations before syncing.");
+			if (OperationInProgress(git)) return Skip("Resolve unfinished operations before syncing.");
 
 			var info = await WorkspaceFetch.GitAsync(path, new GitCommand("for-each-ref",
 				"--format=%(refname)%00%(objectname)%00%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref)",

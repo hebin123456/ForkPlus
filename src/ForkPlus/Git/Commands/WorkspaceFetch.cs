@@ -195,11 +195,11 @@ namespace ForkPlus.Git.Commands
 
 		internal static async Task<(int ExitCode, string Output, string Error)> GitAsync(
 			string path, GitCommand command, CancellationToken token, bool raw = false,
-			int outputLimit = OutputLimit, bool localOnly = false)
+			int outputLimit = OutputLimit, bool localOnly = false, string input = null, bool finishWrite = false)
 		{
 			token.ThrowIfCancellationRequested();
 			using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-			timeout.CancelAfter(TimeSpan.FromMinutes(2));
+			if (!finishWrite) timeout.CancelAfter(TimeSpan.FromMinutes(2));
 			var ct = timeout.Token;
 			var start = default(GitRequest).Command(command).CreateGitProcessStartInfo(path);
 			if (raw)
@@ -218,9 +218,11 @@ namespace ForkPlus.Git.Commands
 			using var process = Process.Start(start) ?? throw new IOException("Could not start Git");
 			try
 			{
-				process.StandardInput.Close();
 				var stdout = DrainAsync(process.StandardOutput, ct, outputLimit);
 				var stderr = DrainAsync(process.StandardError, ct);
+				if (input != null)
+					await process.StandardInput.BaseStream.WriteAsync(Encoding.UTF8.GetBytes(input), ct);
+				process.StandardInput.Close();
 				await Task.WhenAll(stdout, stderr, process.WaitForExitAsync(ct)).WaitAsync(ct);
 				return (process.ExitCode, await stdout, await stderr);
 			}

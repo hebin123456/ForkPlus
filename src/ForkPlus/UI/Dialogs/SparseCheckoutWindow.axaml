@@ -1,0 +1,57 @@
+<ui:CustomWindow x:Class="ForkPlus.UI.Dialogs.SparseCheckoutWindow" xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="clr-namespace:ForkPlus.UI" xmlns:controls="clr-namespace:ForkPlus.UI.Controls"
+    Width="934" Height="624" MinWidth="730" MinHeight="465" WindowStartupLocation="CenterOwner">
+  <ui:CustomWindow.Styles>
+    <Style Selector="CheckBox:checked /template/ Border#CheckBoxBorder">
+      <Setter Property="Background" Value="{DynamicResource TextBox.Selection.Background}"/>
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Path#OptionMark">
+      <Setter Property="Fill" Value="{DynamicResource TextBox.Selection.Foreground}"/>
+    </Style>
+    <Style Selector="CheckBox:checked">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+  </ui:CustomWindow.Styles>
+  <Border Background="{DynamicResource BackgroundBrush}" Padding="18,14">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+        <TextBlock x:Name="Heading" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="1" x:Name="Root" Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        <Button Grid.Column="2" x:Name="Reload"/>
+      </Grid>
+      <TextBlock Grid.Row="1" x:Name="Help" Foreground="{DynamicResource SecondaryLabelBrush}" TextWrapping="Wrap"/>
+      <Grid Grid.Row="2" ColumnDefinitions="2*,3*" ColumnSpacing="16">
+        <Grid x:Name="Picker" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <controls:PlaceholderTextBox x:Name="Search" Height="30" Padding="8,3" VerticalContentAlignment="Center"/>
+            <Button x:Name="Reset" Grid.Column="1"/>
+          </Grid>
+          <ListBox Grid.Row="1" x:Name="Folders" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem">
+                <Setter Property="Padding" Value="8,2"/>
+                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+              </Style>
+            </ListBox.Styles>
+          </ListBox>
+          <CheckBox Grid.Row="2" x:Name="SelectedOnly"/>
+        </Grid>
+        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto,*" RowSpacing="8">
+          <TextBlock x:Name="KeepHeading" FontWeight="SemiBold"/>
+          <ListBox Grid.Row="1" x:Name="Kept" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+          <TextBlock Grid.Row="2" x:Name="HideHeading" FontWeight="SemiBold" Margin="0,4,0,0"/>
+          <ListBox Grid.Row="3" x:Name="HiddenFiles" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+        </Grid>
+      </Grid>
+      <TextBlock Grid.Row="3" x:Name="Notice" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+      <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <WrapPanel>
+          <Button x:Name="Review" Padding="14,5" Margin="0,0,8,0"/>
+          <Button x:Name="Apply" Padding="14,5" Margin="0,0,8,0"/>
+          <Button x:Name="Restore" Padding="14,5"/>
+        </WrapPanel>
+        <Button x:Name="Done" Grid.Column="1" MinWidth="76" VerticalAlignment="Top"/>
+      </Grid>
+    </Grid>
+  </Border>
+</ui:CustomWindow>

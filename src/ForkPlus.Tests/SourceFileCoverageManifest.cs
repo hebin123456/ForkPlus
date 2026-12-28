@@ -286,6 +286,8 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/Git/Commands/WorkspaceFetch.cs",
 				"src/ForkPlus/Git/Commands/HistoryReview.cs",
 				"src/ForkPlus/UI/Dialogs/HistoryReviewWindow.axaml.cs",
+				"src/ForkPlus/Git/Commands/SparseCheckout.cs",
+				"src/ForkPlus/UI/Dialogs/SparseCheckoutWindow.axaml.cs",
 				"src/ForkPlus/Git/Commands/WorkspaceOperations.cs",
 				"src/ForkPlus/Git/Commands/WorkspaceScanner.cs",
 				"src/ForkPlus/Git/Commands/GitAiCheckpointShellCommand.cs",
