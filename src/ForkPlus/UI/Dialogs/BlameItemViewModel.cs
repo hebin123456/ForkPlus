@@ -23,9 +23,9 @@ namespace ForkPlus.UI.Dialogs
 
 		public string FullCredentials => Revision.Author.Name + " <" + Revision.Author.Email + ">";
 
-		public string ShaToolTip => "Navigate to '" + Revision.Sha.ToAbbreviatedString() + "'";
+		public string ShaToolTip => PreferencesLocalization.FormatCurrent("Navigate to '{0}'", Revision.Sha.ToAbbreviatedString());
 
-		public string OpenInSeparateWindowButtonToolTip => "Open '" + Revision.Sha.ToAbbreviatedString() + "' in separate window";
+		public string OpenInSeparateWindowButtonToolTip => PreferencesLocalization.FormatCurrent("Open '{0}' in separate window", Revision.Sha.ToAbbreviatedString());
 
 		/// <summary>
 		/// 该 blame 块的 git-ai 行级归属（AI 生成部分）。null = 无 AI 归属（纯人类代码或 git-ai 未启用）。

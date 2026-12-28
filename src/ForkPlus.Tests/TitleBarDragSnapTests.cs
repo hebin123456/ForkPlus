@@ -171,6 +171,25 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void NativeFrame_LeavesSnapDecisionToWindows()
+		{
+			RunDragScenario((window, header) =>
+			{
+				Assert.Equal(WindowDecorations.None, window.WindowDecorations);
+				window.EnableNativeWindowFrame();
+				Assert.Equal(WindowDecorations.Full, window.WindowDecorations);
+				Assert.True(window.ExtendClientAreaToDecorationsHint);
+				Assert.Equal(0, window.ExtendClientAreaTitleBarHeightHint);
+				window.Position = new PixelPoint(100, 100);
+				PressHeader(window, header, new Point(100, 15));
+				window.SetCursor(new Point(200, 0));
+				window.Position = new PixelPoint(150, 0);
+				Dispatcher.UIThread.RunJobs();
+				Assert.Equal(WindowState.Normal, window.WindowState);
+			});
+		}
+
+		[Fact]
 		public void DragTitleBarToScreenTop_OnRelease_Maximizes()
 		{
 			RunDragScenario(delegate (SnapTestWindow window, Control header)

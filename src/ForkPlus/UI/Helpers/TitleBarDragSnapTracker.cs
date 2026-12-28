@@ -7,7 +7,7 @@ namespace ForkPlus.UI.Helpers
 {
 	/// <summary>
 	/// 问题H（2026-09-04）："Windows 上拖住标题栏贴到屏幕顶部，理论上应该最大化"（原生 Aero Snap 顶边行为）。
-	/// CustomWindow 用 SystemDecorations.None 自绘 chrome，窗口没有 WS_THICKFRAME/WS_MAXIMIZEBOX，
+	/// 仍使用 WindowDecorations.None 的自绘窗口没有 WS_THICKFRAME（Windows 主窗口已交给系统），
 	/// 原生移动循环不提供贴边吸附（拖到顶边松手不最大化）。本类手工模拟该行为：
 	/// 拖拽期间每次窗口 PositionChanged（Win32 为 WM_MOVE，原生模态移动循环中仍会触发）采样一次，
 	/// "光标 AND 窗口顶边都贴住光标所在屏幕的顶边"视为吸附；拖拽结束时仍吸附则最大化。

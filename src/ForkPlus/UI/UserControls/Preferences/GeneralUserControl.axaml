@@ -1,5 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:editor="clr-namespace:ForkPlus.UI.Controls.Editor.Diff" xmlns:fuup="clr-namespace:ForkPlus.UI.UserControls.Preferences" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.GeneralUserControl" xmlns:fuced="clr-namespace:ForkPlus.UI.Controls.Editor.Diff">
-  <ScrollViewer MaxHeight="650" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+  <ScrollViewer Background="Transparent" MaxHeight="650" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
   <Grid Width="500">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="Auto" />

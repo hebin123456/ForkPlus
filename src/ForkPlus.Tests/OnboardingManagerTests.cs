@@ -11,6 +11,7 @@
 // 弹窗，模态无人关闭死锁整分片——防线与 ReleaseNotesWindow 同款）。
 using System;
 using System.IO;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -127,6 +128,8 @@ namespace ForkPlus.Tests
 
 				// 初始第 1 步：指示器本地化、Back 隐藏、Next 文案本地化
 				Assert.Equal(0, window.CurrentStep);
+				Assert.Equal(1, window.TourProgress.ColumnDefinitions[0].Width.Value);
+				Assert.NotNull(((Border)window.TourProgress.Children[0]).Background);
 				Assert.Equal("第 1 步，共 13 步", window.StepIndicatorText);
 				Assert.False(window.BackButton.IsVisible, "第一步不应显示 Back");
 				Assert.Equal("下一步", window.NextButton.Content as string);
@@ -151,6 +154,8 @@ namespace ForkPlus.Tests
 					Dispatcher.UIThread.RunJobs();
 				}
 				Assert.Equal(12, window.CurrentStep);
+				Assert.Equal(13, window.TourProgress.ColumnDefinitions[0].Width.Value);
+				Assert.Equal(0, window.TourProgress.ColumnDefinitions[1].Width.Value);
 				Assert.Equal("完成", window.NextButton.Content as string);
 				Assert.Equal("第 13 步，共 13 步", window.StepIndicatorText);
 
@@ -162,6 +167,49 @@ namespace ForkPlus.Tests
 				finally
 				{
 					ForkPlusSettings.Default.UiLanguage = originalLanguage;
+				}
+			});
+		}
+
+		[Theory]
+		[InlineData("de-DE")]
+		[InlineData("fr-FR")]
+		[InlineData("zh-Hans")]
+		[InlineData("ja-JP")]
+		[InlineData("en")]
+		[InlineData("ko-KR")]
+		[InlineData("es-ES")]
+		[InlineData("zh-Hant")]
+		public void Tour_PagingKeepsNavigationInPlace(string language)
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var saved = ForkPlusSettings.Default.UiLanguage;
+				OnboardingTourWindow window = null;
+				try
+				{
+					ForkPlusSettings.Default.UiLanguage = language;
+					window = new OnboardingTourWindow();
+					window.Show();
+					Dispatcher.UIThread.RunJobs();
+					var next = window.NextButton.TranslatePoint(default, window).Value;
+					for (int index = 0; index < 13; index++)
+					{
+						Assert.Equal(index, window.CurrentStep);
+						Assert.Equal(next.Y, window.NextButton.TranslatePoint(default, window).Value.Y);
+						Assert.True(next.Y + window.NextButton.Bounds.Height <= window.ClientSize.Height);
+						Assert.True(window.StepScroll.Extent.Width <= window.StepScroll.Viewport.Width + 1);
+						if (index < 12)
+						{
+							window.NextButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+							Dispatcher.UIThread.RunJobs();
+						}
+					}
+				}
+				finally
+				{
+					window?.Close();
+					ForkPlusSettings.Default.UiLanguage = saved;
 				}
 			});
 		}

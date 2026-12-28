@@ -127,6 +127,9 @@ namespace ForkPlus.UI
 			bool flag = global::ForkPlus.DesignTimeHelper.IsInDesignMode();
 			if (!flag)
 			{
+				if (OperatingSystem.IsWindowsVersionAtLeast(10) && TryGetPlatformHandle()?.HandleDescriptor == "HWND")
+					EnableNativeWindowFrame();
+
 				Application.Current?.RefreshInterfaceFonts();
 				Application.Current?.RefreshLayoutScaling();
 				StartupTimeReporter.MainWindowCreated();
@@ -258,6 +261,13 @@ namespace ForkPlus.UI
 		if (IsDesignMode)
 		{
 			return;
+		}
+		// Only the empty/title column maps to HTCAPTION. Menu and caption buttons
+		// remain client controls, and the top resize strip is still handled by CustomWindow.
+		if (UsesNativeWindowFrame && e.NameScope.Find("PART_TitleDragArea") is Border dragArea)
+		{
+			global::Avalonia.Controls.Chrome.WindowDecorationProperties.SetElementRole(
+				dragArea, WindowDecorationsElementRole.TitleBar);
 		}
 		if (base.Template.TryFindName<Menu>("PART_MainMenu", this, out _templatePartMainMenu))
 		{

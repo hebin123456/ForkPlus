@@ -17,8 +17,8 @@ namespace ForkPlus.Tests
 {
 	internal static class ManualScreenshotHelper
 	{
-		private const double CaptureWidth = 1920.0;
-		private const double CaptureHeight = 1080.0;
+		internal const double CaptureWidth = 1920.0;
+		internal const double CaptureHeight = 1080.0;
 
 		/// <summary>截图并断言非空白。主窗口按 1920×1080 最大化口径,其余窗口按自然比例。
 		/// 输出到 docs/manual/screenshots/&lt;moduleDir&gt;/&lt;scenario&gt;.png。</summary>

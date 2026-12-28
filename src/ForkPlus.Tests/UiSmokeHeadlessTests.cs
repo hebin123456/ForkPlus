@@ -77,6 +77,9 @@ namespace ForkPlus.Tests
 					window.Show();
 					Dispatcher.UIThread.RunJobs();
 					Assert.True(window.IsVisible);
+					var scroll = Assert.IsType<ScrollViewer>(window.GeneralUserControl.Content);
+					Assert.Equal(0, Assert.IsAssignableFrom<global::Avalonia.Media.ISolidColorBrush>(scroll.Background).Color.A);
+					Assert.Equal(global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, scroll.VerticalScrollBarVisibility);
 					window.Close();
 				}
 				catch (Exception e)

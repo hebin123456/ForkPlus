@@ -21,10 +21,10 @@ namespace ForkPlus.UI.Dialogs
 	public partial class OnboardingTourWindow : ForkPlusDialogWindow
 	{
 		/// <summary>步骤总数：欢迎/工具栏/分支侧栏/历史与 Diff/提交区/git mm/树图/统计/Reflog/冲突/个性化/对比视图插件/结束。</summary>
-		private const int StepCount = 13;
+		private int StepCount => _stepPanels.Length;
 
 		/// <summary>步骤内容面板（XAML 里 StepPanel0..StepPanel12 的有序引用）。</summary>
-		private StackPanel[] _stepPanels;
+		private readonly StackPanel[] _stepPanels;
 
 		/// <summary>当前步骤索引（0 起，供测试断言翻页行为）。</summary>
 		public int CurrentStep { get; private set; }
@@ -94,6 +94,9 @@ namespace ForkPlus.UI.Dialogs
 			{
 				_stepPanels[i].IsVisible = i == CurrentStep;
 			}
+			StepScroll.ScrollToHome();
+			TourProgress.ColumnDefinitions[0].Width = new GridLength(CurrentStep + 1, GridUnitType.Star);
+			TourProgress.ColumnDefinitions[1].Width = new GridLength(StepCount - CurrentStep - 1, GridUnitType.Star);
 			StepIndicatorTextBlock.Text = PreferencesLocalization.FormatCurrent("Step {0} of {1}", CurrentStep + 1, StepCount);
 			BackButton.IsVisible = CurrentStep > 0;
 			bool isLastStep = CurrentStep == StepCount - 1;

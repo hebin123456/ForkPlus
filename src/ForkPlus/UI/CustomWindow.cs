@@ -269,15 +269,8 @@ namespace ForkPlus.UI
 
 		public CustomWindow()
 		{
-			// Migration note（根因）：WPF WindowChrome 借 WM_NCCALCSIZE 自绘标题栏；Avalonia 12 对应
-			// ExtendClientAreaToDecorationsHint——客户区延伸进装饰区，系统标题栏不再渲染
-			// （Win32 走 DwmExtendFrameIntoClientArea + NCRP_ENABLED，原生边框/阴影/缩放保留）。
-			// 修复"皮肤外还有系统原生窗口（含最小化/最大化/关闭）"。
-			// TitleBarHeightHint=-1：按 OS 默认标题栏高度扩展（完全覆盖原生标题栏区域）。
-			//
-			// BorderOnly 会保留 Win32/DWM 的透明 resize frame，最大化时看起来像外面还套一圈。
-			// 改为 None 后完全由应用模板绘制窗口外观，缩放由 OnWindowPointerPressedForMoveDrag 自行接管。
-			SystemDecorations = WindowDecorations.None;
+			// Popups and platforms without the Win32 frame keep the existing custom chrome.
+			WindowDecorations = WindowDecorations.None;
 			ExtendClientAreaToDecorationsHint = false;
 			ExtendClientAreaTitleBarHeightHint = 0;
 			// Migration note：WPF SetResourceReference(StyleProperty, type) 隐式样式已由 Avalonia ControlTheme 接管，移除调用。;
@@ -315,6 +308,18 @@ namespace ForkPlus.UI
 				OnWindowPointerMovedForResizeCursor,
 				global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
 		}
+
+		// Full retains WS_CAPTION and WS_THICKFRAME. Windows can then compute the
+		// maximized work area (including the invisible resize frame) and own Snap.
+		// A zero title height keeps ForkPlus's existing menu and caption buttons.
+		internal void EnableNativeWindowFrame()
+		{
+			WindowDecorations = WindowDecorations.Full;
+			ExtendClientAreaToDecorationsHint = true;
+		}
+
+		protected bool UsesNativeWindowFrame =>
+			WindowDecorations == WindowDecorations.Full && ExtendClientAreaToDecorationsHint;
 
 		private void OnWindowPointerPressedForMoveDrag(object sender, global::Avalonia.Input.PointerPressedEventArgs e)
 		{
@@ -691,7 +696,8 @@ namespace ForkPlus.UI
 		/// </summary>
 		private void BeginMoveDragWithSnapTracking(global::Avalonia.Input.PointerPressedEventArgs e)
 		{
-			if (!TitleBarDragSnapTracker.ShouldTrackDrag(IsTitleBarDragSnapEnabled, CanResize, base.WindowState))
+			// Never apply a second maximize after Windows has selected a snap zone or cancelled.
+			if (UsesNativeWindowFrame || !TitleBarDragSnapTracker.ShouldTrackDrag(IsTitleBarDragSnapEnabled, CanResize, base.WindowState))
 			{
 				TryBeginMoveDrag(e);
 				return;

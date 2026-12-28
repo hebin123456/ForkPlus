@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Text;
 using Avalonia.Input;
 using ForkPlus.UI.Dialogs;
+using static ForkPlus.UI.UserControls.Preferences.PreferencesLocalization;
 using Microsoft.Win32;
 
 namespace ForkPlus.UI.Commands
@@ -33,13 +34,13 @@ namespace ForkPlus.UI.Commands
 			string logsDirectory = CrashDumper.CrashLogDirectory;
 			if (!Directory.Exists(logsDirectory))
 			{
-				new MessageBoxWindow("Export Diagnostics", "No diagnostics directory found at:\n" + logsDirectory, "OK", showCancelButton: false, width: 560.0).ShowDialog();
+				new MessageBoxWindow("Export Diagnostics", FormatCurrent("No diagnostics folder found at {0}", logsDirectory), "OK", showCancelButton: false, width: 560.0).ShowDialog();
 				return;
 			}
 			var dialog = new SaveFileDialog
 			{
-				Title = "Export Diagnostics",
-				Filter = "Zip archive (*.zip)|*.zip",
+				Title = Current("Export Diagnostics"),
+				Filter = Current("Zip archive (*.zip)") + "|*.zip",
 				FileName = "ForkPlus-diagnostics-" + App.Version + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".zip"
 			};
 			if (dialog.ShowDialog() != true)
@@ -57,9 +58,9 @@ namespace ForkPlus.UI.Commands
 				new MessageBoxWindow("Export Diagnostics", result.Error, "OK", showCancelButton: false, showWarningIcon: true, width: 560.0).ShowDialog();
 				return;
 			}
-			string message = "Collected " + result.IncludedCount + " file(s) into:\n" + targetPath
+			string message = FormatCurrent("Collected {0} files in {1}", result.IncludedCount, targetPath)
 				+ (result.SkippedFiles.Length > 0
-					? "\n\nSkipped (over " + (MaxFileBytes / (1024 * 1024)) + "MB, attach manually if needed):\n" + string.Join("\n", result.SkippedFiles)
+					? "\n\n" + FormatCurrent("Skipped files over {0} MB. Attach them manually if needed.", MaxFileBytes / (1024 * 1024)) + "\n" + string.Join("\n", result.SkippedFiles)
 					: string.Empty);
 			new MessageBoxWindow("Export Diagnostics", message, "OK", showCancelButton: false, width: 560.0).ShowDialog();
 		}
@@ -103,7 +104,7 @@ namespace ForkPlus.UI.Commands
 			}
 			catch (Exception ex)
 			{
-				return new ExportResult(0, Array.Empty<string>(), "Export failed: " + ex.Message);
+				return new ExportResult(0, Array.Empty<string>(), Current("Export failed: ") + ex.Message);
 			}
 		}
 

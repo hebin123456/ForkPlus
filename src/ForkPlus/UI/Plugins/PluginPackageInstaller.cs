@@ -1,4 +1,5 @@
 using System;
+using static ForkPlus.UI.UserControls.Preferences.PreferencesLocalization;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -59,7 +60,7 @@ namespace ForkPlus.UI.Plugins
 			PluginInstallResult result = new PluginInstallResult();
 			if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath))
 			{
-				result.Error = "安装包文件不存在。";
+				result.Error = Current("Plugin archive not found.");
 				return result;
 			}
 			string targetDirectory = DiffViewPluginLoader.EnsurePluginDirectory();
@@ -72,7 +73,7 @@ namespace ForkPlus.UI.Plugins
 				List<string> pluginDirectories = FindPluginDirectories(sourceRoot);
 				if (pluginDirectories.Count == 0)
 				{
-					result.Error = "压缩包中未找到插件（需包含带 plugin.json 清单的插件目录）。";
+					result.Error = Current("No plugin found. The ZIP must contain a folder with plugin.json.");
 					return result;
 				}
 				foreach (string pluginDirectory in pluginDirectories)
@@ -81,12 +82,12 @@ namespace ForkPlus.UI.Plugins
 				}
 				if (result.InstalledIds.Count == 0)
 				{
-					result.Error = "压缩包中的插件均无法安装：" + string.Join("；", result.RejectedReasons);
+					result.Error = string.Join(Environment.NewLine, result.RejectedReasons);
 				}
 			}
 			catch (InvalidDataException)
 			{
-				result.Error = "压缩包已损坏或不是有效的 zip 文件。";
+				result.Error = Current("Invalid or damaged ZIP archive.");
 			}
 			catch (Exception ex)
 			{
@@ -106,12 +107,12 @@ namespace ForkPlus.UI.Plugins
 			PluginManifest manifest = PluginManifest.ReadFromDirectory(pluginDirectory);
 			if (manifest == null)
 			{
-				result.RejectedReasons.Add(Path.GetFileName(pluginDirectory) + "：缺少或非法的 plugin.json 清单（需含 id / version / minHostVersion / assembly）");
+				result.RejectedReasons.Add(Path.GetFileName(pluginDirectory) + ": " + Current("Missing or invalid plugin.json. Required fields: id, version, minHostVersion, assembly."));
 				return;
 			}
 			if (!PluginManifest.IsHostCompatible(manifest.MinHostVersion))
 			{
-				result.RejectedReasons.Add(manifest.Id + "：需要主程序版本 ≥ " + manifest.MinHostVersion + "，当前为 " + PluginManifest.HostVersion);
+				result.RejectedReasons.Add(manifest.Id + ": " + FormatCurrent("Requires ForkPlus {0} or later. Current version: {1}.", manifest.MinHostVersion, PluginManifest.HostVersion));
 				return;
 			}
 			string destinationDirectory = Path.Combine(targetDirectory, manifest.Assembly);

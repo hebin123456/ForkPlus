@@ -92,6 +92,7 @@ namespace ForkPlus.UI.Dialogs
 		protected bool ShowLogo { get; set; } = true;
 
 		private bool IsGitOperation => Classes.Contains("gitOperation");
+		private bool HasFullWidthBody => IsGitOperation || Classes.Contains("fullWidthBody");
 		private Border _commandPanel;
 
 
@@ -543,7 +544,7 @@ namespace ForkPlus.UI.Dialogs
 			stackPanel.SetValue(Grid.ColumnProperty, 1);
 			stackPanel.Children.Add(textBlock);
 			stackPanel.Children.Add(textBlock2);
-			if (IsGitOperation)
+			if (HasFullWidthBody)
 			{
 				textBlock.FontWeight = FontWeights.SemiBold;
 				textBlock.FontSize = 17;
@@ -883,7 +884,7 @@ namespace ForkPlus.UI.Dialogs
 			{
 				MainWindow.Commands.OpenReleaseNotes.Execute();
 			};
-			_logoImage.SetValue(Grid.RowSpanProperty, IsGitOperation ? 1 : 2);
+			_logoImage.SetValue(Grid.RowSpanProperty, HasFullWidthBody ? 1 : 2);
 			obj.Children.Add(_logoImage);
 		}
 

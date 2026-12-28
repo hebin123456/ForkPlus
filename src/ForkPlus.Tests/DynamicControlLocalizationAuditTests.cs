@@ -3,7 +3,11 @@
 // 覆盖：RewordUserControl（交互式变基 reword 弹窗）、TooltipRevisionDetailsUserControl。
 using System;
 using System.Linq;
+using System.IO;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json.Linq;
 using Avalonia.Controls;
+using ForkPlus.UI.UserControls.Preferences;
 using Avalonia.Threading;
 using ForkPlus.Settings;
 using ForkPlus.UI.UserControls;
@@ -14,6 +18,55 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class DynamicControlLocalizationAuditTests
 	{
+		[Fact]
+		public void BundledTranslations_IncludeTheSameKeysAndFormatArguments()
+		{
+			// English uses source strings as its fallback. Third-party packs may be partial.
+			static JObject Load(string code)
+			{
+				var path = Path.Combine(AppContext.BaseDirectory, "Languages", code + ".json");
+				return (JObject)JObject.Parse(File.ReadAllText(path))["translations"];
+			}
+			static string Arguments(string text) => string.Join(",", Regex.Matches(text, @"\{\d+[^}]*\}")
+				.Select(match => match.Value).OrderBy(value => value, StringComparer.Ordinal));
+
+			var reference = Load("zh-Hans");
+			foreach (var code in new[] { "zh-Hans", "zh-Hant", "ja-JP", "ko-KR", "de-DE", "fr-FR", "es-ES" })
+			{
+				var pack = Load(code);
+				Assert.Equal(reference.Count, pack.Count);
+				foreach (var entry in reference.Properties())
+				{
+					string text = (string)pack[entry.Name];
+					Assert.False(string.IsNullOrWhiteSpace(text), code + " missing " + entry.Name);
+					Assert.True(Arguments(entry.Name) == Arguments(text), code + " format arguments for " + entry.Name);
+				}
+			}
+		}
+
+		[Fact]
+		public void NativeHints_RoundTripWithoutReplacingUserData()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var input = new TextBox { PlaceholderText = "Label (e.g. fix/bug, feat/coupon)", Text = "Commit" };
+				var combo = new ComboBox { PlaceholderText = "Manifest branch", IsEditable = true };
+				var label = new TextBlock();
+				label.Bind(TextBlock.TextProperty, new global::Avalonia.Data.Binding("Text") { Source = input });
+				var panel = new StackPanel { Children = { input, combo, label } };
+				PreferencesLocalization.Apply(panel, "zh-Hans");
+				Assert.StartsWith("标签", input.PlaceholderText);
+				Assert.Equal("清单分支", combo.PlaceholderText);
+				Assert.Equal("Commit", label.Text);
+				input.Text = "Branch";
+				Assert.Equal("Branch", label.Text);
+				PreferencesLocalization.Apply(panel, "en");
+				Assert.Equal("Manifest branch", combo.PlaceholderText);
+				Assert.Equal("Label (e.g. fix/bug, feat/coupon)", input.PlaceholderText);
+				Assert.Equal("Branch", label.Text);
+			});
+		}
+
 		[Fact]
 		public void RewordUserControl_ConstructorAppliesLocalization()
 		{

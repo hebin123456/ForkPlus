@@ -218,6 +218,7 @@ namespace ForkPlus.Tests
 		public void Ch18_GitMmSubrepoTabDragReorder()
 		{
 			HeadlessAppBootstrap.EnsureStarted();
+			var language = ForkPlusSettings.Default.UiLanguage;
 			ForkPlusSettings.Default.UiLanguage = "zh-Hans";
 			string ws = TestRepoFactory.CreateGitMmWorkspace();
 			try
@@ -229,6 +230,11 @@ namespace ForkPlus.Tests
 					E2eMainWindowHarness.OpenTab(ws, out var window);
 					try
 					{
+						// Keep the same layout for both screenshots and the drag. Restoring
+						// a smaller viewport between frames can move the drop target.
+						window.Width = ManualScreenshotHelper.CaptureWidth;
+						window.Height = ManualScreenshotHelper.CaptureHeight;
+						Dispatcher.UIThread.RunJobs();
 						GitMmUserControl gitMm = window.GetVisualDescendants().OfType<GitMmUserControl>().FirstOrDefault();
 						Assert.True(gitMm != null, "应创建 GitMmUserControl(GitMm 模式 tab)");
 
@@ -248,20 +254,20 @@ namespace ForkPlus.Tests
 						{
 							return tabA.Bounds.Width > 0 && tabB.Bounds.Width > 0;
 						}), "子仓 tab 应完成布局");
-						System.Threading.Tasks.Task.Delay(400).GetAwaiter().GetResult();
-						Dispatcher.UIThread.RunJobs();
 						ManualScreenshotHelper.Snap(window, "07-gitmm-subrepo-tabs", "18-gitmm");
 
 						Point? pressAt = PointIn(tabA, window, 0.5, 0.5);
 						Point? dropAt = PointIn(tabB, window, 0.75, 0.5);
 						Assert.True(pressAt.HasValue && dropAt.HasValue, "子仓 tab 布局坐标应可换算");
+						var target = (window.InputHitTest(dropAt.Value) as Visual)?.FindAncestorOfType<TabItem>(includeSelf: true);
+						Assert.Same(tabB, target);
 						PerformDrag(tabA, window, pressAt.Value, dropAt.Value);
 
 						string[] order = subrepoTabs.Items.OfType<TabItem>()
 							.Select(t => (t.Tag as GitMmSubrepoItem)?.Name)
 							.ToArray();
 						Assert.True(order.Length == 2 && order[0] == "repoB" && order[1] == "repoA",
-							"拖拽后子仓 tab 应换位为 [repoB, repoA](实际:[" + string.Join(", ", order) + "])");
+							"拖拽后子仓 tab 应换位为 [repoB, repoA](实际:[" + string.Join(", ", order) + "]) " + HeadlessInProcessDragSource.Instance.Diag);
 						Assert.True(tabA.IsSelected, "拖拽完成后被拖子仓 tab 应被选中");
 						ManualScreenshotHelper.Snap(window, "08-gitmm-subrepo-tabs-reordered", "18-gitmm");
 
@@ -275,6 +281,7 @@ namespace ForkPlus.Tests
 			}
 			finally
 			{
+				ForkPlusSettings.Default.UiLanguage = language;
 				TestRepoFactory.Cleanup(ws);
 			}
 		}

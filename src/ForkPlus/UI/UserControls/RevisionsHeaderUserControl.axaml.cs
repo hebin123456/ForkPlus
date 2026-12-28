@@ -18,6 +18,7 @@ namespace ForkPlus.UI.UserControls
 		public RevisionsHeaderUserControl()
 		{
 			InitializeComponent();
+			PreferencesLocalization.ApplyCurrent(SwapRevisionsButton);
 		}
 
 		public void SetSubmoduleRevisions(SubmoduleDiffContent submoduleDiffContent)

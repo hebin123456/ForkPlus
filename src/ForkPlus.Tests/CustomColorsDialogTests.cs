@@ -54,6 +54,13 @@ namespace ForkPlus.Tests
 					var items = colorList.ItemsSource.OfType<CustomColorsDialog.CustomColorItem>().ToList();
 					// 30 个可编辑颜色 key（_editableColorKeys）。
 					Assert.Equal(30, items.Count);
+					Assert.Equal(5, items.Count(i => i.StartsSection));
+					var added = items.Single(i => i.Key == "Diff.AddColor");
+					Assert.Equal(Color.Parse(added.HexValue), Assert.IsAssignableFrom<ISolidColorBrush>(dialog.AddedSampleLine.Background).Color);
+					added.HexValueEdited = null; // Exercise the live binding without saving the test color.
+					added.HexValue = "#123456";
+					Dispatcher.UIThread.RunJobs();
+					Assert.Equal(Color.Parse("#123456"), Assert.IsAssignableFrom<ISolidColorBrush>(dialog.AddedSampleLine.Background).Color);
 
 					// 修复前：全部 "#FFFFFF"（索引器查不到合并字典 → fallback）。
 					// headless App 合并的是 Generic.Light.axaml → Colors.Light.axaml 的预设原色。

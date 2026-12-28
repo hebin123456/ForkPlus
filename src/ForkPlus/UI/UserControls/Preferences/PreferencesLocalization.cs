@@ -365,7 +365,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 			}
 			// 修复（2026-09-14，i18n）：Run（内联文本，如 "Change the avatar at"）不是 TextBlock，
 			// TextBlock.Text 分支匹配不上 → 含 Inlines 的富文本 Run 全部漏翻译。补 Run 分支。
-			if (element is global::Avalonia.Controls.Documents.Run { Text: string runText } run)
+			if (element is global::Avalonia.Controls.Documents.Run { Text: string runText } run
+				&& !HasBinding(run, global::Avalonia.Controls.Documents.Run.TextProperty))
 			{
 				string original = GetOriginal(element, OriginalTextProperty, runText);
 				run.Text = Translate(original, dictionary);
@@ -379,6 +380,16 @@ namespace ForkPlus.UI.UserControls.Preferences
 			{
 				string original = GetOriginal(element, OriginalTextProperty, window.Title);
 				window.Title = Translate(original, dictionary);
+			}
+			if (element is ComboBox { PlaceholderText: string comboHint } combo
+				&& !HasBinding(combo, ComboBox.PlaceholderTextProperty))
+			{
+				combo.PlaceholderText = Translate(GetOriginal(combo, OriginalPlaceholderProperty, comboHint), dictionary);
+			}
+			if (element is TextBox { PlaceholderText: string hint } textBox && element is not PlaceholderTextBox
+				&& !HasBinding(textBox, TextBox.PlaceholderTextProperty))
+			{
+				textBox.PlaceholderText = Translate(GetOriginal(textBox, OriginalPlaceholderProperty, hint), dictionary);
 			}
 			if (element is PlaceholderTextBox placeholderTextBox)
 			{
@@ -395,12 +406,12 @@ namespace ForkPlus.UI.UserControls.Preferences
 				string original = GetOriginal(element, OriginalToolTipProperty, toolTip);
 				global::Avalonia.Controls.ToolTip.SetTip(frameworkElement,Translate(original, dictionary));
 			}
-			if (element is ToolbarButton toolbarButton)
+			if (element is ToolbarButton toolbarButton && !HasBinding(toolbarButton, ToolbarButton.TitleProperty))
 			{
 				string original = GetOriginal(element, OriginalTitleProperty, toolbarButton.Title);
 				toolbarButton.Title = Translate(original, dictionary);
 			}
-			if (element is ToolbarDropDownButton toolbarDropDownButton)
+			if (element is ToolbarDropDownButton toolbarDropDownButton && !HasBinding(toolbarDropDownButton, ToolbarDropDownButton.TitleProperty))
 			{
 				if (toolbarDropDownButton.Name == "WorkspacesToolbarDropdownButton")
 				{
@@ -435,14 +446,11 @@ namespace ForkPlus.UI.UserControls.Preferences
 		}
 
 		private static bool HasBinding(global::Avalonia.AvaloniaObject element, global::Avalonia.AvaloniaProperty property)
-	{
-		// Migration note：WPF 用 BindingOperations.GetBindingExpressionBase(element, property) 判断属性
-		// 是否被数据绑定占用，有绑定就跳过翻译，避免覆盖绑定值。
-		// Avalonia 12 没有公开 API 查询已有 Binding（WpfCompat 的 BindingCompat 也未提供），
-		// 只能恒返回 false（不跳过翻译）。Avalonia 的绑定与本地值同处 LocalValue 优先级，
-		// 绑定下一次推送会覆盖翻译值，风险可控；后续如需精确语义应给 BindingCompat 加查询 shim。
-		return false;
-	}
+		{
+			// Bound labels may contain user data (branch names, file paths, commit text).
+			// Replacing their local value during a language switch would detach the binding.
+			return BindingOperations.GetBindingExpressionBase(element, property) != null;
+		}
 
 		private static string GetOriginal(global::Avalonia.AvaloniaObject element, global::Avalonia.AvaloniaProperty property, string current)
 		{

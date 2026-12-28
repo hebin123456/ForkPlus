@@ -1,4 +1,5 @@
 using System;
+using static ForkPlus.UI.UserControls.Preferences.PreferencesLocalization;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -419,12 +420,12 @@ namespace ForkPlus.UI.Plugins
 			PluginManifest manifest = PluginManifest.ReadFromDirectory(pluginDirectory);
 			if (manifest == null)
 			{
-				RecordFailure(directoryName, "缺少或非法的 plugin.json 清单（需含 id / version / minHostVersion / assembly）。");
+				RecordFailure(directoryName, Current("Missing or invalid plugin.json. Required fields: id, version, minHostVersion, assembly."));
 				return;
 			}
 			if (!PluginManifest.IsHostCompatible(manifest.MinHostVersion))
 			{
-				string reason = "需要主程序版本 ≥ " + manifest.MinHostVersion + "，当前为 " + PluginManifest.HostVersion + "。";
+				string reason = FormatCurrent("Requires ForkPlus {0} or later. Current version: {1}.", manifest.MinHostVersion, PluginManifest.HostVersion);
 				Log.Info("Incompatible plugin '" + directoryName + "': " + reason);
 				lock (CatalogSyncRoot)
 				{
@@ -452,7 +453,7 @@ namespace ForkPlus.UI.Plugins
 			string assemblyPath = Path.Combine(pluginDirectory, manifest.Assembly + ".dll");
 			if (!File.Exists(assemblyPath))
 			{
-				RecordFailure(directoryName, "清单声明的插件程序集缺失：" + manifest.Assembly + ".dll");
+				RecordFailure(directoryName, FormatCurrent("Missing plugin assembly: {0}", manifest.Assembly + ".dll"));
 				return;
 			}
 			try
@@ -671,7 +672,7 @@ namespace ForkPlus.UI.Plugins
 				if (type.GetConstructor(Type.EmptyTypes) == null)
 				{
 					Log.Error("Diff view plugin '" + type.FullName + "' has no parameterless constructor");
-					RecordFailure(Path.GetFileName(pluginDirectory), "插件类型缺少无参构造函数：" + type.FullName);
+					RecordFailure(Path.GetFileName(pluginDirectory), FormatCurrent("Plugin type {0} has no parameterless constructor.", type.FullName));
 					continue;
 				}
 				try
@@ -689,7 +690,7 @@ namespace ForkPlus.UI.Plugins
 				catch (Exception ex)
 				{
 					Log.Error($"Failed to instantiate diff view plugin '{type.FullName}'", ex);
-					RecordFailure(Path.GetFileName(pluginDirectory), "插件实例化失败：" + ex.Message);
+					RecordFailure(Path.GetFileName(pluginDirectory), FormatCurrent("Could not initialize plugin: {0}", ex.Message));
 				}
 			}
 			return count;

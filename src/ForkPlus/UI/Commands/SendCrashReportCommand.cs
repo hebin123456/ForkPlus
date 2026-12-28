@@ -33,7 +33,7 @@ namespace ForkPlus.UI.Commands
 				stringBuilder.Append(result[i].TrimEnd());
 				stringBuilder.Append("\n```\n\n");
 			}
-			new MessageBoxWindow("Crash Reports", $"Collected {result.Length} crash report(s). Online submission has been removed from this reconstruction build.", "OK", showCancelButton: false, width: 640.0).ShowDialog();
+			new MessageBoxWindow("Crash Reports", global::ForkPlus.UI.UserControls.Preferences.PreferencesLocalization.FormatCurrent("Collected {0} crash reports. Online submission is unavailable.", result.Length), "OK", showCancelButton: false, width: 640.0).ShowDialog();
 		}
 
 		private GitCommandResult<string[]> GetRecentCrashReports()

@@ -225,7 +225,7 @@ namespace ForkPlus.UI.Dialogs
 			int fileCount = files.Length;
 			string stageName = ((fileCount > 1)
 				? string.Format(Translate("Stage {0} Files"), fileCount)
-				: Translate("Stage 1 File"));
+				: string.Format(Translate("Stage {0} File"), fileCount));
 			repositoryUserControl.JobQueue.Add(stageName, delegate(JobMonitor monitor)
 			{
 				GitCommandResult stageResult = new StageFileGitCommand().Execute(gitModule, files, monitor, bypassSafecrlf: true);

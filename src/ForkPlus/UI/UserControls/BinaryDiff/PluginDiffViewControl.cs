@@ -69,7 +69,7 @@ namespace ForkPlus.UI.UserControls.BinaryDiff
 			{
 				Log.Warn("PluginDiffViewControl: 跳过超大媒体解码 plugin=" + plugin.Id + " path=" + routingPath);
 				ReleaseView();
-				ShowFallback("媒体文件过大，已跳过解码");
+				ShowFallback(PreferencesLocalization.Current("Media file too large to decode."));
 				return;
 			}
 			try
@@ -112,7 +112,7 @@ namespace ForkPlus.UI.UserControls.BinaryDiff
 				// UI 线程导致整个 ForkPlus 挂掉。释放坏视图并降级为占位提示。
 				Log.Error("PluginDiffViewControl: 插件视图下发失败 plugin=" + plugin.Id + " path=" + routingPath, ex);
 				ReleaseView();
-				ShowFallback("无法加载此文件的对比视图（插件解码失败）");
+				ShowFallback(PreferencesLocalization.Current("The plugin could not decode this file for comparison."));
 			}
 		}
 

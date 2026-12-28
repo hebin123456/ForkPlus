@@ -51,7 +51,8 @@
                               <ColumnDefinition />
                             </Grid.ColumnDefinitions>
                             <Menu Grid.Column="0" HorizontalAlignment="Left" Background="{DynamicResource Window.TitleBar.Background}" x:Name="PART_MainMenu" />
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,90,0">
+                            <Border Grid.Column="1" x:Name="PART_TitleDragArea" Background="Transparent" Margin="0,6,0,0" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,90,0" IsHitTestVisible="False">
                               <Image Source="{TemplateBinding Icon}" />
                               <ContentControl Content="{TemplateBinding Title}" Foreground="{TemplateBinding Foreground}">
                                 <Label.IsVisible>

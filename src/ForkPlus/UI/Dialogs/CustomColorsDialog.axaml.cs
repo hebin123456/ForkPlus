@@ -147,6 +147,7 @@ namespace ForkPlus.UI.Dialogs
 			Title = PreferencesLocalization.Translate("Custom Colors", lang);
 			HeaderTextBlock.Text = PreferencesLocalization.Translate("Custom Colors", lang) +
 				" (" + PreferencesLocalization.Translate(ForkPlusSettings.Default.Theme.SkinName(), lang) + ")";
+			EditHint.Text = PreferencesLocalization.Translate("Select a swatch or edit a hex value. Changes are saved automatically.", lang);
 			ResetAllButton.Content = PreferencesLocalization.Translate("Reset All", lang);
 		RandomPaletteButton.Content = PreferencesLocalization.Translate("Random Palette", lang);
 			ImportColorsButton.Content = PreferencesLocalization.Translate("Import Colors", lang);
@@ -179,7 +180,19 @@ namespace ForkPlus.UI.Dialogs
 					hex = GetCurrentColorHex(key);
 					isCustomized = false;
 				}
-				_items.Add(new CustomColorItem(key, TranslateColorKey(key, lang), hex, isCustomized, resetLabel));
+				var section = key switch
+				{
+					"BackgroundColor" => "Appearance",
+					"LabelColor" => "Text and accents",
+					"Diff.AddedColor" => "Changes",
+					"LineNumber.ForegroundColor" => "Code",
+					"Window.BackgroundColor" => "Window",
+					_ => null
+				};
+				_items.Add(new CustomColorItem(key, TranslateColorKey(key, lang), hex, isCustomized, resetLabel)
+				{
+					Section = section == null ? null : PreferencesLocalization.Translate(section, lang)
+				});
 		}
 		// 注入编辑回调：列表 hex 框改色经 HexValue setter 走防抖应用（2026-09-05）
 		foreach (CustomColorItem item in _items)
@@ -187,6 +200,10 @@ namespace ForkPlus.UI.Dialogs
 			item.HexValueEdited = OnItemHexEdited;
 		}
 		ColorListControl.ItemsSource = _items;
+		var samples = new Dictionary<string, CustomColorItem>();
+		foreach (var item in _items)
+			samples[item.Key] = item;
+		DiffSample.DataContext = samples;
 		}
 
 		/// <summary>从当前 Application.Resources 取某个 Color key 的 hex 值（预设原色）。</summary>
@@ -238,8 +255,8 @@ namespace ForkPlus.UI.Dialogs
 			{
 				Border swatch = new Border
 				{
-					Width = 20, Height = 20,
-					Margin = new Thickness(2),
+					Width = 22, Height = 22, CornerRadius = new CornerRadius(4),
+					Margin = new Thickness(3),
 					// Migration note（2026-09-03，同 GetCurrentColorHex 根因）：BorderBrush 在
 					// 合并主题字典里，WPF 索引器能穿透查到；Avalonia 索引器只查顶层字典返回
 					// null → 预设色板 30 个色块全部无描边。改用 TryFindResource 取到画刷。
@@ -1146,6 +1163,8 @@ namespace ForkPlus.UI.Dialogs
 			public string Key { get; }
 			public string DisplayName { get; }
 			public string ResetLabel { get; }
+			public string Section { get; init; }
+			public bool StartsSection => Section != null;
 
 			private string _hexValue;
 		public string HexValue

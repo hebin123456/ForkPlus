@@ -4,6 +4,7 @@ using System.IO.Compression;
 using Avalonia;
 using Avalonia.Controls;
 using ForkPlus.Settings;
+using static ForkPlus.UI.UserControls.Preferences.PreferencesLocalization;
 using ForkPlus.UI.Dialogs;
 using Avalonia.Layout;
 using Avalonia.Styling;
@@ -48,7 +49,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 				bool hasAccounts = includeAccounts && File.Exists(Path.Combine(forkDir, AccountsFileName));
 				if (!hasSettings && !hasCustomCommands && !hasAccounts)
 				{
-					SetStatus(false, "No configuration files found to export.");
+					SetStatus(false, Current("No configuration files found to export."));
 					return;
 				}
 
@@ -57,7 +58,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 				var dialog = new Microsoft.Win32.SaveFileDialog
 				{
 					FileName = defaultName,
-					Filter = "Zip archive (*.zip)|*.zip|All files (*.*)|*.*",
+					Filter = Current("Zip archive (*.zip)") + "|*.zip|" + Current("All files (*.*)") + "|*.*",
 					OverwritePrompt = true
 				};
 				if (dialog.ShowDialog() != true)
@@ -84,13 +85,16 @@ namespace ForkPlus.UI.UserControls.Preferences
 					}
 				}
 
-				string detail = (hasSettings ? "settings " : "") + (hasCustomCommands ? "commands " : "") + (hasAccounts ? "accounts" : "");
-				SetStatus(true, "Exported to: " + zipPath + " (" + detail.Trim() + ")");
+				var details = new System.Collections.Generic.List<string>();
+				if (hasSettings) details.Add(Current("Preferences"));
+				if (hasCustomCommands) details.Add(Current("Custom Commands"));
+				if (hasAccounts) details.Add(Current("Accounts"));
+				SetStatus(true, FormatCurrent("Exported to {0} ({1})", zipPath, string.Join(", ", details)));
 			}
 			catch (Exception ex)
 			{
 				Log.Error("Export config failed", ex);
-				SetStatus(false, "Export failed: " + ex.Message);
+				SetStatus(false, Current("Export failed: ") + ex.Message);
 			}
 		}
 
@@ -100,8 +104,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 			{
 				var dialog = new Microsoft.Win32.OpenFileDialog
 				{
-					Filter = "Zip archive (*.zip)|*.zip|All files (*.*)|*.*",
-					Title = "Select ForkPlus configuration zip"
+					Filter = Current("Zip archive (*.zip)") + "|*.zip|" + Current("All files (*.*)") + "|*.*",
+					Title = Current("Select ForkPlus configuration zip")
 				};
 				if (dialog.ShowDialog() != true)
 				{
@@ -157,11 +161,11 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 				if (importedCount == 0)
 				{
-					SetStatus(false, "No valid configuration files found in the zip.");
+					SetStatus(false, Current("No valid configuration files found in the zip."));
 					return;
 				}
 
-				SetStatus(true, "Imported " + importedCount + " file(s). ForkPlus will restart to apply changes.");
+				SetStatus(true, FormatCurrent("Imported {0} files. ForkPlus will restart to apply changes.", importedCount));
 
 				// 提示重启
 				new MessageBoxWindow(
@@ -178,7 +182,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			catch (Exception ex)
 			{
 				Log.Error("Import config failed", ex);
-				SetStatus(false, "Import failed: " + ex.Message);
+				SetStatus(false, FormatCurrent("Import failed: {0}", ex.Message));
 			}
 		}
 

@@ -108,8 +108,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 			bool? confirmed = new MessageBoxWindow(
 				title,
 				message,
-				"确定",
-				"取消",
+				"OK",
+				"Cancel",
 				showCancelButton: true,
 				showWarningIcon: true).ShowDialog();
 			return confirmed == true;
@@ -124,72 +124,72 @@ namespace ForkPlus.UI.UserControls.Preferences
 			string extension = (CustomExtensionTextBox.Text ?? string.Empty).Trim();
 			if (string.IsNullOrEmpty(extension))
 			{
-				SetStatus("请输入自定义后缀，例如 .foo。");
+				SetStatus(Current("Enter a custom extension, e.g. .foo."));
 				return;
 			}
 			string normalized = DiffViewPluginRegistry.NormalizeExtension(extension);
 			if (string.IsNullOrEmpty(normalized) || normalized == "." || normalized == "*")
 			{
-				SetStatus("后缀无效：请输入形如 .foo 的文件后缀。");
+				SetStatus(Current("Invalid extension. Use the format .foo."));
 				return;
 			}
-			if (!ConfirmChange("确认添加自定义后缀",
-				"将后缀 " + normalized + " 绑定给插件 " + pluginId + "，覆盖插件清单声明的匹配范围。\n\n是否继续？"))
+			if (!ConfirmChange("Add custom extension",
+				FormatCurrent("Assign {0} to {1}? This overrides the file types in the plugin manifest.", normalized, pluginId)))
 			{
 				return;
 			}
 			DiffViewPluginLoader.SetCustomExtension(pluginId, normalized);
 			CustomExtensionTextBox.Text = string.Empty;
 			LoadPlugins();
-			SetStatus("已为插件 " + pluginId + " 添加自定义后缀 " + normalized + "。");
+			SetStatus(FormatCurrent("Assigned {0} to {1}.", normalized, pluginId));
 		}
 
 		private void ResetCustomizationsButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (!ConfirmChange("确认重置插件配置",
-				"将清空所有插件的自定义后缀与优先级覆盖，恢复插件清单默认配置。\n\n是否继续？"))
+			if (!ConfirmChange("Reset plugin settings",
+				Current("Remove all custom extensions and priorities and restore plugin defaults?")))
 			{
 				return;
 			}
 			DiffViewPluginLoader.ResetPluginCustomizations();
 			LoadPlugins();
-			SetStatus("已重置为插件清单默认配置。");
+			SetStatus(Current("Plugin defaults restored."));
 		}
 
 		private void RemoveCustomExtension(string pluginId, string extension)
 		{
-			if (!ConfirmChange("确认移除自定义后缀",
-				"将移除插件 " + pluginId + " 的自定义后缀 " + extension + "，恢复清单默认匹配范围。\n\n是否继续？"))
+			if (!ConfirmChange("Remove custom extension",
+				FormatCurrent("Remove {1} from {0} and restore the default file types?", pluginId, extension)))
 			{
 				return;
 			}
 			DiffViewPluginLoader.RemoveCustomExtension(extension);
 			LoadPlugins();
-			SetStatus("已移除插件 " + pluginId + " 的自定义后缀 " + extension + "。");
+			SetStatus(FormatCurrent("Removed {1} from {0}.", pluginId, extension));
 		}
 
 		private void AdjustPriority(string pluginId, int newPriority)
 		{
-			if (!ConfirmChange("确认调整插件优先级",
-				"将插件 " + pluginId + " 的优先级调整为 " + newPriority + "，这会影响同一文件后缀的插件匹配顺序。\n\n是否继续？"))
+			if (!ConfirmChange("Change plugin priority",
+				FormatCurrent("Set the priority of {0} to {1}? This changes the order for plugins that match the same extension.", pluginId, newPriority)))
 			{
 				return;
 			}
 			DiffViewPluginLoader.SetPriorityOverride(pluginId, newPriority);
 			LoadPlugins();
-			SetStatus("已将插件 " + pluginId + " 的优先级调整为 " + newPriority + "。");
+			SetStatus(FormatCurrent("Priority of {0} set to {1}.", pluginId, newPriority));
 		}
 
 		private void ResetPriority(string pluginId)
 		{
-			if (!ConfirmChange("确认恢复默认优先级",
-				"将移除插件 " + pluginId + " 的优先级覆盖，恢复插件清单声明的优先级。\n\n是否继续？"))
+			if (!ConfirmChange("Reset plugin priority",
+				FormatCurrent("Restore the default priority of {0}?", pluginId)))
 			{
 				return;
 			}
 			DiffViewPluginLoader.RemovePriorityOverride(pluginId);
 			LoadPlugins();
-			SetStatus("已将插件 " + pluginId + " 的优先级恢复为清单默认值。");
+			SetStatus(FormatCurrent("Default priority restored for {0}.", pluginId));
 		}
 
 		private void LoadPlugins()
@@ -295,7 +295,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 				}
 			}
 			LoadPlugins();
-			SetStatus(enableAll ? "已启用全部插件。" : "已禁用全部插件。");
+			SetStatus(Current(enableAll ? "All plugins enabled." : "All plugins disabled."));
 		}
 
 		/// <summary>
@@ -559,15 +559,15 @@ namespace ForkPlus.UI.UserControls.Preferences
 			// 即时生效并持久化（禁用仅退出路由，插件条目保留）；随后重建列表刷新视觉状态。
 			DiffViewPluginLoader.SetPluginEnabled(pluginId, enabled);
 			LoadPlugins();
-			SetStatus("已" + (enabled ? "启用" : "禁用") + "插件：" + pluginId);
+			SetStatus(FormatCurrent(enabled ? "Enabled {0}." : "Disabled {0}.", pluginId));
 		}
 
 		private void InstallButton_Click(object sender, RoutedEventArgs e)
 		{
 			Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog
 			{
-				Filter = "插件压缩包 (*.zip)|*.zip|所有文件 (*.*)|*.*",
-				Title = "选择插件压缩包"
+				Filter = Current("Zip archive (*.zip)") + "|*.zip|" + Current("All files (*.*)") + "|*.*",
+				Title = Current("Select plugin archive")
 			};
 			if (dialog.ShowDialog() != true)
 			{
@@ -576,24 +576,24 @@ namespace ForkPlus.UI.UserControls.Preferences
 			PluginInstallResult result = PluginPackageInstaller.InstallFromZip(dialog.FileName);
 			if (!result.Success)
 			{
-				SetStatus("安装失败：" + result.Error);
+				SetStatus(FormatCurrent("Installation failed: {0}", result.Error));
 				return;
 			}
 			DiffViewPluginLoader.Reload();
 			LoadPlugins();
-			string message = "已安装插件：复制 " + result.CopiedFiles + " 个文件";
+			string message = FormatCurrent("Files copied: {0}.", result.CopiedFiles);
 			if (result.SkippedSharedAssemblies > 0)
 			{
-				message += "，跳过宿主共享程序集 " + result.SkippedSharedAssemblies + " 个";
+				message += " " + FormatCurrent("Skipped shared assemblies: {0}.", result.SkippedSharedAssemblies);
 			}
-			message += "；当前共 " + DiffViewPluginLoader.RegisteredCount + " 个插件。";
+			message += " " + FormatCurrent("Registered plugins: {0}.", DiffViewPluginLoader.RegisteredCount);
 			if (result.RejectedReasons.Count > 0)
 			{
-				message += " 跳过 " + result.RejectedReasons.Count + " 个不兼容插件：" + string.Join("；", result.RejectedReasons) + "。";
+				message += " " + FormatCurrent("Skipped {0} incompatible plugins: {1}", result.RejectedReasons.Count, string.Join(", ", result.RejectedReasons));
 			}
 			if (result.LockedFiles.Count > 0)
 			{
-				message += " 有 " + result.LockedFiles.Count + " 个文件被占用未能覆盖，请关闭 ForkPlus 后重试。";
+				message += " " + FormatCurrent("Files in use: {0}. Close ForkPlus and try again.", result.LockedFiles.Count);
 			}
 			SetStatus(message);
 		}
@@ -606,10 +606,10 @@ namespace ForkPlus.UI.UserControls.Preferences
 			}
 			string[] pluginIds = _checkedIds.ToArray();
 			bool? confirmed = new MessageBoxWindow(
-				"确认卸载",
-				"将卸载 " + pluginIds.Length + " 个插件（删除其插件目录），卸载后如需使用请重新安装。\n\n是否继续？",
-				"卸载",
-				"取消",
+				"Uninstall plugins",
+				FormatCurrent("Uninstall {0} plugins and delete their folders? You will need to reinstall them to use them again.", pluginIds.Length),
+				"Uninstall",
+				"Cancel",
 				showCancelButton: true,
 				showWarningIcon: true).ShowDialog();
 			if (confirmed != true)
@@ -619,14 +619,14 @@ namespace ForkPlus.UI.UserControls.Preferences
 			PluginUninstallResult result = PluginUninstaller.Uninstall(pluginIds);
 			DiffViewPluginLoader.Reload();
 			LoadPlugins();
-			string message = "已卸载 " + result.RemovedIds.Count + " 个插件。";
+			string message = FormatCurrent("Plugins removed: {0}.", result.RemovedIds.Count);
 			if (result.NotFoundIds.Count > 0)
 			{
-				message += " " + result.NotFoundIds.Count + " 个未找到插件目录。";
+				message += " " + FormatCurrent("Missing plugin folders: {0}.", result.NotFoundIds.Count);
 			}
 			if (result.HasPendingRestart)
 			{
-				message += " 部分插件目录被占用，将在下次启动完成删除。";
+				message += " " + Current("Folders in use will be deleted on next launch.");
 			}
 			SetStatus(message);
 		}
@@ -636,7 +636,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			DiffViewPluginLoader.Reload();
 			LoadPlugins();
 			int count = DiffViewPluginLoader.RegisteredCount;
-			SetStatus("插件已重新加载，共 " + count + " 个注册成功。");
+			SetStatus(FormatCurrent("Plugins reloaded. Registered: {0}.", count));
 		}
 
 		private void OpenDirectoryButton_Click(object sender, RoutedEventArgs e)
