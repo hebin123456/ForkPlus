@@ -1,6 +1,6 @@
 // 用户手册 v4.3.0 新特性插图（2026-09-30）：为新手引导向导补手册截图（ch-01 欢迎页）。
 //   1) 第 1 步「欢迎使用 ForkPlus」→ 01-welcome/08-onboarding-tour-welcome.png。
-//   2) 第 11 步「随心定制」（StepPanel10：主题色板 / 界面语言 / 标签条位置）
+//   2) 第 4 步「探索更多工具」
 //      → 01-welcome/09-onboarding-tour-customize.png。
 // 直构 OnboardingTourWindow（生产入口 OnboardingManager 自动弹窗 + 帮助菜单
 // ShowOnboardingTourCommand 都只是 ShowDialog 包装）；翻页复用窗口自身按钮的 Click 事件，
@@ -59,13 +59,13 @@ namespace ForkPlus.Tests
 					var window = new OnboardingTourWindow();
 					window.Show();
 					Dispatcher.UIThread.RunJobs();
-					// 连点 Next 10 次 → 第 11 步「随心定制」（StepPanel10）
-					for (int i = 0; i < 10; i++)
+					// 进入最后一步，默认选中「随心定制」。
+					for (int i = 0; i < 3; i++)
 					{
 						window.NextButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 						Dispatcher.UIThread.RunJobs();
 					}
-					Assert.Equal(10, window.CurrentStep);
+					Assert.Equal(3, window.CurrentStep);
 					ManualScreenshotHelper.Snap(window, "09-onboarding-tour-customize", ModuleDir);
 					window.Close();
 					Dispatcher.UIThread.RunJobs();

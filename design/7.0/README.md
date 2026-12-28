@@ -77,6 +77,17 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 - [任务分组](screens/ai/ai-tasks.png)支持 Ctrl+F 或 ⌘F 聚焦搜索，Esc 先清空查询。查看[没有匹配项时的小窗口](screens/ai/ai-tasks-small.png)和[分组中的停止操作](screens/ai/ai-grouping.png)。
 - 冲突解决会向所选服务发送磁盘上的整个冲突文件。先看差异，确认后才写入并暂存。切换文件或关闭窗口会取消请求。预览期间原文或冲突索引有变化时会放弃写入。
 
+### 首次启动与新手引导
+
+[欢迎窗口](../../docs/manual/screenshots/01-welcome/02-welcome-filled.png)把 Git 身份和项目目录放在同一页。默认值从后台读取，填写期间仍可编辑。只有点「完成」才会提交变更。
+
+| 单仓库 | Git MM |
+| --- | --- |
+| ![选择示例仓库](../../docs/manual/screenshots/01-welcome/08-onboarding-tour-welcome.png) | ![勾选子仓并查看命令](../../docs/manual/screenshots/01-welcome/10-tour-mm-start.png) |
+| 查看两条提交的文件差异，练习暂存与取消暂存 | 勾选子仓，预览 Start 命令，比较 Sync 和 Upload |
+
+两条路线各四步。在同一步切换路线会保留选择。全部练习都在内存中进行。按左右方向键翻页，按 Esc 跳过，随时可在「帮助」中重看。[操作说明](../../docs/manual/ch-01-welcome.html)
+
 ### 仓库工具
 
 [Reflog 时间线](screens/tools/reflog-wide.png)可以查找操作、刷新记录和[预览恢复](screens/tools/reflog-preview.png)。窗口变窄时预览移到[当前记录下方](screens/tools/reflog-small.png)。确认前可以用 Esc 退出预览。

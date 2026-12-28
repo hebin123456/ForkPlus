@@ -5,7 +5,7 @@
 // ShowWindowForTests（用例结束必须复位，静态钩子泄漏会毒化同进程后续用例）。
 // 设置自恢复：还原 OnboardingCompleted 单例值与 settings.json 磁盘内容（对齐
 // ReleaseNotesManagerTests 的收尾口径）。
-// 另含 OnboardingTourWindow UI 冒烟：13 步翻页（Back/Next/Finish 随步骤切换）、
+// 另含 OnboardingTourWindow UI 冒烟：4 步翻页（Back/Next/Finish 随步骤切换）、
 // 步骤指示器与按钮文案的 zh-Hans 本地化、Skip 关窗；以及 headless 看门狗兜底
 // 关闭回归（CI 全新 runner 无 settings.json，首开 MainWindow 的用例必触发首启
 // 弹窗，模态无人关闭死锁整分片——防线与 ReleaseNotesWindow 同款）。
@@ -13,8 +13,11 @@ using System;
 using System.IO;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using System.Linq;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using ForkPlus.Settings;
 using ForkPlus.UI;
 using ForkPlus.UI.Dialogs;
@@ -130,7 +133,7 @@ namespace ForkPlus.Tests
 				Assert.Equal(0, window.CurrentStep);
 				Assert.Equal(1, window.TourProgress.ColumnDefinitions[0].Width.Value);
 				Assert.NotNull(((Border)window.TourProgress.Children[0]).Background);
-				Assert.Equal("第 1 步，共 13 步", window.StepIndicatorText);
+				Assert.Equal("第 1 步，共 4 步", window.StepIndicatorText);
 				Assert.False(window.BackButton.IsVisible, "第一步不应显示 Back");
 				Assert.Equal("下一步", window.NextButton.Content as string);
 
@@ -139,7 +142,7 @@ namespace ForkPlus.Tests
 				Dispatcher.UIThread.RunJobs();
 				Assert.Equal(1, window.CurrentStep);
 				Assert.True(window.BackButton.IsVisible);
-				Assert.Equal("第 2 步，共 13 步", window.StepIndicatorText);
+				Assert.Equal("第 2 步，共 4 步", window.StepIndicatorText);
 
 				// Back → 回到第 1 步
 				window.BackButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -148,16 +151,16 @@ namespace ForkPlus.Tests
 				Assert.False(window.BackButton.IsVisible);
 
 				// 连点 Next 走到最后一步：末步 Next 变 Finish（zh-Hans = "完成"，既有键）
-				for (int i = 0; i < 12; i++)
+				for (int i = 0; i < 3; i++)
 				{
 					window.NextButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 					Dispatcher.UIThread.RunJobs();
 				}
-				Assert.Equal(12, window.CurrentStep);
-				Assert.Equal(13, window.TourProgress.ColumnDefinitions[0].Width.Value);
+				Assert.Equal(3, window.CurrentStep);
+				Assert.Equal(4, window.TourProgress.ColumnDefinitions[0].Width.Value);
 				Assert.Equal(0, window.TourProgress.ColumnDefinitions[1].Width.Value);
 				Assert.Equal("完成", window.NextButton.Content as string);
-				Assert.Equal("第 13 步，共 13 步", window.StepIndicatorText);
+				Assert.Equal("第 4 步，共 4 步", window.StepIndicatorText);
 
 					// 末步再点 Next → CloseWithOk 关窗
 					window.NextButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -192,24 +195,133 @@ namespace ForkPlus.Tests
 					window = new OnboardingTourWindow();
 					window.Show();
 					Dispatcher.UIThread.RunJobs();
-					var next = window.NextButton.TranslatePoint(default, window).Value;
-					for (int index = 0; index < 13; index++)
+					foreach (bool compact in new[] { false, true })
 					{
-						Assert.Equal(index, window.CurrentStep);
-						Assert.Equal(next.Y, window.NextButton.TranslatePoint(default, window).Value.Y);
-						Assert.True(next.Y + window.NextButton.Bounds.Height <= window.ClientSize.Height);
-						Assert.True(window.StepScroll.Extent.Width <= window.StepScroll.Viewport.Width + 1);
-						if (index < 12)
+						if (compact)
 						{
-							window.NextButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+							window.Width = window.MinWidth;
+							window.Height = window.MinHeight;
 							Dispatcher.UIThread.RunJobs();
 						}
+						var next = window.NextButton.TranslatePoint(default, window).Value;
+						for (int index = 0; index < 4; index++)
+						{
+							Assert.Equal(index, window.CurrentStep);
+							foreach (var route in new[] { window.SingleRoute, window.MultiRoute })
+							{
+								UiClick.Click(route);
+								Assert.Equal(route == window.MultiRoute, window.IsMultiRepository);
+								Assert.Equal(next.Y, window.NextButton.TranslatePoint(default, window).Value.Y);
+								Assert.True(next.Y + window.NextButton.Bounds.Height <= window.ClientSize.Height);
+								Assert.True(window.StepScroll.Extent.Width <= window.StepScroll.Viewport.Width + 1);
+								Assert.True(window.StepScroll.Viewport.Height > 95);
+								Assert.True(window.MultiRoute.TranslatePoint(default, window).Value.X + window.MultiRoute.Bounds.Width
+									<= window.StepIndicatorTextBlock.TranslatePoint(default, window).Value.X, language);
+								Assert.False(string.IsNullOrEmpty(window.StepTitle.Text));
+								if (index == 0)
+								{
+									foreach (var card in new[] { window.RepositorySample, window.WorkspaceSample })
+									{
+										var labels = card.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).ToList();
+										Assert.True(labels.Count >= 3);
+										foreach (var label in labels)
+										{
+											Point origin = label.TranslatePoint(default, card).Value;
+											Assert.InRange(origin.Y, 4, card.Bounds.Height - label.Bounds.Height - 4);
+											Assert.InRange(origin.X, 4, card.Bounds.Width - label.Bounds.Width - 4);
+											Assert.True(label.Bounds.Height >= label.FontSize);
+										}
+									}
+								}
+								if (index == 0 && language == "zh-Hans")
+									Assert.Equal(route == window.SingleRoute ? "欢迎使用 ForkPlus" : "打开工作区根目录", window.StepTitle.Text);
+							}
+							if (index < 3) UiClick.Click(window.NextButton);
+						}
+						while (window.CurrentStep > 0) UiClick.Click(window.BackButton);
 					}
 				}
 				finally
 				{
 					window?.Close();
 					ForkPlusSettings.Default.UiLanguage = saved;
+				}
+			});
+		}
+
+		[Fact]
+		public void Tour_ExamplesRememberDraftSelectionsAndNeverChangeFirstLaunchSettings()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var settings = ForkPlusSettings.Default;
+				var saved = (settings.UiLanguage, settings.OnboardingCompleted);
+				settings.UiLanguage = "zh-Hans";
+				settings.OnboardingCompleted = false;
+				var window = new OnboardingTourWindow(true);
+				try
+				{
+					window.Show();
+					Dispatcher.UIThread.RunJobs();
+					Assert.True(window.IsMultiRepository);
+					WorkspaceNavigationTests.SaveWorkspace(window, "intro-workspace");
+					UiClick.Click(window.RepositorySample);
+					Assert.False(window.IsMultiRepository);
+					WorkspaceNavigationTests.SaveWorkspace(window, "intro-open");
+					void KeyPress(Key key)
+					{
+						window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+						Dispatcher.UIThread.RunJobs();
+					}
+					KeyPress(Key.Right);
+					Assert.True(window.CommitSample.IsEffectivelyVisible);
+					UiClick.Click(window.DocsCommit);
+					Assert.Equal("README.md", window.CommitPath.Text);
+					Assert.Contains("Release", window.AfterLine.Text);
+					WorkspaceNavigationTests.SaveWorkspace(window, "intro-history");
+					UiClick.Click(window.MultiRoute);
+					Assert.True(window.StartSample.IsEffectivelyVisible);
+					Assert.False(window.CommitSample.IsEffectivelyVisible);
+					Assert.Equal("git mm start feature/search -j 4 client", window.StartCommand.Text);
+					window.CoreRepo.IsChecked = true;
+					Dispatcher.UIThread.RunJobs();
+					Assert.EndsWith(" client core", window.StartCommand.Text);
+					WorkspaceNavigationTests.SaveWorkspace(window, "intro-start");
+					window.CoreRepo.IsChecked = false;
+					window.ClientRepo.IsChecked = false;
+					Assert.DoesNotContain("git mm", window.StartCommand.Text);
+					window.DocsRepo.IsChecked = true;
+					UiClick.Click(window.NextButton);
+					Assert.Equal("git mm sync", window.MmAction.Text);
+					UiClick.Click(window.UploadOption);
+					Assert.Equal("git mm upload", window.MmAction.Text);
+					E2e24AiTests.CheckInDarkTheme(window, "intro-upload", () => Assert.True(window.SyncSample.IsEffectivelyVisible));
+					KeyPress(Key.Left);
+					Assert.EndsWith(" docs", window.StartCommand.Text);
+					UiClick.Click(window.SingleRoute);
+					Assert.Equal("README.md", window.CommitPath.Text);
+					UiClick.Click(window.NextButton);
+					UiClick.Click(window.StageSource);
+					Assert.Equal("已暂存", window.SourceState.Text);
+					Assert.Equal("未暂存", window.DocsState.Text);
+					WorkspaceNavigationTests.SaveWorkspace(window, "intro-stage");
+					UiClick.Click(window.StageSource);
+					Assert.Equal("未暂存", window.SourceState.Text);
+					UiClick.Click(window.NextButton);
+					string firstTopic = window.TopicText.Text;
+					UiClick.Click(window.Topics.Children.OfType<Button>().Last());
+					Assert.NotEqual(firstTopic, window.TopicText.Text);
+					KeyPress(Key.Right);
+					Assert.True(window.IsVisible);
+					Assert.Equal(3, window.CurrentStep);
+					KeyPress(Key.Escape);
+					Assert.False(window.IsVisible);
+					Assert.False(settings.OnboardingCompleted);
+				}
+				finally
+				{
+					window.Close();
+					(settings.UiLanguage, settings.OnboardingCompleted) = saved;
 				}
 			});
 		}

@@ -34,18 +34,17 @@
   <p>六种发行包均自带 .NET 运行时和 Git。<a href="ch-23-ssh.html#git">查看 Git 实例的选择顺序</a>。使用 Git MM 等扩展命令前，请确认所选 Git 能找到相应工具。</p>
 
   <h2>欢迎窗口：首次启动的用户信息设置</h2>
-  <p>首次运行 ForkPlus 时会打开欢迎窗口。左侧为设置表单的导航步骤，输入的用户名与邮箱将写入本地 Git 全局配置，并关联到你之后创建的所有提交。</p>
+  <p>首次启动时，ForkPlus 会在后台读取已有的全局 Git 身份。在同一页检查提交身份和默认源代码目录。仓库自己的身份设置仍优先于全局配置。</p>
 
   <figure>
     <img src="screenshots/01-welcome/01-welcome-initial.png" alt="欢迎窗口初始表单" loading="lazy">
-    <figcaption>图 1-1　欢迎窗口初始表单：设置用户名（全名，可选）、邮箱与默认源代码文件夹</figcaption>
+    <figcaption>图 1-1　首次启动时可确认 Git 提交身份与项目目录</figcaption>
   </figure>
 
-  <p>表单包含三个字段：</p>
   <ul>
-    <li><strong>用户名</strong>：对应 Git 的 <code>user.name</code>，将出现在你创建的每条提交的作者信息中（全名可选）。</li>
-    <li><strong>邮箱</strong>：对应 Git 的 <code>user.email</code>，用于身份关联（邮箱格式可选校验）。</li>
-    <li><strong>默认源代码文件夹</strong>：克隆仓库时的默认落地目录，可点击右侧文件夹按钮选择。</li>
+    <li><strong>用户名</strong>　对应 <code>user.name</code>，用于提交的作者信息。</li>
+    <li><strong>邮箱</strong>　对应 <code>user.email</code>。请使用希望随提交公开的地址。</li>
+    <li><strong>默认源代码文件夹</strong>　点击右侧文件夹按钮选择已有目录。点「完成」后，ForkPlus 将在这个目录下查找仓库。</li>
   </ul>
 
   <figure>
@@ -53,10 +52,10 @@
     <figcaption>图 1-2　在欢迎窗口中填入用户名、邮箱与克隆目录</figcaption>
   </figure>
 
-  <div class="note"><strong>提示：</strong>用户信息在文本变化时会即时写入全局 Git 配置；填写完成后点击右下角「完成」进入主界面。</div>
+  <div class="note">姓名和邮箱需一起填写。点「完成」才会写入更改。若只想选择目录，可将两项都留空，已有的全局配置会保留。写入失败后可直接在本页重试。</div>
 
   <h2>仓库管理器：最近仓库与仓库分组</h2>
-  <p>仓库管理器（Repository Manager）集中展示本机可用的仓库。它会把仓库按「最近」与「仓库库分组」两个维度组织起来，方便快速切换和打开。</p>
+  <p>仓库管理器（Repository Manager）集中展示本机可用的仓库。它会把仓库按「最近」与「仓库」分组展示，方便快速切换和打开。</p>
 
   <figure>
     <img src="screenshots/01-welcome/03-repomanager-with-repos.png" alt="仓库管理器列表" loading="lazy">
@@ -101,26 +100,26 @@
 
   <div class="tip"><strong>小贴士：</strong>你可以随时用工具栏或菜单打开、新建、克隆仓库，ForkPlus 会为每个仓库自动建立标签页；空闲标签可点右上角 <kbd>×</kbd> 关闭。</div>
 
-  <h2>新手引导</h2>
-  <p>首次启动会显示 13 步引导。先试试打开一个仓库，或选择上层目录并确认扫描。引导会介绍工具栏、分支侧栏、提交历史和暂存区，也会示范 Git MM、仓库树图、稀疏检出、仓库统计、Reflog、冲突处理、配色与插件。最后可在「窗口 → 工作区总览」查看多个仓库。</p>
-
+  <h2>四步新手引导</h2>
+  <p>首次进入主界面时，选择「单仓库」或「Git MM」。点击首屏中的示例目录也能切换路线。整个引导只使用示例数据，不会读取真实提交、修改文件或执行 Git 命令。</p>
   <figure>
-    <img src="screenshots/01-welcome/08-onboarding-tour-welcome.png" alt="新手引导向导第 1 步" loading="lazy">
-    <figcaption>图 1-8　新手引导第 1 步：顶部显示「第 N 步，共 13 步」，底部为「跳过引导」与「下一步」（末步变为「完成」）</figcaption>
+    <img src="screenshots/01-welcome/08-onboarding-tour-welcome.png" alt="选择单仓库 desktop-client 或 Git MM 工作区 platform" loading="lazy">
+    <figcaption>图 1-8　两条路线都可以随时切换，当前步骤和选项会保留。</figcaption>
   </figure>
-
-  <p>顶部进度条显示当前位置。点击右下角的<strong>下一步</strong>继续，按左下角的<strong>上一步</strong>返回。末步点击<strong>完成</strong>。也可点击<strong>跳过引导</strong>或按 <kbd>Esc</kbd> 退出。引导中的示例不会修改仓库。</p>
-
+  <ul>
+    <li><strong>单仓库</strong>　试着点选两条提交，查看不同文件的差异。进入下一步，暂存一个文件，再取消暂存，观察两项计数的变化。</li>
+    <li><strong>Git MM</strong>　勾选子仓，观察 <code>git mm start</code> 的命令预览如何变化。在下一步切换同步与上传，了解两种操作分别影响什么。</li>
+  </ul>
   <figure>
-    <img src="screenshots/01-welcome/09-onboarding-tour-customize.png" alt="新手引导向导进阶步骤：随心定制" loading="lazy">
-    <figcaption>图 1-9　进阶步骤示例「随心定制」：主题色板、界面语言与标签条位置</figcaption>
+    <img src="screenshots/01-welcome/10-tour-mm-start.png" alt="只选中 client 和 core，命令预览中没有 docs" loading="lazy">
+    <figcaption>图 1-9　Git MM 练习中的命令预览只包含已选子仓。</figcaption>
   </figure>
-
-  <p>自 <strong>v5.0.2</strong> 起，向导在「随心定制」之后新增一步<strong>「对比视图插件」</strong>：介绍对比视图插件化（图片 / Hex 对比为独立插件 DLL，启动时从 <code>plugins/</code> 目录动态加载）、偏好设置 → 插件页的查看 / 启用禁用 / 重新加载，以及到插件发布页下载更多插件。详见<a href="ch-26-plugin-mechanism.html">第 26 章 · 对比视图插件机制</a>。</p>
-
-  <div class="note"><strong>说明：</strong>无论走完还是跳过，都算作「已完成引导」，标记写入设置文件，之后启动不再自动弹出。完成标记在弹窗之前写入，所以即便向导期间退出（崩溃或断电）也不会陷入每次启动重弹。</div>
-
-  <div class="tip"><strong>小贴士：</strong>想再看一遍？打开菜单栏<strong>「帮助 › 新手引导」</strong>即可随时重看，且重看不会重置完成标记。想换语言/主题，本步骤对应的是<a href="ch-21-preferences.html">第 21 章 · 偏好设置</a>。</div>
+  <p>用「上一步」和「下一步」或键盘左右方向键翻页。最后一步可选择感兴趣的主题，了解<a href="ch-21-preferences.html">自定义颜色</a>、Reflog、冲突处理或<a href="ch-26-plugin-mechanism.html">对比视图插件</a>，再点「完成」。</p>
+  <figure>
+    <img src="screenshots/01-welcome/09-onboarding-tour-customize.png" alt="探索更多工具，已选中随心定制" loading="lazy">
+    <figcaption>图 1-10　点击主题可直接查看操作提示。</figcaption>
+  </figure>
+  <div class="tip">按 <kbd>Esc</kbd> 或点击「跳过引导」即可离开。下次启动不会再次弹出。随时可从「帮助 › 新手引导」重看，当前标签是 Git MM 工作区时会优先显示多仓路线。</div>
 </main>
 <footer class="manual-footer">
   ForkPlus 用户手册 · 第 1 章 · 欢迎页与仓库管理

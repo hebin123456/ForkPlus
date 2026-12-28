@@ -3,6 +3,11 @@
 // 截图 → docs/evidence/e2e/01-welcome/。
 using System;
 using System.Linq;
+using System.IO;
+using System.Threading.Tasks;
+using ForkPlus.Git;
+using ForkPlus.Git.Commands;
+using ForkPlus.UI.Dialogs;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -29,7 +34,7 @@ namespace ForkPlus.Tests
 				Dispatcher.UIThread.RunJobs();
 				ScreenshotHelper.Snap(window, "01-welcome-initial", "01-welcome");
 
-				// 填表单（TextChanged 处理器会写入设置）
+				// 填写示例信息，不提交表单
 				var userName = UiClick.Find<ForkPlus.UI.Controls.PlaceholderTextBox>(window, "UserNameTextBox");
 				var email = UiClick.Find<ForkPlus.UI.Controls.PlaceholderTextBox>(window, "EmailNameTextBox");
 				var cloneDir = UiClick.Find<ForkPlus.UI.Controls.PlaceholderTextBox>(window, "DefaultCloneDirectoryTextBox");
@@ -44,6 +49,72 @@ namespace ForkPlus.Tests
 				Assert.Equal("test@example.com", email.Text);
 				window.Close();
 			});
+		}
+
+		[Fact]
+		public void WelcomeWindow_PreservesEditsAndAllowsRetryWithoutSavingAnInvalidFolder()
+		{
+			string folder = Directory.CreateTempSubdirectory("forkplus-setup-").FullName;
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var read = new TaskCompletionSource<GitCommandResult<UserIdentity>>();
+					var writes = new System.Collections.Concurrent.ConcurrentQueue<UserIdentity>();
+					var manager = RepositoryManager.Instance;
+					var dirs = manager.SourceDirs;
+					var repositories = manager.Repositories;
+					var window = new WelcomeWindow(() => read.Task, identity =>
+					{
+						writes.Enqueue(identity);
+						return GitCommandResult.Failure(new GitCommandError.GenericError("read only"));
+					});
+					try
+					{
+						window.Show();
+						Dispatcher.UIThread.RunJobs();
+						var submit = window.GetVisualDescendants().OfType<ForkPlusDialogFooter>().Single().SubmitButton;
+						window.DefaultCloneDirectoryTextBox.Text = null;
+						Dispatcher.UIThread.RunJobs();
+						Assert.False(submit.IsEnabled);
+						window.DefaultCloneDirectoryTextBox.Text = folder;
+						window.UserNameTextBox.Text = "  Local Author  ";
+						read.SetResult(GitCommandResult<UserIdentity>.Success(new UserIdentity("Old Name", "old@example.org")));
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal("  Local Author  ", window.UserNameTextBox.Text);
+						Assert.True(string.IsNullOrEmpty(window.EmailNameTextBox.Text));
+						Assert.True(window.SetupWarning.IsVisible);
+						Assert.False(submit.IsEnabled);
+						window.UserNameTextBox.Text = null;
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(submit.IsEnabled);
+						window.UserNameTextBox.Text = "Local Author";
+						window.EmailNameTextBox.Text = "author@example.org";
+						window.DefaultCloneDirectoryTextBox.Text = Path.Combine(folder, "missing");
+						Dispatcher.UIThread.RunJobs();
+						UiClick.Click(submit);
+						Assert.True(UiClick.WaitFor(() => !window.IsOperationInProgress && window.SetupWarning.IsVisible));
+						Assert.Empty(writes);
+						window.DefaultCloneDirectoryTextBox.Text = folder;
+						Dispatcher.UIThread.RunJobs();
+						Assert.False(window.SetupWarning.IsVisible);
+						for (int attempt = 1; attempt <= 2; attempt++)
+						{
+							UiClick.Click(submit);
+							Assert.True(UiClick.WaitFor(() => !window.IsOperationInProgress && window.SetupWarning.IsVisible));
+							Assert.True(window.IsVisible && window.SetupFields.IsEnabled && submit.IsEnabled);
+							Assert.Equal(attempt, writes.Count);
+							Assert.Equal("Local Author", writes.Last().Name);
+							Assert.Equal("author@example.org", window.EmailNameTextBox.Text);
+							Assert.Same(dirs, manager.SourceDirs);
+							Assert.Same(repositories, manager.Repositories);
+						}
+						E2e24AiTests.CheckInDarkTheme(window, "welcome-retry", () => Assert.True(window.SetupWarning.IsVisible));
+					}
+					finally { window.Close(); }
+				});
+			}
+			finally { Directory.Delete(folder); }
 		}
 
 		// ============================ RepositoryManagerUserControl ============================

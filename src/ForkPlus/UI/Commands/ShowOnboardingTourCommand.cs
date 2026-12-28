@@ -14,7 +14,7 @@ namespace ForkPlus.UI.Commands
 
 		public void Execute()
 		{
-			new OnboardingTourWindow().ShowDialog();
+			new OnboardingTourWindow(MainWindow.Instance?.TabManager?.ActiveGitMmUserControl != null).ShowDialog();
 		}
 	}
 }

@@ -44,18 +44,21 @@ namespace ForkPlus.Tests
 			// ----- 1) 欢迎窗口:初始表单 -----
 			HeadlessAppBootstrap.Run(delegate
 			{
-				var window = new WelcomeWindow();
+				var window = new WelcomeWindow(
+					() => System.Threading.Tasks.Task.FromResult(ForkPlus.Git.Commands.GitCommandResult<ForkPlus.Git.UserIdentity>.Success(new("", ""))),
+					_ => throw new InvalidOperationException());
+				window.DefaultCloneDirectoryTextBox.Text = @"D:\Projects";
 				window.Show();
 				Dispatcher.UIThread.RunJobs();
 				ManualScreenshotHelper.Snap(window, "01-welcome-initial", "01-welcome");
 
-				// 填表单(TextChanged 处理器会写入设置)
+				// 使用演示路径，不写入 Git 配置。
 				var userName = UiClick.Find<PlaceholderTextBox>(window, "UserNameTextBox");
 				var email = UiClick.Find<PlaceholderTextBox>(window, "EmailNameTextBox");
 				var cloneDir = UiClick.Find<PlaceholderTextBox>(window, "DefaultCloneDirectoryTextBox");
 				userName.Text = "Test User";
 				email.Text = "test@example.com";
-				cloneDir.Text = "/tmp/fp-clone-dir";
+				cloneDir.Text = "D:\\Projects\\client";
 				Dispatcher.UIThread.RunJobs();
 				ManualScreenshotHelper.Snap(window, "02-welcome-filled", "01-welcome");
 				window.Close();
