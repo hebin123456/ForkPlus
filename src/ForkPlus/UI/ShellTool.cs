@@ -1,6 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
 
 namespace ForkPlus.UI
 {
@@ -74,38 +75,96 @@ namespace ForkPlus.UI
 			return null;
 		}
 
+		internal virtual ProcessStartInfo CreateStartInfo(string directory) => new(ApplicationPath ?? "")
+		{
+			WorkingDirectory = directory,
+			Arguments = Arguments
+		};
+
 		public class Default : ShellTool
 		{
 			public override string Type => DefaultType;
 
 			public override string DisplayName => "Console";
 
-			public override string Arguments => null;
+			public override string Arguments => OperatingSystem.IsWindows() ? WindowsConsole("").Arguments : null;
 
-			public override string ApplicationPath
+			public override string ApplicationPath => OperatingSystem.IsWindows()
+				? WindowsConsole("").FileName : FindUnixTerminalEmulator();
+
+			internal override ProcessStartInfo CreateStartInfo(string directory) => OperatingSystem.IsWindows()
+				? WindowsConsole(directory) : base.CreateStartInfo(directory);
+
+			private static ProcessStartInfo WindowsConsole(string directory) =>
+				ResolveWindowsConsole(directory, App.GitPath, InstalledGitCandidates(), Environment.SystemDirectory);
+
+			private static IEnumerable<string> InstalledGitCandidates()
 			{
-				get
+				yield return App.SystemGitInstancePath;
+				foreach (var location in new[] { @"%ProgramW6432%\Git", @"%ProgramFiles%\Git", @"%ProgramFiles(x86)%\Git",
+					@"%LocalAppData%\Programs\Git" })
+					yield return Path.Combine(Environment.ExpandEnvironmentVariables(location), "cmd", "git.exe");
+			}
+
+			// App.BashPath may deliberately point to MinGit's sh.exe for non-interactive
+			// commands. An interactive terminal needs Git for Windows' login environment.
+			internal static ProcessStartInfo ResolveWindowsConsole(string directory, string selectedGit,
+				IEnumerable<string> otherGitInstallations, string systemDirectory)
+			{
+				var bash = FindGitBash(selectedGit);
+				if (bash == null)
 				{
-					// Unix migration note（Linux 控制台点击无反应的根因）：
-					// 原版返回 <git目录>/bash 并直接 Process.Start。Windows 上 GUI
-					// 进程启动控制台子系统的 bash.exe 会自动分配新控制台窗口，一切正常；
-					// Unix 上裸 bash 没有 TTY（stdin 非 tty），读到 EOF 立即退出，
-					// 用户看到的是"点了没反应"。此外 Linux 上 bash 与 git 常不同目录
-					//（如自编译 git 在 /usr/local/bin，bash 在 /usr/bin），File.Exists
-					// 也会失败。Unix 改为解析终端模拟器（默认继承 WorkingDirectory），
-					// 终端内运行用户登录 shell，语义等价于 Windows 的"打开控制台"。
-					if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+					foreach (var git in otherGitInstallations)
 					{
-						return FindUnixTerminalEmulator();
+						bash = FindGitBash(git);
+						if (bash != null) break;
 					}
-					string directoryName = Path.GetDirectoryName(App.GitPath);
-					if (directoryName == null)
-					{
-						Log.Error("Cannot find git directory '" + directoryName + "'");
-						return null;
-					}
-					return App.BashPath;
 				}
+				if (bash != null)
+				{
+					var shell = new ProcessStartInfo(bash) { WorkingDirectory = directory };
+					if (Path.GetFileName(bash).Equals("bash.exe", StringComparison.OrdinalIgnoreCase))
+						shell.Arguments = "--login -i";
+					shell.Environment["CHERE_INVOKING"] = "1";
+					return shell;
+				}
+
+				// Never put a repository path into a command string. Give this child
+				// process access to the configured Git without changing the parent PATH.
+				var powershell = Path.Combine(systemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+				var console = File.Exists(powershell)
+					? new ProcessStartInfo(powershell, "-NoLogo")
+					: new ProcessStartInfo(Path.Combine(systemDirectory, "cmd.exe"), "/D");
+				console.WorkingDirectory = directory;
+				if (File.Exists(selectedGit) && Path.IsPathFullyQualified(selectedGit) &&
+					Path.GetDirectoryName(selectedGit) is string bin && !bin.Contains(';'))
+				{
+					console.Environment.TryGetValue("PATH", out var path);
+					console.Environment["PATH"] = string.IsNullOrEmpty(path) ? bin : bin + ";" + path;
+				}
+				return console;
+			}
+
+			private static string FindGitBash(string git)
+			{
+				if (!File.Exists(git) || !Path.IsPathFullyQualified(git)) return null;
+				var folder = Path.GetDirectoryName(git);
+				var root = Path.GetDirectoryName(folder);
+				if (root == null) return null;
+				if (Path.GetFileName(folder).Equals("bin", StringComparison.OrdinalIgnoreCase))
+				{
+					var sibling = Path.Combine(folder, "bash.exe");
+					if (File.Exists(sibling)) return sibling;
+					// The selected executable can also be <root>/mingw64/bin/git.exe.
+					if (Path.GetFileName(root).ToLowerInvariant() is "mingw64" or "mingw32" or "ucrt64" or "clangarm64")
+						root = Path.GetDirectoryName(root);
+				}
+				else if (!Path.GetFileName(folder).Equals("cmd", StringComparison.OrdinalIgnoreCase)) return null;
+				if (root == null) return null;
+				var wrapper = Path.Combine(root, "bin", "bash.exe");
+				if (File.Exists(wrapper)) return wrapper;
+				var launcher = Path.Combine(root, "git-bash.exe");
+				return File.Exists(launcher) ? launcher : null;
 			}
 		}
 

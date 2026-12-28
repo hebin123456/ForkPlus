@@ -26,6 +26,98 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class ShellToolUnixResolutionTests
 	{
+		private static string StubFile(string root, params string[] parts)
+		{
+			string path = Path.Combine(root, Path.Combine(parts));
+			Directory.CreateDirectory(Path.GetDirectoryName(path));
+			File.WriteAllText(path, "");
+			return path;
+		}
+
+		[Theory]
+		[InlineData("bin")]
+		[InlineData("cmd")]
+		[InlineData("mingw64/bin")]
+		[InlineData("clangarm64/bin")]
+		[InlineData("ucrt64/bin")]
+		public void WindowsDefault_UsesTheSelectedGitBashWithALoginPrompt(string gitFolder)
+		{
+			string root = MakeTempRoot();
+			try
+			{
+				string repo = Path.Combine(root, "中文 & space (1)");
+				string git = StubFile(root, "my git", gitFolder, "git.exe");
+				string bash = StubFile(root, "my git", "bin", "bash.exe");
+				string systemGit = StubFile(root, "system", "cmd", "git.exe");
+				StubFile(root, "system", "bin", "bash.exe");
+				var info = ShellTool.Default.ResolveWindowsConsole(repo, git, [systemGit], root);
+				Assert.Equal(bash, info.FileName);
+				Assert.Equal("--login -i", info.Arguments);
+				Assert.Equal("1", info.Environment["CHERE_INVOKING"]);
+				Assert.Equal(repo, info.WorkingDirectory);
+				Assert.False(info.UseShellExecute);
+			}
+			finally { Directory.Delete(root, true); }
+		}
+
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public void WindowsDefault_MinGitUsesFullSystemGitInsteadOfItsPrivateSh(bool hasBashWrapper)
+		{
+			string root = MakeTempRoot();
+			try
+			{
+				string git = StubFile(root, "min", "cmd", "git.exe");
+				StubFile(root, "min", "usr", "bin", "sh.exe");
+				string system = StubFile(root, "Git", "cmd", "git.exe");
+				string launcher = StubFile(root, "Git", "git-bash.exe");
+				if (hasBashWrapper) launcher = StubFile(root, "Git", "bin", "bash.exe");
+				var info = ShellTool.Default.ResolveWindowsConsole(root, git, [null, git, system], root);
+				Assert.Equal(launcher, info.FileName);
+				Assert.Equal(hasBashWrapper ? "--login -i" : "", info.Arguments);
+				Assert.Equal(root, info.WorkingDirectory);
+			}
+			finally { Directory.Delete(root, true); }
+		}
+
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public void WindowsDefault_MinGitAloneUsesSystemConsoleWithChildOnlyGitPath(bool hasPowerShell)
+		{
+			string root = MakeTempRoot();
+			try
+			{
+				string path = Environment.GetEnvironmentVariable("PATH");
+				string git = StubFile(root, "portable git", "cmd", "git.exe");
+				StubFile(root, "portable git", "usr", "bin", "sh.exe");
+				string console = StubFile(root, "cmd.exe");
+				if (hasPowerShell) console = StubFile(root, "WindowsPowerShell", "v1.0", "powershell.exe");
+				string repo = Path.Combine(root, "R&D $work");
+				StubFile(repo, "bash.exe");
+				StubFile(repo, "sh.exe");
+				var info = ShellTool.Default.ResolveWindowsConsole(repo, git, [], root);
+				Assert.Equal(console, info.FileName);
+				Assert.Equal(repo, info.WorkingDirectory);
+				Assert.DoesNotContain(repo, info.Arguments);
+				Assert.Equal(Path.GetDirectoryName(git), info.Environment["PATH"].Split(';')[0]);
+				Assert.Equal(path, Environment.GetEnvironmentVariable("PATH"));
+			}
+			finally { Directory.Delete(root, true); }
+		}
+
+		[Fact]
+		public void CustomConsole_PreservesProgramArgumentsAndWorkingDirectory()
+		{
+			var custom = new ShellTool.Custom("my shell.exe", "--profile work");
+			var info = custom.CreateStartInfo("repo with spaces");
+			Assert.Equal(custom.ApplicationPath, info.FileName);
+			Assert.Equal(custom.Arguments, info.Arguments);
+			Assert.Equal("repo with spaces", info.WorkingDirectory);
+			Assert.Equal("-d .", new ShellTool.WindowsTerminal("wt.exe").CreateStartInfo("repo").Arguments);
+		}
+
 		private static string MakeTempRoot()
 		{
 			return Path.Combine(Path.GetTempPath(), "fp_terminal_" + Guid.NewGuid().ToString("N"));
