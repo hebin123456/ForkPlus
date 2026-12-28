@@ -1,48 +1,107 @@
-<UserControl xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.PluginsUserControl" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls">
-  <Grid Width="680">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <TextBlock Grid.Row="0" Text="对比视图插件会在打开文件差异时按文件扩展名自动匹配。此处可查看插件名称、插件版本、最低支持主软件版本与描述，启用或禁用插件，安装或批量卸载插件（含内置插件，卸载后可从插件仓重装）。每个插件独占 plugins/ 下的一个目录，卸载即删除整目录。更多插件可在 ForkPlus-Plugins 的 Releases 页面下载。" TextWrapping="Wrap" FontSize="13" Margin="0,0,0,6" x:Name="DescriptionTextBlock" />
-    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
-      <Button Content="安装插件..." Click="InstallButton_Click" x:Name="InstallButton" ToolTip.Tip="从插件压缩包（zip）安装插件到 plugins/ 目录" />
-      <Button Content="重新加载插件" Click="ReloadButton_Click" x:Name="ReloadButton" />
-      <Button Content="打开插件目录" Click="OpenDirectoryButton_Click" x:Name="OpenDirectoryButton" />
-      <HyperlinkButton x:Name="DownloadPluginsHyperlink" Content="下载最新插件" NavigateUri="https://github.com/hebin123456/ForkPlus-Plugins/releases" VerticalAlignment="Center" ToolTip.Tip="前往 ForkPlus-Plugins 的 Releases 页面下载最新插件" />
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:ForkPlus.UI.Controls" x:Class="ForkPlus.UI.UserControls.Preferences.PluginsUserControl"
+    MaxWidth="680" Height="510">
+  <UserControl.Styles>
+    <Style Selector="Border.panel">
+      <Setter Property="Background" Value="{DynamicResource ListBox.Static.Background}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+    <Style Selector="TextBlock.detail">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.meta">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.tag">
+      <Setter Property="Background" Value="{DynamicResource Window.Dialog.Background}"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Padding" Value="6,2"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.plugin">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+      <Setter Property="BorderThickness" Value="0,1,0,0"/>
+      <Setter Property="Padding" Value="14,9"/>
+    </Style>
+    <Style Selector="Border.plugin:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Item.MouseOver.Background}"/>
+    </Style>
+    <Style Selector="Border.plugin.marked">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+      <Setter Property="BorderThickness" Value="3,0,0,0"/>
+      <Setter Property="Padding" Value="11,10,14,9"/>
+      <Setter Property="Background" Value="{DynamicResource Item.SelectedInactive.Background}"/>
+    </Style>
+    <Style Selector="Button.compact">
+      <Setter Property="Padding" Value="6,0"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="6,0,0,0"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto,Auto">
+    <!-- Give the size-to-content host a preferred width without imposing a minimum. -->
+    <Border Width="680" Height="0"/>
+    <StackPanel Spacing="4" Margin="0,0,0,12">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <TextBlock Text="Diff View Plugins" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <Border Grid.Column="1" Classes="tag" HorizontalAlignment="Left" Margin="10,0,0,0">
+          <TextBlock x:Name="PluginCount" Classes="meta"/>
+        </Border>
+        <ToggleSwitch Grid.Column="2" x:Name="MasterToggleSwitch" VerticalAlignment="Center"
+            IsCheckedChanged="MasterToggleSwitch_Changed" ToolTip.Tip="Enable or disable all plugins, including hidden search results."/>
+      </Grid>
+      <TextBlock x:Name="DescriptionTextBlock" Classes="detail" Text="Plugins open file diffs by extension. Higher priorities match first."/>
     </StackPanel>
-    <!-- v5.6.4：自定义后缀绑定 / 优先级覆盖 / 一键重置。所有修改前均二次确认。 -->
-    <Border Grid.Row="2" BorderBrush="#22000000" BorderThickness="0,0,0,1" Padding="0,0,0,8" Margin="0,0,0,8">
-      <StackPanel Spacing="6">
-        <TextBlock Text="自定义匹配：给选中插件绑定自定义后缀（覆盖清单声明），或在每个插件行调整优先级。改动前会二次确认。" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <ComboBox x:Name="CustomPluginComboBox" Width="200" VerticalAlignment="Center" ToolTip.Tip="选择要绑定自定义后缀的插件" />
-          <TextBox x:Name="CustomExtensionTextBox" Width="120" VerticalAlignment="Center" PlaceholderText="后缀，如 .foo" ToolTip.Tip="输入文件后缀，自动补前导点并转为小写" />
-          <Button x:Name="AddCustomExtensionButton" Content="添加后缀" Click="AddCustomExtensionButton_Click" VerticalAlignment="Center" />
-          <Button x:Name="ResetCustomizationsButton" Content="重置为默认" Click="ResetCustomizationsButton_Click" VerticalAlignment="Center" ToolTip.Tip="清空全部自定义后缀与优先级覆盖，恢复插件清单默认" />
-        </StackPanel>
+
+    <Border Grid.Row="1" Classes="panel">
+      <Grid RowDefinitions="Auto,Auto,*">
+        <WrapPanel Margin="10,10,10,0">
+          <Button Content="Install from ZIP..." Click="InstallButton_Click" x:Name="InstallButton"/>
+          <Button Content="Reload plugins" Click="ReloadButton_Click" x:Name="ReloadButton"/>
+          <Button Content="Open plugin folder" Click="OpenDirectoryButton_Click" x:Name="OpenDirectoryButton"/>
+          <HyperlinkButton x:Name="DownloadPluginsHyperlink" Content="Download plugins" VerticalAlignment="Center"
+              NavigateUri="https://github.com/hebin123456/ForkPlus-Plugins/releases" ToolTip.Tip="ForkPlus-Plugins · GitHub Releases"/>
+        </WrapPanel>
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*" Margin="14,5,14,10">
+          <CheckBox x:Name="SelectAllCheckBox" Content="Select All" IsCheckedChanged="SelectAllCheckBox_Changed" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Content="Uninstall selected" Click="UninstallButton_Click" x:Name="UninstallButton" IsEnabled="False"
+              Margin="10,0,14,0" ToolTip.Tip="Uninstalling removes the entire plugin folder."/>
+          <controls:PlaceholderTextBox Grid.Column="2" x:Name="SearchBox" Icon="{DynamicResource SearchIcon}"
+              Placeholder="Search by name, description or extension" TextChanged="SearchBox_TextChanged"/>
+        </Grid>
+        <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel x:Name="PluginsListPanel"/>
+        </ScrollViewer>
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="2" Classes="panel" Padding="14,10" Margin="0,12,0,0">
+      <StackPanel Spacing="7">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Custom extensions" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" x:Name="ResetCustomizationsButton" Content="Reset to default" Click="ResetCustomizationsButton_Click"
+              Margin="0" ToolTip.Tip="Reset all custom extensions and priorities."/>
+        </Grid>
+        <Grid ColumnDefinitions="3*,2*,Auto">
+          <ComboBox x:Name="CustomPluginComboBox" HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+          <controls:PlaceholderTextBox Grid.Column="1" x:Name="CustomExtensionTextBox" Margin="8,0" VerticalAlignment="Center"
+              Placeholder="Extension (e.g. .foo)"/>
+          <Button Grid.Column="2" x:Name="AddCustomExtensionButton" Content="Add extension"
+              Click="AddCustomExtensionButton_Click" Margin="0" VerticalAlignment="Center"/>
+        </Grid>
       </StackPanel>
     </Border>
-    <!-- v5.3.1：改为 Grid 以便右侧放「全部启用/禁用」总开关（与「全选」同一行、列表右上角）。 -->
-    <Grid Grid.Row="3" Margin="0,0,0,8">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="Auto" />
-      </Grid.ColumnDefinitions>
-      <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
-        <CheckBox x:Name="SelectAllCheckBox" Content="全选" IsCheckedChanged="SelectAllCheckBox_Changed" VerticalAlignment="Center" />
-        <Button Content="卸载选中" Click="UninstallButton_Click" x:Name="UninstallButton" IsEnabled="False" ToolTip.Tip="卸载勾选的插件（递归删除其插件目录）" />
-        <TextBlock x:Name="StatusTextBlock" VerticalAlignment="Center" FontSize="12" Opacity="0.7" />
-      </StackPanel>
-      <ToggleSwitch Grid.Column="1" x:Name="MasterToggleSwitch" OnContent="全部启用" OffContent="全部禁用" VerticalAlignment="Center" IsCheckedChanged="MasterToggleSwitch_Changed" ToolTip.Tip="一键启用或禁用所有可切换的插件（部分启用时点击开关将全部启用）" />
-    </Grid>
-    <TextBox Grid.Row="4" x:Name="SearchBox" Watermark="搜索插件：名称 / 描述 / 匹配扩展名" TextChanged="SearchBox_TextChanged" Margin="0,0,0,8" />
-    <ScrollViewer Grid.Row="5" MaxHeight="320" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel x:Name="PluginsListPanel" />
-    </ScrollViewer>
+    <TextBlock Grid.Row="3" x:Name="StatusTextBlock" Classes="detail" IsVisible="False" Margin="0,7,0,0"
+        MaxLines="2" TextTrimming="CharacterEllipsis"/>
   </Grid>
 </UserControl>

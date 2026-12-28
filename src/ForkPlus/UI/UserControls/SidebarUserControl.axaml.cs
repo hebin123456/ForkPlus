@@ -1297,7 +1297,7 @@ global::ForkPlus.UI.Theme.LayoutScaleTransform;
 				PreferencesLocalization.Current("Code statistics..."), delegate
 			{
 				// 以分支名作为初始 refSpec 打开统计窗口，并滚动到代码行数统计区域
-				RepositoryUserControl.Commands.ShowRepositoryStatisticsWindow.Execute(gitModule, branch.Name, true);
+				RepositoryUserControl.Commands.ShowRepositoryStatisticsWindow.Execute(gitModule, branch.FullReference, true);
 			}));
 			list.Add(new Separator());
 			list.Add(RepositoryUserControl.Commands.CopyReferenceName.CreateMenuItem("Copy Branch Name", delegate

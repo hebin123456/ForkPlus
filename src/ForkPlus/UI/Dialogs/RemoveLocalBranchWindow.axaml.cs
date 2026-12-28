@@ -117,6 +117,11 @@ namespace ForkPlus.UI.Dialogs
 				parts.Add(b.Name);
 			}
 			string command = string.Join(" ", parts);
+			if (DeleteWorktreeCheckBox.IsChecked == true && _worktreeToRemove is Worktree worktree)
+			{
+				string path = worktree.Path.Contains(' ') ? worktree.Path.Quotify() : worktree.Path;
+				command = "git worktree remove " + path + "\n" + command;
+			}
 			if (DeleteRemoteBranchCheckBox.IsChecked.GetValueOrDefault())
 			{
 				foreach (LocalBranch b in _branchesToRemove)
@@ -279,6 +284,7 @@ namespace ForkPlus.UI.Dialogs
 		string name = ((branchesToRemove.Length > 1)
 			? string.Format(Translate("Delete {0} branches"), branchesToRemove.Length)
 			: string.Format(Translate("Delete '{0}'"), branchesToRemove[0].Name));
+			var expected = branchesToRemove.ToDictionary(b => b.FullReference, b => b.Sha.ToString(), StringComparer.Ordinal);
 			bool removeWorktree = DeleteWorktreeCheckBox.IsChecked.GetValueOrDefault();
 			Worktree? worktreeToRemove = _worktreeToRemove;
 			_repositoryUserControl.AddBranchDeletion(name, (monitor, record) =>
@@ -291,7 +297,9 @@ namespace ForkPlus.UI.Dialogs
 					{
 						SetStatus(ForkPlusDialogStatus.InProgress, Translate("Deleting worktree..."));
 					});
-					GitCommandResult removeWorktreeResult = new RemoveWorktreeGitCommand().Execute(gitModule, valueOrDefault.Path, monitor);
+					GitCommandResult removeWorktreeResult = RemoveLocalBranchGitCommand.ValidateWorktree(gitModule, expected, valueOrDefault.Path);
+					if (removeWorktreeResult.Succeeded)
+						removeWorktreeResult = new RemoveWorktreeGitCommand().Execute(gitModule, valueOrDefault.Path, monitor);
 					if (!removeWorktreeResult.Succeeded)
 					{
 						finalResult = removeWorktreeResult;
@@ -310,7 +318,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					SetStatus(ForkPlusDialogStatus.InProgress, Translate("Deleting..."));
 				});
-				GitCommandResult removeLocalBranchResult = new RemoveLocalBranchGitCommand().Execute(gitModule, branchesToRemove.Map((LocalBranch x) => x.Name), monitor, record);
+				GitCommandResult removeLocalBranchResult = new RemoveLocalBranchGitCommand().Execute(gitModule, branchesToRemove.Map((LocalBranch x) => x.Name), monitor, record, expected);
 				if (!removeLocalBranchResult.Succeeded)
 				{
 					finalResult = removeLocalBranchResult;
@@ -496,10 +504,12 @@ namespace ForkPlus.UI.Dialogs
 			if (DeleteWorktreeCheckBox.IsChecked.GetValueOrDefault())
 			{
 				WorktreeWarningImage.Show();
+				DialogDescription = Translate("Commit or stash changes first. Git may delete ignored files.");
 			}
 			else
 			{
 				WorktreeWarningImage.Collapse();
+				DialogDescription = Translate("Delete local branch from your repository");
 			}
 			RefreshCommandPreview();
 		}

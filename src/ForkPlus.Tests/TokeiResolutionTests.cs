@@ -11,6 +11,7 @@ using System.IO;
 using System.Linq;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
+using ForkPlus.UI.UserControls;
 using Xunit;
 
 namespace ForkPlus.Tests
@@ -76,6 +77,74 @@ namespace ForkPlus.Tests
 		private static string MakeTempRoot()
 		{
 			return Path.Combine(Path.GetTempPath(), "fpt_tokei_" + Guid.NewGuid().ToString("N"));
+		}
+
+		[Fact]
+		public void ExplicitReferences_ReadCommittedTreeEvenAtHead()
+		{
+			string repo = TestRepoFactory.CreateClean();
+			try
+			{
+				string relative = Path.Combine("source files", "代码.cs");
+				string tracked = Path.Combine(repo, relative);
+				Directory.CreateDirectory(Path.GetDirectoryName(tracked));
+				File.WriteAllText(tracked, "class A {}\n");
+				RunGit("add --all", repo);
+				RunGit("commit -qm snapshot", repo);
+				string sha = RunGit("rev-parse HEAD", repo).Trim();
+				RunGit("tag light", repo);
+				RunGit("tag -a annotated -m test", repo);
+				File.AppendAllText(tracked, "class B {}\n");
+				File.WriteAllText(Path.Combine(repo, "new.cs"), "class C {}\n");
+				var module = new GitModule(repo, Path.Combine(repo, ".git"), null, null);
+
+				// Exercise the archive boundary even when CI has no tokei executable.
+				long Count(string reference)
+				{
+					string scanned = null;
+					var result = GetCodeLineStatsGitCommand.CountSnapshot(module, reference, null, dir =>
+					{
+						scanned = dir;
+						Assert.True(File.Exists(Path.Combine(dir, relative)));
+						var files = Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories);
+						var lines = files.Sum(f => File.ReadAllLines(f).Length);
+						var stat = new LanguageStats("C#", files.Length, lines, 0, 0);
+						return GitCommandResult<CodeLineStats>.Success(new CodeLineStats(reference, new[] { stat }));
+					});
+					Assert.True(result.Succeeded, "Cannot scan " + reference + ": " + result.Error);
+					if (!string.IsNullOrEmpty(reference)) Assert.False(Directory.Exists(scanned));
+					return result.Result.TotalCode;
+				}
+
+				Assert.Equal(3, Count(null));
+				Assert.Equal(3, Count(""));
+				foreach (var reference in new[] { "HEAD", "main", "refs/heads/main", sha, sha[..10], "light", "annotated" })
+					Assert.Equal(1, Count(reference));
+				var missing = GetCodeLineStatsGitCommand.CountSnapshot(module, "no-such-ref", null, _ => null);
+				Assert.NotNull(missing);
+				Assert.False(missing.Succeeded);
+				Assert.Equal(3, Count(null));
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
+		public void RefList_KeepsBranchAndTagOfSameNameDistinct()
+		{
+			string repo = TestRepoFactory.CreateClean();
+			try
+			{
+				RunGit("branch topic HEAD", repo);
+				RunGit("tag main HEAD", repo);
+				var module = new GitModule(repo, Path.Combine(repo, ".git"), null, null);
+				var items = StatisticsUserControl.ReadCodeLineRefs(module, "Workspace");
+				Assert.Null(items[0].RefSpec);
+				var branch = Assert.Single(items, i => i.RefSpec == "refs/heads/main");
+				var tag = Assert.Single(items, i => i.RefSpec == "refs/tags/main");
+				Assert.NotEqual(branch.Display, tag.Display);
+				Assert.Equal("topic", Assert.Single(items, i => i.RefSpec == "refs/heads/topic").Display);
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
 		}
 
 		[Fact]
@@ -240,6 +309,15 @@ namespace ForkPlus.Tests
 				LanguageStats csharp = result.Result.Languages.FirstOrDefault(l => l.Name == "C#");
 				Assert.NotNull(csharp);
 				Assert.True(csharp.Code > 0, "C# 代码行应 > 0，实际 " + csharp.Code);
+
+				// Only a.cs is committed. HEAD and the workspace must now disagree.
+				RunGit("add a.cs", workDir);
+				RunGit("-c user.name=Test -c user.email=test@example.com commit -qm initial", workDir);
+				File.AppendAllText(Path.Combine(workDir, "a.cs"), "class C { }\n");
+				var head = new GetCodeLineStatsGitCommand().Execute(module, "HEAD");
+				Assert.True(head.Succeeded, "HEAD: " + head.Error);
+				Assert.Equal(1, head.Result.TotalCode);
+				Assert.Equal(3, new GetCodeLineStatsGitCommand().Execute(module, null).Result.TotalCode);
 			}
 			finally
 			{

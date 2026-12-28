@@ -599,6 +599,42 @@ namespace ForkPlus.Tests
 			}
 		}
 
+		[Theory]
+		[InlineData(470)]
+		[InlineData(640)]
+		public void PreferencesCredentialsPage_ResizesAndNeverCopiesSavedSecretsToTextFields(int width)
+		{
+			var store = CreateIsolatedStore(out var previous);
+			try
+			{
+				store.Upsert("git.corporate.example.org", "demo", "private-test-value", true);
+				store.RememberUsername("git.example.org", "reader");
+				HeadlessAppBootstrap.Run(delegate
+				{
+					var page = new CredentialsUserControl();
+					page.Initialize(null);
+					var host = HostInWindow(page);
+					try
+					{
+						host.Width = width;
+						RunJobs();
+						Assert.False(page.EmptyState.IsVisible);
+						Assert.Equal("2", page.SavedCount.Text);
+						Assert.True(page.AskAllAgainButton.IsEnabled);
+						Assert.Equal(2, page.CredentialsListPanel.Children.Count);
+						Assert.DoesNotContain(UiClick.FindAll<TextBox>(page), box => box.Text == "private-test-value");
+						Assert.Equal(3, UiClick.FindAll<TextBox>(page).Count(box => box.PasswordChar == '●'));
+						Assert.True(page.AddHostTextBox.Bounds.Width > 100);
+						Assert.True(page.AddPasswordTextBox.Bounds.Width > 80);
+						Assert.True(page.AddUsernameTextBox.Bounds.Width > 80);
+						Assert.True(page.AddUsernameTextBox.Bounds.Right <= page.AddPasswordTextBox.Bounds.Left);
+					}
+					finally { host.Close(); }
+				});
+			}
+			finally { SavedCredentialStore.SwapForTests(previous); }
+		}
+
 		[Fact]
 		public void PreferencesCredentialsPage_EmptyState()
 		{
@@ -618,6 +654,9 @@ namespace ForkPlus.Tests
 						.Where((string t) => !string.IsNullOrEmpty(t))
 						.ToList();
 					Assert.Contains(Tr("No saved credentials yet."), texts);
+					Assert.True(control.EmptyState.IsVisible);
+					Assert.False(control.AskAllAgainButton.IsEnabled);
+					Assert.Equal("0", control.SavedCount.Text);
 
 					host.Close();
 					RunJobs();

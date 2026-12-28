@@ -7,7 +7,9 @@ namespace ForkPlus.Git.Commands
 	{
 		public GitCommandResult Execute(GitModule gitModule, string worktreePath, JobMonitor monitor)
 		{
-			GitCommand command = new GitCommand("worktree", "remove", "--force", worktreePath);
+			// Keep Git's dirty, untracked, submodule and lock checks in both deletion flows.
+			if (monitor?.IsCanceled == true) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+			GitCommand command = new GitCommand("worktree", "remove", worktreePath);
 			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command(command).ExecuteBt(monitor);
 			if (!gitRequestResult.Success)
 			{

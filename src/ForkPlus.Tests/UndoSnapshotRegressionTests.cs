@@ -331,6 +331,56 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void BranchDeletion_RejectsChangedTipsBeforeDeletingAnyBranchEvenWithoutUndo()
+		{
+			Git("branch stale HEAD~1");
+			Git("branch keep HEAD~1");
+			var expected = new Dictionary<string, string> {
+				["refs/heads/stale"] = Git("rev-parse stale"), ["refs/heads/keep"] = Git("rev-parse keep")
+			};
+			Git("branch -f stale HEAD");
+			Assert.False(new RemoveLocalBranchGitCommand().Execute(_module, ["stale", "keep"], new JobMonitor(), expected: expected).Succeeded);
+			Assert.Equal(Git("rev-parse HEAD"), Git("rev-parse stale"));
+			Assert.Equal(expected["refs/heads/keep"], Git("rev-parse keep"));
+		}
+
+		[Fact]
+		public void WorktreeDeletion_RemovesCleanTreeWithSpacesAndReleasesBranch()
+		{
+			string path = FileAt("clean tree");
+			Git("worktree add -qb linked \"clean tree\" HEAD");
+			var expected = new Dictionary<string, string> { ["refs/heads/linked"] = Git("rev-parse linked") };
+			Assert.True(new RemoveWorktreeGitCommand().Execute(_module, path, new JobMonitor()).Succeeded);
+			Assert.False(Directory.Exists(path));
+			Assert.True(new RemoveLocalBranchGitCommand().Execute(_module, ["linked"], new JobMonitor(), expected: expected).Succeeded);
+		}
+
+		[Theory]
+		[InlineData("modified")]
+		[InlineData("staged")]
+		[InlineData("untracked")]
+		[InlineData("locked")]
+		public void WorktreeDeletion_ProtectsLocalFilesAndChecksBranchOccupancy(string state)
+		{
+			string path = FileAt("linked tree");
+			Git("worktree add -qb linked \"linked tree\" HEAD");
+			string file = Path.Combine(path, state == "untracked" ? "new.txt" : "a.txt");
+			if (state == "locked") Git("worktree lock \"linked tree\"");
+			else File.WriteAllText(file, "pending change");
+			if (state == "staged") TestRepoFactory.GitOutput(path, "add a.txt");
+			string expectedContent = File.ReadAllText(file);
+			var expected = new Dictionary<string, string> { ["refs/heads/linked"] = Git("rev-parse linked") };
+			Assert.True(RemoveLocalBranchGitCommand.ValidateWorktree(_module, expected, path).Succeeded);
+			Assert.False(RemoveLocalBranchGitCommand.ValidateWorktree(_module, expected, _root).Succeeded);
+			Assert.False(new RemoveWorktreeGitCommand().Execute(_module, path, new JobMonitor()).Succeeded);
+			Assert.Equal(expectedContent, File.ReadAllText(file));
+			Git("branch other");
+			expected["refs/heads/other"] = Git("rev-parse other");
+			Assert.False(new RemoveLocalBranchGitCommand().Execute(_module, ["other", "linked"], new JobMonitor(), expected: expected).Succeeded);
+			Assert.Equal(expected["refs/heads/other"], Git("rev-parse other"));
+		}
+
+		[Fact]
 		public void BranchRecovery_IsAtomicAndNeverOverwritesRecreatedNames()
 		{
 			string original = Git("rev-parse HEAD~1");

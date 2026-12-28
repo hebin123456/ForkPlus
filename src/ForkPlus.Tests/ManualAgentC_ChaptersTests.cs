@@ -575,6 +575,21 @@ namespace ForkPlus.Tests
 		public void Ch21_Preferences()
 		{
 			HeadlessAppBootstrap.EnsureStarted();
+			// Use fictional entries for the manual. Never include the machine's saved account names.
+			string temp = Directory.CreateTempSubdirectory("fp-manual-credentials-").FullName;
+			var store = new SavedCredentialStore(Path.Combine(temp, "sample.json"));
+			store.RememberUsername("git.example.org", "demo");
+			var previousStore = SavedCredentialStore.SwapForTests(store);
+			try { CapturePreferences(); }
+			finally
+			{
+				SavedCredentialStore.SwapForTests(previousStore);
+				TestRepoFactory.Cleanup(temp);
+			}
+		}
+
+		private void CapturePreferences()
+		{
 			ForkPlusSettings.Default.UiLanguage = "zh-Hans";
 			var snap = SnapshotPrefs();
 			try

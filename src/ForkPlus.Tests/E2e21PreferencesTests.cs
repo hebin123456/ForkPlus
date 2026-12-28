@@ -228,6 +228,33 @@ namespace ForkPlus.Tests
 		// ============================ 1) General：结构与开关 ============================
 
 		[Fact]
+		public void PluginsPage_FilterAndClearUpdatesCountAndBatchActions()
+		{
+			HeadlessAppBootstrap.Run(delegate
+			{
+				var window = NewPrefsWindow();
+				try
+				{
+					window.PreferencesTabControl.SelectedItem = window.PluginsTabItem;
+					Dispatcher.UIThread.RunJobs();
+					var page = Assert.IsType<PluginsUserControl>(window.PluginsTabItem.Content);
+					int total = page.PluginsListPanel.Children.Count;
+					Assert.True(total > 0);
+					page.SearchBox.Text = "no-such-plugin-163e0eb1";
+					Dispatcher.UIThread.RunJobs();
+					Assert.Equal($"0 / {total}", page.PluginCount.Text);
+					Assert.False(page.SelectAllCheckBox.IsEnabled);
+					Assert.False(page.UninstallButton.IsEnabled);
+					page.SearchBox.Text = "";
+					Dispatcher.UIThread.RunJobs();
+					Assert.Equal(total.ToString(), page.PluginCount.Text);
+					Assert.Equal(total, page.PluginsListPanel.Children.Count);
+				}
+				finally { window.Close(); }
+			});
+		}
+
+		[Fact]
 		public void PreferencesWindow_CreatesPagesOnlyWhenSelected()
 		{
 			HeadlessAppBootstrap.Run(delegate

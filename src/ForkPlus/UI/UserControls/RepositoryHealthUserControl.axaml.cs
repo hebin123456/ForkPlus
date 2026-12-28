@@ -32,6 +32,8 @@ namespace ForkPlus.UI.UserControls
 		{
 			public string FullReference { get; }
 
+			internal string Tip { get; init; }
+
 			public string Name { get; }
 
 			public string DetailText { get; }
@@ -328,7 +330,7 @@ namespace ForkPlus.UI.UserControls
 				bool isStale = daysOld >= StaleBranchDays;
 				string age = daysOld == 0 ? Translate("Today") : string.Format(CultureInfo.CurrentUICulture, Translate("{0} days old"), daysOld);
 				string detail = CheckedOut(branch) ? Translate(branch.IsActive ? "Current" : "Worktree") + " · " + age : age;
-				data.StaleBranches.Add(new BranchHealthItemViewModel(branch.FullReference, branch.Name, detail, isStale, !CheckedOut(branch)));
+				data.StaleBranches.Add(new BranchHealthItemViewModel(branch.FullReference, branch.Name, detail, isStale, !CheckedOut(branch)) { Tip = branch.Sha.ToString() });
 			}
 			// —— 已合并分支：GetMergedBranchesGitCommand 结果含基准自身，需排除基准与当前分支 ——
 			GitCommandResult<string[]> mergedResult = new GetMergedBranchesGitCommand().Execute(gitModule, mergedBaseRef);
@@ -336,7 +338,7 @@ namespace ForkPlus.UI.UserControls
 			if (mergedResult.Succeeded)
 			{
 				HashSet<string> mergedSet = new HashSet<string>(mergedResult.Result, StringComparer.Ordinal);
-				string baseFullRef = "refs/heads/" + mergedBaseRef;
+				string baseFullRef = GetMergedBranchesGitCommand.ResolveBase(mergedBaseRef);
 				foreach (LocalBranch branch in branchesByDate)
 				{
 					if (branch.IsActive || branch.FullReference == baseFullRef)
@@ -349,7 +351,7 @@ namespace ForkPlus.UI.UserControls
 							branch.FullReference,
 							branch.Name,
 							string.Format(CultureInfo.CurrentUICulture, Translate("Merged into {0}"), mergedBaseRef),
-							canDelete: !CheckedOut(branch)));
+							canDelete: !CheckedOut(branch)) { Tip = branch.Sha.ToString() });
 					}
 				}
 			}
@@ -516,16 +518,25 @@ namespace ForkPlus.UI.UserControls
 			{
 				return;
 			}
+			var expected = selected.ToDictionary(x => x.FullReference, x => x.Tip, StringComparer.Ordinal);
 			string operationName = string.Format(CultureInfo.CurrentUICulture, Translate("Delete {0} branches"), selected.Count);
 			repositoryUserControl.AddBranchDeletion(operationName, (monitor, record) =>
 			{
-				GitCommandResult result = new RemoveLocalBranchGitCommand().Execute(gitModule, branchNames, monitor, record);
+				// Even with Undo disabled Git can remove a subset before returning an error.
+				// Only remove the rows that actually disappeared.
+				IReadOnlyDictionary<string, string> removed = null;
+				var result = new RemoveLocalBranchGitCommand().Execute(gitModule, branchNames, monitor, tips =>
+				{
+					removed = tips;
+					record?.Invoke(tips);
+				}, expected);
 				Dispatcher.Post(delegate
 				{
-					if (result.Succeeded)
-					{
-						RefreshAfterBranchDeletion(selected);
-					}
+					if (gitModule != _gitModule || gitModule != repositoryUserControl.GitModule || !IsVisible) return;
+					if (removed != null)
+						RefreshAfterBranchDeletion(selected.Where(x => removed.ContainsKey(x.FullReference)).ToList());
+					if (!result.Succeeded && !monitor.IsCanceled)
+						new ForkPlus.UI.Dialogs.ErrorWindow(repositoryUserControl, result.Error).ShowDialog();
 				});
 				return result;
 			}, JobFlags.SaveToLog);

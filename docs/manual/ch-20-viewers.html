@@ -68,7 +68,7 @@
   <h2>代码行数统计（Code Lines）</h2>
   <p>打开「仓库统计」的 <strong>代码行数</strong> 页，基于 <code>tokei</code> 工具扫描仓库，按编程语言聚合代码行、注释行与空白行，帮助你快速了解仓库的规模与技术构成。</p>
   <ul>
-    <li><strong>统计范围</strong>：默认统计当前工作区；通过右上角的 <strong>Ref</strong> 下拉（可搜索的分支/标签/提交选择器）可改统计任一历史版本——ForkPlus 会先用 <code>git archive</code> 导出该版本再统计，不影响工作区。</li>
+    <li><strong>统计范围</strong>默认是当前工作区，可能包含未提交的文件。通过 <strong>Ref</strong> 选择分支、标签或提交后，ForkPlus 使用 <code>git archive</code> 导出对应版本再统计，即使该版本正好是 HEAD。同名分支和标签显示完整引用，便于区分。</li>
     <li><strong>语言饼图</strong>：展示 Top 12 语言的代码行占比，其余语言合并为 <code>Other</code>。</li>
     <li><strong>明细列表</strong>：按语言列出 <strong>文件数 · 代码行 · 注释行 · 空白行</strong>，左侧色块与饼图一一对应。</li>
     <li><strong>排除模式</strong>：在 <code>Exclude</code> 输入框按行填写 glob 模式（语义同 .gitignore，例如 <code>tests/</code>、<code>**/*.Tests/</code>、<code>bin/</code>），点「Recount with excludes」按排除后的结果重新统计。</li>

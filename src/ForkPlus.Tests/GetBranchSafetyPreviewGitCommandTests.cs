@@ -19,6 +19,21 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void MergedBranches_DoesNotResolveConfiguredLocalBranchAsSameNamedTag()
+		{
+			string repo = TestRepoFactory.CreateBranches();
+			try
+			{
+				TestRepoFactory.GitOutput(repo, "tag main refs/heads/feature/one");
+				var merged = new GetMergedBranchesGitCommand().Execute(ModuleOf(repo), "main");
+				Assert.True(merged.Succeeded);
+				Assert.Contains("refs/heads/main", merged.Result);
+				Assert.DoesNotContain("refs/heads/feature/one", merged.Result);
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
 		public void MergedBranches_MainBase_ContainsMainButNotFeatureBranches()
 		{
 			string repo = TestRepoFactory.CreateBranches();

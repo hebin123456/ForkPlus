@@ -9,12 +9,22 @@ namespace ForkPlus.Git.Commands
 	// 结果含 base 自身，调用方需排除自身与被删分支。
 	public class GetMergedBranchesGitCommand
 	{
-		public GitCommandResult<string[]> Execute(GitModule gitModule, string baseRef)
+		internal static string ResolveBase(string baseRef)
 		{
 			if (string.IsNullOrWhiteSpace(baseRef))
 			{
 				baseRef = "HEAD";
 			}
+			// The configured base is a local branch name. Git resolves an ambiguous
+			// short name to a tag first, which could mark unmerged work safe to delete.
+			if (baseRef != "HEAD" && !baseRef.StartsWith("refs/", StringComparison.Ordinal))
+				return "refs/heads/" + baseRef;
+			return baseRef;
+		}
+
+		public GitCommandResult<string[]> Execute(GitModule gitModule, string baseRef)
+		{
+			baseRef = ResolveBase(baseRef);
 			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command("for-each-ref", "--merged=" + baseRef, "--format=%(refname)", "refs/heads/").Execute();
 			if (!gitRequestResult.Success)
 			{

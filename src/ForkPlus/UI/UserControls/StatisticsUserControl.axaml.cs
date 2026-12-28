@@ -334,9 +334,6 @@ namespace ForkPlus.UI.UserControls
 		private bool _isCodeLinesRefInitializing;
 
 
-		/// <summary>Ref 下拉的全部项（Workspace + 本地分支 + tag），用于 Popup 内 ListBox 绑定 + 搜索过滤。</summary>
-		private System.Collections.ObjectModel.ObservableCollection<CodeLineRefItem> _codeLineRefs;
-
 		/// <summary>Ref 下拉的当前过滤视图（搜索框输入时刷新，Workspace 项始终保留）。</summary>
 		private ForkPlus.UI.WpfCompat.ListCollectionView _codeLineRefsView;
 
@@ -435,9 +432,7 @@ namespace ForkPlus.UI.UserControls
 			else if (tab == LinesTab && !_codeLoaded)
 			{
 				_codeLoaded = true;
-				InitializeCodeLinesRefComboBox(_gitModule);
-				SelectCodeLineRef(_initialRef);
-				RefreshCodeLines(_currentCodeLinesRef);
+				RefreshCodeLines(_initialRef, reloadRefs: true);
 			}
 			else if (tab == AiTab && !_aiLoaded)
 			{
@@ -466,42 +461,6 @@ namespace ForkPlus.UI.UserControls
 			Grid.SetColumn(second, stacked ? 0 : column);
 			Grid.SetRow(second, stacked ? 1 : 0);
 			second.Margin = stacked ? new Thickness(0, 12, 0, 0) : new Thickness(column == 1 ? 12 : 0, 0, 0, 0);
-		}
-
-		/// <summary>在 _codeLineRefs 中找到 RefSpec == refSpec 的项并选中；未命名的提交可以直接使用 SHA。</summary>
-		private void SelectCodeLineRef([Null] string refSpec)
-		{
-			if (_codeLineRefs == null || _codeLineRefs.Count == 0)
-			{
-				return;
-			}
-			CodeLineRefItem target = null;
-			if (!string.IsNullOrEmpty(refSpec))
-			{
-				foreach (CodeLineRefItem item in _codeLineRefs)
-				{
-					if (item.RefSpec == refSpec)
-					{
-						target = item;
-						break;
-					}
-				}
-			}
-			if (target == null)
-			{
-				target = _codeLineRefs[0]; // Workspace
-				if (!string.IsNullOrWhiteSpace(refSpec))
-				{
-					// History can open this page at a SHA that is neither a branch nor a tag.
-					target = new CodeLineRefItem(refSpec, refSpec);
-					_codeLineRefs.Add(target);
-				}
-			}
-			_isCodeLinesRefInitializing = true;
-			CodeLinesRefListBox.SelectedItem = target;
-			UpdateCodeLinesRefButton(target);
-			_currentCodeLinesRef = target.RefSpec;
-			_isCodeLinesRefInitializing = false;
 		}
 
 		private void ApplicationThemeChanged(object sender, EventArgs<ThemeType> e)
@@ -655,46 +614,52 @@ namespace ForkPlus.UI.UserControls
 
 		// ===================== 代码行数统计（tokei）=====================
 
-		/// <summary>初始化 ref 下拉：Workspace（工作区）+ 本地分支 + tag。
-		/// 走 git for-each-ref 一次性拿全，避免阻塞 UI。用 ObservableCollection + ListCollectionView
-		/// 绑定到 Popup 内的 ListBox，搜索框在 Popup 顶部置顶、列表可独立滚动。</summary>
-		private void InitializeCodeLinesRefComboBox(GitModule gitModule)
+		// Build the list off the UI thread. Asking Git to abbreviate every ref is
+		// expensive in tag-heavy repositories and can make same-name refs ambiguous.
+		internal static List<CodeLineRefItem> ReadCodeLineRefs(GitModule gitModule, string workspaceLabel)
 		{
-			_isCodeLinesRefInitializing = true;
-			_codeLineRefs = new System.Collections.ObjectModel.ObservableCollection<CodeLineRefItem>();
-			// 第一项固定为"Workspace"（snapshot 模式）
-			_codeLineRefs.Add(new CodeLineRefItem(Translate("Workspace"), null));
+			var items = new List<CodeLineRefItem> { new CodeLineRefItem(workspaceLabel, null) };
 			try
 			{
-				// 列本地分支和 tag。轻量命令，同步执行可接受（< 100ms 通常）
-				// 加 -c core.quotePath=false 让 git 输出原始 UTF-8 字节而非八进制转义，避免中文分支名乱码
-			var result = new ForkPlus.Git.Interaction.GitRequest(gitModule)
-				.Command("-c", "core.quotePath=false", "for-each-ref", "--format=%(refname:short)", "refs/heads/", "refs/tags/")
-				.Execute(silent: true);
-				if (result.Success && !string.IsNullOrEmpty(result.Stdout))
+				var result = new ForkPlus.Git.Interaction.GitRequest(gitModule)
+					.Command("for-each-ref", "--format=%(refname)", "refs/heads/", "refs/tags/")
+					.Execute(silent: true);
+				if (!result.Success) return items;
+				const string heads = "refs/heads/";
+				const string tags = "refs/tags/";
+				var names = result.Stdout.Split(Consts.Chars.NewLines, StringSplitOptions.RemoveEmptyEntries);
+				var fullRefs = new HashSet<string>(names, StringComparer.Ordinal);
+				foreach (var name in names)
 				{
-					string[] refs = result.Stdout.Split(Consts.Chars.NewLine);
-					foreach (string r in refs)
-					{
-						string trimmed = r.Trim();
-						if (!string.IsNullOrEmpty(trimmed))
-						{
-							_codeLineRefs.Add(new CodeLineRefItem(trimmed, trimmed));
-						}
-					}
+					bool branch = name.StartsWith(heads, StringComparison.Ordinal);
+					if (!branch && !name.StartsWith(tags, StringComparison.Ordinal)) continue;
+					string shortName = name[(branch ? heads.Length : tags.Length)..];
+					bool ambiguous = fullRefs.Contains((branch ? tags : heads) + shortName);
+					items.Add(new CodeLineRefItem(ambiguous ? name : shortName, name));
 				}
 			}
 			catch (Exception ex)
 			{
 				Log.Error("Failed to list refs for CodeLines popup", ex);
 			}
-			// Migration note：WPF CollectionViewSource.GetDefaultView → WpfCompat ListCollectionView（Filter+Reset 通知）
-			_codeLineRefsView = new global::ForkPlus.UI.WpfCompat.ListCollectionView(_codeLineRefs);
-			// Workspace（RefSpec 为空）始终保留，其余按 Display 包含搜索文本（忽略大小写）
+			return items;
+		}
+
+		private void BindCodeLineRefs(List<CodeLineRefItem> items, [Null] string refSpec)
+		{
+			var selected = string.IsNullOrEmpty(refSpec) ? items[0] : items.Find(item => item.RefSpec == refSpec);
+			if (selected == null)
+			{
+				// A raw SHA may not match a branch or tag. Keep it selectable after filtering.
+				selected = new CodeLineRefItem(refSpec, refSpec);
+				items.Insert(1, selected);
+			}
+			_isCodeLinesRefInitializing = true;
+			_codeLineRefsView = new global::ForkPlus.UI.WpfCompat.ListCollectionView(items);
 			_codeLineRefsView.Filter = obj => FilterCodeLineRefItem((CodeLineRefItem)obj);
 			CodeLinesRefListBox.ItemsSource = _codeLineRefsView;
-			// 按钮默认显示第一项（Workspace）
-			UpdateCodeLinesRefButton(_codeLineRefs[0]);
+			CodeLinesRefListBox.SelectedItem = selected;
+			UpdateCodeLinesRefButton(selected);
 			_isCodeLinesRefInitializing = false;
 		}
 
@@ -724,7 +689,7 @@ namespace ForkPlus.UI.UserControls
 		private void CodeLinesRefPopup_Opened(object sender, EventArgs e)
 		{
 			_isCodeLinesRefInitializing = true;
-			if (CodeLinesRefSearchBox.Text.Length > 0)
+			if (!string.IsNullOrEmpty(CodeLinesRefSearchBox.Text))
 			{
 				CodeLinesRefSearchBox.Text = "";
 			}
@@ -744,7 +709,7 @@ namespace ForkPlus.UI.UserControls
 		private void CodeLinesRefPopup_Closed(object sender, EventArgs e)
 		{
 			_isCodeLinesRefInitializing = false;
-			if (CodeLinesRefSearchBox.Text.Length > 0)
+			if (!string.IsNullOrEmpty(CodeLinesRefSearchBox.Text))
 			{
 				CodeLinesRefSearchBox.Text = "";
 			}
@@ -791,7 +756,7 @@ namespace ForkPlus.UI.UserControls
 		/// <summary>Refresh 按钮点击。用当前选中的 ref 重跑。</summary>
 		private void CodeLinesRefreshButton_Click(object sender, RoutedEventArgs e)
 		{
-			RefreshCodeLines(_currentCodeLinesRef);
+			RefreshCodeLines(_currentCodeLinesRef, reloadRefs: true);
 		}
 
 		/// <summary>"重新统计（按排除输入）"按钮点击。读取排除输入框，按行拆分为 glob 列表后重跑。</summary>
@@ -823,13 +788,19 @@ namespace ForkPlus.UI.UserControls
 
 		/// <summary>异步跑 tokei 拿代码行数统计，更新饼图 + 列表 + 摘要。
 		/// 走 JobQueue 串行化，避免切换 ref 时并发 spawn。</summary>
-		private void RefreshCodeLines([Null] string refSpec)
+		private void RefreshCodeLines([Null] string refSpec, bool reloadRefs = false)
 		{
 			if (_gitModule == null)
 			{
 				return;
 			}
 			_currentCodeLinesRef = refSpec;
+			string workspaceLabel = Translate("Workspace");
+			if (reloadRefs)
+			{
+				CodeLinesRefPopup.IsOpen = false;
+				CodeLinesRefButtonText.Text = string.IsNullOrEmpty(refSpec) ? workspaceLabel : refSpec;
+			}
 			// 立刻显示"加载中"，避免用户以为按钮没响应
 			CodeLinesError.IsVisible = false;
 			CodeLinesSummary.Text = Translate("Counting code lines...") + (string.IsNullOrEmpty(refSpec) ? "" : " (" + refSpec + ")");
@@ -846,6 +817,9 @@ namespace ForkPlus.UI.UserControls
 			CodeLinesResults.IsVisible = false;
 			_codeLinesJobQueue.Add("CodeLinesStats", delegate (JobMonitor monitor)
 			{
+				if (token != Volatile.Read(ref _codeToken)) return;
+				var refs = reloadRefs ? ReadCodeLineRefs(gitModule, workspaceLabel) : null;
+				if (token != Volatile.Read(ref _codeToken)) return;
 				var result = new GetCodeLineStatsGitCommand().Execute(gitModule, refSpecCopy, monitor, excludePatterns);
 				Dispatcher.Post(delegate
 				{
@@ -854,6 +828,7 @@ namespace ForkPlus.UI.UserControls
 					{
 						return;
 					}
+					if (refs != null) BindCodeLineRefs(refs, refSpecCopy);
 					CodeLinesRefreshButton.IsEnabled = true;
 					CodeLinesRefButton.IsEnabled = true;
 					CodeLinesRecountButton.IsEnabled = true;
@@ -916,9 +891,7 @@ namespace ForkPlus.UI.UserControls
 			CodeLinesPiePlot.InvalidatePlot();
 
 			// 摘要：总文件数 · 总代码行 · 总注释 · 总空白 · 当前 ref
-			string refLabel = string.IsNullOrEmpty(stats.RefSpec)
-				? Translate("Workspace")
-				: stats.RefSpec;
+			string refLabel = CodeLinesRefButtonText.Text;
 			CodeLinesSummary.Text = string.Format(CultureInfo.CurrentUICulture,
 				Translate("{0}: {1} files · {2} code · {3} comments · {4} blanks"),
 				refLabel,

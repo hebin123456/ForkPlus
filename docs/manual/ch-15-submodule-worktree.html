@@ -72,6 +72,7 @@
 
   <h2>删除 Worktree</h2>
   <p>「删除 Worktree」对话框移除不再需要的 Worktree。它会预览 <code>git worktree remove</code> 命令并清理对应的工作目录，之后该分支即可重新被其他目录检出。</p>
+  <p><strong>删除前请备份忽略文件。</strong>单独移除工作树和删除分支时一并移除工作树都会让 Git 检查未提交改动。请先提交或储藏改动。即使 Git 允许删除，工作树内被忽略的文件也可能随目录一起移除。</p>
 
   <figure>
     <img src="screenshots/15-submodule-worktree/06-delete-worktree.png" alt="删除 Worktree" loading="lazy">

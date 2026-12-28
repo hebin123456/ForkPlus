@@ -487,7 +487,7 @@ namespace ForkPlus.Tests
 						Assert.Equal("git worktree remove " + wtPath, CommandPreviewOf(dialog));
 						ScreenshotHelper.Snap(dialog, "06-deleteworktree", ModuleDir);
 
-						// 真实提交：worktree remove --force <path>（命令完成才关）
+						// 真实提交：worktree remove <path>（命令完成才关）
 						SubmitAndWaitClose(dialog, "删除 worktree");
 						Assert.True(dialog.GitResult != null && dialog.GitResult.Succeeded,
 							"worktree 删除命令应成功");

@@ -27,7 +27,8 @@ namespace ForkPlus.UI.Dialogs
 			_worktree = worktree;
 			InitializeComponent();
 			base.DialogTitle = PreferencesLocalization.FormatCurrent("Are you sure you want to delete worktree {0}?", worktree.FriendlyName);
-			base.DialogDescription = PreferencesLocalization.FormatCurrent("Do you want to delete worktree {0}?", worktree.Path);
+			base.DialogDescription = PreferencesLocalization.FormatCurrent("Do you want to delete worktree {0}?", worktree.Path)
+				+ "\n" + PreferencesLocalization.Current("Commit or stash changes first. Git may delete ignored files.");
 			base.SubmitButtonTitle = PreferencesLocalization.Current("Delete");
 		RefreshCommandPreview();
 	}

@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Interactivity;
 using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.Plugins;
+using static ForkPlus.UI.UserControls.Preferences.PreferencesLocalization;
 
 namespace ForkPlus.UI.UserControls.Preferences
 {
@@ -27,16 +28,15 @@ namespace ForkPlus.UI.UserControls.Preferences
 	///   内置插件自 v5.1.0 起同样可卸载（卸载后可从插件仓重装）；
 	/// - 「重新加载插件」：重建注册表并重扫描 plugins/ 目录，无需重启 ForkPlus；
 	/// - 「打开插件目录」「下载最新插件」：定位插件目录 / 直达插件发布页；
-	/// - 「全部启用/禁用」总开关（v5.3.1）：位于列表右上角（与「全选」同一行），
+	/// - 「全部启用/禁用」总开关（v5.3.1）：位于页眉右侧，作用于全部插件，
 	///   开 = 一键启用全部可切换插件，关 = 一键禁用；部分启用时显示「部分启用」，
 	///   点击一键全部启用。
 	/// - v5.6.4：自定义后缀绑定、手动优先级调整与「重置为默认」；所有改动前弹窗二次确认。
 	///
-	/// 本页文案固定中文，元数据国际化留待后续版本（插件名称/描述已按宿主语言本地化）。
 	/// </summary>
 	public partial class PluginsUserControl : UserControl, ForkPlus.UI.ILocalizableControl
 	{
-		private ForkPlusDialogWindow _parentWindow;
+		private DiffViewPluginInfo[] _infos = Array.Empty<DiffViewPluginInfo>();
 
 		/// <summary>当前勾选（待卸载）的插件 Id。</summary>
 		private readonly HashSet<string> _checkedIds = new HashSet<string>();
@@ -62,13 +62,12 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		public void Initialize(ForkPlusDialogWindow parentWindow)
 		{
-			_parentWindow = parentWindow;
 			LoadPlugins();
 		}
 
 		public void ApplyLocalization()
 		{
-			// 本页文案固定中文，元数据国际化留待后续版本；此处仅重建动态行。
+			SetStatus(string.Empty);
 			LoadPlugins();
 		}
 
@@ -85,9 +84,10 @@ namespace ForkPlus.UI.UserControls.Preferences
 				}
 				var item = new ComboBoxItem
 				{
-					Content = info.Name + "（" + info.Id + "）",
+					Content = info.Name,
 					Tag = info.Id
 				};
+				ToolTip.SetTip(item, info.Name + " · " + info.Id);
 				CustomPluginComboBox.Items.Add(item);
 				if (string.Equals(info.Id, selectedId, StringComparison.OrdinalIgnoreCase))
 				{
@@ -98,7 +98,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			{
 				CustomPluginComboBox.SelectedIndex = 0;
 			}
-			CustomPluginComboBox.IsEnabled = CustomPluginComboBox.Items.Count > 0;
+			CustomExtensionTextBox.IsEnabled = CustomPluginComboBox.IsEnabled = CustomPluginComboBox.Items.Count > 0;
 			AddCustomExtensionButton.IsEnabled = CustomPluginComboBox.Items.Count > 0;
 		}
 
@@ -194,6 +194,14 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		private void LoadPlugins()
 		{
+			_infos = DiffViewPluginLoader.GetPluginInfos();
+			PopulateCustomPluginComboBox(_infos);
+			SyncMasterToggleState();
+			RenderFilteredPlugins();
+		}
+
+		private void RenderFilteredPlugins()
+		{
 			_syncingSelection = true;
 			SelectAllCheckBox.IsChecked = false;
 			_syncingSelection = false;
@@ -201,50 +209,26 @@ namespace ForkPlus.UI.UserControls.Preferences
 			_rowCheckboxes.Clear();
 			_checkableCount = 0;
 			PluginsListPanel.Children.Clear();
-			DiffViewPluginInfo[] infos = DiffViewPluginLoader.GetPluginInfos();
-			PopulateCustomPluginComboBox(infos);
-			if (infos.Length == 0)
+			foreach (var info in _infos)
+			{
+				if (!MatchesPluginFilter(info, _searchFilter)) continue;
+				if (info.CanUninstall) _checkableCount++;
+				PluginsListPanel.Children.Add(BuildPluginRow(info));
+			}
+			int visible = PluginsListPanel.Children.Count;
+			PluginCount.Text = visible == _infos.Length ? visible.ToString() : $"{visible} / {_infos.Length}";
+			if (visible == 0)
 			{
 				PluginsListPanel.Children.Add(new TextBlock
 				{
-					Text = "未发现插件。可点击「安装插件...」安装插件压缩包，或把插件放入 plugins/<插件目录>/（含 plugin.json 清单）后点击「重新加载插件」。",
-					FontSize = 13,
-					Opacity = 0.7,
-					Margin = new Thickness(0, 4, 0, 4)
+					Classes = { "detail" },
+					Text = _infos.Length == 0 ? Current("No plugins installed. Install a ZIP or reload the plugin folder.") : Current("No matches"),
+					TextAlignment = TextAlignment.Center,
+					Margin = new Thickness(16, 36)
 				});
-			}
-			else
-			{
-				// v5.2.2：按搜索词过滤（名称 / 描述 / 匹配扩展名）；过滤后无匹配时给空态提示。
-				int visibleCount = 0;
-				foreach (DiffViewPluginInfo info in infos)
-				{
-					if (!MatchesPluginFilter(info, _searchFilter))
-					{
-						continue;
-					}
-					if (info.CanUninstall)
-					{
-						_checkableCount++;
-					}
-					PluginsListPanel.Children.Add(BuildPluginRow(info));
-					visibleCount++;
-				}
-				if (visibleCount == 0)
-				{
-					PluginsListPanel.Children.Add(new TextBlock
-					{
-						Text = "没有插件匹配搜索词：" + _searchFilter.Trim() + "。",
-						FontSize = 13,
-						Opacity = 0.7,
-						Margin = new Thickness(0, 4, 0, 4)
-					});
-				}
 			}
 			SelectAllCheckBox.IsEnabled = _checkableCount > 0;
 			UpdateUninstallButton();
-			// v5.3.1：列表重建后按各插件当前状态同步总开关（全启用勾选 / 全禁用不勾 / 部分启用显示「部分启用」）。
-			SyncMasterToggleState();
 		}
 
 		/// <summary>
@@ -258,7 +242,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 		{
 			int toggleable = 0;
 			int enabledCount = 0;
-			foreach (DiffViewPluginInfo info in DiffViewPluginLoader.GetPluginInfos())
+			foreach (DiffViewPluginInfo info in _infos)
 			{
 				if (!info.CanToggle)
 				{
@@ -285,7 +269,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 			}
 			_syncingMasterToggle = true;
 			MasterToggleSwitch.IsChecked = masterState;
-			MasterToggleSwitch.OffContent = masterState == null ? "部分启用" : "全部禁用";
+			MasterToggleSwitch.OnContent = Current("All enabled");
+			MasterToggleSwitch.OffContent = Current(masterState == null ? "Partially enabled" : "All disabled");
 			_syncingMasterToggle = false;
 			MasterToggleSwitch.IsEnabled = toggleable > 0;
 		}
@@ -302,7 +287,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 				return;
 			}
 			bool enableAll = MasterToggleSwitch.IsChecked.GetValueOrDefault();
-			foreach (DiffViewPluginInfo info in DiffViewPluginLoader.GetPluginInfos())
+			foreach (DiffViewPluginInfo info in _infos)
 			{
 				if (info.CanToggle && (info.Status == DiffViewPluginStatus.Enabled) != enableAll)
 				{
@@ -348,218 +333,109 @@ namespace ForkPlus.UI.UserControls.Preferences
 		private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
 		{
 			_searchFilter = SearchBox.Text ?? string.Empty;
-			LoadPlugins();
+			RenderFilteredPlugins();
+		}
+
+		private static TextBlock Metadata(string text)
+		{
+			var label = new TextBlock { Classes = { "meta" }, Text = text };
+			ToolTip.SetTip(label, text);
+			return label;
+		}
+
+		private static Button SmallAction(string label, string hint, Action invoke)
+		{
+			var button = new Button { Classes = { "compact" }, Content = label };
+			ToolTip.SetTip(button, hint);
+			global::Avalonia.Automation.AutomationProperties.SetName(button, hint);
+			button.Click += (_, _) => invoke();
+			return button;
 		}
 
 		private Control BuildPluginRow(DiffViewPluginInfo info)
 		{
-			Grid grid = new Grid();
-			grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-			grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-			grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-			Control checkbox = BuildUninstallCheckbox(info);
-			Grid.SetColumn(checkbox, 0);
+			var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto") };
+			var row = new Border { Classes = { "plugin" }, Child = grid };
+			var checkbox = BuildUninstallCheckbox(info);
 			grid.Children.Add(checkbox);
-
-			StackPanel details = new StackPanel();
-			StackPanel title = new StackPanel { Orientation = Orientation.Horizontal };
-			title.Children.Add(new TextBlock
+			if (checkbox is CheckBox check)
 			{
-				Text = info.Name,
-				FontSize = 13,
-				FontWeight = FontWeight.SemiBold,
-				VerticalAlignment = VerticalAlignment.Center
-			});
+				global::Avalonia.Automation.AutomationProperties.SetName(check, info.Name);
+				check.IsCheckedChanged += (_, _) => row.Classes.Set("marked", check.IsChecked == true);
+			}
+			var title = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, 0, 12, 0) };
+			Grid.SetColumn(title, 1);
+			grid.Children.Add(title);
 			if (info.IsBuiltIn)
+				title.Children.Add(new Border { Classes = { "tag" }, Margin = new Thickness(0, 0, 7, 0), Child = Metadata(Current("Built-in")) });
+			var name = new TextBlock
 			{
-				title.Children.Add(new TextBlock
-				{
-					Text = "内置",
-					FontSize = 11,
-					Opacity = 0.6,
-					Margin = new Thickness(8, 0, 0, 0),
-					VerticalAlignment = VerticalAlignment.Center
-				});
+				Text = info.Name, FontSize = 14, FontWeight = FontWeight.SemiBold,
+				TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center
+			};
+			ToolTip.SetTip(name, string.Join(Environment.NewLine, new[] { info.Name, info.Id, info.SourceDirectory }.Where(x => !string.IsNullOrEmpty(x))));
+			Grid.SetColumn(name, 1);
+			title.Children.Add(name);
+			if (info.Status != DiffViewPluginStatus.Failed)
+			{
+				string version = string.IsNullOrWhiteSpace(info.Version) || info.Version == "—" ? "—" : "v" + info.Version.TrimStart('v', 'V');
+				string host = string.IsNullOrWhiteSpace(info.MinHostVersion) ? "—" : info.MinHostVersion;
+				var metadata = Metadata(version + "   ·   ForkPlus ≥ " + host);
+				metadata.MaxWidth = 200;
+				metadata.Margin = new Thickness(8, 0, 0, 0);
+				Grid.SetColumn(metadata, 2);
+				title.Children.Add(metadata);
 			}
-			details.Children.Add(title);
-
-			// v5.1.0：插件自身版本与最低支持主软件版本（清单值，缺失时为 "—"）。
-			string minHost = string.IsNullOrWhiteSpace(info.MinHostVersion) ? "—" : info.MinHostVersion;
-			string version = string.IsNullOrWhiteSpace(info.Version) ? "—" : info.Version;
-			details.Children.Add(new TextBlock
-			{
-				Text = "插件版本：v" + version + "　最低支持主软件版本：" + minHost,
-				FontSize = 11,
-				Opacity = 0.7,
-				Margin = new Thickness(0, 3, 0, 0)
-			});
-
-			if (!string.IsNullOrWhiteSpace(info.Description))
-			{
-				details.Children.Add(new TextBlock
-				{
-					Text = info.Description,
-					FontSize = 12,
-					Opacity = 0.75,
-					TextWrapping = TextWrapping.Wrap,
-					Margin = new Thickness(0, 3, 12, 0)
-				});
-			}
-
-			string extensions = info.FileExtensions.Count == 0 ? "—" : string.Join(", ", info.FileExtensions);
-			details.Children.Add(new TextBlock
-			{
-				Text = "匹配扩展名：" + extensions,
-				FontSize = 11,
-				Opacity = 0.55,
-				Margin = new Thickness(0, 3, 0, 0)
-			});
-
-			if (info.CanToggle)
-			{
-				// v5.6.4：自定义后缀列表（可单个移除，移除前二次确认）。
-				var customPanel = new WrapPanel
-				{
-					Orientation = Orientation.Horizontal,
-					Margin = new Thickness(0, 3, 0, 0)
-				};
-				customPanel.Children.Add(new TextBlock
-				{
-					Text = "自定义后缀：",
-					FontSize = 11,
-					Opacity = 0.55,
-					VerticalAlignment = VerticalAlignment.Center
-				});
-				string[] customExtensions = DiffViewPluginLoader.GetCustomExtensions(info.Id);
-				if (customExtensions.Length == 0)
-				{
-					customPanel.Children.Add(new TextBlock
-					{
-						Text = "无",
-						FontSize = 11,
-						Opacity = 0.45,
-						VerticalAlignment = VerticalAlignment.Center
-					});
-				}
-				else
-				{
-					foreach (string extension in customExtensions)
-					{
-						Button remove = new Button
-						{
-							Content = extension + " ×",
-							FontSize = 11,
-							Padding = new Thickness(6, 0, 6, 0),
-							Margin = new Thickness(4, 0, 0, 0),
-							VerticalAlignment = VerticalAlignment.Center
-						};
-						ToolTip.SetTip(remove, "移除该自定义后缀");
-						remove.Click += (sender, args) => RemoveCustomExtension(info.Id, extension);
-						customPanel.Children.Add(remove);
-					}
-				}
-				details.Children.Add(customPanel);
-
-				// v5.6.4：手动优先级（提高 / 降低 / 恢复默认，调整前二次确认）。
-				int? priorityOverride = DiffViewPluginLoader.GetPriorityOverride(info.Id);
-				var priorityPanel = new StackPanel
-				{
-					Orientation = Orientation.Horizontal,
-					Margin = new Thickness(0, 3, 0, 0)
-				};
-				priorityPanel.Children.Add(new TextBlock
-				{
-					Text = "优先级：" + info.Priority + (priorityOverride.HasValue ? "（已手动调整）" : ""),
-					FontSize = 11,
-					Opacity = 0.55,
-					VerticalAlignment = VerticalAlignment.Center
-				});
-				Button raise = new Button
-				{
-					Content = "提高",
-					FontSize = 11,
-					Padding = new Thickness(6, 0, 6, 0),
-					Margin = new Thickness(8, 0, 0, 0),
-					VerticalAlignment = VerticalAlignment.Center
-				};
-				ToolTip.SetTip(raise, "优先级 +1，更早参与同后缀匹配");
-				raise.Click += (sender, args) => AdjustPriority(info.Id, info.Priority + 1);
-				priorityPanel.Children.Add(raise);
-				Button lower = new Button
-				{
-					Content = "降低",
-					FontSize = 11,
-					Padding = new Thickness(6, 0, 6, 0),
-					Margin = new Thickness(4, 0, 0, 0),
-					VerticalAlignment = VerticalAlignment.Center
-				};
-				ToolTip.SetTip(lower, "优先级 -1，更晚参与同后缀匹配");
-				lower.Click += (sender, args) => AdjustPriority(info.Id, info.Priority - 1);
-				priorityPanel.Children.Add(lower);
-				if (priorityOverride.HasValue)
-				{
-					Button defaultPriority = new Button
-					{
-						Content = "恢复默认",
-						FontSize = 11,
-						Padding = new Thickness(6, 0, 6, 0),
-						Margin = new Thickness(4, 0, 0, 0),
-						VerticalAlignment = VerticalAlignment.Center
-					};
-					ToolTip.SetTip(defaultPriority, "移除手动优先级覆盖，恢复插件清单默认值");
-					defaultPriority.Click += (sender, args) => ResetPriority(info.Id);
-					priorityPanel.Children.Add(defaultPriority);
-				}
-				details.Children.Add(priorityPanel);
-			}
-			else
-			{
-				details.Children.Add(new TextBlock
-				{
-					Text = "优先级：" + info.Priority,
-					FontSize = 11,
-					Opacity = 0.55,
-					Margin = new Thickness(0, 3, 0, 0)
-				});
-			}
-
-			if (info.Status == DiffViewPluginStatus.Failed)
-			{
-				details.Children.Add(new TextBlock
-				{
-					Text = "加载失败：" + info.Error,
-					FontSize = 11,
-					Foreground = Brushes.OrangeRed,
-					TextWrapping = TextWrapping.Wrap,
-					Margin = new Thickness(0, 3, 0, 0)
-				});
-			}
-			else if (info.Status == DiffViewPluginStatus.Incompatible)
-			{
-				details.Children.Add(new TextBlock
-				{
-					Text = "与当前主软件版本不兼容：" + info.Error,
-					FontSize = 11,
-					Foreground = Brushes.OrangeRed,
-					TextWrapping = TextWrapping.Wrap,
-					Margin = new Thickness(0, 3, 0, 0)
-				});
-			}
-			Grid.SetColumn(details, 1);
-			grid.Children.Add(details);
-
 			Control action = BuildPluginAction(info);
 			Grid.SetColumn(action, 2);
 			grid.Children.Add(action);
-
-			return new Border
+			var details = new StackPanel { Spacing = 4, Margin = new Thickness(0, 2, 0, 0) };
+			Grid.SetRow(details, 1);
+			Grid.SetColumn(details, 1);
+			Grid.SetColumnSpan(details, 2);
+			grid.Children.Add(details);
+			if (!string.IsNullOrWhiteSpace(info.Description))
 			{
-				BorderBrush = new SolidColorBrush(Color.Parse("#22000000")),
-				BorderThickness = new Thickness(0, 0, 0, 1),
-				Padding = new Thickness(0, 8, 0, 8),
-				Child = grid
-			};
+				var description = new TextBlock { Classes = { "detail" }, Text = info.Description, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
+				ToolTip.SetTip(description, info.Description);
+				details.Children.Add(description);
+			}
+			if (!string.IsNullOrEmpty(info.Error))
+				details.Children.Add(new TextBlock { Classes = { "detail" }, Text = info.Error });
+			if (info.Status == DiffViewPluginStatus.Failed) return row;
+
+			var options = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+			string extensions = info.FileExtensions.Count == 0 ? "—" : string.Join(", ", info.FileExtensions);
+			options.Children.Add(Metadata(extensions));
+			var priority = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 0, 0, 0) };
+			Grid.SetColumn(priority, 1);
+			options.Children.Add(priority);
+			priority.Children.Add(Metadata(FormatCurrent("Priority {0}", info.Priority)));
+			details.Children.Add(options);
+			if (!info.CanToggle) return row;
+			var raise = SmallAction("+", Current("Increase priority"), () => AdjustPriority(info.Id, info.Priority + 1));
+			var lower = SmallAction("−", Current("Decrease priority"), () => AdjustPriority(info.Id, info.Priority - 1));
+			raise.IsEnabled = info.Priority < int.MaxValue;
+			lower.IsEnabled = info.Priority > int.MinValue;
+			priority.Children.Add(lower);
+			priority.Children.Add(raise);
+			if (DiffViewPluginLoader.GetPriorityOverride(info.Id).HasValue)
+				priority.Children.Add(SmallAction(Current("Reset"), Current("Reset to default"), () => ResetPriority(info.Id)));
+
+			var custom = DiffViewPluginLoader.GetCustomExtensions(info.Id);
+			if (custom.Length > 0)
+			{
+				var bindings = new WrapPanel();
+				bindings.Children.Add(Metadata(Current("Custom extensions")));
+				foreach (string extension in custom)
+				{
+					var remove = SmallAction(extension + " ×", Current("Remove") + " " + extension, () => RemoveCustomExtension(info.Id, extension));
+					remove.MaxWidth = 200;
+					bindings.Children.Add(remove);
+				}
+				details.Children.Add(bindings);
+			}
+			return row;
 		}
 
 		/// <summary>卸载勾选框：可卸载插件为可用复选框，其余（加载失败的坏条目）留空。</summary>
@@ -578,7 +454,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 				_rowCheckboxes.Add(checkbox);
 				if (info.IsBuiltIn)
 				{
-					ToolTip.SetTip(checkbox, "内置插件，可卸载（卸载后可从插件仓下载对应插件包重装）");
+					ToolTip.SetTip(checkbox, Current("Uninstalling removes the entire plugin folder."));
 				}
 				return checkbox;
 			}
@@ -645,7 +521,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 		{
 			int count = _checkedIds.Count;
 			UninstallButton.IsEnabled = count > 0;
-			UninstallButton.Content = count > 0 ? $"卸载选中（{count}）" : "卸载选中";
+			UninstallButton.Content = Current("Uninstall selected") + (count > 0 ? $" ({count})" : "");
 		}
 
 		private Control BuildPluginAction(DiffViewPluginInfo info)
@@ -654,9 +530,9 @@ namespace ForkPlus.UI.UserControls.Preferences
 			{
 				return new TextBlock
 				{
-					Text = info.Status == DiffViewPluginStatus.Incompatible ? "不兼容" : "不可用",
+					Text = Current(info.Status == DiffViewPluginStatus.Incompatible ? "Incompatible" : "Unavailable"),
 					FontSize = 12,
-					Opacity = 0.6,
+					FontWeight = FontWeight.SemiBold,
 					VerticalAlignment = VerticalAlignment.Center
 				};
 			}
@@ -664,8 +540,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 			{
 				IsChecked = info.Status == DiffViewPluginStatus.Enabled,
 				Tag = info.Id,
-				OnContent = "启用",
-				OffContent = "禁用",
+				OnContent = Current("Enabled"),
+				OffContent = Current("Disabled"),
 				VerticalAlignment = VerticalAlignment.Center
 			};
 			// 先赋初值再订阅事件，避免装配期触发 handler 造成回写。
@@ -772,6 +648,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 		private void SetStatus(string message)
 		{
 			StatusTextBlock.Text = message ?? string.Empty;
+			StatusTextBlock.IsVisible = !string.IsNullOrWhiteSpace(message);
+			ToolTip.SetTip(StatusTextBlock, message);
 		}
 	}
 }

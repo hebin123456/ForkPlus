@@ -3,10 +3,9 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
-using Avalonia.Media;
+using Avalonia.Automation;
 using Avalonia.Interactivity;
 using ForkPlus.Git;
-using ForkPlus.Settings;
 using ForkPlus.UI.Controls;
 using ForkPlus.UI.Dialogs;
 
@@ -44,164 +43,119 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		public void ApplyLocalization()
 		{
-			// 动态行文本经 PreferencesLocalization.Current 构建，语言切换时重建
-			// 修复（2026-09-14，文案与新静默语义对齐）：旧文案"pre-fills the password
-			// in the dialog"描述的是已废除的"第二档弹窗预填"行为，按现行语义改写
+			TitleTextBlock.Text = PreferencesLocalization.Current("Credentials");
+			AddHeading.Text = PreferencesLocalization.Current("Add credential");
+			SavedHeading.Text = PreferencesLocalization.Current("Saved credentials");
+			EmptyMessage.Text = PreferencesLocalization.Current("No saved credentials yet.");
 			DescriptionTextBlock.Text = PreferencesLocalization.Current("Saved HTTP(S) credentials. User names are remembered automatically; 'Remember password' is reused silently without prompting. Add credentials in advance here — turn off a switch to forget its password and be asked again.");
 			AddHostTextBox.Placeholder = PreferencesLocalization.Current("Host (e.g. github.com)");
 			AddUsernameTextBox.Placeholder = PreferencesLocalization.Current("User name");
 			AddPasswordTextBox.Placeholder = PreferencesLocalization.Current("Password");
 			AddButton.Content = PreferencesLocalization.Current("Add");
 			AskAllAgainButton.Content = PreferencesLocalization.Current("Ask Again for All Hosts");
-			AddNeverAskToggle.OnContent = PreferencesLocalization.Current("Never ask");
-			AddNeverAskToggle.OffContent = PreferencesLocalization.Current("Ask");
-			ToolTip.SetTip(AddNeverAskToggle, PreferencesLocalization.Current("When enabled, this credential is used silently without prompting; turn it off to forget the password and be asked again."));
+			LabelFields(AddHostTextBox, AddUsernameTextBox, AddPasswordTextBox, AddNeverAskToggle);
 			LoadCredentials();
+		}
+
+		private static void LabelFields(PlaceholderTextBox host, PlaceholderTextBox username, PlaceholderTextBox password, ToggleSwitch toggle)
+		{
+			AutomationProperties.SetName(host, PreferencesLocalization.Current("Host"));
+			AutomationProperties.SetName(username, PreferencesLocalization.Current("User name"));
+			AutomationProperties.SetName(password, PreferencesLocalization.Current("Password"));
+			toggle.OnContent = PreferencesLocalization.Current("Never ask");
+			toggle.OffContent = PreferencesLocalization.Current("Ask");
+			ToolTip.SetTip(toggle, PreferencesLocalization.Current("When enabled, this credential is used silently without prompting; turn it off to forget the password and be asked again."));
 		}
 
 		private void LoadCredentials()
 		{
 			CredentialsListPanel.Children.Clear();
 			List<SavedCredentialStore.SavedCredential> all = SavedCredentialStore.Current.GetAll();
-			if (all.Count == 0)
-			{
-				CredentialsListPanel.Children.Add(new TextBlock
-				{
-					Text = PreferencesLocalization.Current("No saved credentials yet."),
-					FontSize = 13,
-					Opacity = 0.7,
-					Margin = new Thickness(0, 4, 0, 4)
-				});
-				return;
-			}
-			CredentialsListPanel.Children.Add(BuildHeaderRow());
+			SavedCount.Text = all.Count.ToString("N0");
+			EmptyState.IsVisible = all.Count == 0;
+			AskAllAgainButton.IsEnabled = all.Count > 0;
 			foreach (SavedCredentialStore.SavedCredential entry in all)
-			{
 				CredentialsListPanel.Children.Add(BuildCredentialRow(entry));
-			}
 		}
 
-		private Control BuildHeaderRow()
+		// Keep the host readable when the editor cannot fit three inputs side by side.
+		private void Fields_SizeChanged(object sender, SizeChangedEventArgs e)
 		{
-			Grid grid = NewRowGrid();
-			AddHeaderCell(grid, 0, "Host");
-			AddHeaderCell(grid, 1, "User name");
-			AddHeaderCell(grid, 2, "Password");
-			AddHeaderCell(grid, 3, "Never ask");
-			return grid;
-		}
-
-		private void AddHeaderCell(Grid grid, int column, string text)
-		{
-			var header = new TextBlock
-			{
-				Text = PreferencesLocalization.Current(text),
-				FontSize = 11,
-				Opacity = 0.6,
-				Margin = new Thickness(0, 2, 8, 2)
-			};
-			Grid.SetColumn(header, column);
-			grid.Children.Add(header);
-		}
-
-		private Grid NewRowGrid()
-		{
-			Grid grid = new Grid
-			{
-				Margin = new Thickness(0, 3, 0, 3)
-			};
-			grid.ColumnDefinitions.Add(new ColumnDefinition
-			{
-				Width = new GridLength(1.2, GridUnitType.Star)
-			});
-			grid.ColumnDefinitions.Add(new ColumnDefinition
-			{
-				Width = new GridLength(1, GridUnitType.Star)
-			});
-			grid.ColumnDefinitions.Add(new ColumnDefinition
-			{
-				Width = new GridLength(1, GridUnitType.Star)
-			});
-			grid.ColumnDefinitions.Add(new ColumnDefinition
-			{
-				Width = GridLength.Auto
-			});
-			grid.ColumnDefinitions.Add(new ColumnDefinition
-			{
-				Width = GridLength.Auto
-			});
-			grid.ColumnDefinitions.Add(new ColumnDefinition
-			{
-				Width = GridLength.Auto
-			});
-			return grid;
+			var grid = (Grid)sender;
+			bool narrow = e.NewSize.Width < 510;
+			Control account = grid.Children[1];
+			Grid.SetColumnSpan(grid.Children[0], narrow ? 2 : 1);
+			Grid.SetColumnSpan(account, narrow ? 2 : 1);
+			Grid.SetColumn(account, narrow ? 0 : 1);
+			Grid.SetRow(account, narrow ? 1 : 0);
+			account.Margin = narrow ? new Thickness(0, 8, 0, 0) : new Thickness(8, 0, 0, 0);
 		}
 
 		private Control BuildCredentialRow(SavedCredentialStore.SavedCredential entry)
 		{
-			Grid grid = NewRowGrid();
-			// 修复（2026-09-11，"主机没有编辑框，应该改成编辑框"）：宿主列由只读 TextBlock
-			// 改为可编辑输入框，允许行内直接修改 host（改完 Save 即按新 host 落盘）。
-			PlaceholderTextBox host = new PlaceholderTextBox
+			var host = new PlaceholderTextBox
 			{
+				Classes = { "host" },
 				Text = entry.Host,
-				Placeholder = PreferencesLocalization.Current("Host (e.g. github.com)"),
-				FontSize = 13,
-				Margin = new Thickness(0, 0, 6, 0),
-				VerticalContentAlignment = VerticalAlignment.Center
+				Placeholder = PreferencesLocalization.Current("Host (e.g. github.com)")
 			};
-			Grid.SetColumn(host, 0);
-			PlaceholderTextBox username = new PlaceholderTextBox
+			ToolTip.SetTip(host, entry.Host);
+			var username = new PlaceholderTextBox
 			{
 				Text = entry.Username ?? "",
 				Placeholder = PreferencesLocalization.Current("User name"),
-				FontSize = 13,
-				Margin = new Thickness(0, 0, 8, 0)
+				Margin = new Thickness(0, 0, 4, 0)
 			};
-			Grid.SetColumn(username, 1);
-			PlaceholderTextBox password = new PlaceholderTextBox
+			var password = new PlaceholderTextBox
 			{
+				Classes = { "password" },
 				Placeholder = entry.HasPassword ? "●●●●●●●●" : PreferencesLocalization.Current("Password"),
 				PasswordChar = '●',
-				FontSize = 13,
-				Margin = new Thickness(0, 0, 8, 0)
+				Margin = new Thickness(4, 0, 0, 0)
 			};
-			Grid.SetColumn(password, 2);
-			// "不再弹出"开关（即时生效；先赋 IsChecked 再订阅事件，避免装配期触发 handler）
-			ToggleSwitch neverAsk = new ToggleSwitch
+			var account = new Grid
+			{
+				ColumnDefinitions = new ColumnDefinitions("*,*"),
+				Margin = new Thickness(8, 0, 0, 0),
+				Children = { username, password }
+			};
+			Grid.SetColumn(password, 1);
+			Grid.SetColumn(account, 1);
+			var fields = new Grid
+			{
+				ColumnDefinitions = new ColumnDefinitions("1.4*,2*"),
+				RowDefinitions = new RowDefinitions("Auto,Auto"),
+				Children = { host, account }
+			};
+			fields.SizeChanged += Fields_SizeChanged;
+
+			// The switch applies immediately. Set its initial state before subscribing.
+			var neverAsk = new ToggleSwitch
 			{
 				IsChecked = entry.HasPassword || entry.NeverAskAgain,
 				Tag = entry.Host,
-				OnContent = PreferencesLocalization.Current("Never ask"),
-				OffContent = PreferencesLocalization.Current("Ask"),
-				Margin = new Thickness(0, 0, 8, 0)
+				HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Left
 			};
+			LabelFields(host, username, password, neverAsk);
 			neverAsk.IsCheckedChanged += (_, _) => NeverAskToggleChanged(neverAsk, password);
-			Grid.SetColumn(neverAsk, 3);
-			Button save = new Button
-			{
-				Content = PreferencesLocalization.Current("Save"),
-				Margin = new Thickness(0, 0, 8, 0)
-			};
+			var context = new RowContext(entry.Host, host, username, password, neverAsk);
+			var save = new Button { Content = PreferencesLocalization.Current("Save"), Tag = context };
 			save.Click += SaveButton_Click;
-			Grid.SetColumn(save, 4);
-			Button remove = new Button
-			{
-				Content = PreferencesLocalization.Current("Remove")
-			};
+			var remove = new Button { Content = PreferencesLocalization.Current("Remove"), Tag = context };
 			remove.Click += RemoveButton_Click;
-			Grid.SetColumn(remove, 5);
-			grid.Children.Add(host);
-			grid.Children.Add(username);
-			grid.Children.Add(password);
-			grid.Children.Add(neverAsk);
-			grid.Children.Add(save);
-			grid.Children.Add(remove);
-			// Save/Remove 读取行内编辑值：Tag 携带行上下文（host + 编辑框 + 开关）
-			RowContext context = new RowContext(entry.Host, host, username, password, neverAsk);
-			save.Tag = context;
-			remove.Tag = context;
-			return grid;
+			var actions = new StackPanel
+			{
+				Orientation = Orientation.Horizontal,
+				Spacing = 8,
+				Children = { save, remove }
+			};
+			Grid.SetColumn(actions, 1);
+			var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { neverAsk, actions } };
+			return new Border
+			{
+				Classes = { "entry" },
+				Child = new StackPanel { Spacing = 9, Children = { fields, footer } }
+			};
 		}
 
 		/// <summary>行上下文：Save/Remove 处理器从控件 Tag 回捞行内编辑值。</summary>
