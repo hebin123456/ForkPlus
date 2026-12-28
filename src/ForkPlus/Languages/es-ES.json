@@ -2,6 +2,7 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "No command output": "Sin salida del comando",
     "Working tree clean": "Árbol de trabajo limpio",
     "1 changed file": "1 archivo modificado",
     "{0} changed files": "{0} archivos modificados",

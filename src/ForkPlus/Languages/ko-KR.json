@@ -2,6 +2,7 @@
   "code": "ko-KR",
   "name": "한국어",
   "translations": {
+    "No command output": "명령 출력 없음",
     "Working tree clean": "작업 트리가 깨끗함",
     "1 changed file": "변경된 파일 1개",
     "{0} changed files": "변경된 파일 {0}개",

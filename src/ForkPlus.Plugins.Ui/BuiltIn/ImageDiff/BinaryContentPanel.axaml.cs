@@ -94,10 +94,17 @@ namespace ForkPlus.Plugins.BuiltIn.ImageDiff
 		{
 			InitializeComponent();
 			PluginEnvironment.ApplyLocalization(this);
-			PluginEnvironment.ImageDiffHighlightPixelsChanged += delegate (bool newValue)
+			AttachedToVisualTree += (_, _) =>
 			{
+				PluginEnvironment.ImageDiffHighlightPixelsChanged += HighlightChanged;
 				UpdateHighlightImageDiff();
 			};
+			DetachedFromVisualTree += (_, _) => PluginEnvironment.ImageDiffHighlightPixelsChanged -= HighlightChanged;
+			UpdateHighlightImageDiff();
+		}
+
+		private void HighlightChanged(bool enabled)
+		{
 			UpdateHighlightImageDiff();
 		}
 

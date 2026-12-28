@@ -14,6 +14,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Styling;
+using Avalonia.Layout;
+using Avalonia.Media;
+using ForkPlus.UI.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
@@ -46,6 +49,110 @@ namespace ForkPlus.Tests
 		{
 			Assert.True(Application.Current!.TryFindResource(key, out object? value), "keyed 主题缺失：" + key);
 			return (value as ControlTheme)!;
+		}
+
+		private static TextPresenter Presenter(TextBox box)
+			=> box.GetVisualDescendants().OfType<TextPresenter>().First(p => p.Name == "PART_TextPresenter");
+
+		[Theory]
+		[InlineData(24, 12)]
+		[InlineData(33, 13)]
+		[InlineData(40, 16)]
+		public void SingleLine_TextAndPlaceholder_CenterOnSameLine(int height, int fontSize)
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				const string sample = "分支 Feature_012";
+				var fields = new TextBox[]
+				{
+					new TextBox { PlaceholderText = sample },
+					new TextBox { PasswordChar = '●', PlaceholderText = sample },
+					new PlaceholderTextBox { Placeholder = sample },
+					new AutoCompleteTextBox { Placeholder = sample },
+					new FilterTextBox { Placeholder = sample },
+					new PlaceholderTextBox { Theme = FindKeyedTheme("SearchPanelPlaceholderTextBox"), Placeholder = sample },
+					new SpellingPlaceholderTextBox { Theme = FindKeyedTheme("CommitPlaceholderTextBox"), Placeholder = sample },
+				};
+				var panel = new StackPanel { Spacing = 8, Margin = new Thickness(12) };
+				foreach (var field in fields)
+				{
+					field.Height = height;
+					field.FontSize = fontSize;
+					panel.Children.Add(field);
+				}
+				var combo = new ComboBox { Height = height, FontSize = fontSize, ItemsSource = new[] { sample }, SelectedIndex = 0 };
+				panel.Children.Add(combo);
+				var window = new Window { Content = panel, Width = 360, Height = 24 + (height + 8) * 8 };
+				try
+				{
+					window.Show();
+					Dispatcher.UIThread.RunJobs();
+					window.UpdateLayout();
+					if (height == 33) WorkspaceNavigationTests.SaveWorkspace(window, "fields-empty");
+					foreach (var field in fields)
+					{
+						var label = field.GetVisualDescendants().OfType<TextBlock>().First(t =>
+							string.Equals(t.Name, "PlaceholderElement", StringComparison.OrdinalIgnoreCase));
+						var name = field.GetType().Name + " / " + field.Theme?.TargetType;
+						Assert.True(label.IsVisible, name + " empty hint is hidden");
+						Assert.Equal(sample, label.Text);
+						var hint = label.TranslatePoint(new Point(label.Padding.Left, label.Padding.Top), field).Value;
+						double hintCenter = hint.Y + label.TextLayout.Height / 2;
+						Assert.True(Math.Abs(hintCenter - field.Bounds.Height / 2) <= 1.1,
+							$"{name}: placeholder center {hintCenter} in {field.Bounds}");
+						field.Text = sample;
+						Dispatcher.UIThread.RunJobs();
+						window.UpdateLayout();
+						var presenter = Presenter(field);
+						var origin = presenter.TranslatePoint(default, field).Value;
+						double textCenter = origin.Y + presenter.TextLayout.Height / 2;
+						Assert.False(label.IsVisible);
+						Assert.True(Math.Abs(textCenter - field.Bounds.Height / 2) <= 1.1,
+							$"{name}: text center {textCenter} in {field.Bounds}");
+						Assert.InRange(Math.Abs(hintCenter - textCenter), 0, 1.1);
+						Assert.InRange(Math.Abs(hint.X - origin.X), 0, 1);
+					}
+					var selected = combo.GetVisualDescendants().OfType<ContentPresenter>().First(c => c.Name == "contentPresenter");
+					Assert.InRange(Math.Abs(selected.TranslatePoint(new Point(0, selected.Bounds.Height / 2), combo).Value.Y - combo.Bounds.Height / 2), 0, 1);
+					if (height == 33) WorkspaceNavigationTests.SaveWorkspace(window, "fields-filled");
+				}
+				finally { window.Close(); }
+			});
+		}
+
+		[Fact]
+		public void MultilineAndExplicitAlignment_AreRespectedAfterSwitchingModes()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var field = new PlaceholderTextBox { Text = "Header", Height = 80, Padding = new Thickness(8, 5) };
+				var window = ShowInWindow(field);
+				try
+				{
+					void Check(VerticalAlignment expected)
+					{
+						Dispatcher.UIThread.RunJobs();
+						window.UpdateLayout();
+						var presenter = Presenter(field);
+						Assert.Equal(expected, presenter.VerticalAlignment);
+						if (expected == VerticalAlignment.Top)
+							Assert.InRange(presenter.TranslatePoint(default, field).Value.Y, 5, 7);
+					}
+					Check(VerticalAlignment.Center);
+					field.AcceptsReturn = true;
+					Check(VerticalAlignment.Top);
+					field.AcceptsReturn = false;
+					field.TextWrapping = TextWrapping.Wrap;
+					Check(VerticalAlignment.Top);
+					field.TextWrapping = TextWrapping.NoWrap;
+					Check(VerticalAlignment.Center);
+					field.VerticalContentAlignment = VerticalAlignment.Top;
+					Check(VerticalAlignment.Top);
+					window.Content = field = new CommitDescriptionTextBox { Height = 80, Padding = new Thickness(8, 5) };
+					Check(VerticalAlignment.Top);
+				}
+				finally { window.Close(); }
+			});
 		}
 
 		[Fact]

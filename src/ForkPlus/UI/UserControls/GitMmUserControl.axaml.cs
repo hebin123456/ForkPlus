@@ -180,7 +180,13 @@ namespace ForkPlus.UI.UserControls
 		{
 			_lastHistoryMenu.Close();
 		}
-		ContextMenu contextMenu = new ContextMenu();
+		ContextMenu contextMenu = new ContextMenu
+		{
+			Placement = global::Avalonia.Controls.PlacementMode.Bottom,
+			VerticalOffset = 5,
+			MinWidth = 226,
+			MaxWidth = 480
+		};
 		string[] history = ForkPlusSettings.Default.GitMm.CommandHistory ?? new string[0];
 		if (history.Length == 0)
 		{
@@ -193,10 +199,20 @@ namespace ForkPlus.UI.UserControls
 		}
 		foreach (string command in history)
 		{
+			string display = global::ForkPlus.UI.Dialogs.CommandPreviewRedaction.ForDisplay(command);
 			MenuItem item = new MenuItem
 			{
-				Header = command
+				Header = new global::Avalonia.Controls.TextBlock
+				{
+					Text = display, FontSize = 13,
+					TextTrimming = global::Avalonia.Media.TextTrimming.CharacterEllipsis,
+					MaxWidth = 403,
+					VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center
+				},
+				MinHeight = 32
 			};
+			global::Avalonia.Automation.AutomationProperties.SetName(item, display);
+			global::Avalonia.Controls.ToolTip.SetTip(item, display);
 			item.Click += delegate
 			{
 				string[] args = ParseCommandHistory(command);

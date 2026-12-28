@@ -8,6 +8,16 @@
 
 从 [Actions 的 build 记录](https://github.com/hebin123456/ForkPlus/actions/workflows/build.yml?query=branch%3Afeature%2F7.0-ui) 选择 `feature/7.0-ui` 的手动构建，在 Artifacts 下载对应平台。预览版在「关于」标明版本，正式发布仍走标签流程。
 
+### 状态和输入
+
+Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 × 28，分隔线留在按钮之间，进度和取消操作单独布置。选中历史命令后先预览，再确认执行。
+
+| 活动管理器 | 命令历史 |
+| --- | --- |
+| ![窄窗口活动管理器](screens/workspace/activities-760.png) | ![窄窗口命令历史](screens/workspace/history-menu-760.png) |
+
+单行控件对齐内容区中线。切换[占位状态](screens/workspace/fields-empty.png)与[输入状态](screens/workspace/fields-filled.png)时，文字起点和基线都保持稳定。多行编辑区从顶部开始。
+
 ### 提交历史
 
 以下截图取自客户端加载的 Git 示例仓库。两条并行分支、一次合并、两个标签和三位作者用于检查轨道、引用、作者和提交内容的相对位置。[深色截图](screens/workspace/atlas-history-dark.png) · [760 像素宽窗口](screens/workspace/atlas-small.png)

@@ -1,8 +1,10 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ControlTheme x:Key="{x:Type TextBox}" TargetType="TextBox">
+    <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource TextBox.Static.Background}" />
     <Setter Property="BorderBrush" Value="{DynamicResource TextBox.Static.Border}" />
     <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource SecondaryLabelBrush}" />
     <Setter Property="CaretBrush" Value="{DynamicResource ForegroundBrush}" />
     <!-- Migration note（2026-09-03，"弹窗 TextBox 选中颜色肉眼无法识别"根因）：
          WPF TextBox 默认 SelectionBrush=SystemColors.HighlightBrush（系统高亮蓝）+
@@ -67,9 +69,15 @@
                  Background 必须显式 Transparent——本仓库 ScrollViewer 主题默认 Background=
                  ScrollViewerBackground（各皮肤不透明色），否则会盖掉 TextBox 自身背景。
                  Focusable=False 对齐 WPF 原版 PART_ContentHost，防止抢占 Tab 焦点。 -->
-            <ScrollViewer x:Name="PART_ScrollViewer" Background="Transparent" Focusable="False" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
-              <TextPresenter x:Name="PART_TextPresenter" Margin="{TemplateBinding Padding}" Text="{TemplateBinding Text}" SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}" CaretIndex="{TemplateBinding CaretIndex}" PasswordChar="{TemplateBinding PasswordChar}" TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="{TemplateBinding TextWrapping}" SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}" />
-            </ScrollViewer>
+            <Grid>
+              <ScrollViewer x:Name="PART_ScrollViewer" Background="Transparent" Focusable="False" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                <TextPresenter x:Name="PART_TextPresenter" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}" Text="{TemplateBinding Text}" SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}" CaretIndex="{TemplateBinding CaretIndex}" PasswordChar="{TemplateBinding PasswordChar}" TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="{TemplateBinding TextWrapping}" SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}" />
+              </ScrollViewer>
+              <TextBlock x:Name="PlaceholderElement" Text="{TemplateBinding PlaceholderText}" IsVisible="False"
+                         VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Padding="{TemplateBinding Padding}"
+                         TextAlignment="{TemplateBinding TextAlignment}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                         Foreground="{TemplateBinding PlaceholderForeground}"/>
+            </Grid>
           </Border>
 
         </ControlTemplate>
@@ -82,6 +90,9 @@
         <Setter Property="SelectionBrush" Value="#FF9A9A9A" />
     </Style>-->
 
+    <Style Selector="^:empty /template/ TextBlock#PlaceholderElement">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
     <Style Selector="^:disabled /template/ Border#Border">
         <Setter Property="Opacity" Value="0.56" />
     </Style>

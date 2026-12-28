@@ -271,9 +271,9 @@ namespace ForkPlus.UI.UserControls
 		{
 			return new TabItem
 			{
-				Header = Translate("git-mm"),
+				Header = "Git MM",
 				Tag = ActivityManagerViewMode.GitMm,
-				Height = 27.0,
+				Height = 32.0,
 				// 默认隐藏，Sync 根据当前活动仓库是否 git mm 仓再决定显隐。
 				IsVisible = false
 			};
@@ -301,6 +301,7 @@ namespace ForkPlus.UI.UserControls
 		public ActivityManagerUserControl()
 		{
 			InitializeComponent();
+			PreferencesLocalization.PreserveText(JobDetailsNameTextBlock, JobDetailsFinishTimeTextBlock, EmptyOutputText);
 			ApplyLocalization();
 			JobDetailsOutputEditor.Options.EnableHyperlinks = true;
 			JobDetailsOutputEditor.Options.RequireControlModifierForHyperlinkClick = false;
@@ -314,19 +315,19 @@ namespace ForkPlus.UI.UserControls
 			{
 				Header = Translate("All"),
 				Tag = ActivityManagerViewMode.All,
-				Height = 27.0
+				Height = 32.0
 			});
 			ViewModeTabControl.Items.Add(new TabItem
 			{
 				Header = Translate("User"),
 				Tag = ActivityManagerViewMode.User,
-				Height = 27.0
+				Height = 32.0
 			});
 			ViewModeTabControl.Items.Add(new TabItem
 			{
 				Header = Translate("Background"),
 				Tag = ActivityManagerViewMode.Background,
-				Height = 27.0
+				Height = 32.0
 			});
 			// 2026-09-10：git mm 命令输出收编到活动管理器——独立"git-mm"标签页。
 		// 仅 git mm 仓库显示该标签（单仓/普通仓隐藏），Sync 里按 ActiveGitMmUserControl != null 切换可见性。
@@ -367,7 +368,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				if (item is TabItem tabItem && tabItem.Tag is ActivityManagerViewMode viewMode)
 				{
-					tabItem.Header = Translate(viewMode.ToString());
+					tabItem.Header = viewMode == ActivityManagerViewMode.GitMm ? "Git MM" : Translate(viewMode.ToString());
 				}
 			}
 		}
@@ -544,10 +545,11 @@ namespace ForkPlus.UI.UserControls
 			JobListBox.IsVisible = false;
 			JobListFallBack.IsVisible = false;
 			_selectedOutputLength = -1;
-			JobDetailsNameTextBlock.Text = Translate("git-mm");
+			JobDetailsNameTextBlock.Text = "Git MM";
 			JobDetailsFinishTimeTextBlock.Text = string.Empty;
 			if (gitMm == null || !gitMm.HasOutput)
 			{
+				EmptyOutputText.Text = Translate("No command output");
 				JobDetailsFallBack.IsVisible = true;
 				if (JobDetailsOutputEditor.Document.TextLength != 0)
 				{
@@ -582,7 +584,10 @@ namespace ForkPlus.UI.UserControls
 			{
 				_selectedOutputJobId = -1;
 				_selectedOutputLength = -1;
-				JobDetailsFallBack.Show();
+				JobDetailsNameTextBlock.Text = string.Empty;
+				JobDetailsFinishTimeTextBlock.Text = string.Empty;
+				EmptyOutputText.Text = Translate("No Selected Activity");
+				JobDetailsFallBack.IsVisible = true;
 				return;
 			}
 			if (_selectedOutputJobId != jobViewModel.Job.Id)
@@ -590,7 +595,6 @@ namespace ForkPlus.UI.UserControls
 				_selectedOutputJobId = jobViewModel.Job.Id;
 				_selectedOutputLength = -1;
 			}
-			JobDetailsFallBack.Hide();
 			JobDetailsNameTextBlock.Text = jobViewModel.Name;
 			JobStatus status = jobViewModel.Job.Status;
 			JobMonitorState state = jobViewModel.Job.Monitor.State;
@@ -606,22 +610,25 @@ namespace ForkPlus.UI.UserControls
 					_ => Translate("succeeded"), 
 				}, 
 				_ => Translate("succeeded"), 
-			} + jobViewModel.FinishTime?.ToString(" d MMM yyyy HH:mm:ss");
+			} + jobViewModel.FinishTime?.ToString("  ·  yyyy-MM-dd HH:mm:ss");
 			JobDetailsFinishTimeTextBlock.Text = text;
-		int outputLength = jobViewModel.Job.Monitor.OutputLength;
-		if (_selectedOutputLength != outputLength)
-		{
-			string output = jobViewModel.Job.Monitor.Output;
-			if (JobDetailsOutputEditor.Text != output)
+			int outputLength = jobViewModel.Job.Monitor.OutputLength;
+			JobDetailsFallBack.IsVisible = outputLength == 0;
+			if (outputLength == 0)
+				EmptyOutputText.Text = string.IsNullOrWhiteSpace(jobViewModel.Message) ? Translate("No command output") : jobViewModel.Message;
+			if (_selectedOutputLength != outputLength)
 			{
-				JobDetailsOutputEditor.Text = output;
-				// 普通作业视图占用了输出编辑器：下次 git-mm 视图刷新视为初次 → 滚到底
-				//（用户切回 git-mm 视图时直接看到最新输出，而不是普通视图残留的滚动位置）。
-				_lastGitMmOutput = null;
+				string output = jobViewModel.Job.Monitor.Output;
+				if (JobDetailsOutputEditor.Text != output)
+				{
+					JobDetailsOutputEditor.Text = output;
+					// 普通作业视图占用了输出编辑器：下次 git-mm 视图刷新视为初次 → 滚到底
+					//（用户切回 git-mm 视图时直接看到最新输出，而不是普通视图残留的滚动位置）。
+					_lastGitMmOutput = null;
+				}
+				_selectedOutputLength = outputLength;
 			}
-			_selectedOutputLength = outputLength;
 		}
-	}
 
 		private static string Translate(string text)
 		{

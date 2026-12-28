@@ -2,6 +2,7 @@
   "code": "en",
   "name": "English",
   "translations": {
+    "No command output": "No command output",
     "Working tree clean": "Working tree clean",
     "1 changed file": "1 changed file",
     "{0} changed files": "{0} changed files",

@@ -62,4 +62,9 @@
     <Setter Property="SelectionForegroundBrush" Value="{DynamicResource TextBox.Selection.Foreground}" />
     <Setter Property="Background" Value="Transparent" />
   </Style>
+  <!-- Align the first line of multiline editors with their top padding, even when
+       the editor is empty. Explicit VerticalContentAlignment still takes precedence. -->
+  <Style Selector=":is(TextBox)[AcceptsReturn=True], :is(TextBox)[TextWrapping=Wrap], :is(TextBox)[TextWrapping=WrapWithOverflow]">
+    <Setter Property="VerticalContentAlignment" Value="Top" />
+  </Style>
 </Styles>

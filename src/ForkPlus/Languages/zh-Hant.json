@@ -2,6 +2,7 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "No command output": "此命令沒有輸出",
     "Working tree clean": "工作區乾淨",
     "1 changed file": "1 個檔案有變更",
     "{0} changed files": "{0} 個檔案有變更",

@@ -5,7 +5,10 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using ForkPlus.Git.Commands;
@@ -246,6 +249,80 @@ namespace ForkPlus.Tests
 			var entries = new[] { new WorkspaceEntry(Path.GetTempPath()) };
 			await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
 				WorkspaceScanner.ScanAsync(entries, _ => Assert.Fail("Canceled scan published a row"), new CancellationToken(true)));
+		}
+
+		[Fact]
+		public void GitMmActivityAndHistory_AlignedActionsOpenAndDismissWithoutOverlap()
+		{
+			string workspace = TestRepoFactory.CreateGitMmWorkspace();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					HeadlessAppBootstrap.ExpectErrorDialogs();
+					E2eMainWindowHarness.OpenTab(workspace, out var window);
+					var status = window.Toolbar.StatusUserControl;
+					var activity = status.ShowActivityManagerToggleButton;
+					var history = status.GitMmHistoryButton;
+					try
+					{
+						var mm = window.TabManager.ActiveGitMmUserControl;
+						Assert.NotNull(mm);
+						Assert.True(UiClick.WaitFor(() => mm.OverviewEntries().Length == 2 && history.IsVisible));
+						var lastMenu = mm.GetType().GetField("_lastHistoryMenu",
+							System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+						Assert.NotNull(lastMenu);
+						void Press(Button button)
+						{
+							var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window).Value;
+							window.MouseMove(point);
+							window.MouseDown(point, MouseButton.Left);
+							window.MouseUp(point, MouseButton.Left);
+							Dispatcher.UIThread.RunJobs();
+						}
+						foreach (int width in new[] { 1400, 760 })
+						{
+							window.Width = width;
+							window.Height = 760;
+							Dispatcher.UIThread.RunJobs();
+							window.UpdateLayout();
+							Assert.Equal(activity.Bounds.Size, history.Bounds.Size);
+							Assert.True(activity.Bounds.Width >= 28 && activity.Bounds.Height >= 28);
+							Assert.Equal(activity.Bounds.Y, history.Bounds.Y);
+							Assert.True(activity.Bounds.Right <= history.Bounds.Left);
+							Assert.False(status.GitMmOutputButton.IsVisible);
+							Assert.NotNull(ToolTip.GetTip(history));
+							Assert.NotNull(ToolTip.GetTip(activity));
+							Press(activity);
+							Assert.True(UiClick.WaitFor(() => status.ActivityManagerPopup.IsOpen && status.ActivityManagerUserControl.Bounds.Width > 0));
+							Assert.InRange(status.ActivityManagerUserControl.Bounds.Width, 120, window.ClientSize.Width);
+							var manager = status.ActivityManagerUserControl;
+							Assert.True(UiClick.WaitFor(() => manager.JobListBox.ItemCount > 0));
+							foreach (var label in UiClick.FindAll<TextBlock>(manager).Where(label =>
+								label.Name == "FinishTimeTextBlock" && label.IsVisible && !string.IsNullOrEmpty(label.Text)))
+								Assert.Matches(@"^\d{2}:\d{2}:\d{2}$", label.Text);
+							WorkspaceNavigationTests.SaveWorkspace(window, "activities-" + width);
+							activity.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+							Assert.True(UiClick.WaitFor(() => !status.ActivityManagerPopup.IsOpen && activity.IsChecked != true));
+							Press(history);
+							Assert.True(UiClick.WaitFor(() => lastMenu.GetValue(mm) is ContextMenu { IsOpen: true }));
+							var menu = (ContextMenu)lastMenu.GetValue(mm);
+							Assert.Same(history, menu.PlacementTarget);
+							Assert.NotEmpty(menu.Items);
+							WorkspaceNavigationTests.SaveWorkspace(window, "history-menu-" + width);
+							menu.Close();
+							Assert.True(UiClick.WaitFor(() => lastMenu.GetValue(mm) == null));
+						}
+					}
+					finally
+					{
+						status.ActivityManagerPopup.Close();
+						HeadlessAppBootstrap.TakeCapturedErrorDialogs();
+						E2eMainWindowHarness.CloseRepositoryTab(window, workspace);
+					}
+				});
+			}
+			finally { TestRepoFactory.Cleanup(workspace); }
 		}
 
 		[Fact]

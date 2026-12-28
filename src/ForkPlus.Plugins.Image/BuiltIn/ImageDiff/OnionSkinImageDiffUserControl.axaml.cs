@@ -20,10 +20,17 @@ namespace ForkPlus.Plugins.BuiltIn.ImageDiff
 			{
 				RefreshOverlayImageSize();
 			};
-			PluginEnvironment.ImageDiffHighlightPixelsChanged += delegate(bool newValue)
+			AttachedToVisualTree += (_, _) =>
 			{
+				PluginEnvironment.ImageDiffHighlightPixelsChanged += HighlightChanged;
 				RefreshHighlightImageDiff();
 			};
+			DetachedFromVisualTree += (_, _) => PluginEnvironment.ImageDiffHighlightPixelsChanged -= HighlightChanged;
+			RefreshHighlightImageDiff();
+		}
+
+		private void HighlightChanged(bool enabled)
+		{
 			RefreshHighlightImageDiff();
 		}
 
@@ -74,13 +81,12 @@ namespace ForkPlus.Plugins.BuiltIn.ImageDiff
 
 		private void RefreshOverlayImageSize()
 		{
-			double num = base.Bounds.Height - 35.0 - 9.0 - 9.0 - 40.0;
-			double num2 = base.Bounds.Width - 10.0 - 10.0 - 9.0 - 9.0;
-			if (num > 0.0 && num2 > 0.0)
-			{
-				OverlayImage.ParentBounds = new Size(num2, num);
-				RefreshOverlayImageOpacity();
-			}
+			// The mode bar occupies its own grid row. Reserve the 35 DIP title,
+			// both 8 DIP insets and 1 DIP borders, plus the onion slider when present.
+			double height = Math.Max(0, Bounds.Height - 35 - 18 - 22);
+			double width = Math.Max(0, Bounds.Width - 18);
+			OverlayImage.ParentBounds = new Size(width, height);
+			RefreshOverlayImageOpacity();
 		}
 
 		private void RefreshHighlightImageDiff()

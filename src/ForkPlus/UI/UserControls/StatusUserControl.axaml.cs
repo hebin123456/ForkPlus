@@ -59,11 +59,14 @@ namespace ForkPlus.UI.UserControls
 			_refreshTimer.Interval = TimeSpan.FromMilliseconds(200.0);
 			_refreshTimer.Tick += _refreshTimer_Tick;
 			AttachedToVisualTree += (_, _) => { Refresh(); _refreshTimer.Start(); };
-			DetachedFromVisualTree += (_, _) => _refreshTimer.Stop();
+			DetachedFromVisualTree += (_, _) =>
+			{
+				_refreshTimer.Stop();
+				if (ActivityManagerPopup.IsOpen) CloseActivityManagerPopup();
+			};
 			ActivityManagerPopup.Opened += delegate
 			{
 				/* Migration note: PopupAnimation 已删除 */;
-				ShowActivityManagerToggleButton.Disable();
 				CenterActivityManagerPopup();
 				AttachActivityManagerPopupAutoDismiss();
 				ActivityManagerUserControl.Start();
@@ -73,7 +76,6 @@ namespace ForkPlus.UI.UserControls
 			{
 				/* Migration note: PopupAnimation 已删除 */;
 				DetachActivityManagerPopupAutoDismiss();
-				ShowActivityManagerToggleButton.Enable();
 				ActivityManagerUserControl.Stop();
 				_isJobManagerPopopOpen = false;
 			};
@@ -89,34 +91,29 @@ namespace ForkPlus.UI.UserControls
 
 		private void CenterActivityManagerPopup()
 		{
-			// 让活动管理器弹层在主窗口中水平居中（原版 WPF 行为），避免依赖固定 HorizontalOffset。
-			global::Avalonia.Controls.TopLevel tl = global::Avalonia.Controls.TopLevel.GetTopLevel(this);
-			if (tl == null)
-			{
-				return;
-			}
-			ActivityManagerPopup.PlacementTarget = ShowActivityManagerToggleButton;
-			ActivityManagerPopup.Placement = PlacementMode.Top;
+			if (TopLevel.GetTopLevel(this) is not { } owner) return;
+			var button = ShowActivityManagerToggleButton;
+			var anchor = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height), owner);
+			if (!anchor.HasValue) return;
+			ActivityManagerUserControl.Width = Math.Clamp(owner.ClientSize.Width - 16, 1, 1044);
+			ActivityManagerUserControl.Height = Math.Clamp(owner.ClientSize.Height - anchor.Value.Y - 12, 1, 455);
+			ActivityManagerPopup.HorizontalOffset = owner.ClientSize.Width / 2 - anchor.Value.X;
+			ActivityManagerPopup.VerticalOffset = 3;
+		}
 
-			// Popup 内容需要先完成一次布局才能拿到 Bounds；因此用 Dispatcher.Post 在下一帧计算。
-			Dispatcher.UIThread.Post(delegate
+		private void OnOwnerResized(object sender, SizeChangedEventArgs e)
+		{
+			Dispatcher.UIThread.Post(() =>
 			{
-				if (!ActivityManagerPopup.IsOpen)
-				{
-					return;
-				}
-				Point toggleTopLeft = ShowActivityManagerToggleButton.TranslatePoint(new Point(0.0, 0.0), tl) ?? new Point(0.0, 0.0);
-				double popupWidth = ActivityManagerUserControl.Bounds.Width;
-				if (popupWidth <= 0.0)
-				{
-					// 退化：ActivityManagerUserControl 内部 Border 约 1024 宽 + 外边距
-					popupWidth = 1044.0;
-				}
-				double windowCenter = tl.Bounds.Width / 2.0;
-				double toggleCenter = toggleTopLeft.X + ShowActivityManagerToggleButton.Bounds.Width / 2.0;
-				ActivityManagerPopup.HorizontalOffset = windowCenter - toggleCenter;
-				ActivityManagerPopup.VerticalOffset = -6.0;
+				if (ActivityManagerPopup.IsOpen) CenterActivityManagerPopup();
 			}, DispatcherPriority.Loaded);
+		}
+
+		private void OnOwnerKeyDown(object sender, KeyEventArgs e)
+		{
+			if (e.Key != Key.Escape || !ActivityManagerPopup.IsOpen) return;
+			CloseActivityManagerPopup();
+			e.Handled = true;
 		}
 
 		private void AttachActivityManagerPopupAutoDismiss()
@@ -146,6 +143,9 @@ namespace ForkPlus.UI.UserControls
 			};
 
 			_activityManagerOwnerWindow.Deactivated += _activityManagerOwnerDeactivatedHandler;
+			_activityManagerOwnerWindow.SizeChanged += OnOwnerResized;
+			_activityManagerOwnerWindow.AddHandler(InputElement.KeyDownEvent, OnOwnerKeyDown, RoutingStrategies.Tunnel);
+			ActivityManagerUserControl.AddHandler(InputElement.KeyDownEvent, OnOwnerKeyDown, RoutingStrategies.Tunnel);
 			_activityManagerOwnerWindow.AddHandler(InputElement.PointerPressedEvent, _activityManagerOwnerPointerPressedHandler, RoutingStrategies.Tunnel);
 		}
 
@@ -154,6 +154,9 @@ namespace ForkPlus.UI.UserControls
 			if (_activityManagerOwnerWindow != null && _activityManagerOwnerDeactivatedHandler != null)
 			{
 				_activityManagerOwnerWindow.Deactivated -= _activityManagerOwnerDeactivatedHandler;
+				_activityManagerOwnerWindow.SizeChanged -= OnOwnerResized;
+				_activityManagerOwnerWindow.RemoveHandler(InputElement.KeyDownEvent, OnOwnerKeyDown);
+				ActivityManagerUserControl.RemoveHandler(InputElement.KeyDownEvent, OnOwnerKeyDown);
 			}
 			if (_activityManagerOwnerWindow != null && _activityManagerOwnerPointerPressedHandler != null)
 			{
@@ -286,7 +289,7 @@ namespace ForkPlus.UI.UserControls
 				_oldRepositoryUserControl = activeRepositoryUserControl;
 				return;
 			}
-			CancelButton.Hide();
+			CancelButton.Collapse();
 			StatusProgressBar.Hide();
 			string repositoryTitle = activeRepositoryUserControl.RepositoryTitle;
 			if (!showStatus)
@@ -341,6 +344,7 @@ namespace ForkPlus.UI.UserControls
 				DetailContent.Margin = idle ? new Thickness(6, 0, 6, 0) : default;
 			}
 			DetailContent.IsVisible = !idle || Bounds.Width >= 250;
+			WorkingStatusText.MaxWidth = Math.Clamp(Bounds.Width - 78, 50, 160);
 			if (_displayedChanges == count) return;
 			_displayedChanges = count;
 			if (!idle) return;
@@ -375,6 +379,9 @@ namespace ForkPlus.UI.UserControls
 		global::Avalonia.Controls.ToolTip.SetTip(ShowActivityManagerToggleButton,PreferencesLocalization.Translate("Activity Manager", ForkPlusSettings.Default.UiLanguage));
 		global::Avalonia.Controls.ToolTip.SetTip(GitMmHistoryButton,PreferencesLocalization.Translate("Command History", ForkPlusSettings.Default.UiLanguage));
 		global::Avalonia.Controls.ToolTip.SetTip(GitMmOutputButton,PreferencesLocalization.Translate("Command Output", ForkPlusSettings.Default.UiLanguage));
+		global::Avalonia.Automation.AutomationProperties.SetName(ShowActivityManagerToggleButton, Translate("Activity Manager"));
+		global::Avalonia.Automation.AutomationProperties.SetName(GitMmHistoryButton, Translate("Command History"));
+		global::Avalonia.Automation.AutomationProperties.SetName(CancelButton, Translate("Cancel"));
 		ActivityManagerUserControl.ApplyLocalization();
 	}
 

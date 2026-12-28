@@ -2,6 +2,7 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "No command output": "コマンドの出力はありません",
     "Working tree clean": "作業ツリーはクリーンです",
     "1 changed file": "1 ファイルに変更",
     "{0} changed files": "{0} ファイルに変更",

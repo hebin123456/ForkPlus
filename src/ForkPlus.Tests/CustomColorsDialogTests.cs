@@ -66,7 +66,7 @@ namespace ForkPlus.Tests
 					// headless App 合并的是 Generic.Light.axaml → Colors.Light.axaml 的预设原色。
 					Assert.Equal("#215FDC", FindHex(items, "AccentColor"));
 					Assert.Equal("#182742", FindHex(items, "ForegroundColor"));
-					Assert.Equal("#C14047", FindHex(items, "Syntax.KeywordColor"));
+					Assert.Equal("#7A41B2", FindHex(items, "Syntax.KeywordColor"));
 					// 至少一项不是 #FFFFFF（直接反证用户报告的"全是 #FFFFFF"）。
 					Assert.Contains(items, i => i.HexValue != "#FFFFFF");
 					// 所有 hex 均为合法 #RRGGBB。

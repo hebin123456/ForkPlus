@@ -2,6 +2,7 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "No command output": "Keine Befehlsausgabe",
     "Working tree clean": "Arbeitsverzeichnis sauber",
     "1 changed file": "1 Datei geändert",
     "{0} changed files": "{0} Dateien geändert",

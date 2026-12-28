@@ -116,12 +116,24 @@ namespace ForkPlus.Tests
 						AssertModeBar(binaryDiff.ViewModeButtonsContainer, binaryDiff.SwipeRadioButton);
 						Assert.True(binaryDiff.SwipeImageDiffView.IsVisible, "Swipe 单选后 SwipeImageDiffView 应显示");
 						OverlayImageControl overlay = binaryDiff.SwipeImageDiffView.OverlayImage;
-						Assert.True(UiClick.WaitFor(delegate
-						{
-							return overlay.ClipX.HasValue;
-						}), "Swipe 视图应装配 ClipX（分割线初始位置）");
-						double clipXBefore = overlay.ClipX.GetValueOrDefault();
-						Assert.True(clipXBefore > 50.0, "初始 ClipX 应约在半宽处（实际 " + clipXBefore.ToString("F0") + "）");
+						var swipe = binaryDiff.SwipeImageDiffView;
+						// Exercise the small startup layout and the larger drag target independently.
+						window.Width = 1000;
+						window.Height = 600;
+						Dispatcher.UIThread.RunJobs();
+						window.UpdateLayout();
+						Assert.True(UiClick.WaitFor(() => overlay.Bounds.Width > 0 && overlay.ClipX.HasValue));
+						Assert.InRange(Math.Abs(overlay.ClipX.Value - overlay.Bounds.Width / 2), 0, 1);
+						double available = Math.Min(swipe.Bounds.Width - 18, (swipe.Bounds.Height - 35 - 18) * 1.5);
+						Assert.InRange(overlay.Bounds.Width, Math.Min(360, available) - 2, 360);
+						window.Width = 1400;
+						window.Height = 900;
+						Dispatcher.UIThread.RunJobs();
+						window.UpdateLayout();
+						Assert.True(UiClick.WaitFor(() => overlay.Bounds.Width >= 359 && overlay.ClipX.HasValue),
+							$"Expected a full 360 × 240 image, got {overlay.Bounds} in {overlay.ParentBounds}, swipe {swipe.Bounds}");
+						double clipXBefore = overlay.ClipX.Value;
+						Assert.InRange(Math.Abs(clipXBefore - overlay.Bounds.Width / 2), 0, 1);
 						ScreenshotHelper.Snap(window, "02-image-swipe", "09-binarydiff");
 
 						// ===== 3) Swipe 分割线真实拖拽：window 级指针事件 → GridSplitter → 列宽 → ClipX =====

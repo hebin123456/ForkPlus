@@ -4,6 +4,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ForkPlus.Settings;
@@ -20,6 +21,72 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class AppearanceTests
 	{
+		[Theory]
+		[InlineData(ThemeType.Light)]
+		[InlineData(ThemeType.Dark)]
+		public void DiffTextAndCheckMarks_ReadableOnActualSurfaces(ThemeType theme)
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var settings = ForkPlusSettings.Default;
+				var original = (settings.Theme, settings.FollowSystemTheme, settings.UseCustomColors);
+				var switcher = new SwitchApplicationThemeCommand();
+				var panel = new StackPanel { Margin = new Thickness(16), Spacing = 8 };
+				var window = new Window { Content = panel, Width = 360, Height = 336 };
+				static object Resource(string key)
+				{
+					Assert.True(Application.Current.TryFindResource(key, out var result), key);
+					return result;
+				}
+				static Color ColorOf(IBrush brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
+				try
+				{
+					switcher.Execute(theme);
+					foreach (var enabled in new[] { true, false })
+						foreach (var merge in new[] { false, true })
+							foreach (var check in new bool?[] { false, true, null })
+							{
+								var box = new CheckBox { Content = merge ? "合并选择" : "文件选择", IsThreeState = true,
+									IsChecked = check, IsEnabled = enabled };
+								if (merge) box.Theme = (ControlTheme)Resource("MergerSelectAllCheckBox");
+								panel.Children.Add(box);
+							}
+					window.Show();
+					Dispatcher.UIThread.RunJobs();
+					window.UpdateLayout();
+					foreach (CheckBox box in panel.Children)
+					{
+						var border = UiClick.Find<Border>(box, "CheckBoxBorder");
+						var tick = UiClick.Find<Avalonia.Controls.Shapes.Path>(box, "OptionMark");
+						var dash = UiClick.Find<Avalonia.Controls.Shapes.Rectangle>(box, "IndeterminateMark");
+						Assert.Equal(box.IsChecked == true ? 1d : 0d, tick.Opacity);
+						Assert.Equal(box.IsChecked == null ? 1d : 0d, dash.Opacity);
+						if (box.IsChecked == false) continue;
+						Assert.True(ThemeContrast.Ratio(ColorOf(box.IsChecked == true ? tick.Fill : dash.Fill), ColorOf(border.Background)) >= 4.5);
+						Assert.True(dash.Width > dash.Height);
+					}
+					WorkspaceNavigationTests.SaveWorkspace(window, "check-" + theme);
+					var surfaces = new[] { "CodeEditor.BackgroundColor", "Diff.AddColor", "Diff.RemoveColor", "Diff.ExactAddColor", "Diff.ExactRemoveColor" };
+					var texts = new[] { "CodeEditor.ForegroundColor", "CodeEditor.LinkForegroundColor", "Diff.ServiceColor",
+						"Syntax.CommentColor", "Syntax.StringColor", "Syntax.KeywordColor", "Syntax.TypeColor", "Syntax.CommandColor",
+						"Syntax.AttributeColor", "Syntax.VariableColor", "Syntax.ValueColor", "Syntax.NumberColor" };
+					foreach (var surface in surfaces)
+						foreach (var text in texts)
+						{
+							var bg = Assert.IsType<Color>(Resource(surface));
+							var fg = Assert.IsType<Color>(Resource(text));
+							Assert.True(ThemeContrast.Ratio(fg, bg) >= 4.5, $"{theme} {text} on {surface}");
+						}
+				}
+				finally
+				{
+					window.Close();
+					switcher.Execute(original.Theme, original.FollowSystemTheme);
+					if (original.UseCustomColors) { settings.UseCustomColors = true; App.ApplyCustomColors(); }
+				}
+			});
+		}
+
 		[Fact]
 		public void LongTabStripScrollsAndTracksSelectionAcrossLayouts()
 		{
