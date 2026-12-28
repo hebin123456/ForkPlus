@@ -1,21 +1,38 @@
-<dialogs:ForkPlusDialogWindow Height="680" Width="860" MinHeight="420" MinWidth="560" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:userControls="clr-namespace:ForkPlus.UI.UserControls" xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.GitMmReferenceWindow" xmlns="https://github.com/avaloniaui" CanResize="True">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid Grid.Row="1" Grid.Column="1" Margin="0,12,0,4">
-      <wv2:WebView2 x:Name="ManualWebView" />
-      <userControls:FallbackUserControl x:Name="ManualFallback" IsVisible="False">
-        <UserControl.Background>
-          <SolidColorBrush>#00FFFFFF</SolidColorBrush>
-        </UserControl.Background>
-      </userControls:FallbackUserControl>
+<dialogs:ForkPlusDialogWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:userControls="clr-namespace:ForkPlus.UI.UserControls"
+    xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf" x:Class="ForkPlus.UI.Dialogs.GitMmReferenceWindow"
+    Classes="workspaceDialog" Height="680" Width="860" MinHeight="420" MinWidth="560" CanResize="True">
+  <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="0,*">
+    <Grid Grid.Row="1" Grid.ColumnSpan="2" RowDefinitions="Auto,*" Margin="0,4,0,0">
+      <ListBox x:Name="ManualLanguages" Classes="aiList" SelectionMode="AlwaysSelected" Background="Transparent"
+               Margin="0,0,0,8" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="4,4"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+          </Style>
+          <Style Selector="ListBoxItem:selected">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+          </Style>
+          <Style Selector="ListBoxItem:selected /template/ Border#Bd">
+            <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceAccent}"/>
+          </Style>
+          <Style Selector="ListBoxItem:focus-visible /template/ Border#Bd">
+            <Setter Property="BorderBrush" Value="{DynamicResource ForegroundBrush}"/>
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Columns="4" RowSpacing="2" ColumnSpacing="4"/></ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+      </ListBox>
+      <Border Grid.Row="1" Classes="reportPanel" ClipToBounds="True" Padding="4">
+        <Grid>
+          <wv2:WebView2 x:Name="ManualWebView" UseWorkspacePalette="True" />
+          <userControls:FallbackUserControl x:Name="ManualFallback" IsVisible="False" Background="Transparent"/>
+        </Grid>
+      </Border>
     </Grid>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

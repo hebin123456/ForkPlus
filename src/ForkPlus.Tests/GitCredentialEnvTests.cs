@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
+using System.Linq;
+using ForkPlus.UI.Dialogs;
 using System.Threading;
 using System.Threading.Tasks;
 using ForkPlus.Git.Interaction;
@@ -24,6 +26,58 @@ namespace ForkPlus.Tests
 	/// </summary>
 	public class GitCredentialEnvTests
 	{
+		[Fact]
+		public void GitMm_PreviewAndProcessPreserveRawArguments()
+		{
+			string[][] samples =
+			{
+				new[] { "init", "-u", "ssh://example.org/team.git", "-m", "sample manifest.xml", "-b", "develop", "-g", "team-a,team-b" },
+				new[] { "upload", "-T", "修复 \"tab\" + --draft", "--topic", @"C:\my project\", "-R", "dev@example.net, qa@example.net" },
+				new[] { "start", "feature/one", "-j", "4", "a\"b", "track\tteam", "  ", "empty:", "", @"a\path", @"\\server\one two\three" },
+				new[] { "sync", "-n", "--", "two teams/中文" }
+			};
+			foreach (string[] args in samples)
+			{
+				string history = GitMmCommandPreviewHelper.Format(args);
+				Assert.Equal(args, GitMmCommandPreviewHelper.ParseHistory(history));
+				var command = GitCommand.ForGitMm(false, args);
+				var start = default(GitRequest).Command(command).CreateGitProcessStartInfo(Path.GetTempPath());
+				Assert.Empty(start.Arguments);
+				Assert.Equal(GitCommand.ForGitMm(true, args).ToArray(), start.ArgumentList.ToArray());
+				Assert.Equal("mm", start.ArgumentList[^(args.Length + 1)]);
+				Assert.Equal(args, start.ArgumentList.TakeLast(args.Length).ToArray());
+			}
+			Assert.Equal(new[] { "sync", "-J", "4" }, GitMmCommandPreviewHelper.ParseHistory("git mm sync -J 4"));
+			Assert.Empty(GitMmCommandPreviewHelper.ParseHistory("git mm upload -T \"unfinished"));
+		}
+
+		[Fact]
+		public async Task GitMm_ProcessReceivesOneArgumentPerField()
+		{
+			string[] fields = { "upload", "-T", "同步 \"desktop client\" --draft", "--topic", "C:\\work tree\\project\\",
+				"-R", "amy@example.org, lee@example.org", "--", "mobile apps/desktop", "-alpha", "" };
+			if (OperatingSystem.IsWindows()) return;
+			var dir = Directory.CreateTempSubdirectory("forkplus mm args ");
+			try
+			{
+				string mm = Path.Combine(dir.FullName, "git-mm");
+				File.WriteAllText(mm, "#!/bin/sh\nprintf '%s\\0' \"$@\"\n");
+				File.SetUnixFileMode(mm, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+				var command = GitCommand.ForGitMm(false, fields);
+				var start = default(GitRequest).Command(command).CreateGitProcessStartInfo(dir.FullName);
+				start.FileName = "git";
+				start.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+				start.Environment["GIT_CONFIG_GLOBAL"] = Path.Combine(dir.FullName, "gitconfig");
+				start.Environment["GIT_EXEC_PATH"] = dir.FullName;
+				using var git = Process.Start(start);
+				git.StandardInput.Close();
+				await git.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+				Assert.Equal(0, git.ExitCode);
+				Assert.Equal(string.Join('\0', fields) + "\0", await git.StandardOutput.ReadToEndAsync());
+			}
+			finally { dir.Delete(recursive: true); }
+		}
+
 		// Run actual Git and ForkPlus.AskPass with a private pipe. The git-mm stand-in
 		// drops GIT_CONFIG_COUNT like a child that only forwards git's -c parameters.
 		[Theory]

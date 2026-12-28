@@ -238,6 +238,17 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void Render_HeadingHasRoomForDescendersAndCodeInheritsHeadingSize()
+		{
+			var title = FindFirstHeading(MarkdownHtmlRenderer.Render("<h1>git mm</h1>", false, null));
+			Assert.True(title.LineHeight >= title.FontSize * 1.3);
+			var command = FindFirstHeading(MarkdownHtmlRenderer.Render("<h2><code>git mm sync</code></h2>", false, null));
+			var run = Assert.IsType<Run>(Assert.Single(command.Inlines));
+			Assert.False(run.IsSet(Run.FontSizeProperty));
+			Assert.Equal("git mm sync", run.Text);
+		}
+
+		[Fact]
 		public void Render_HeadingBold_NotMaskedByInlineRuns()
 		{
 			// 回归锁：行内 Run 曾显式携带 FontWeight.Normal/Foreground，把 TextBlock 层的

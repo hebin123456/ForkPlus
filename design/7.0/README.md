@@ -98,6 +98,20 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 
 [项目暂时不可用](screens/manager/manager-offline.png)时先核对完整路径。可以接回磁盘后重试，也能只移除列表中的条目。[空列表](../../docs/manual/screenshots/01-welcome/05-repomanager-empty-fallback.png)提供打开、克隆和初始化入口。
 
+### Git MM 手册与同步报告
+
+| 窄窗口的离线手册 | 保留中文界面，切换为英文手册 |
+| --- | --- |
+| ![两行语言栏](../../docs/manual/screenshots/18-gitmm/reference.png) | ![深色英文手册](screens/manager/gitmm-manual.png) |
+
+八份 Markdown 在 GitHub 上沿用原链接。客户端直接读取安装目录中的手册，原生浏览器和备用渲染器共用窗口顶部的语言栏。
+
+| 搜索与筛选 | 对比提交 |
+| --- | --- |
+| ![只查看被隐藏的 web services](screens/manager/sync-report-compact.png) | ![展开一个子仓的提交和文件变化](../../docs/manual/screenshots/current/report.png) |
+
+返回报告后仍能看到上次选中的子仓。「仅同步此仓库…」会打开新的单仓预检，不沿用强制同步等高风险选项。[使用方法](../../docs/manual/ch-18-gitmm.html#report)
+
 ### 仓库工具
 
 [Reflog 时间线](screens/tools/reflog-wide.png)可以查找操作、刷新记录和[预览恢复](screens/tools/reflog-preview.png)。窗口变窄时预览移到[当前记录下方](screens/tools/reflog-small.png)。确认前可以用 Esc 退出预览。

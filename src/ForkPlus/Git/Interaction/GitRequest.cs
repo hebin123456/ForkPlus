@@ -588,7 +588,6 @@ namespace ForkPlus.Git.Interaction
 			{
 				// 性能（2026-10）：bin/cmd shim → mingw64 真实 exe，省一次进程创建（见 GitExecutableResolver）
 				FileName = GitExecutableResolver.Resolve(App.GitPath),
-				Arguments = (_command?.ArgumentsString ?? ""),
 				UseShellExecute = false,
 				RedirectStandardOutput = true,
 				RedirectStandardError = true,
@@ -599,9 +598,13 @@ namespace ForkPlus.Git.Interaction
 				StandardOutputEncoding = Encoding.UTF8,
 				StandardErrorEncoding = Encoding.UTF8
 			};
-			if (currentDir != null)
+			if (_command?.UseArgumentList == true)
 			{
-				processStartInfo.WorkingDirectory = currentDir;
+				foreach (string argument in _command.ToArray()) processStartInfo.ArgumentList.Add(argument);
+			}
+			else
+			{
+				processStartInfo.Arguments = _command?.ArgumentsString ?? "";
 			}
 			processStartInfo.EnvironmentVariables["SSH_ASKPASS_REQUIRE"] = "force";
 			processStartInfo.EnvironmentVariables[Consts.Env.AskPass] = App.ForkCredentialHelperPath;

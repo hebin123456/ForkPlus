@@ -2,6 +2,13 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Manual language": "手册语言",
+    "Check issues": "待排查",
+    "Sync only this project…": "仅同步此仓库…",
+    "The exit code is for the whole command. Local changes do not identify which projects failed.": "退出码对应整条命令。仅凭本地变化无法判断哪些子仓同步失败。",
+    "Only this project will be synced. Force options are off.": "只同步这个子仓。所有强制选项均已关闭。",
+    "Filters change the list only. Sync runs the command above.": "筛选只改变列表显示。同步仍按上方命令执行。",
+    "This project is not in the current workspace.": "此子仓不属于当前工作区。",
     "Open this workspace to browse its repositories and review sync or upload options.": "打开工作区即可浏览各子仓，并查看同步或上传选项。",
     "Showing the beginning of this file.": "仅显示文件开头的内容。",
     "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "请检查目录或重新连接磁盘。移除列表记录会保留磁盘上的文件。",

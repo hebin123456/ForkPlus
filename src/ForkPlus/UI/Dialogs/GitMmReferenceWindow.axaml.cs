@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Markup;
 using ForkPlus.Biturbo;
 using ForkPlus.Git.Commands;
@@ -14,61 +18,128 @@ namespace ForkPlus.UI.Dialogs
 {
 	public partial class GitMmReferenceWindow : ForkPlusDialogWindow
 	{
-		public GitMmReferenceWindow()
+		private readonly string _docsDirectory;
+
+		public GitMmReferenceWindow() : this(Path.Combine(AppContext.BaseDirectory, "Docs")) { }
+
+		internal GitMmReferenceWindow(string docsDirectory)
 		{
+			ShowLogo = false;
 			InitializeComponent();
-			base.DialogTitle = Translate("git mm Reference");
-			base.DialogDescription = Translate("Command reference for git mm start, sync, and upload.");
-			base.CancelButtonTitle = Translate("Close");
-			base.ShowSubmitButton = false;
-			base.Loaded += async delegate
-			{
-				await InitializeManualWebView();
-			};
+			_docsDirectory = docsDirectory;
+			DialogTitle = Translate("git mm Reference");
+			DialogDescription = Translate("Command reference for git mm start, sync, and upload.");
+			CancelButtonTitle = Translate("Close");
+			ShowSubmitButton = false;
+			AutomationProperties.SetName(ManualLanguages, Translate("Manual language"));
+			ManualLanguages.SizeChanged += (_, _) => UpdateLanguageColumns();
+			Loaded += async (_, _) => await InitializeManualWebView();
 		}
 
-		internal static string LoadManual()
+		// The GitHub README names and the filenames shipped in Docs are different.
+		// Keep the switcher outside the HTML so it also works without a native WebView.
+		internal static string ManualPath(string directory, string code)
 		{
-			string language = ForkPlusSettings.Default.UiLanguage;
-			string docsDirectory = Path.Combine(AppContext.BaseDirectory, "Docs");
-			string[] candidates =
+			string suffix = code switch
 			{
-				Path.Combine(docsDirectory, "gitmm." + language + ".md"),
-				Path.Combine(docsDirectory, "gitmm.en.md"),
-				Path.Combine(docsDirectory, "gitmm.zh-Hans.md"),
-				Path.Combine(docsDirectory, "gitmm.md")
+				"zh-Hans" or "zh-Hant" or "en" => code,
+				"ja-JP" or "ko-KR" or "fr-FR" or "de-DE" or "es-ES" => code[..2],
+				_ => null
 			};
-			foreach (string path in candidates)
+			return suffix == null ? null : Path.Combine(directory, "gitmm." + suffix + ".md");
+		}
+
+		internal static string ManualBody(string markdown)
+		{
+			// Only remove the language row in the introduction, never README links
+			// from the command examples or documentation below it.
+			using var reader = new StringReader(markdown);
+			var prefix = new StringBuilder();
+			while (reader.ReadLine() is string line)
 			{
-				if (File.Exists(path))
-				{
-					return File.ReadAllText(path);
-				}
+				string text = line.TrimStart('\uFEFF', ' ', '\t');
+				if (text.StartsWith("##", StringComparison.Ordinal) || text.StartsWith("```", StringComparison.Ordinal))
+					break;
+				if (text.Contains("](README.en.md)") && text.Contains("](README.md)") && text.Contains(" | "))
+					return prefix.ToString() + reader.ReadToEnd();
+				prefix.AppendLine(line);
 			}
-			return Translate("git mm reference document was not found.");
+			return markdown;
 		}
 
 		private async System.Threading.Tasks.Task InitializeManualWebView()
 		{
-			string markdown = LoadManual();
-			GitCommandResult<string> htmlResult = MarkdownToHtml(markdown);
-			if (!htmlResult.Succeeded)
-			{
-				ShowFallback(htmlResult.Error.FriendlyDescription);
-				return;
-			}
+			var choices = PreferencesLocalization.GetLanguages()
+				.Where(language => File.Exists(ManualPath(_docsDirectory, language.Code))).ToArray();
+			ManualLanguages.IsVisible = choices.Length > 1;
 			try
 			{
 				await ManualWebView.EnsureCoreWebView2Async(await WebView2EnvironmentHelper.GetEnvironmentAsync());
-				ManualWebView.CoreWebView2.ContextMenuRequested += delegate(object sender, CoreWebView2ContextMenuRequestedEventArgs args)
+				ManualWebView.CoreWebView2.ContextMenuRequested += (_, args) => args.Handled = true;
+				if (choices.Length == 0)
 				{
-					args.Handled = true;
-				};
-				ManualWebView.NavigateToString(CreateHtmlDocument(htmlResult.Result));
+					ShowManual(Path.Combine(_docsDirectory, "gitmm.md"));
+					return;
+				}
+
+				var initial = choices.FirstOrDefault(x => x.Code == ForkPlusSettings.Default.UiLanguage)
+					?? choices.FirstOrDefault(x => x.Code == "en")
+					?? choices.FirstOrDefault(x => x.Code == "zh-Hans") ?? choices[0];
+				foreach (var choice in choices)
+				{
+					var label = new TextBlock { Text = choice.DisplayName, TextAlignment = Avalonia.Media.TextAlignment.Center };
+					PreferencesLocalization.PreserveText(label);
+					ManualLanguages.Items.Add(new ListBoxItem { Content = label, Tag = choice.Code });
+				}
+				UpdateLanguageColumns();
+				ManualLanguages.SelectedIndex = Array.IndexOf(choices, initial);
+				ManualLanguages.SelectionChanged += (_, _) => ShowSelectedManual();
+				ShowSelectedManual();
 			}
 			catch (Exception ex)
 			{
 				Log.Warn("Failed to show git mm reference in WebView", ex);
+				ShowFallback(ex.Message);
+			}
+		}
+
+		private void UpdateLanguageColumns()
+		{
+			if (ManualLanguages.ItemsPanelRoot is not UniformGrid panel) return;
+			int count = ManualLanguages.ItemCount;
+			panel.Columns = Math.Max(1, count * 82 <= ManualLanguages.Bounds.Width ? count : (count + 1) / 2);
+		}
+
+		private void ShowSelectedManual()
+		{
+			if (ManualLanguages.SelectedItem is ListBoxItem { Tag: string code })
+				ShowManual(ManualPath(_docsDirectory, code));
+		}
+
+		private void ShowManual(string path)
+		{
+			if (!File.Exists(path))
+			{
+				ShowFallback(Translate("git mm reference document was not found."));
+				return;
+			}
+			try
+			{
+				var html = MarkdownToHtml(ManualBody(File.ReadAllText(path)));
+				if (!html.Succeeded)
+				{
+					ShowFallback(html.Error.FriendlyDescription);
+					return;
+				}
+				ManualFallback.Collapse();
+				ManualWebView.Show();
+				ManualWebView.NavigateToString(CreateHtmlDocument(html.Result));
+				// The fallback renderer reuses one viewer across document changes.
+				if (ManualWebView.Content is ScrollViewer viewer) viewer.ScrollToHome();
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("Failed to load git mm reference document", ex);
 				ShowFallback(ex.Message);
 			}
 		}

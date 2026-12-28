@@ -30,9 +30,13 @@ namespace ForkPlus.Git.Interaction
 
 		// git mm starts nested git processes. Pass the reset through -c as well as
 		// the environment so an inherited helper cannot override our selection.
+		internal bool UseArgumentList { get; private set; }
+
 		internal static GitCommand ForGitMm(bool biturbo, params string[] arguments)
 		{
-			var command = new GitCommand(biturbo ? App.OverrideCredentialHelperBt : App.OverrideCredentialHelper, "mm");
+			// Both the native bridge and ProcessStartInfo.ArgumentList need raw arguments.
+			// Other Git commands still use the legacy pre-quoted Arguments string.
+			var command = new GitCommand(App.OverrideCredentialHelperBt, "mm") { UseArgumentList = !biturbo };
 			command.AddRange(arguments);
 			return command;
 		}

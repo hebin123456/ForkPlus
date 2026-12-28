@@ -2,6 +2,13 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "Manual language": "手冊語言",
+    "Check issues": "待排查",
+    "Sync only this project…": "僅同步此儲存庫…",
+    "The exit code is for the whole command. Local changes do not identify which projects failed.": "結束碼適用於整個命令。僅憑本機變更無法判斷哪些子儲存庫同步失敗。",
+    "Only this project will be synced. Force options are off.": "只同步此子儲存庫。所有強制選項都已關閉。",
+    "Filters change the list only. Sync runs the command above.": "篩選僅影響清單顯示。同步仍依上方命令執行。",
+    "This project is not in the current workspace.": "此子儲存庫不屬於目前的工作區。",
     "Open this workspace to browse its repositories and review sync or upload options.": "開啟工作區即可瀏覽各子儲存庫，並檢查同步或上傳選項。",
     "Showing the beginning of this file.": "僅顯示檔案開頭的內容。",
     "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "請檢查目錄或重新連接磁碟。移除清單記錄會保留磁碟上的檔案。",

@@ -2,6 +2,13 @@
   "code": "ko-KR",
   "name": "한국어",
   "translations": {
+    "Manual language": "매뉴얼 언어",
+    "Check issues": "확인 필요",
+    "Sync only this project…": "이 프로젝트만 동기화…",
+    "The exit code is for the whole command. Local changes do not identify which projects failed.": "종료 코드는 전체 명령의 결과입니다. 로컬 변경만으로 실패한 프로젝트를 식별할 수 없습니다.",
+    "Only this project will be synced. Force options are off.": "이 프로젝트만 동기화합니다. 강제 옵션은 모두 꺼져 있습니다.",
+    "Filters change the list only. Sync runs the command above.": "필터는 목록 표시에만 적용됩니다. 동기화하면 위 명령을 실행합니다.",
+    "This project is not in the current workspace.": "이 프로젝트는 현재 작업 공간에 속해 있지 않습니다.",
     "Open this workspace to browse its repositories and review sync or upload options.": "작업 공간을 열어 하위 저장소와 동기화 또는 업로드 옵션을 확인하세요.",
     "Showing the beginning of this file.": "파일의 앞부분만 표시합니다.",
     "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "폴더를 확인하거나 드라이브를 다시 연결하세요. 목록에서 제거해도 디스크의 파일은 유지됩니다.",

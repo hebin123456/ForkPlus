@@ -265,6 +265,16 @@ jobs:
                    plugins/ForkPlus.Plugins.Hex/ForkPlus.Plugins.Hex.dll plugins/ForkPlus.Plugins.Hex/plugin.json; do
             [ -f "$f" ] || { echo "MISSING: $f"; missing=1; }
           done
+          # The offline language switcher uses these exact filenames on all six targets.
+          for lang in zh-Hans zh-Hant en ja ko fr de es; do
+            src="../../gitmm/README.$lang.md"
+            if [ "$lang" = zh-Hans ]; then src="../../gitmm/README.md"; fi
+            doc="Docs/gitmm.$lang.md"
+            if ! [ -s "$doc" ] || ! git diff --quiet --no-index -- "$src" "$doc"; then
+              echo "Missing or incorrect Git MM reference $doc"
+              missing=1
+            fi
+          done
           # Native runners can exercise the actual published Go binary.
           if [[ "${{ matrix.name }}" != macos-* ]]; then
             printf '%s' '{"Pattern":"^(?P<type>fix): [[:digit:]]+$","Message":"fix: 42"}' | "./ForkPlus.GoRegex$ext"

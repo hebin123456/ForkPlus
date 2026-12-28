@@ -2,6 +2,13 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "Manual language": "マニュアルの言語",
+    "Check issues": "要確認",
+    "Sync only this project…": "このプロジェクトのみ同期…",
+    "The exit code is for the whole command. Local changes do not identify which projects failed.": "終了コードはコマンド全体の結果です。ローカルの変更だけでは失敗したプロジェクトを特定できません。",
+    "Only this project will be synced. Force options are off.": "このプロジェクトだけを同期します。強制オプションは無効です。",
+    "Filters change the list only. Sync runs the command above.": "フィルターは表示だけを変更します。同期では上記のコマンドを実行します。",
+    "This project is not in the current workspace.": "このプロジェクトは現在のワークスペースに属していません。",
     "Open this workspace to browse its repositories and review sync or upload options.": "ワークスペースを開くと、各リポジトリや同期、アップロードの設定を確認できます。",
     "Showing the beginning of this file.": "ファイルの先頭部分のみを表示しています。",
     "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "フォルダーやドライブの接続を確認してください。一覧から削除してもファイルはディスクに残ります。",

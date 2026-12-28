@@ -2,6 +2,13 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "Manual language": "Sprache des Handbuchs",
+    "Check issues": "Zu prüfen",
+    "Sync only this project…": "Nur dieses Projekt synchronisieren…",
+    "The exit code is for the whole command. Local changes do not identify which projects failed.": "Der Exitcode gilt für den gesamten Befehl. Lokale Änderungen zeigen nicht, welche Projekte fehlgeschlagen sind.",
+    "Only this project will be synced. Force options are off.": "Nur dieses Projekt wird synchronisiert. Alle Erzwingen-Optionen sind deaktiviert.",
+    "Filters change the list only. Sync runs the command above.": "Filter ändern nur die Anzeige. Beim Synchronisieren wird der obige Befehl ausgeführt.",
+    "This project is not in the current workspace.": "Dieses Projekt gehört nicht zum aktuellen Arbeitsbereich.",
     "Open this workspace to browse its repositories and review sync or upload options.": "Öffne den Arbeitsbereich, um Repositorys und Optionen zum Synchronisieren oder Hochladen zu sehen.",
     "Showing the beginning of this file.": "Nur der Anfang der Datei wird angezeigt.",
     "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "Prüfe den Ordner oder verbinde das Laufwerk erneut. Beim Entfernen des Eintrags bleiben die Dateien auf dem Datenträger.",

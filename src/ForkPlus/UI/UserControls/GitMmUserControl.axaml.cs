@@ -215,7 +215,7 @@ namespace ForkPlus.UI.UserControls
 			global::Avalonia.Controls.ToolTip.SetTip(item, display);
 			item.Click += delegate
 			{
-				string[] args = ParseCommandHistory(command);
+				string[] args = GitMmCommandPreviewHelper.ParseHistory(command);
 				if (args.Length > 0)
 				{
 					RunGitMm(args, requireReview: true);
@@ -835,49 +835,11 @@ namespace ForkPlus.UI.UserControls
 			SubrepoFilterButton.Content = PreferencesLocalization.FormatCurrent("{0}/{1} shown", visibleCount, totalCount);
 		}
 
-	private static string[] ParseCommandHistory(string command)
-		{
-			if (string.IsNullOrWhiteSpace(command))
-			{
-				return new string[0];
-			}
-			if (command.StartsWith("git mm "))
-			{
-				command = command.Substring("git mm ".Length);
-			}
-			List<string> args = new List<string>();
-			bool quoted = false;
-			System.Text.StringBuilder current = new System.Text.StringBuilder();
-			for (int i = 0; i < command.Length; i++)
-			{
-				char c = command[i];
-				if (c == '"')
-				{
-					quoted = !quoted;
-					continue;
-				}
-				if (char.IsWhiteSpace(c) && !quoted)
-				{
-					if (current.Length > 0)
-					{
-						args.Add(current.ToString());
-						current.Clear();
-					}
-					continue;
-				}
-				current.Append(c);
-			}
-			if (current.Length > 0)
-			{
-				args.Add(current.ToString());
-			}
-			return args.ToArray();
-		}
-
 		private CancellationTokenSource _preflight;
 		private SyncChange[] _syncReport;
 		private string _syncOutcome;
 		private string[] _syncArgs;
+		private (string Query, string Selected, bool Attention, bool Hidden, bool Inspect)? _reportView;
 
 		private void SyncReport_Click(object sender, RoutedEventArgs e)
 		{
@@ -888,7 +850,17 @@ namespace ForkPlus.UI.UserControls
 		private bool ReviewSync(string[] args, SyncChange[] rows, string outcome = null)
 		{
 			var window = new GitMmSyncReviewWindow(_workspace.Path, args, rows, outcome);
+			if (outcome != null && _reportView is { } previous) window.RestoreView(previous);
 			bool confirmed = window.ShowDialog().GetValueOrDefault();
+			if (outcome != null)
+			{
+				_reportView = window.ViewState;
+				if (window.SyncRequest is { } selected)
+				{
+					RunGitMm(selected, requireReview: true);
+					return false;
+				}
+			}
 			if (window.OpenPath != null)
 			{
 				if (!SelectOverviewEntry(window.OpenPath))
@@ -918,6 +890,13 @@ namespace ForkPlus.UI.UserControls
 			var hidden = _workspace.Subrepos.Where(x => !IsSubrepoVisible(x)).Select(x => x.Path)
 				.ToHashSet(WorkspaceScanner.PathComparer);
 			var known = _workspace.Subrepos.Select(x => x.Path).ToArray();
+			string target = GitMmSyncReview.SelectedPath(args);
+			if (target != null && (!GitMmSyncReview.InsideWorkspace(_workspace.Path, target) ||
+				!known.Contains(target, WorkspaceScanner.PathComparer)))
+			{
+				SetStatus(Translate("This project is not in the current workspace."));
+				return;
+			}
 			using var request = new CancellationTokenSource();
 			_preflight = request;
 			SetBusy(true);
@@ -928,12 +907,20 @@ namespace ForkPlus.UI.UserControls
 				string root = _workspace.Path;
 				before = await Task.Run(() =>
 				{
+					if (target != null)
+						return GitMmSyncReview.CaptureAsync(root, new[] { target }, hidden, request.Token);
 					var paths = ScanSubrepos(root, SubrepoScanDepth, out _, request.Token);
 					return GitMmSyncReview.CaptureAsync(root, paths.Concat(known), hidden, request.Token);
 				}, request.Token);
 				request.Token.ThrowIfCancellationRequested();
 				// A command recalled from another workspace must be reviewed even if clean.
-				if (requireReview || GitMmSyncReview.IsForced(args) || before.Any(x => x.Attention))
+				if (target != null && (before.Length != 1 || before[0].Unavailable || before[0].InProgress))
+				{
+					new ErrorWindow(Translate(before.Length == 1 && before[0].InProgress ?
+						"Resolve unfinished operations before syncing." : "Repository Not Found") + Environment.NewLine + target).ShowDialog();
+					return;
+				}
+				if (target != null || requireReview || GitMmSyncReview.IsForced(args) || before.Any(x => x.Attention))
 				{
 					var rows = before.Select(x => new SyncChange(null, x)).ToArray();
 					if (!ReviewSync(args, rows)) return;
@@ -958,15 +945,18 @@ namespace ForkPlus.UI.UserControls
 
 		private void ExecuteGitMm(string[] args, byte[] stdin, SyncSnapshot[] before)
 		{
-			string commandText = FormatCommand(args);
+			string history = GitMmCommandPreviewHelper.Format(args);
+			string commandText = CommandPreviewRedaction.ForDisplay(history);
 			ClearOutput();
 			SetStatus(commandText);
-			SaveCommandHistory(commandText);
+			// Never store redacted placeholders as executable command history.
+			if (history == commandText) SaveCommandHistory(history);
 			if (before == null) SetCommandStateForVisibleSubrepos(GitMmSubrepoCommandState.Running);
 			else
 			{
 				SyncReportButton.IsVisible = false;
 				_syncReport = null;
+				_reportView = null;
 				foreach (var item in _workspace.Subrepos) item.CommandState = GitMmSubrepoCommandState.None;
 				RefreshSubrepoTabHeaders();
 			}
@@ -1025,7 +1015,10 @@ namespace ForkPlus.UI.UserControls
 				{
 					if (before != null)
 					{
-						List<string> paths = ScanSubrepos(_workspace.Path, SubrepoScanDepth, out var submodulePaths);
+						string target = GitMmSyncReview.SelectedPath(args);
+						HashSet<string> submodulePaths = null;
+						List<string> paths = target == null ? ScanSubrepos(_workspace.Path, SubrepoScanDepth, out submodulePaths)
+							: new List<string> { target };
 						var hidden = before.Where(x => x.Hidden).Select(x => x.Path).ToHashSet(WorkspaceScanner.PathComparer);
 						var after = GitMmSyncReview.CaptureAsync(_workspace.Path, paths, hidden, CancellationToken.None)
 							.GetAwaiter().GetResult();
@@ -1042,6 +1035,18 @@ namespace ForkPlus.UI.UserControls
 							SyncReportButton.IsVisible = true;
 							AppendOutput(SyncReportButton.Content + "  ·  " + _syncOutcome);
 							SetStatus(_syncOutcome);
+							if (target != null)
+							{
+								var affected = new HashSet<string>(paths, WorkspaceScanner.PathComparer);
+								foreach (var item in _workspace.Subrepos.Where(item => affected.Contains(item.Path)))
+								{
+									item.InvalidateReferences();
+									if (item.RepositoryControl is RepositoryUserControl control)
+										control.InvalidateAndRefresh(SubDomain.DefaultRefresh);
+								}
+								RefreshSubrepoRuntimeState(force: true, affected: affected, refreshed: refreshed);
+								return;
+							}
 							_submoduleSubrepoPaths = submodulePaths;
 							_workspace.PreferredSubrepoPath = _workspace.SelectedSubrepo?.Path ?? _workspace.PreferredSubrepoPath;
 							List<GitMmSubrepoItem> oldSubrepos = _workspace.Subrepos;
@@ -1082,7 +1087,7 @@ namespace ForkPlus.UI.UserControls
 			string[] commandHistory = new string[1] { commandText }
 				.Concat(settings.CommandHistory ?? new string[0])
 				.Where((string command) => !string.IsNullOrWhiteSpace(command))
-				.Distinct(StringComparer.OrdinalIgnoreCase)
+				.Distinct(StringComparer.Ordinal)
 				.Take(20)
 				.ToArray();
 			ForkPlusSettings.Default.GitMm = new ForkPlusSettings.GitMmSettings(
@@ -2964,24 +2969,6 @@ namespace ForkPlus.UI.UserControls
 			repositoryUserControl.InvalidateAndRefresh(SubDomain.DefaultRefresh);
 			repositoryUserControl.ApplyLocalization();
 			return repositoryUserControl;
-		}
-
-		private static string FormatCommand(string[] args)
-		{
-			return "git mm " + string.Join(" ", args.Select(QuoteIfNeeded));
-		}
-
-		private static string QuoteIfNeeded(string value)
-		{
-			if (string.IsNullOrEmpty(value))
-			{
-				return "\"\"";
-			}
-			if (value.IndexOfAny(new char[2] { ' ', '\t' }) < 0)
-			{
-				return value;
-			}
-			return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 		}
 
 		internal static List<string> ScanSubrepos(string rootPath, int maxDepth, out HashSet<string> submodulePaths, CancellationToken token = default)

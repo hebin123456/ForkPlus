@@ -31,6 +31,7 @@ namespace ForkPlus.Git.Commands
 			 Before.Status.Untracked != After.Status.Untracked || Before.Status.Conflicts != After.Status.Conflicts ||
 			 Before.Status.Changed != After.Status.Changed || Before.Unavailable != After.Unavailable ||
 			 Before.Status.ChangeSignature != After.Status.ChangeSignature);
+		internal bool NeedsInspection => After == null || Current.Unavailable || Current.InProgress || Unknown;
 		internal bool Changed => Moved || Before == null || After == null || StateChanged;
 	}
 
@@ -42,6 +43,37 @@ namespace ForkPlus.Git.Commands
 		internal static bool IsForced(string[] args) => args.Any(x => x.StartsWith("--force", StringComparison.Ordinal));
 		internal static bool InvalidMode(string[] args) =>
 			args.Any(x => x is "-l" or "--local-only") && args.Any(x => x is "-n" or "--network-only");
+
+		// A report observes local state. A non-zero exit code does not identify which
+		// project failed. Scope a new command only to an explicitly selected project.
+		internal static string[] SelectedSync(string root, string[] previous, SyncChange row)
+		{
+			if (row?.After is not { Unavailable: false, InProgress: false } current ||
+				!IsSync(previous) || InvalidMode(previous) || !InsideWorkspace(root, current.Path)) return null;
+			// A change request or a custom manifest cannot be reduced to one path.
+			if (previous.Any(x => x == "-s" || x == "-c" || x.StartsWith("--change-id", StringComparison.Ordinal)
+				|| x.StartsWith("--manifest-", StringComparison.Ordinal))) return null;
+			var command = new List<string> { "sync" };
+			if (previous.Any(x => x is "-l" or "--local-only")) command.Add("-l");
+			if (previous.Any(x => x is "-n" or "--network-only")) command.Add("-n");
+			// Never carry over force, detach, hooks or workspace-wide options. An absolute
+			// path also avoids accidentally reusing the selection in another workspace.
+			command.AddRange(new[] { "--grep-mode", "path", "--", current.Path });
+			return command.ToArray();
+		}
+
+		internal static string SelectedPath(string[] args) => args is
+			["sync", "--grep-mode", "path", "--", _] or
+			["sync", "-n" or "-l", "--grep-mode", "path", "--", _] ? args[^1] : null;
+
+		internal static bool InsideWorkspace(string root, string path)
+		{
+			if (string.IsNullOrEmpty(root) || string.IsNullOrEmpty(path) || !Path.IsPathFullyQualified(root) ||
+				!Path.IsPathFullyQualified(path) || path.IndexOfAny(['\0', '\r', '\n']) >= 0) return false;
+			string relative = Path.GetRelativePath(root, path);
+			return relative != "." && relative != ".." && !Path.IsPathRooted(relative) &&
+				!relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+		}
 
 		internal static async Task<SyncSnapshot[]> CaptureAsync(string root, IEnumerable<string> paths,
 			HashSet<string> hidden, CancellationToken token)

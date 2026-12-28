@@ -2,6 +2,13 @@
   "code": "en",
   "name": "English",
   "translations": {
+    "Manual language": "Manual language",
+    "Check issues": "Check issues",
+    "Sync only this project…": "Sync only this project…",
+    "The exit code is for the whole command. Local changes do not identify which projects failed.": "The exit code is for the whole command. Local changes do not identify which projects failed.",
+    "Only this project will be synced. Force options are off.": "Only this project will be synced. Force options are off.",
+    "Filters change the list only. Sync runs the command above.": "Filters change the list only. Sync runs the command above.",
+    "This project is not in the current workspace.": "This project is not in the current workspace.",
     "Open this workspace to browse its repositories and review sync or upload options.": "Open this workspace to browse its repositories and review sync or upload options.",
     "Showing the beginning of this file.": "Showing the beginning of this file.",
     "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.": "Check the folder or reconnect the drive. Removing this entry keeps the files on disk.",

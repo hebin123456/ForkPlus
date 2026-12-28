@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using ForkPlus.Git.Commands;
 using ForkPlus.Settings;
@@ -107,6 +108,158 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void ReportSelection_SurvivesFilteringAndReopeningAndNeverWidensSync()
+		{
+			string root = Path.Join(Path.GetPathRoot(Environment.CurrentDirectory), "work", "Orion");
+			SyncChange Project(string name, bool hidden = false, string operation = null)
+			{
+				var status = new WorkspaceStatus(new WorkspaceEntry(Path.Combine(root, name), name));
+				status.Accept("# branch.oid " + new string('b', 40));
+				status.Accept("# branch.head feature/search");
+				var snapshot = new SyncSnapshot(status, hidden, operation);
+				return new SyncChange(snapshot, snapshot);
+			}
+			var client = Project("desktop-client");
+			var services = Project("web services", hidden: true);
+			var core = Project("core", operation: "rebase");
+			var missing = new SyncChange(Project("archive").Before, null);
+			SyncChange[] rows = [client, services, core, missing];
+			string[] previous = ["sync", "--force-sync", "--network-only", "--fail-fast", "-j", "4"];
+			Assert.Null(GitMmSyncReview.SelectedSync(root, previous, core));
+			Assert.Null(GitMmSyncReview.SelectedSync(root, previous, missing));
+			Assert.Null(GitMmSyncReview.SelectedSync(root + "-backup", previous, services));
+			Assert.Null(GitMmSyncReview.SelectedSync(root, ["sync", "-s", "999"], services));
+			Assert.False(GitMmSyncReview.InsideWorkspace(root, root));
+			Assert.False(GitMmSyncReview.InsideWorkspace(root, Path.Combine(root, "..", "other")));
+			Assert.Equal(new[] { "sync", "-l", "--grep-mode", "path", "--", services.Current.Path },
+				GitMmSyncReview.SelectedSync(root, ["sync", "-l", "--force-checkout"], services));
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var language = ForkPlusSettings.Default.UiLanguage;
+				ForkPlusSettings.Default.UiLanguage = "zh-Hans";
+				var dialog = new GitMmSyncReviewWindow(root, previous, rows, "命令失败  ·  退出码 1");
+				GitMmSyncReviewWindow reopened = null;
+				void Pump() => Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+				try
+				{
+					dialog.Show();
+					Pump();
+					dialog.Repositories.SelectedItem = services;
+					WorkspaceNavigationTests.SaveWorkspace(dialog, "sync-report");
+					dialog.Search.Text = "feature";
+					Pump();
+					Assert.Same(services, dialog.Repositories.SelectedItem);
+					dialog.InspectOnly.IsChecked = true;
+					Pump();
+					Assert.Equal(2, dialog.Repositories.ItemCount);
+					Assert.False(dialog.SyncOne.IsVisible);
+					dialog.InspectOnly.IsChecked = false;
+					Assert.Same(services, dialog.Repositories.SelectedItem);
+					dialog.Search.Text = "no-match";
+					Pump();
+					Assert.False(dialog.OpenRepo.IsEnabled);
+					Assert.False(dialog.Compare.IsVisible);
+					Assert.False(dialog.SyncOne.IsVisible);
+					dialog.Search.Text = "services";
+					dialog.HiddenOnly.IsChecked = true;
+					Pump();
+					Assert.Same(services, dialog.Repositories.SelectedItem);
+					var state = dialog.ViewState;
+					dialog.Close();
+					reopened = new GitMmSyncReviewWindow(root, previous, rows, "命令失败  ·  退出码 1")
+						{ Width = 650, Height = 530 };
+					reopened.RestoreView(state);
+					reopened.Show();
+					Pump();
+					Assert.Equal("services", reopened.Search.Text);
+					Assert.Equal("1 / 4", reopened.VisibleCount.Text);
+					Assert.Same(services, reopened.Repositories.SelectedItem);
+					Assert.True(reopened.SyncOne.IsVisible);
+					E2e24AiTests.CheckInDarkTheme(reopened, "sync-report-compact", () => Assert.True(reopened.SyncOne.Bounds.Width > 70));
+					UiClick.Click(reopened.SyncOne);
+					Assert.Equal(new[] { "sync", "-n", "--grep-mode", "path", "--", services.Current.Path }, reopened.SyncRequest);
+					Assert.Equal(services.Current.Path, GitMmSyncReview.SelectedPath(reopened.SyncRequest));
+					Assert.Null(reopened.OpenPath);
+				}
+				finally
+				{
+					dialog.Close();
+					reopened?.Close();
+					ForkPlusSettings.Default.UiLanguage = language;
+				}
+			});
+		}
+
+		[Fact]
+		public void InterruptedSync_ReportRetriesOneProjectOnlyAfterReview()
+		{
+			if (OperatingSystem.IsWindows()) return;
+			string root = TestRepoFactory.CreateGitMmWorkspace();
+			try
+			{
+				string target = Path.Combine(root, "web services");
+				Directory.Move(Path.Combine(root, "repoB"), target);
+				string tool = Path.Combine(root, "git-mm");
+				string log = Path.Combine(root, ".mm", "args");
+				File.WriteAllText(tool, "#!/bin/sh\nif [ \"$1\" != sync ]; then echo 'git-mm version 3.2.0'; exit 0; fi\n" +
+					"if [ $# = 1 ]; then exit 1; fi\nprintf '%s\\0' \"$@\" >.mm/args\n");
+				File.SetUnixFileMode(tool, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+				HeadlessAppBootstrap.Run(() =>
+				{
+					string saved = ForkPlusSettings.Default.GitMmInstancePath;
+					ForkPlusSettings.Default.GitMmInstancePath = tool;
+					try
+					{
+						E2eMainWindowHarness.OpenTab(root, out var window);
+						try
+						{
+							var mm = window.TabManager.ActiveGitMmUserControl;
+							Assert.True(UiClick.WaitFor(() => mm.OverviewEntries().Length == 2 && !mm.IsGitMmBusy));
+							typeof(GitMmUserControl).GetMethod("RunGitMm", BindingFlags.Instance | BindingFlags.NonPublic)
+								.Invoke(mm, new object[] { new[] { "sync" }, null, false });
+							Assert.True(UiClick.WaitFor(() => !mm.IsGitMmBusy && mm.SyncReportButton.IsVisible));
+							int reviews = 0;
+							int count = 0;
+							string preview = null;
+							bool approve = false;
+							using var handler = Window.WindowOpenedEvent.AddClassHandler<GitMmSyncReviewWindow>((dialog, _) =>
+							{
+								Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+								{
+									if (dialog.InspectOnly.IsVisible)
+									{
+										dialog.Repositories.SelectedItem = dialog.Repositories.Items.Cast<SyncChange>().Single(x => x.Current.Path == target);
+										UiClick.Click(dialog.SyncOne);
+										return;
+									}
+									reviews++;
+									count = dialog.Repositories.ItemCount;
+									preview = dialog.Command.Text;
+									WorkspaceNavigationTests.SaveWorkspace(dialog, "sync-project-review");
+									dialog.Close(approve);
+								});
+							});
+							UiClick.Click(mm.SyncReportButton);
+							Assert.True(UiClick.WaitFor(() => reviews == 1 && !mm.IsGitMmBusy));
+							Assert.Equal(1, count);
+							Assert.Contains("web services", preview);
+							Assert.False(File.Exists(log));
+							approve = true;
+							UiClick.Click(mm.SyncReportButton);
+							Assert.True(UiClick.WaitFor(() => reviews == 2 && !mm.IsGitMmBusy && File.Exists(log) && mm.SyncReportButton.IsVisible));
+							Assert.Equal(string.Join('\0', "sync", "--grep-mode", "path", "--", target) + "\0", File.ReadAllText(log));
+							Assert.Contains("0/1", mm.SyncReportButton.Content.ToString());
+							Assert.Equal(2, mm.OverviewEntries().Length);
+						}
+						finally { E2eMainWindowHarness.CloseRepositoryTab(window, root); }
+					}
+					finally { ForkPlusSettings.Default.GitMmInstancePath = saved; ForkPlusSettings.Default.Save(); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(root); }
+		}
+
+		[Fact]
 		public void ForceFlagsNeverCarryOverAndModesAreExclusive()
 		{
 			HeadlessAppBootstrap.Run(() =>
@@ -176,6 +329,20 @@ namespace ForkPlus.Tests
 						var footer = dialog.GetVisualDescendants().OfType<ForkPlusDialogFooter>().Single();
 						Assert.False(footer.SubmitButton.IsEnabled);
 						dialog.Acknowledge.IsChecked = true;
+						Assert.True(footer.SubmitButton.IsEnabled);
+						dialog.Search.Focus();
+						dialog.Search.Text = "repoB";
+						dialog.Search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+						Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+						Assert.True(dialog.IsVisible);
+						Assert.Single(dialog.Repositories.Items);
+						dialog.Search.Text = "no-match";
+						typeof(GitMmSyncReviewWindow).GetMethod("OnSubmit", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(dialog, null);
+						Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+						Assert.True(dialog.IsVisible);
+						Assert.False(footer.SubmitButton.IsEnabled);
+						dialog.Search.Text = "";
+						Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 						Assert.True(footer.SubmitButton.IsEnabled);
 						dialog.HiddenOnly.IsChecked = true;
 						Assert.Single(dialog.Repositories.Items);

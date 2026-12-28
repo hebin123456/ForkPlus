@@ -511,8 +511,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private GitRequestResult RunInit(string destinationDirectory, string url, string manifest, string branch, string group)
 		{
-			GitCommand command = GitCommand.ForGitMm(false, "init", "-u", url.Quotify(), "-m", manifest.Quotify(),
-				"-b", branch.Quotify(), "-g", group.Quotify());
+			GitCommand command = GitCommand.ForGitMm(false, "init", "-u", url, "-m", manifest, "-b", branch, "-g", group);
 			return default(GitRequest)
 				.CurrentDir(destinationDirectory)
 				.Command(command)

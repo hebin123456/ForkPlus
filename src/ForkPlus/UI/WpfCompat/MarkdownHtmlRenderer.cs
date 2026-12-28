@@ -378,6 +378,11 @@ namespace ForkPlus.UI.WpfCompat
 			};
 			TextBlock text = MakeTextBlock(BuildInlines(node, ctx), ctx);
 			text.FontSize = size;
+			// The body line height clips descenders in large headings. Inline code in
+			// titles (e.g. git mm sync) should inherit the heading size as in HTML.
+			text.LineHeight = Math.Max(LineHeight, size * 1.45);
+			foreach (var inline in text.Inlines)
+				inline.ClearValue(Run.FontSizeProperty);
 			text.FontWeight = FontWeights.Bold;
 			if (node.Tag == "h6")
 			{
