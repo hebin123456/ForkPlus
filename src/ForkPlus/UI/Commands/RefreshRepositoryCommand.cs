@@ -85,6 +85,8 @@ namespace ForkPlus.UI.Commands
 			{
 				repositoryUserControl.Dispatcher.Post(delegate
 				{
+					if ((subdomainsToReload & SubDomain.Worktrees) != 0)
+						repositoryUserControl.Content.RevisionListViewUserControl.RefreshWorktreeBadges();
 					repositoryUserControl.ResetSubdomains(SubDomain.RepositoryData);
 				});
 				return oldRepositoryData;

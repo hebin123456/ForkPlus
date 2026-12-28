@@ -1,4 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using ForkPlus.Git.Interaction;
 
 namespace ForkPlus.Git.Commands
@@ -9,6 +14,29 @@ namespace ForkPlus.Git.Commands
 	// 短名（传 full ref 不生效，探针实证返回恒为 0），因此从 full ref 推导短名作 exclude。
 	public class GetBranchUniqueCommitsGitCommand
 	{
+		// Positives are the complete selection. Negate only refs that survive deletion:
+		// two selected branches can share a commit that neither owns individually.
+		internal static async Task<(int Count, string Preview)> SelectionAsync(string path, string[] refs,
+			string[] removedRemotes, bool preview, CancellationToken token)
+		{
+			if (refs.Length == 0 || refs.Any(r => !r.StartsWith("refs/heads/", StringComparison.Ordinal)))
+				throw new ArgumentException(nameof(refs));
+			var command = preview ? new GitCommand("log", "--no-show-signature", "--no-notes", "--format=%h %s", "-z", "-30")
+				: new GitCommand("rev-list", "--count");
+			command.AddRange(refs);
+			command.Add("--not");
+			foreach (string name in refs) command.Add("--exclude=" + name["refs/heads/".Length..]);
+			command.Add("--branches");
+			foreach (string name in removedRemotes)
+				if (name.StartsWith("refs/remotes/", StringComparison.Ordinal))
+					command.Add("--exclude=" + name["refs/remotes/".Length..]);
+			command.Add("--remotes", "--");
+			var lines = new List<string>();
+			if (await WorkspaceScanner.ReadAsync(path, command, line => lines.Add(line.ToString()), token, legacyLines: !preview) != 0)
+				throw new IOException("Branch preview failed");
+			return preview ? (lines.Count, string.Join("\n", lines)) : (int.Parse(lines.Single()), null);
+		}
+
 		public GitCommandResult<int> Execute(GitModule gitModule, string branchFullRef)
 		{
 			string branchName = branchFullRef;

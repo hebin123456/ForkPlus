@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -45,13 +47,7 @@ namespace ForkPlus.UI.Dialogs
 			[Null]
 			public global::Avalonia.Media.IBrush SafetyBrush { get; }
 
-			[Null]
-			public string UniqueCommitsHeaderText { get; }
-
-			[Null]
-			public string UniqueCommitsText { get; }
-
-			public bool HasUniqueCommits => !string.IsNullOrEmpty(UniqueCommitsText);
+			public string UniqueCommitsHeaderText => Translate("Unique commits on this branch");
 
 			public bool UpstreamVisibility
 			{
@@ -71,7 +67,7 @@ namespace ForkPlus.UI.Dialogs
 
 			public event PropertyChangedEventHandler PropertyChanged;
 
-			public RemoveLocalBranchItem(LocalBranch localBranch, [Null] RemoteBranch remoteBranch, Remote remote, bool showUpstream, [Null] string safetyText, [Null] global::Avalonia.Media.IBrush safetyBrush, [Null] string uniqueCommitsHeaderText, [Null] string uniqueCommitsText)
+			public RemoveLocalBranchItem(LocalBranch localBranch, [Null] RemoteBranch remoteBranch, Remote remote, bool showUpstream, [Null] string safetyText, [Null] global::Avalonia.Media.IBrush safetyBrush)
 			{
 				BranchName = localBranch.Name;
 				UpstreamName = remoteBranch?.Name;
@@ -79,8 +75,6 @@ namespace ForkPlus.UI.Dialogs
 				RemoteIcon = remote?.Icon;
 				SafetyText = safetyText;
 				SafetyBrush = safetyBrush;
-				UniqueCommitsHeaderText = uniqueCommitsHeaderText;
-				UniqueCommitsText = uniqueCommitsText;
 				RefreshUpstreamVisibility(showUpstream);
 			}
 
@@ -146,30 +140,6 @@ namespace ForkPlus.UI.Dialogs
 			_remotes = remotes;
 			_remoteBranches = references.RemoteBranches;
 			_worktreeToRemove = worktreeToRemove;
-			// WS2.1：删除分支安全预览的公共前置——基准分支 + 已合并集合。
-			// 构造期同步计算（本地 for-each-ref/rev-list 很快）；任何失败都静默降级，
-			// 绝不让窗口构造抛异常（此时窗口尚未 Show，异常会直接打崩调用方）。
-			GitModule safetyGitModule = null;
-			string safetyBaseRef = "HEAD";
-			HashSet<string> mergedIntoBase = null;
-			try
-			{
-				safetyGitModule = _repositoryUserControl.GitModule;
-				string leanBranchingMainBranch = safetyGitModule.Settings.LeanBranchingMainBranch;
-				if (!string.IsNullOrWhiteSpace(leanBranchingMainBranch))
-				{
-					safetyBaseRef = leanBranchingMainBranch;
-				}
-				GitCommandResult<string[]> mergedBranchesResult = new GetMergedBranchesGitCommand().Execute(safetyGitModule, safetyBaseRef);
-				if (mergedBranchesResult.Succeeded)
-				{
-					mergedIntoBase = new HashSet<string>(mergedBranchesResult.Result, StringComparer.Ordinal);
-				}
-			}
-			catch
-			{
-				// 合并状态不可得时按"未知"降级：徽标留空
-			}
 			if (_branchesToRemove.Length == 1)
 			{
 				base.SizeToContent = global::Avalonia.Controls.SizeToContent.Height;
@@ -207,20 +177,11 @@ namespace ForkPlus.UI.Dialogs
 				{
 					DeleteWorktreeContainer.Collapse();
 				}
-				// WS2.1：单分支模式在 GitPointView 下方加状态行（+独有提交 Expander）
-				try
-				{
-					ApplySingleBranchSafetyPreview(safetyGitModule, localBranch, safetyBaseRef, mergedIntoBase);
-				}
-				catch
-				{
-					// 徽标留空即可
-				}
 			}
 			else
 			{
-				base.Height = 270.0;
-				base.MinHeight = 270.0;
+				base.Height = 530.0;
+				base.MinHeight = 420.0;
 				ResizeMode = ResizeMode.CanResizeWithGrip;
 				base.DialogTitle = Translate("Delete Branches");
 				base.DialogDescription = Translate("Delete local branches from your repository");
@@ -230,33 +191,11 @@ namespace ForkPlus.UI.Dialogs
 				GitPointView.Collapse();
 				DeleteRemoteBranchCheckBox.IsEnabled = AtLeastOneBranchHasUpstream(_branchesToRemove, _remoteBranches);
 				BranchesContainer.Show();
-				string uniqueCommitsHeaderText = Translate("Unique commits on this branch");
-				List<RemoveLocalBranchItem> list = new List<RemoveLocalBranchItem>(4);
-				LocalBranch[] branchesToRemove2 = _branchesToRemove;
-				foreach (LocalBranch localBranch2 in branchesToRemove2)
-				{
-					RemoteBranch remoteBranch2 = FindUpstream(localBranch2, _remoteBranches);
-					Remote remote = GetRemote(remoteBranch2, _remotes);
-					// WS2.1：逐分支安全徽标（失败仅留空该行徽标）
-					string safetyText = null;
-					global::Avalonia.Media.IBrush safetyBrush = null;
-					string uniqueCommitsText = null;
-					try
-					{
-						(string text, global::Avalonia.Media.IBrush brush, string uniqueText) = ComputeBranchSafetyPreview(safetyGitModule, localBranch2, safetyBaseRef, mergedIntoBase);
-						safetyText = text;
-						safetyBrush = brush;
-						uniqueCommitsText = uniqueText;
-					}
-					catch
-					{
-						// 该分支徽标留空
-					}
-					list.Add(new RemoveLocalBranchItem(localBranch2, remoteBranch2, remote, showUpstream: false, safetyText, safetyBrush, uniqueCommitsHeaderText, uniqueCommitsText));
-				}
-				_branchesSource = list.ToArray();
-				BranchesItemsControl.ItemsSource = list;
+				SetRows(null, null);
 			}
+			BranchSafetyExpander.Expanded += Preview_Expanded;
+			Opened += (_, _) => CheckSelection();
+			Closed += (_, _) => StopCheck();
 			UndoHintTextBlock.Text = Translate("Ctrl+Z restores local branch tips only. It cannot restore worktrees, remotes or branch settings.");
 			UndoHintTextBlock.IsVisible = ForkPlusSettings.Default.UndoRedoEnabled;
 			// InitializeComponent 期间 AddCommandPreview 已执行，但此时 _branchesToRemove 尚未赋值，
@@ -266,6 +205,7 @@ namespace ForkPlus.UI.Dialogs
 
 		protected override void OnSubmit()
 		{
+			if (!IsSubmitAllowed) return;
 			GitModule gitModule = _repositoryUserControl.GitModule;
 			LocalBranch[] branchesToRemove = _branchesToRemove;
 			RemoteBranch[] remoteBranches = _remoteBranches;
@@ -337,7 +277,7 @@ namespace ForkPlus.UI.Dialogs
 					}
 					if (removeUpstreams)
 					{
-						RemoteBranch[] array2 = branchesToRemove.CompactMap((LocalBranch x) => x.UpstreamFullReference).CompactMap((string x) => IReadOnlyListExtensions.FirstItem(remoteBranches, (RemoteBranch y) => y.FullReference == x));
+						RemoteBranch[] array2 = branchesToRemove.CompactMap((LocalBranch x) => x.UpstreamFullReference).CompactMap((string x) => IReadOnlyListExtensions.FirstItem(remoteBranches, (RemoteBranch y) => y.FullReference == x)).DistinctBy(b => b.FullReference).ToArray();
 						if (array2.Length != 0)
 						{
 							Dictionary<string, RemoteBranch[]> dictionary = (from x in array2
@@ -392,96 +332,114 @@ namespace ForkPlus.UI.Dialogs
 			}, JobFlags.SaveToLog);
 		}
 
-		// WS2.1：单分支模式安全状态行——GitPointView 下方状态 TextBlock + 独有提交 Expander
-		private void ApplySingleBranchSafetyPreview(GitModule gitModule, LocalBranch branch, string baseRef, HashSet<string> mergedIntoBase)
+		private CancellationTokenSource _check;
+		private bool _checked;
+		private string[] _removedRemotes;
+		protected override bool IsSubmitAllowed => _checked && base.IsSubmitAllowed;
+
+		private void SetRows(HashSet<string> merged, string baseRef)
 		{
-			(string text, global::Avalonia.Media.IBrush brush, string uniqueText) = ComputeBranchSafetyPreview(gitModule, branch, baseRef, mergedIntoBase);
-			if (!string.IsNullOrEmpty(text))
+			_branchesSource = _branchesToRemove.Select(branch =>
 			{
-				BranchSafetyStatusTextBlock.Text = text;
-				BranchSafetyStatusTextBlock.Foreground = brush;
-				BranchSafetyStatusTextBlock.Show();
-			}
-			if (!string.IsNullOrEmpty(uniqueText))
-			{
-				BranchSafetyExpanderHeaderTextBlock.Text = Translate("Unique commits on this branch");
-				BranchSafetyUniqueCommitsTextBlock.Text = uniqueText;
-				BranchSafetyExpander.Show();
-			}
+				var remote = FindUpstream(branch, _remoteBranches);
+				bool safe = merged?.Contains(branch.FullReference) == true;
+				return new RemoveLocalBranchItem(branch, remote, GetRemote(remote, _remotes),
+					DeleteRemoteBranchCheckBox.IsChecked == true, merged == null ? null : safe ?
+						PreferencesLocalization.FormatCurrent("Merged into {0}", baseRef) : Translate("Not merged"),
+					safe ? global::ForkPlus.UI.Theme.ApplicationColors.GreenBrush : global::ForkPlus.UI.Theme.SecondaryLabelBrush);
+			}).ToArray();
+			BranchesItemsControl.ItemsSource = _branchesSource;
 		}
 
-		// WS2.1：逐分支安全徽标。优先级（按任务规格）：
-		//   已合并进 base → 绿"✓ 已合并"；未推送 N>0 → 橙"N 个未推送提交"；
-		//   独有 M>0 → 红"M 个独有提交"；否则中性"未合并"。
-		// 独有提交 M>0 时无论徽标取哪一级都附 Expander 明细（未推送的提交可能同时是独有提交，
-		// 徽标按规格优先报未推送，明细仍需可见）。
-		private (string Text, global::Avalonia.Media.IBrush Brush, string UniqueCommitsText) ComputeBranchSafetyPreview(GitModule gitModule, LocalBranch branch, string baseRef, HashSet<string> mergedIntoBase)
+		private void StopCheck()
 		{
-			if (gitModule == null || branch == null || string.IsNullOrEmpty(branch.FullReference))
-			{
-				return (null, null, null);
-			}
-			if (mergedIntoBase != null && mergedIntoBase.Contains(branch.FullReference))
-			{
-				return ("✓ " + string.Format(Translate("Merged into {0}"), baseRef), global::ForkPlus.UI.Theme.ApplicationColors.GreenBrush, null);
-			}
-			GitCommandResult<int> unpushedResult = new GetBranchUnpushedCommitsGitCommand().Execute(gitModule, branch.FullReference, branch.UpstreamFullReference);
-			int unpushed = (unpushedResult.Succeeded ? unpushedResult.Result : 0);
-			GitCommandResult<int> uniqueResult = new GetBranchUniqueCommitsGitCommand().Execute(gitModule, branch.FullReference);
-			int unique = (uniqueResult.Succeeded ? uniqueResult.Result : 0);
-			string uniqueCommitsText = ((unique > 0) ? ReadUniqueCommitPreview(gitModule, branch) : null);
-			string text;
-			global::Avalonia.Media.IBrush brush;
-			if (unpushed > 0)
-			{
-				text = string.Format(Translate("Unpushed commits: {0}"), unpushed);
-				brush = global::ForkPlus.UI.Theme.ApplicationColors.YellowBrush;
-			}
-			else if (unique > 0)
-			{
-				text = string.Format(Translate("Unique commits: {0}"), unique);
-				brush = global::ForkPlus.UI.Theme.ApplicationColors.RedBrush;
-			}
-			else
-			{
-				text = Translate("Not merged");
-				brush = global::ForkPlus.UI.Theme.SecondaryLabelBrush;
-			}
-			return (text, brush, uniqueCommitsText);
+			_check?.Cancel();
+			_check?.Dispose();
+			_check = null;
 		}
 
-		// WS2.1：Expander 内独有提交明细——git log --format=%h\t%s -n 30 <branch> --not
-		// --exclude=<短名> --branches --remotes（--exclude 对 --branches 匹配短名，见
-		// GetBranchUniqueCommitsGitCommand 的注释）
-		private string ReadUniqueCommitPreview(GitModule gitModule, LocalBranch branch)
+		// Constant number of Git reads before batch confirmation. Load individual details on demand.
+		private async void CheckSelection()
 		{
-			string branchName = branch.FullReference;
-			if (branchName.StartsWith("refs/heads/", StringComparison.Ordinal))
+			StopCheck();
+			var request = _check = new CancellationTokenSource();
+			var token = request.Token;
+			_checked = false;
+			UpdateSubmitButton();
+			BranchSafetyStatusTextBlock.Text = Translate("Loading...");
+			BranchSafetyStatusTextBlock.Show();
+			BranchSafetyExpander.IsExpanded = false;
+			BranchSafetyExpander.Collapse();
+			BranchSafetyUniqueCommitsTextBlock.Text = "";
+			var module = _repositoryUserControl.GitModule;
+			string baseRef = module.Settings.LeanBranchingMainBranch;
+			if (string.IsNullOrWhiteSpace(baseRef)) baseRef = "HEAD";
+			var names = _branchesToRemove.Select(b => b.FullReference).ToArray();
+			var removed = _removedRemotes = DeleteRemoteBranchCheckBox.IsChecked == true ?
+				_branchesToRemove.Select(b => FindUpstream(b, _remoteBranches)?.FullReference).OfType<string>().ToArray() : [];
+			try
 			{
-				branchName = branchName.Substring("refs/heads/".Length);
-			}
-			GitCommand gitCommand = new GitCommand("log", "--format=%h\t%s", "-n", "30", branch.FullReference, "--not", "--exclude=" + branchName, "--branches", "--remotes");
-			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command(gitCommand).Execute();
-			if (!gitRequestResult.Success)
-			{
-				return null;
-			}
-			string[] array = gitRequestResult.Stdout.Split(Consts.Chars.NewLine, StringSplitOptions.RemoveEmptyEntries);
-			List<string> list = new List<string>(array.Length);
-			string[] array2 = array;
-			foreach (string text in array2)
-			{
-				string trimmed = text.Trim();
-				if (trimmed.Length > 0)
+				var merged = new HashSet<string>(StringComparer.Ordinal);
+				var query = new GitCommand("for-each-ref", "--merged=" + GetMergedBranchesGitCommand.ResolveBase(baseRef),
+					"--format=%(refname)", "refs/heads/");
+				var (available, unique, unpushed) = await Task.Run(async () =>
 				{
-					list.Add(trimmed.Replace('\t', ' '));
-				}
+					bool ok = await WorkspaceScanner.ReadAsync(module.Path, query, line => merged.Add(line.ToString()), token, legacyLines: true) == 0;
+					int count = (await GetBranchUniqueCommitsGitCommand.SelectionAsync(module.Path, names, removed, false, token)).Count;
+					int? pending = names.Length == 1 && !merged.Contains(names[0])
+						? await UnpushedAsync(module.Path, _branchesToRemove[0], token) : null;
+					return (ok, count, pending);
+				}, token);
+				if (_check != request) return;
+				if (names.Length > 1) SetRows(available ? merged : null, baseRef);
+				var labels = new List<string>();
+				if (!available) labels.Add(Translate("Status unavailable"));
+				else if (names.Length == 1) labels.Add(merged.Contains(names[0]) ?
+					PreferencesLocalization.FormatCurrent("Merged into {0}", baseRef) : Translate("Not merged"));
+				if (unpushed > 0) labels.Add(PreferencesLocalization.FormatCurrent("Unpushed commits: {0}", unpushed));
+				labels.Add(PreferencesLocalization.FormatCurrent(names.Length == 1 ? "Unique commits: {0}" :
+					"Commits unique to selection: {0}", unique));
+				BranchSafetyStatusTextBlock.Text = string.Join("  ·  ", labels);
+				BranchSafetyStatusTextBlock.Foreground = unique > 0 ? global::ForkPlus.UI.Theme.ApplicationColors.RedBrush : global::ForkPlus.UI.Theme.SecondaryLabelBrush;
+				BranchSafetyExpanderHeaderTextBlock.Text = Translate(names.Length == 1 ? "Unique commits on this branch" : "Unique commits in selection");
+				BranchSafetyExpander.IsVisible = unique > 0;
+				_checked = true;
+				UpdateSubmitButton();
 			}
-			if (list.Count == 0)
+			catch (Exception)
 			{
-				return null;
+				if (_check == request) BranchSafetyStatusTextBlock.Text = Translate("Status unavailable");
 			}
-			return string.Join("\n", list);
+		}
+
+		private static async Task<int?> UnpushedAsync(string path, LocalBranch branch, CancellationToken token)
+		{
+			var command = string.IsNullOrWhiteSpace(branch.UpstreamFullReference)
+				? new GitCommand("rev-list", "--count", branch.FullReference, "--not", "--remotes", "--")
+				: new GitCommand("rev-list", "--count", branch.UpstreamFullReference + ".." + branch.FullReference, "--");
+			int count = 0;
+			return await WorkspaceScanner.ReadAsync(path, command, line => count = int.Parse(line), token, legacyLines: true) == 0 ? count : null;
+		}
+
+		private async void Preview_Expanded(object sender, RoutedEventArgs e)
+		{
+			if (!_checked || _check == null || sender is not Expander expander) return;
+			var request = _check;
+			var text = expander == BranchSafetyExpander ? BranchSafetyUniqueCommitsTextBlock : expander.Content as TextBlock;
+			if (text == null || !string.IsNullOrEmpty(text.Text)) return;
+			text.Text = Translate("Loading...");
+			var path = _repositoryUserControl.GitModule.Path;
+			try
+			{
+				var branch = expander.DataContext is RemoveLocalBranchItem item ?
+					_branchesToRemove.First(b => b.Name == item.BranchName) : null;
+				string[] names = branch == null ? _branchesToRemove.Select(b => b.FullReference).ToArray() : [branch.FullReference];
+				var result = await GetBranchUniqueCommitsGitCommand.SelectionAsync(path, names, _removedRemotes, true, request.Token);
+				var count = branch == null ? null : await UnpushedAsync(path, branch, request.Token);
+				if (_check == request) text.Text = (count.HasValue ? PreferencesLocalization.FormatCurrent("Unpushed commits: {0}", count) + "\n" : "") +
+					(result.Count == 0 ? PreferencesLocalization.FormatCurrent("Unique commits: {0}", 0) : result.Preview);
+			}
+			catch (Exception) { if (_check == request) text.Text = Translate("Status unavailable"); }
 		}
 
 		private void DeleteRemoteBranchCheckBox_Changed(object sender, RoutedEventArgs e)
@@ -497,6 +455,7 @@ namespace ForkPlus.UI.Dialogs
 				WarningImage.Collapse();
 			}
 			RefreshCommandPreview();
+			if (IsVisible && _branchesToRemove != null) CheckSelection();
 		}
 
 		private void DeleteWorktreeCheckBox_Changed(object sender, RoutedEventArgs e)

@@ -456,6 +456,42 @@ namespace ForkPlus.Tests
 		// ============================ 6) DeleteWorktree ============================
 
 		[Fact]
+		public void Graph_ShowsTwoLinkedWorktreesAtSameCommitAndRefreshesChanges()
+		{
+			string repo = TestRepoFactory.CreateWithWorktree();
+			string root = RootOf(repo);
+			try
+			{
+				var path = Path.Combine(root, "parent-worktrees", "wt-one");
+				TestRepoFactory.GitOutput(path, "worktree add -q --detach ../wt-two HEAD");
+				File.WriteAllText(Path.Combine(path, "edit.txt"), "change");
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						var view = control.Content.RevisionListViewUserControl;
+						var source = view.RevisionsDataSource;
+						Assert.True(UiClick.WaitFor(() => control.RepositoryData?.Worktrees.Items.Length == 2 && source.Count > 0));
+						var sha = Sha.Parse(TestRepoFactory.GitOutput(path, "rev-parse HEAD").Trim()).Value;
+						var row = source.GetDecoratedRevisionAtRow(source.FindRowBySha(sha).Value);
+						Assert.True(UiClick.WaitFor(() => row.OtherTrees?.Length == 2));
+						Assert.Contains("wt-two", row.WorktreeHint);
+						Assert.True(UiClick.WaitFor(() => view.GetVisualDescendants().OfType<Button>()
+							.Any(b => b.Classes.Contains("worktreeBadge") && b.DataContext == row && b.IsEffectivelyVisible && b.Bounds.Width > 15)));
+						ScreenshotHelper.Snap(window, "07-worktree-badges", ModuleDir);
+						Assert.Equal(1, row.OtherTrees.Sum(t => t.Changed));
+						File.Delete(Path.Combine(path, "edit.txt"));
+						view.RefreshWorktreeBadges();
+						Assert.True(UiClick.WaitFor(() => row.OtherTrees.Sum(t => t.Changed) == 0));
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(root); }
+		}
+
+		[Fact]
 		public void DeleteWorktree_PreviewAndRealRemove()
 		{
 			string repo = TestRepoFactory.CreateWithWorktree();

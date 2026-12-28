@@ -22,6 +22,41 @@ namespace ForkPlus.Tests
 	public class WorkspaceOverviewTests
 	{
 		[Fact]
+		public void LinkedTreeActions_AreScopedAndShowStoredLockReason()
+		{
+			var work = TestRepoFactory.CreateWithWorktree();
+			try
+			{
+				TestRepoFactory.GitOutput(work, "worktree lock --reason demo ../parent-worktrees/wt-one");
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var host = new Window { Width = 866, Height = 526 };
+					var dialog = new WorkspaceOverviewControl(() => [new WorkspaceEntry(work)], work, null, true,
+						(_, _) => false, null, host.Close);
+					host.Content = dialog;
+					try
+					{
+						host.Show();
+						Assert.True(UiClick.WaitFor(() => dialog.Rows.ItemCount == 2 && dialog.SelectVisible.IsEnabled));
+						var linked = dialog.Rows.Items.Cast<WorkspaceRow>().Single(r => !r.Status.Entry.IsMain);
+						dialog.Rows.SelectedItem = linked;
+						Assert.True(dialog.WorktreeActions.IsVisible);
+						Assert.Equal("demo", dialog.LockReason.Text);
+						Assert.True(dialog.LockReason.IsReadOnly);
+						Assert.False(dialog.RepairButton.IsVisible);
+						linked.Marked = true;
+						Assert.True(dialog.PullButton.IsEnabled);
+						ScreenshotHelper.Snap(host, "02-worktree-actions", "workspace-overview");
+						dialog.Rows.SelectedItem = dialog.Rows.Items.Cast<WorkspaceRow>().Single(r => r.Status.Entry.IsMain);
+						Assert.False(dialog.WorktreeActions.IsVisible);
+					}
+					finally { dialog.Detach(); host.Close(); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(Path.GetDirectoryName(work)); }
+		}
+
+		[Fact]
 		public async Task GitMmRoot_IsNavigableWithoutFetchingAnUnselectedSubrepo()
 		{
 			string root = TestRepoFactory.CreateGitMmWorkspace();

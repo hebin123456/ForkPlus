@@ -25,7 +25,12 @@ namespace ForkPlus.Git.Commands
 		internal bool Unknown => Before?.Unavailable == true || After?.Unavailable == true ||
 			(Before != null && After != null && (Before.Head == null || After.Head == null));
 		internal bool Moved => Before?.Head != null && After?.Head != null && Before.Head != After.Head;
-		internal bool Changed => Moved || Before == null || After == null;
+		internal bool StateChanged => Before != null && After != null &&
+			(Before.Status.Branch != After.Status.Branch || Before.Operation != After.Operation ||
+			 Before.Status.Staged != After.Status.Staged || Before.Status.Unstaged != After.Status.Unstaged ||
+			 Before.Status.Untracked != After.Status.Untracked || Before.Status.Conflicts != After.Status.Conflicts ||
+			 Before.Status.Changed != After.Status.Changed || Before.Unavailable != After.Unavailable);
+		internal bool Changed => Moved || Before == null || After == null || StateChanged;
 	}
 
 	internal record SyncComparison(bool FastForward, string[] Commits, string[] Files, int FileCount);

@@ -16,7 +16,7 @@
         <ListBox ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="Repositories" Background="Transparent" />
       </Border>
       <Grid Grid.Column="1" Margin="16,0,0,0" RowDefinitions="*,Auto">
-        <ScrollViewer x:Name="DetailsScroll">
+        <ScrollViewer x:Name="DetailsScroll" HorizontalScrollBarVisibility="Disabled">
           <StackPanel Spacing="8">
             <SelectableTextBlock x:Name="RepoName" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
             <SelectableTextBlock x:Name="Summary" TextWrapping="Wrap" />

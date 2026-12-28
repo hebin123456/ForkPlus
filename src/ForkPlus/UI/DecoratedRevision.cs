@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Linq;
+using ForkPlus.Git.Commands;
 using System.Diagnostics;
 using Avalonia.Media;
 using ForkPlus.Git;
@@ -58,6 +60,24 @@ namespace ForkPlus.UI
 		public bool IsCollapsed => _revisionVisualGraph.IsRowCollapsed(Row);
 
 		public bool IsHead { get; }
+
+		internal WorkspaceStatus[] OtherTrees { get; private set; }
+		public bool HasOtherTrees => OtherTrees != null;
+		public string WorktreeLabel => OtherTrees == null ? null :
+			(OtherTrees.Length == 1 ? "" : OtherTrees.Length + " · ") + OtherTrees.Sum(tree => tree.Changed);
+		public string WorktreeHint => OtherTrees == null ? null :
+			UserControls.Preferences.PreferencesLocalization.FormatCurrent("Worktrees: {0} · Changes: {1}", OtherTrees.Length, OtherTrees.Sum(t => t.Changed)) +
+			"\n" + string.Join("\n", OtherTrees.Select(tree =>
+			tree.Entry.Path + "  ·  " + UserControls.Preferences.PreferencesLocalization.FormatCurrent("Changes: {0}", tree.Changed)));
+
+		internal void ShowWorktrees(WorkspaceStatus[] trees)
+		{
+			if (OtherTrees == trees) return;
+			OtherTrees = trees;
+			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(HasOtherTrees)));
+			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(WorktreeLabel)));
+			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(WorktreeHint)));
+		}
 
 		public ActiveBranchCommitStatus UpstreamStatus { get; }
 

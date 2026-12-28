@@ -268,6 +268,7 @@ namespace ForkPlus.UI
 			}
 			_sidebarSearch?.ClearRows();
 			ResetContextIndex();
+			if (_gitModule != gitModule || worktrees.Items.Length == 0) _otherTrees.Clear();
 			_gitModule = gitModule;
 			_visualGraph = RevisionVisualGraph.Create(revisionStorage, references, stashes, showStashesInRevisionList, reflog, collapseState);
 			_activePageRequests = new HashSet<int>();
@@ -305,6 +306,17 @@ namespace ForkPlus.UI
 		}
 
 		// 其他工作树切换分支时，只更新已创建的分支图标。后续滚入的行读取新快照。
+		private Dictionary<Sha, WorkspaceStatus[]> _otherTrees = new();
+
+		internal void ShowWorktrees(Dictionary<Sha, WorkspaceStatus[]> trees)
+		{
+			if (trees.Count == 0 && _otherTrees.Count == 0) return;
+			_otherTrees = trees;
+			// Never walk the revision graph or materialize an unloaded page to add a badge.
+			foreach (var item in _decoratedRevisions)
+				if (item != null) item.ShowWorktrees(trees.GetValueOrDefault(item.Sha));
+		}
+
 		internal void UpdateWorktrees(RepositoryWorktrees worktrees)
 		{
 			_worktrees = worktrees;
@@ -729,7 +741,9 @@ namespace ForkPlus.UI
 			{
 				references = CreateReferenceViewModels(shaAtRow, graphInfo.CurrentCommitColumn, _references, _remotes, _worktrees);
 			}
-			return new DecoratedRevision(row, _visualGraph, flag, references, isReachable, upstreamStatus, graphInfo, searchMatch, subjectSearchString, searchString);
+			var decorated = new DecoratedRevision(row, _visualGraph, flag, references, isReachable, upstreamStatus, graphInfo, searchMatch, subjectSearchString, searchString);
+			if (_otherTrees.Count != 0) decorated.ShowWorktrees(_otherTrees.GetValueOrDefault(shaAtRow));
+			return decorated;
 		}
 
 		[Null]

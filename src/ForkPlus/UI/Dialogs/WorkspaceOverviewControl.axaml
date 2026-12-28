@@ -29,7 +29,7 @@
       <TextBlock Grid.Column="1" Text="Branch" FontSize="12" FontWeight="Medium"/>
       <TextBlock Grid.Column="2" Text="Working tree" FontSize="12" FontWeight="Medium"/>
       <TextBlock Grid.Column="3" Text="Upstream" FontSize="12" FontWeight="Medium"/>
-      <TextBlock Grid.Column="4" Text="Fetch" FontSize="12" FontWeight="Medium"/>
+      <TextBlock Grid.Column="4" Text="Result" FontSize="12" FontWeight="Medium"/>
       </Grid>
     </Grid>
     <Border Grid.Row="4" CornerRadius="5" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" ClipToBounds="True">
@@ -90,7 +90,7 @@
                   <TextBlock Text="{Binding TrackingBranch}" ToolTip.Tip="{Binding TrackingBranch}" TextTrimming="CharacterEllipsis" Opacity="0.72" FontSize="12"/>
                 </StackPanel>
                 <Grid Grid.Column="4" ColumnDefinitions="Auto,*" VerticalAlignment="Center" ToolTip.Tip="{Binding FetchHint}">
-                  <Ellipse Width="7" Height="7" Margin="0,0,6,0" Fill="{DynamicResource Merge.StatusLabel.Red}" IsVisible="{Binding Retryable}"/>
+                  <Ellipse Width="7" Height="7" Margin="0,0,6,0" Fill="{DynamicResource Merge.StatusLabel.Red}" IsVisible="{Binding Failed}"/>
                   <TextBlock Grid.Column="1" Text="{Binding FetchLabel}" FontSize="13" TextTrimming="CharacterEllipsis"/>
                 </Grid>
                 </Grid>
@@ -102,14 +102,20 @@
       </Grid>
     </Border>
     <StackPanel Grid.Row="5" Margin="0,10,0,10" Spacing="5">
+      <Grid x:Name="WorktreeActions" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="False">
+        <TextBox x:Name="LockReason" MaxLength="240" VerticalAlignment="Center" />
+        <Button Grid.Column="1" x:Name="LockButton" Click="Lock_Click" />
+        <Button Grid.Column="2" x:Name="RepairButton" Content="Repair worktree..." Click="Repair_Click" />
+      </Grid>
       <TextBlock x:Name="DetailsText" FontSize="13" TextTrimming="CharacterEllipsis"/>
       <TextBlock x:Name="FetchSummary" FontSize="12" Foreground="{DynamicResource SecondaryLabelBrush}" TextWrapping="Wrap"/>
     </StackPanel>
     <Grid Grid.Row="6" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
-      <StackPanel Orientation="Horizontal" Spacing="6">
-        <Button x:Name="FetchButton" Click="Fetch_Click" IsEnabled="False"/>
+      <WrapPanel>
+        <Button x:Name="FetchButton" Margin="0,0,6,0" Click="Fetch_Click" IsEnabled="False"/>
+        <Button x:Name="PullButton" Click="Pull_Click" Margin="0,0,6,0" IsEnabled="False"/>
         <Button x:Name="RetryButton" Click="Retry_Click" IsVisible="False"/>
-      </StackPanel>
+      </WrapPanel>
       <Button Grid.Column="1" x:Name="CopyButton" Content="Copy Path" Click="Copy_Click" IsEnabled="False"/>
       <Button Grid.Column="2" x:Name="CloseButton" Content="Close" Click="Close_Click" MinWidth="72"/>
       <Button Grid.Column="3" x:Name="OpenButton" Content="Open" Click="Open_Click" IsEnabled="False" MinWidth="88"/>

@@ -90,7 +90,7 @@
   <figure><img loading="lazy" src="screenshots/current/check.png" alt="Git MM 同步前检查本地子仓库"><figcaption>Git MM 同步前检查本地子仓库</figcaption></figure>
   <div class="warn">强制同步、强制检出和删除有修改的项目等选项需要每次确认。历史命令也会重新检查。选择「仅本地」或「仅网络」时，另一项不能同时启用。</div>
   <h2 id="report">查看同步报告</h2>
-  <p>同步完成、取消或失败后，从工作区上方打开「同步报告」。选中变化项，对照两端的 HEAD、文件和快进新增提交。报告只保留当前会话最近一次同步的观测结果。即使 HEAD 没有变化，也要查看命令是否成功。</p>
+  <p>同步完成、取消或失败后，从工作区上方打开「同步报告」。选中变化项，对照两端的 HEAD、文件和快进新增提交。报告只保留当前会话最近一次同步的观测结果。勾选「变化和警告」后，同一提交上的分支切换、改动数量变化、冲突解除也能看到。可以搜索同步前后的分支名。两次扫描只比较状态和数量，无法判断数量相同的文件内容是否有变化。</p>
   <figure><img loading="lazy" src="screenshots/current/report.png" alt="查看同步前后的提交变化"><figcaption>查看同步前后的提交变化</figcaption></figure>
   <p>如遇认证提示，参阅<a href="ch-23-ssh.html#credentials">凭据与 Git MM 登录</a>。</p>
 

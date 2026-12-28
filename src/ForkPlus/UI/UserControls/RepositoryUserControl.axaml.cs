@@ -227,6 +227,7 @@ namespace ForkPlus.UI.UserControls
 			Sidebar.UpdateRepositoryData(repositoryData);
 			RepositoryData = repositoryData;
 			Content.RefreshRevisionItems(repositoryData2, repositoryData, contextSearch, select);
+			Content.RevisionListViewUserControl.RefreshWorktreeBadges();
 			RefreshToolbarBadges();
 			NotificationCenter.Current.RaiseRepositoryDataUpdated(this, this, repositoryData2, RepositoryData);
 		}

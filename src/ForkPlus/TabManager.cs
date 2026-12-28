@@ -97,10 +97,14 @@ namespace ForkPlus
 				var module = control?.GitModule;
 				if (module == null || (!paths.Contains(module.Path) && !paths.Contains(module.CommonGitDir)))
 					continue;
+				var domains = SubDomain.Revisions | SubDomain.References;
+				if (!refreshed.TryGetValue(module.Path, out var status) ||
+					status.Commit != control?.RepositoryData?.References.HeadSha?.ToString())
+					domains |= SubDomain.Head | SubDomain.Worktrees | SubDomain.Status;
 				if (tab == ActiveTab)
-					control.InvalidateAndRefresh(SubDomain.Revisions | SubDomain.References);
+					control.InvalidateAndRefresh(domains);
 				else
-					control.Invalidate(SubDomain.Revisions | SubDomain.References);
+					control.Invalidate(domains);
 			}
 		}
 

@@ -19,6 +19,30 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public async System.Threading.Tasks.Task Selection_CountsSharedCommitsOnceAndRespectsRetainedRefs()
+		{
+			string repo = TestRepoFactory.CreateBranches();
+			try
+			{
+				TestRepoFactory.GitOutput(repo, "branch twin feature/one");
+				string[] refs = ["refs/heads/feature/one", "refs/heads/twin"];
+				var one = await GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, [refs[0]], [], false, default);
+				Assert.Equal(0, one.Count);
+				var both = await GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, [], false, default);
+				Assert.True(both.Count > 0);
+				var log = await GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, [], true, default);
+				Assert.Equal(both.Count, log.Count);
+				Assert.NotEmpty(log.Preview);
+				TestRepoFactory.GitOutput(repo, "update-ref refs/remotes/origin/twin twin");
+				Assert.Equal(0, (await GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, [], false, default)).Count);
+				Assert.Equal(both.Count, (await GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, ["refs/remotes/origin/twin"], false, default)).Count);
+				await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+					GetBranchUniqueCommitsGitCommand.SelectionAsync(repo, refs, [], false, new System.Threading.CancellationToken(true)));
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
 		public void MergedBranches_DoesNotResolveConfiguredLocalBranchAsSameNamedTag()
 		{
 			string repo = TestRepoFactory.CreateBranches();

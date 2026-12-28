@@ -64,6 +64,7 @@ namespace ForkPlus.Git.Commands
 		internal int Conflicts { get; private set; }
 		internal string Error { get; }
 		internal bool IsGitMmRoot { get; init; }
+		internal bool Strict { get; init; }
 		internal bool CanFetch => CanOpen && !IsGitMmRoot;
 		internal bool CanOpen => Error == null && !Entry.IsBare && !Entry.IsPrunable;
 		internal int Priority => Conflicts > 0 ? 0 : !CanOpen ? 1 : Changed > 0 ? 2 : Ahead + Behind > 0 ? 3 : 4;
@@ -115,7 +116,7 @@ namespace ForkPlus.Git.Commands
 					case 'u': Conflicts++; break;
 					case '?':
 						// With -uall a trailing slash denotes a nested repository.
-						if (field[^1] == '/') return;
+						if (!Strict && field[^1] == '/') return;
 						Untracked++;
 						break;
 					default: return;
@@ -236,7 +237,7 @@ namespace ForkPlus.Git.Commands
 			}
 		}
 
-		internal static async Task<WorkspaceStatus> ReadStatusAsync(WorkspaceEntry entry, CancellationToken token)
+		internal static async Task<WorkspaceStatus> ReadStatusAsync(WorkspaceEntry entry, CancellationToken token, bool strict = false)
 		{
 			try
 			{
@@ -248,11 +249,13 @@ namespace ForkPlus.Git.Commands
 						return new WorkspaceStatus(entry) { IsGitMmRoot = true };
 					return new WorkspaceStatus(entry, "Repository unavailable");
 				}
-				var status = new WorkspaceStatus(entry) { CommonDirectory = common };
-				int exit = await ReadAsync(entry.Path, new GitCommand("-c", "core.fsmonitor=false",
+				var status = new WorkspaceStatus(entry) { CommonDirectory = common, Strict = strict };
+				var command = new GitCommand("-c", "core.fsmonitor=false",
 					"-c", "core.untrackedCache=false", "-c", "core.checkStat=default",
 					"--no-optional-locks", "status", "--porcelain=v2", "-z", "--branch", "--ahead-behind",
-					"--untracked-files=all"), status.Accept, token);
+					"--untracked-files=all");
+				if (strict) command.Add("--ignore-submodules=none");
+				int exit = await ReadAsync(entry.Path, command, status.Accept, token);
 				return exit != 0 || status.Branch == null ? new WorkspaceStatus(entry, "Status unavailable") : status;
 			}
 			catch (OperationCanceledException) when (!token.IsCancellationRequested)

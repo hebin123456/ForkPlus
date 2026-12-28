@@ -255,10 +255,14 @@ namespace ForkPlus.UI.UserControls
 					continue;
 				touched = true;
 				item.InvalidateReferences();
+				var domains = SubDomain.Revisions | SubDomain.References;
+				if (!refreshed.TryGetValue(item.Path, out var status) ||
+					status.Commit != control?.RepositoryData?.References.HeadSha?.ToString())
+					domains |= SubDomain.Head | SubDomain.Worktrees | SubDomain.Status;
 				if (control == ActiveRepositoryUserControl)
-					control?.InvalidateAndRefresh(SubDomain.Revisions | SubDomain.References);
+					control?.InvalidateAndRefresh(domains);
 				else
-					control?.Invalidate(SubDomain.Revisions | SubDomain.References);
+					control?.Invalidate(domains);
 			}
 			if (touched && !_isBusy)
 				RefreshSubrepoRuntimeState(affected: _activeStatusRefreshJob == null ? paths : null, refreshed: refreshed);

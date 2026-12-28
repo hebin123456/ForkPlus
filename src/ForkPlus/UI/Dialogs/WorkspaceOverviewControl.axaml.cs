@@ -53,11 +53,16 @@ namespace ForkPlus.UI.Dialogs
 		public bool Available => Status.CanFetch;
 		internal WorkspaceFetchState FetchState { get; private set; }
 		public bool Retryable => WorkspaceFetch.CanRetry(FetchState);
+		public bool Failed => Retryable || FetchState == WorkspaceFetchState.PullFailed;
 		public string FetchLabel => FetchState switch
 		{
 			WorkspaceFetchState.Queued => Current("Queued"),
 			WorkspaceFetchState.Fetching => Current("Fetching..."),
 			WorkspaceFetchState.Fetched => Current("Fetched"),
+			WorkspaceFetchState.Pulled => Current("Fast-forwarded"),
+			WorkspaceFetchState.PullFailed => Current("Pull failed"),
+			WorkspaceFetchState.Current => Current("Already up to date"),
+			WorkspaceFetchState.Skipped => Current("Skipped"),
 			WorkspaceFetchState.NoRemotes => Current("No remotes"),
 			WorkspaceFetchState.Stopped => Current("Stopped"),
 			WorkspaceFetchState.None => "—",
@@ -71,6 +76,7 @@ namespace ForkPlus.UI.Dialogs
 			WorkspaceFetchState.Rejected => Current("Remote references could not be updated."),
 			WorkspaceFetchState.Timeout => Current("Timed out"),
 			WorkspaceFetchState.Unavailable => Current("Repository unavailable"),
+			WorkspaceFetchState.PullFailed => Current("Pull failed") + " · " + Current("Refresh to check the latest status."),
 			WorkspaceFetchState.Failed => Current("Open the repository and fetch to see details."),
 			_ => FetchLabel
 		};
@@ -400,7 +406,7 @@ namespace ForkPlus.UI.Dialogs
 		private void UpdateDetails()
 		{
 			var selected = Rows.SelectedItem as WorkspaceRow;
-			DetailsText.Text = selected?.Retryable == true ? selected.FetchHint + "    " + selected.Details : selected?.Details ?? " ";
+			DetailsText.Text = selected?.Failed == true ? selected.FetchHint + "    " + selected.Details : selected?.Details ?? " ";
 			ToolTip.SetTip(DetailsText, DetailsText.Text);
 			MembershipButton.IsVisible = _workspace != null && selected != null;
 			if (MembershipButton.IsVisible)
@@ -408,6 +414,24 @@ namespace ForkPlus.UI.Dialogs
 				bool member = _workspace.ContainsMember(selected.Path);
 				MembershipButton.Content = Current(member ? "Remove from workspace" : "Add to workspace");
 				MembershipButton.IsEnabled = _fetch == null && (member || selected.Status.CanOpen);
+			}
+			WorktreeActions.IsVisible = selected != null && _worktreeScope != null &&
+				ScopeBox.SelectedItem == _worktreeScope && !selected.Status.Entry.IsMain && !selected.Status.Entry.IsBare;
+			WorktreeActions.IsEnabled = _scan == null && _fetch == null;
+			if (WorktreeActions.IsVisible)
+			{
+				var tree = selected.Status.Entry;
+				if (LockReason.Tag != tree)
+				{
+					LockReason.Tag = tree;
+					LockReason.Text = tree.LockReason ?? "";
+				}
+				LockReason.PlaceholderText = Current("Lock reason (optional)");
+				LockReason.IsReadOnly = tree.IsLocked;
+				LockButton.Content = Current(tree.IsLocked ? "Unlock" : "Lock");
+				LockButton.IsVisible = tree.IsLocked || selected.Status.CanOpen;
+				LockReason.IsVisible = LockButton.IsVisible;
+				RepairButton.IsVisible = !selected.Status.CanOpen;
 			}
 			CopyButton.IsEnabled = selected != null;
 			OpenButton.IsEnabled = selected?.Status.CanOpen == true;
@@ -445,6 +469,10 @@ namespace ForkPlus.UI.Dialogs
 			bool idle = _scan == null && _fetch == null;
 			SelectVisible.IsEnabled = idle && eligible > 0;
 			SelectVisible.IsChecked = marked == 0 ? false : marked == eligible ? true : null;
+			WorktreeActions.IsEnabled = idle;
+			PullButton.Content = FormatCurrent("Fast-forward ({0})", marked);
+			PullButton.IsEnabled = idle && marked > 0;
+			ToolTip.SetTip(PullButton, Current("Preview selected repositories. Only clean branches that can fast-forward will be updated."));
 			FetchButton.Content = FormatCurrent("Fetch selected ({0})", marked);
 			FetchButton.IsEnabled = idle && marked > 0;
 			ToolTip.SetTip(FetchButton, FetchHelp);
@@ -452,16 +480,128 @@ namespace ForkPlus.UI.Dialogs
 			RetryButton.Content = FormatCurrent("Retry failed ({0})", failed);
 		}
 
+		private void Lock_Click(object sender, RoutedEventArgs e) => ManageWorktree(false);
+		private void Repair_Click(object sender, RoutedEventArgs e) => ManageWorktree(true);
+
+		private async void ManageWorktree(bool repair)
+		{
+			if (_closed || _scan != null || _fetch != null || ScopeBox.SelectedItem != _worktreeScope || Rows.SelectedItem is not WorkspaceRow row) return;
+			var entry = row.Status.Entry;
+			var root = _active;
+			string reason = LockReason.Text?.Trim();
+			string destination = null;
+			if (repair && !OpenDialog.SelectDirectory(TopLevel.GetTopLevel(this) as Window,
+				"Repair worktree...", root, out destination)) return;
+			if (_closed || _scan != null || _fetch != null || Rows.SelectedItem != row) return;
+			using var work = new CancellationTokenSource();
+			_scan = work;
+			UpdateBatchButtons();
+			ScopeBox.IsEnabled = false;
+			RefreshButton.Content = Current("Stop");
+			bool changed = false;
+			try
+			{
+				if (repair && !await Task.Run(() => WorkspaceOperations.CanRepair(new WorkspaceEntry(root).ResolveCommonDirectory(), entry.Path, destination)))
+				{
+					if (_scan == work) FetchSummary.Text = Current("Select the moved folder for this worktree.");
+					return;
+				}
+				if (_scan != work || _closed || work.IsCancellationRequested || Rows.SelectedItem != row) return;
+				string action = repair ? "repair" : entry.IsLocked ? "unlock" : "lock";
+				string target = destination ?? entry.Path;
+				string args = action == "lock" && !string.IsNullOrEmpty(reason) ? " --reason " + reason.Quotify() : "";
+				var rows = new[] { new KeyValuePair<string, string>(entry.Path, "git worktree " + action + args + " -- " + target.Quotify()) };
+				if (new GitWorkflowWindow("Worktrees", root, rows, repair ? "Repair" : entry.IsLocked ? "Unlock" : "Lock").ShowDialog() != true
+					|| _scan != work || _closed) return;
+				changed = await Task.Run(() => WorkspaceOperations.ChangeWorktreeAsync(root, entry, destination, reason, work.Token));
+				if (_scan == work) FetchSummary.Text = changed ? FetchHelp : Current("Worktree operation failed. Refresh and verify the path.");
+			}
+			catch (Exception)
+			{
+				if (_scan == work) FetchSummary.Text = Current("Worktree operation failed. Refresh and verify the path.");
+			}
+			finally
+			{
+				ScopeBox.IsEnabled = true;
+				if (_scan == work)
+				{
+					_scan = null;
+					RefreshButton.Content = Current("Refresh");
+					UpdateBatchButtons();
+					if (changed)
+					{
+						_invalidate?.Invoke(new HashSet<string>(WorkspaceScanner.PathComparer) { root, destination ?? entry.Path },
+							new Dictionary<string, WorkspaceStatus>());
+						StartScan();
+					}
+				}
+			}
+		}
+
+		private async void Pull_Click(object sender, RoutedEventArgs e)
+		{
+			if (_closed || _scan != null || _fetch != null) return;
+			var selected = _visible.Where(row => row.Marked && row.Status.CanFetch).ToArray();
+			if (selected.Length == 0) return;
+			using var work = new CancellationTokenSource();
+			_scan = work;
+			UpdateBatchButtons();
+			RefreshButton.Content = Current("Stop");
+			ScopeBox.IsEnabled = Filters.IsEnabled = SearchBox.IsEnabled = ClearButton.IsEnabled = Rows.IsEnabled = false;
+			FetchSummary.Text = Current("Scanning...");
+			var plans = new ConcurrentDictionary<string, WorkspaceOperations.PullPlan>(WorkspaceScanner.PathComparer);
+			bool approved = false;
+			try
+			{
+				await Parallel.ForEachAsync(selected, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = work.Token },
+					async (row, ct) =>
+					{
+						try { plans[row.Path] = await WorkspaceOperations.PlanAsync(row.Status.Entry, ct); }
+						catch (Exception ex) when (!ct.IsCancellationRequested && ex is OperationCanceledException
+							or System.IO.IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+						{
+							plans[row.Path] = new(null, null, null, null, null, null, "Status unavailable");
+						}
+					});
+				if (_closed || _scan != work || work.IsCancellationRequested) return;
+				int ready = plans.Values.Count(p => p.Skip == null);
+				var rows = selected.Select(row =>
+				{
+					var plan = plans[row.Path];
+					string result = plan.Skip == null ? plan.Branch + " ← " + plan.Upstream : Current("Skipped") + " · " + Current(plan.Skip);
+					return new KeyValuePair<string, string>(row.Name + "    " + result, row.Path);
+				});
+				approved = new GitWorkflowWindow("Workspace Overview",
+					Current("Preview selected repositories. Only clean branches that can fast-forward will be updated."),
+					rows, ready == 0 ? null : FormatCurrent("Fast-forward ({0})", ready)).ShowDialog() == true && ready > 0;
+			}
+			catch (OperationCanceledException) { }
+			catch (Exception ex) { Log.Warn("Pull preview: " + ex.GetType().Name); FetchSummary.Text = Current("Status unavailable"); }
+			finally
+			{
+				ScopeBox.IsEnabled = Filters.IsEnabled = SearchBox.IsEnabled = ClearButton.IsEnabled = Rows.IsEnabled = true;
+				if (_scan == work)
+				{
+					_scan = null;
+					RefreshButton.Content = Current("Refresh");
+					if (FetchSummary.Text == Current("Scanning...")) FetchSummary.Text = FetchHelp;
+					UpdateBatchButtons();
+					if (approved && !work.IsCancellationRequested && !_closed) RunBatch(false, plans);
+					else RefreshDirty();
+				}
+			}
+		}
+
 		private void Fetch_Click(object sender, RoutedEventArgs e) => RunBatch(false);
 		private void Retry_Click(object sender, RoutedEventArgs e) => RunBatch(true);
 
-		private async void RunBatch(bool retry)
+		private async void RunBatch(bool retry, IReadOnlyDictionary<string, WorkspaceOperations.PullPlan> pulls = null)
 		{
 			if (_closed || _scan != null || _fetch != null) return;
-			var targets = _visible.Where(r => r.Status.CanFetch && (retry ? r.Retryable : r.Marked))
+			var targets = _visible.Where(r => r.Status.CanFetch && (pulls != null ? pulls.ContainsKey(r.Path) : retry ? r.Retryable : r.Marked))
 				.ToDictionary(r => r.Path, WorkspaceScanner.PathComparer);
 			if (targets.Count == 0) return;
-			if (_workspace != null)
+			if (_workspace != null && pulls == null)
 			{
 				var rows = targets.Values.Select(row => new KeyValuePair<string, string>(row.Name, row.Path));
 				if (new GitWorkflowWindow("Workspace Overview", FetchHelp, rows,
@@ -476,7 +616,7 @@ namespace ForkPlus.UI.Dialogs
 				row.SetBatchState(targets.ContainsKey(row.Path) ? WorkspaceFetchState.Queued : row.FetchState, true);
 			UpdateDetails();
 			UpdateBatchButtons();
-			FetchSummary.Text = FetchHelp;
+			FetchSummary.Text = pulls == null ? FetchHelp : Current("Pulling...");
 
 			var refreshed = new ConcurrentDictionary<string, WorkspaceStatus>(WorkspaceScanner.PathComparer);
 			var pending = new ConcurrentQueue<(WorkspaceEntry entry, WorkspaceFetchState state, string common)>();
@@ -498,7 +638,7 @@ namespace ForkPlus.UI.Dialogs
 					row.SetBatchState(update.state, true);
 				}
 				if (!_closed)
-					ProgressText.Text = $"{Current("Fetching...")}  {finished} / {targets.Count}";
+					ProgressText.Text = $"{Current(pulls == null ? "Fetching..." : "Pulling...")}  {finished} / {targets.Count}";
 			}
 			var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(125) };
 			timer.Tick += (_, _) => Drain();
@@ -509,8 +649,8 @@ namespace ForkPlus.UI.Dialogs
 				var entries = targets.Values.Select(row => row.Status.Entry).ToArray();
 				void Publish(WorkspaceEntry entry, WorkspaceFetchState state, string common) =>
 					pending.Enqueue((entry, state, common));
-				if (_jobs == null) await WorkspaceFetch.RunAsync(entries, Publish, work.Token);
-				else await WorkspaceFetch.ScheduleAsync(_jobs, entries, Publish, work);
+				if (_jobs == null) await WorkspaceFetch.RunAsync(entries, Publish, work.Token, pulls);
+				else await WorkspaceFetch.ScheduleAsync(_jobs, entries, Publish, work, pulls);
 				Drain();
 				if (!_closed && changed.Count > 0)
 				{
@@ -546,14 +686,16 @@ namespace ForkPlus.UI.Dialogs
 				var state = row.FetchState;
 				if (state is WorkspaceFetchState.Queued or WorkspaceFetchState.Fetching)
 					state = work.IsCancellationRequested ? WorkspaceFetchState.Stopped : WorkspaceFetchState.Failed;
+				if (pulls != null && WorkspaceFetch.CanRetry(state)) state = WorkspaceFetchState.PullFailed;
 				_fetchHistory[row.Path] = state;
-				if (state == WorkspaceFetchState.Fetched) fetched++;
-				else if (state == WorkspaceFetchState.NoRemotes) skipped++;
+				if (state is WorkspaceFetchState.Fetched or WorkspaceFetchState.Pulled or WorkspaceFetchState.Current) fetched++;
+				else if (state is WorkspaceFetchState.NoRemotes or WorkspaceFetchState.Skipped) skipped++;
 				else if (state == WorkspaceFetchState.Stopped) stopped++;
 				else failed++;
 			}
 			if (_closed) return;
-			FetchSummary.Text = FormatCurrent("Fetched {0}   Failed {1}   No remotes {2}   Stopped {3}", fetched, failed, skipped, stopped);
+			FetchSummary.Text = FormatCurrent(pulls == null ? "Fetched {0}   Failed {1}   No remotes {2}   Stopped {3}" :
+				"Completed {0}   Failed {1}   Skipped {2}   Stopped {3}. Failed repositories remain checked.", fetched, failed, skipped, stopped);
 			if (work.IsCancellationRequested)
 				FetchSummary.Text += "   " + Current("Refresh to check the latest status.");
 			for (int i = 0; i < _results.Count; i++)
@@ -566,7 +708,7 @@ namespace ForkPlus.UI.Dialogs
 					_results[i] = row;
 				}
 				row.SetBatchState(_fetchHistory.GetValueOrDefault(row.Path), false);
-				row.Marked = false;
+				row.Marked = pulls != null && targets.ContainsKey(row.Path) && row.FetchState == WorkspaceFetchState.PullFailed;
 			}
 			RefreshButton.Content = Current("Refresh");
 			ScopeBox.IsEnabled = Filters.IsEnabled = SearchBox.IsEnabled = ClearButton.IsEnabled = true;

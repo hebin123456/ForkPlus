@@ -30,6 +30,7 @@ namespace ForkPlus.UI.Dialogs
 			_forced = !_report && GitMmSyncReview.IsForced(args);
 			DialogTitle = T(_report ? "Sync report" : "Review sync") + "   ·   " + rows.Length;
 			DialogDescription = _report ? outcome + "  ·  " + T("HEAD changed") + " " + rows.Count(x => x.Moved)
+				+ "  ·  " + T("Local state changed") + " " + rows.Count(x => x.StateChanged)
 				: T("Needs attention") + " " + rows.Count(x => x.Current.Attention) + "  ·  " +
 					T("Local scan only. The manifest may include other projects.");
 			Command.Text = root + Environment.NewLine + GitMmCommandPreviewHelper.Format(args);
@@ -84,7 +85,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void Filter()
 		{
-			var items = _rows.Where(x => x.Current.Status.Matches(Search.Text)
+			var items = _rows.Where(x => (x.Current.Status.Matches(Search.Text) || x.Before?.Status.Matches(Search.Text) == true)
 				&& (HiddenOnly.IsChecked != true || x.Current.Hidden)
 				&& (Attention.IsChecked != true || x.Current.Attention || (_report && (x.Changed || x.Unknown)))).ToArray();
 			Repositories.ItemsSource = items;
@@ -102,6 +103,7 @@ namespace ForkPlus.UI.Dialogs
 				if (item.After == null) return T("No longer detected");
 				string delta = item.Unknown ? T("Unknown") : item.Before == null ? T("Newly detected")
 					: item.Moved ? T("HEAD changed") : T("HEAD unchanged");
+				if (item.StateChanged) delta += "  ·  " + T("Local state changed");
 				state = delta + "  ·  " + state;
 			}
 			return state + (s.Hidden ? "  ·  " + T("Hidden") : "");
@@ -123,12 +125,21 @@ namespace ForkPlus.UI.Dialogs
 			RepoName.Text = status.Entry.Name + "  ·  " + (status.Branch ?? "—");
 			OpenRepo.IsEnabled = item.After != null && !item.After.Unavailable;
 			Summary.Text = Label(item) + Environment.NewLine + item.Current.Path + Environment.NewLine;
-			if (_report) Summary.Text += (item.Before?.Head ?? "—") + Environment.NewLine + "→ ";
-			Summary.Text += (item.After?.Head ?? "—");
+			string Describe(SyncSnapshot snapshot)
+			{
+				if (snapshot == null) return "—";
+				var s = snapshot.Status;
+				if (snapshot.Unavailable) return T("Unavailable");
+				return (s.Branch ?? "—") + "  ·  " + (snapshot.Head ?? "—") + Environment.NewLine +
+					PreferencesLocalization.FormatCurrent("Staged {0}    Unstaged {1}    Untracked {2}    Conflicts {3}",
+						s.Staged, s.Unstaged, s.Untracked, s.Conflicts) +
+					(snapshot.Operation == null ? "" : "  ·  " + snapshot.Operation);
+			}
+			if (_report) Summary.Text += T("Before sync") + "   " + Describe(item.Before) + Environment.NewLine +
+				Environment.NewLine + T("After sync") + "   ";
+			Summary.Text += Describe(item.After);
 			if (item.After == null) return;
 			if (status.Error != null) Summary.Text += Environment.NewLine + T(status.Error);
-			else Summary.Text += Environment.NewLine + T("Staged") + " " + status.Staged + "   " + T("Unstaged") + " " +
-				status.Unstaged + "   " + T("Untracked") + " " + status.Untracked + "   " + T("Conflicts") + " " + status.Conflicts;
 			if (item.Current.InProgress)
 				Summary.Text += Environment.NewLine + T("Resolve unfinished operations before syncing.");
 			if (!_report || !item.Moved) return;

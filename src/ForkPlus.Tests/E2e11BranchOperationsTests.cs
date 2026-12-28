@@ -323,6 +323,40 @@ namespace ForkPlus.Tests
 		// ============================ 4) 删除本地分支 ============================
 
 		[Fact]
+		public void BatchDeletion_SharedCommitPreviewLoadsOnExpansion()
+		{
+			string repo = TestRepoFactory.CreateBranches();
+			try
+			{
+				TestRepoFactory.GitOutput(repo, "branch twin feature/one");
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						var refs = WaitForLoaded(control, 4);
+						var branches = refs.LocalBranches.Where(b => b.Name is "feature/one" or "twin").ToArray();
+						var dialog = new RemoveLocalBranchWindow(control, refs, branches, control.RepositoryData.Remotes);
+						dialog.Show();
+						try
+						{
+							Assert.True(UiClick.WaitFor(() => FooterOf(dialog).SubmitButton.IsEnabled && dialog.BranchSafetyExpander.IsVisible));
+							Assert.True(string.IsNullOrEmpty(dialog.BranchSafetyUniqueCommitsTextBlock.Text));
+							dialog.BranchSafetyExpander.IsExpanded = true;
+							string sha = TestRepoFactory.GitOutput(repo, "rev-parse --short twin").Trim();
+							Assert.True(UiClick.WaitFor(() => dialog.BranchSafetyUniqueCommitsTextBlock.Text?.Contains(sha) == true));
+							ScreenshotHelper.Snap(dialog, "13-batch-preview", ModuleDir);
+						}
+						finally { dialog.Close(); }
+						Assert.True(BranchExists(repo, "twin"));
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
 		public void RemoveLocalBranch_DeletesNonActiveBranch()
 		{
 			string repo = TestRepoFactory.CreateBranches();
@@ -346,7 +380,7 @@ namespace ForkPlus.Tests
 
 						// 单分支模式：命令预览（-D 强删非活跃分支；标题断言不可达——DialogTitle 为
 						// protected，InternalsVisibleTo 不覆盖 protected 成员，标题证据见截图）
-						Assert.True(footer.SubmitButton.IsEnabled, "删非活跃分支提交应启用");
+						Assert.True(UiClick.WaitFor(() => footer.SubmitButton.IsEnabled), "安全预览完成后应允许删除非活跃分支");
 						Assert.Contains("git branch -D feature/one", CommandPreviewOf(dialog));
 						ScreenshotHelper.Snap(dialog, "06-remove-local-branch", ModuleDir);
 

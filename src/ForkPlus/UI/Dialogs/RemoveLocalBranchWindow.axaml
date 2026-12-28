@@ -77,18 +77,8 @@
                       </TextBlock>
                     </DockPanel>
                   </Grid>
-                  <Expander IsExpanded="False" Margin="20,0,0,0">
-                    <Expander.IsVisible>
-                      <Binding Path="HasUniqueCommits" />
-                    </Expander.IsVisible>
-                    <Expander.Header>
-                      <Binding Path="UniqueCommitsHeaderText" />
-                    </Expander.Header>
-                    <TextBlock FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap" Margin="0,2,0,2">
-                      <TextBlock.Text>
-                        <Binding Path="UniqueCommitsText" />
-                      </TextBlock.Text>
-                    </TextBlock>
+                  <Expander Expanded="Preview_Expanded" Header="{Binding UniqueCommitsHeaderText}" Margin="20,0,0,0">
+                    <TextBlock FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" MaxWidth="382" />
                   </Expander>
                 </StackPanel>
               </DataTemplate>
@@ -96,12 +86,14 @@
           </ItemsControl>
         </ScrollViewer>
       </Border>
-      <TextBlock Grid.Row="1" Grid.Column="1" Margin="8,4,0,0" FontSize="12" VerticalAlignment="Center" x:Name="BranchSafetyStatusTextBlock" IsVisible="False" />
+      <TextBlock Grid.Row="1" Grid.Column="1" Margin="8,4,0,0" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" x:Name="BranchSafetyStatusTextBlock" IsVisible="False" />
       <Expander Grid.Row="2" Grid.Column="1" Margin="8,4,0,0" IsExpanded="False" x:Name="BranchSafetyExpander" IsVisible="False">
         <Expander.Header>
           <TextBlock x:Name="BranchSafetyExpanderHeaderTextBlock" FontSize="12" />
         </Expander.Header>
-        <TextBlock FontFamily="Consolas" FontSize="12" TextWrapping="NoWrap" Margin="0,2,0,2" x:Name="BranchSafetyUniqueCommitsTextBlock" />
+        <ScrollViewer MaxHeight="128" HorizontalScrollBarVisibility="Auto">
+          <TextBlock FontFamily="Consolas" FontSize="12" x:Name="BranchSafetyUniqueCommitsTextBlock" />
+        </ScrollViewer>
       </Expander>
       <Image Grid.Row="3" Grid.Column="0" Height="14" Width="14" Margin="0,6,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" Source="avares://ForkPlus/Assets/Warning.png" x:Name="WarningImage" IsVisible="False" />
       <DockPanel Grid.Row="3" Grid.Column="1" Margin="8,6,0,0" VerticalAlignment="Center">

@@ -19,6 +19,43 @@ namespace ForkPlus.Tests
 	public class GitMmSyncReviewTests
 	{
 		[Fact]
+		public void SameCommit_BranchAndLocalChangesRemainVisibleInReport()
+		{
+			SyncSnapshot Snapshot(string branch, bool dirty)
+			{
+				var status = new WorkspaceStatus(new WorkspaceEntry(Path.GetFullPath("sample")));
+				status.Accept("# branch.oid " + new string('a', 40));
+				status.Accept("# branch.head " + branch);
+				if (dirty) status.Accept("? local.txt");
+				return new SyncSnapshot(status, false, null);
+			}
+			var clean = Snapshot("main", false);
+			var dirty = Snapshot("main", true);
+			var checkout = Snapshot("topic", false);
+			Assert.False(new SyncChange(clean, clean).Changed);
+			Assert.True(new SyncChange(dirty, clean).Changed);
+			Assert.True(new SyncChange(clean, checkout).Changed);
+			var row = new SyncChange(dirty, checkout);
+			Assert.False(row.Moved);
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var dialog = new GitMmSyncReviewWindow(".", new[] { "sync" }, [row], "OK");
+				dialog.Show();
+				try
+				{
+					dialog.Attention.IsChecked = true;
+					dialog.Search.Text = "main";
+					Assert.Same(row, dialog.Repositories.SelectedItem);
+					Assert.Contains("main", dialog.Summary.Text);
+					Assert.Contains("topic", dialog.Summary.Text);
+					Assert.False(dialog.Compare.IsVisible);
+					ScreenshotHelper.Snap(dialog, "same-head", "gitmm-sync-review");
+				}
+				finally { dialog.Close(); }
+			});
+		}
+
+		[Fact]
 		public void ForceFlagsNeverCarryOverAndModesAreExclusive()
 		{
 			HeadlessAppBootstrap.Run(() =>

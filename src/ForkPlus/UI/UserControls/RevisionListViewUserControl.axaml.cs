@@ -2,6 +2,8 @@ using System;
 using ForkPlus.UI.WpfCompat;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -80,6 +82,72 @@ namespace ForkPlus.UI.UserControls
 			RevisionsDataSource.Reload(RepositoryUserControl.JobQueue, repositoryData.RevisionStorage, repositoryData.Stashes, repositoryData.References, repositoryData.Remotes, repositoryData.Worktrees, repositoryData.ShowStashesInRevisionList, repositoryData.Reflog, repositoryData.CollapseState, repositoryData.UserColors, RepositoryUserControl.GitModule);
 		}
 
+		private CancellationTokenSource _treeScan;
+
+		internal async void RefreshWorktreeBadges()
+		{
+			_treeScan?.Cancel();
+			var module = RepositoryUserControl?.GitModule;
+			var trees = RepositoryUserControl?.RepositoryData?.Worktrees;
+			if (module == null || trees == null || trees.Items.Length == 0)
+			{
+				RevisionsDataSource.ShowWorktrees(new());
+				return;
+			}
+			if (!IsLoaded || !IsEffectivelyVisible) return;
+			using var request = new CancellationTokenSource();
+			_treeScan = request;
+			try
+			{
+				await Task.Delay(220, request.Token);
+				var entries = trees.Items.Append(trees.MainWorktree.GetValueOrDefault())
+					.Where(t => !t.IsActive && !string.IsNullOrEmpty(t.Path) &&
+						!WorkspaceScanner.PathComparer.Equals(t.Path, module.Path))
+					.Select(t => new WorkspaceEntry(t.Path)).ToArray();
+				var found = new System.Collections.Concurrent.ConcurrentBag<WorkspaceStatus>();
+				await WorkspaceScanner.ScanAsync(entries, status =>
+				{
+					if (status.CanFetch && status.Commit?.Length == 40 &&
+						WorkspaceScanner.PathComparer.Equals(status.CommonDirectory, System.IO.Path.TrimEndingDirectorySeparator(module.CommonGitDir)))
+						found.Add(status);
+				}, request.Token);
+				if (request.IsCancellationRequested || module != RepositoryUserControl?.GitModule) return;
+				RevisionsDataSource.ShowWorktrees(found.GroupBy(s => Sha.Parse(s.Commit).Value)
+					.ToDictionary(g => g.Key, g => g.OrderBy(s => s.Entry.Path, WorkspaceScanner.PathComparer).ToArray()));
+			}
+			catch (OperationCanceledException) { }
+			catch (Exception ex) { Log.Warn("Worktree status unavailable: " + ex.GetType().Name); }
+			finally { if (_treeScan == request) _treeScan = null; }
+		}
+
+		private void WorktreeBadge_Click(object sender, global::Avalonia.Interactivity.RoutedEventArgs e)
+		{
+			if (sender is not Button { DataContext: DecoratedRevision { OtherTrees: { } trees } } button) return;
+			e.Handled = true;
+			var module = RepositoryUserControl.GitModule;
+			void Open(WorkspaceStatus status)
+			{
+				if (module != RepositoryUserControl?.GitModule) return;
+				if (!WorkspaceScanner.PathComparer.Equals(status.Entry.ResolveCommonDirectory(), status.CommonDirectory))
+				{
+					RefreshWorktreeBadges();
+					MainWindow.Commands.ShowWorkspaceOverview.Execute(worktrees: true);
+					return;
+				}
+				RepositoryUserControl.Commands.OpenWorktree.Execute(RepositoryUserControl, module,
+					[new Worktree(status.Entry.Path, status.Commit, false, false)]);
+			}
+			if (trees.Length == 1) { Open(trees[0]); return; }
+			var menu = new MenuFlyout();
+			foreach (var tree in trees)
+			{
+				var option = new MenuItem { Header = tree.Entry.Path + "  ·  " + PreferencesLocalization.FormatCurrent("Changes: {0}", tree.Changed) };
+				option.Click += (_, _) => Open(tree);
+				menu.Items.Add(option);
+			}
+			menu.ShowAt(button);
+		}
+
 		private void ClearRevisionListSelection()
 		{
 			RevisionListView.IsMultiselectionInProgress = true;
@@ -103,6 +171,12 @@ namespace ForkPlus.UI.UserControls
 		public RevisionListViewUserControl()
 		{
 			InitializeComponent();
+			Loaded += (_, _) => RefreshWorktreeBadges();
+			Unloaded += (_, _) => _treeScan?.Cancel();
+			PropertyChanged += (_, e) =>
+			{
+				if (e.Property == IsVisibleProperty && IsLoaded) RefreshWorktreeBadges();
+			};
 			_refreshContextSearch = new DelayedAction<string>(RefreshContextSearch, 0.1);
 			RevisionSearchPanelUserControl.SearchQueryChanged += RevisionSearchPanelUserControl_SearchQueryChanged;
 			RevisionSearchPanelUserControl.SearchSubmitted += delegate

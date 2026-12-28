@@ -27,6 +27,150 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void Overview_PullShowsPreviewBeforeWritingAndLeavesSkippedRowsAlone()
+		{
+			string work = CreateAheadBehind();
+			string local = CreateClean();
+			try
+			{
+				GitOutput(work, "switch -qc follow --track origin/main");
+				string start = GitOutput(work, "rev-parse HEAD");
+				string next = AdvanceRemote(work);
+				var entries = new[] { new WorkspaceEntry(work), new WorkspaceEntry(local) };
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var host = new Window { Width = 920, Height = 585 };
+					var view = new WorkspaceOverviewControl(() => entries, work, null, false, (_, _) => true, null, host.Close);
+					host.Content = view;
+					int previews = 0, count = 0;
+					bool approve = false;
+					using var handler = Window.WindowOpenedEvent.AddClassHandler<GitWorkflowWindow>((window, _) =>
+					{
+						Dispatcher.UIThread.Post(() =>
+						{
+							previews++;
+							count = window.ItemsList.ItemCount;
+							window.Close(approve);
+						});
+					});
+					try
+					{
+						host.Show();
+						Assert.True(UiClick.WaitFor(() => view.SelectVisible.IsEnabled && view.Rows.ItemCount == 2));
+						view.SelectVisible.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						UiClick.Click(view.PullButton);
+						Assert.True(UiClick.WaitFor(() => previews == 1 && view.PullButton.IsEnabled));
+						Assert.Equal(2, count);
+						Assert.Equal(start, GitOutput(work, "rev-parse HEAD"));
+						Assert.Equal(start, GitOutput(work, "rev-parse origin/main"));
+						approve = true;
+						UiClick.Click(view.PullButton);
+						Assert.True(UiClick.WaitFor(() => previews == 2 && view.SelectVisible.IsEnabled));
+						Assert.Equal(next, GitOutput(work, "rev-parse HEAD"));
+						Assert.Equal(WorkspaceFetchState.Skipped, view.Rows.Items.Cast<WorkspaceRow>().Single(r => r.Path == local).FetchState);
+						Assert.Equal(WorkspaceFetchState.Pulled, view.Rows.Items.Cast<WorkspaceRow>().Single(r => r.Path == work).FetchState);
+					}
+					finally { view.Detach(); host.Close(); }
+				});
+			}
+			finally { Cleanup(Path.GetDirectoryName(work)); Cleanup(local); }
+		}
+
+		[Fact]
+		public async Task PullRejectsInProgressAndNewlyDivergedHistories()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string work = CreateAheadBehind();
+			try
+			{
+				GitOutput(work, "switch -qc follow --track origin/main");
+				var entry = new WorkspaceEntry(work);
+				string marker = Path.Combine(work, ".git", "CHERRY_PICK_HEAD");
+				File.WriteAllText(marker, GitOutput(work, "rev-parse HEAD"));
+				Assert.NotNull((await WorkspaceOperations.PlanAsync(entry, default)).Skip);
+				File.Delete(marker);
+				GitOutput(work, "commit --allow-empty -qm local");
+				string local = GitOutput(work, "rev-parse HEAD");
+				var approved = await WorkspaceOperations.PlanAsync(entry, default);
+				Assert.Null(approved.Skip);
+				AdvanceRemote(work);
+				Assert.Equal(WorkspaceFetchState.Skipped, await WorkspaceOperations.PullAsync(entry, approved, default));
+				Assert.Equal(local, GitOutput(work, "rev-parse HEAD"));
+				Assert.False(File.Exists(Path.Combine(work, ".git", "MERGE_HEAD")));
+			}
+			finally { Cleanup(Path.GetDirectoryName(work)); }
+		}
+
+		[Fact]
+		public async Task PullOnlyFastForwardsApprovedCleanBranches()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string work = CreateAheadBehind();
+			string clean = CreateClean();
+			try
+			{
+				var entry = new WorkspaceEntry(work);
+				Assert.NotNull((await WorkspaceOperations.PlanAsync(new WorkspaceEntry(clean), default)).Skip);
+				var diverged = await WorkspaceOperations.PlanAsync(entry, default);
+				Assert.Equal("History diverged or was rewritten", diverged.Skip);
+				GitOutput(work, "switch -q --detach HEAD");
+				Assert.Equal("Detached HEAD", (await WorkspaceOperations.PlanAsync(entry, default)).Skip);
+				GitOutput(work, "switch -qc follow --track origin/main");
+				string old = GitOutput(work, "rev-parse HEAD");
+				string next = AdvanceRemote(work);
+				var ready = await WorkspaceOperations.PlanAsync(entry, default);
+				Assert.Null(ready.Skip);
+				File.WriteAllText(Path.Combine(work, "local.txt"), "stay");
+				Assert.Equal("Local changes", (await WorkspaceOperations.PlanAsync(entry, default)).Skip);
+				Assert.Equal(WorkspaceFetchState.Skipped, await WorkspaceOperations.PullAsync(entry, ready, default));
+				Assert.Equal(old, GitOutput(work, "rev-parse HEAD"));
+				File.Delete(Path.Combine(work, "local.txt"));
+				GitOutput(work, "switch -qc same-tip --track origin/main");
+				Assert.Equal(WorkspaceFetchState.Skipped, await WorkspaceOperations.PullAsync(entry, ready, default));
+				GitOutput(work, "switch -q follow");
+				var results = new ConcurrentQueue<WorkspaceFetchState>();
+				await WorkspaceFetch.RunAsync([entry], (_, state, _) => results.Enqueue(state), default,
+					new System.Collections.Generic.Dictionary<string, WorkspaceOperations.PullPlan> { [work] = ready });
+				Assert.Equal(WorkspaceFetchState.Pulled, results.Last());
+				Assert.Equal(next, GitOutput(work, "rev-parse HEAD"));
+				Assert.Equal(old, GitOutput(work, "rev-parse same-tip"));
+				Assert.Equal(WorkspaceFetchState.Current, await WorkspaceOperations.PullAsync(entry,
+					await WorkspaceOperations.PlanAsync(entry, default), default));
+			}
+			finally { Cleanup(Path.GetDirectoryName(work)); Cleanup(clean); }
+		}
+
+		[Fact]
+		public async Task WorktreeLockAndRepairValidateTheOriginalRegistration()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string work = CreateWithWorktree();
+			string root = Path.GetDirectoryName(work);
+			try
+			{
+				async Task<WorkspaceEntry> Linked() => (await WorkspaceScanner.WorktreesAsync(work, default))
+					.Single(tree => !tree.IsMain && tree.BranchName == "feature/one");
+				var tree = await Linked();
+				Assert.True(await WorkspaceOperations.ChangeWorktreeAsync(work, tree, null, "保留 demo", default));
+				var locked = await Linked();
+				Assert.Equal("保留 demo", locked.LockReason);
+				Assert.False(await WorkspaceOperations.ChangeWorktreeAsync(work, tree, null, null, default));
+				Assert.True(await WorkspaceOperations.ChangeWorktreeAsync(work, locked, null, null, default));
+				var moved = Path.Combine(root, "relocated tree");
+				Directory.Move(tree.Path, moved);
+				var missing = await Linked();
+				Assert.True(missing.IsPrunable);
+				GitOutput(work, "worktree add -q --detach ../unrelated HEAD");
+				Assert.False(await WorkspaceOperations.ChangeWorktreeAsync(work, missing, Path.Combine(root, "unrelated"), null, default));
+				Assert.False(await WorkspaceOperations.ChangeWorktreeAsync(work, missing, work, null, default));
+				Assert.True(await WorkspaceOperations.ChangeWorktreeAsync(work, missing, moved, null, default));
+				Assert.Equal(moved, (await Linked()).Path);
+				Assert.False((await Linked()).IsPrunable);
+			}
+			finally { Cleanup(root); }
+		}
+
+		[Fact]
 		public async Task SameCommonDirectory_SerializesAndCancelledWaiterDoesNotReleaseOwner()
 		{
 			string path = Path.GetTempPath();
