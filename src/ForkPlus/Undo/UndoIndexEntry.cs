@@ -7,7 +7,7 @@ namespace ForkPlus.Undo
 	/// 用作 reflog 之上的元数据层：为 reflog 条目附加 UI 友好的操作名。
 	///
 	/// reflog 自身只记录 git 原生 message（如 "commit: fix: bug" / "reset: moving to HEAD~1"），
-	/// 对用户不够友好。本索引通过 HeadSha 与 reflog 条目做 join，渲染历史列表时优先用 OperationName。
+	/// 对用户不够友好。本索引通过目标 SHA、操作时间及原始消息与 reflog 条目匹配，渲染历史列表时优先用 OperationName。
 	///
 	/// 持久化策略：
 	/// - 存储位置：.git/forkplus-undo-index.json（与 reflog 同生命周期，clone 后是空的）
@@ -28,6 +28,13 @@ namespace ForkPlus.Undo
 		/// <summary>操作类型（Commit/Checkout/Reset/Merge/Rebase/CherryPick/Revert/Stash/Tag 等），
 		/// 预留给后续 v3.4+ 的 UI 图标。</summary>
 		public string OperationType { get; set; }
+
+		public string ReflogSubject { get; set; }
+
+		internal string Key => ReflogSubject == null ? HeadSha : EventKey(HeadSha, TimestampUtc, ReflogSubject);
+
+		internal static string EventKey(string sha, DateTime time, string subject) =>
+			$"{sha}:{time.ToUniversalTime().Ticks}:{subject}";
 
 		public UndoIndexEntry()
 		{

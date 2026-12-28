@@ -4,67 +4,213 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
-using ForkPlus.Git.Interaction;
-using ForkPlus.Jobs;
-using ForkPlus.Settings;
 using ForkPlus.UI.UserControls;
 using ForkPlus.UI.UserControls.Preferences;
 using ForkPlus.UI.WpfCompat;
 using ForkPlus.Undo;
-using Avalonia.Layout;
-using Avalonia.Styling;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
 namespace ForkPlus.UI.Dialogs
 {
-	/// <summary>
-	/// v3.4.0：Reflog 视图窗口。WS9 升级为「操作历史时间线」。
-	///
-	/// 展示 git reflog HEAD 的完整历史（最多 DefaultMaxCount=200 条），
-	/// 与 .git/forkplus-undo-index.json 做 left-outer join：
-	/// - 命中索引：左侧时间线节点显示为 Accent 高亮大圆点，行内显示 UI 友好操作名（加粗，
-	///   如 "Commit 'fix: bug'"），悬停提示附带原始 reflog 消息
-	/// - 未命中：灰色小圆点，降级显示 reflog 原生 subject（如 "commit: fix: bug"）
-	///
-	/// 时间列显示相对时间（DateTimeHelper.ToRelativeString，如 "3 minutes ago"）；
-	/// 时间戳缺失或时钟偏斜（未来时间）时回退为绝对本地时间。
-	///
-	/// 双击条目：弹窗确认后走 AddUndoable("Jump to HEAD@{N}", reset --hard &lt;sha&gt;)，
-	/// 让用户能 Undo 回到跳转前的状态。
-	///
-	/// 价值：让用户看到超栈深度（v3.3.0 LostCount）以外的完整历史，
-	/// 并能从历史任意状态恢复（即使重启软件后 Undo/Redo 栈已清空）。
-	/// </summary>
 	public partial class ReflogWindow : CustomWindow
 	{
 		private readonly RepositoryUserControl _repositoryUserControl;
+		private readonly GitModule _module;
+		private List<ReflogViewItem> _items = [];
+		private UndoEntry _position;
+		private int _limit = ReflogHistoryProvider.DefaultMaxCount;
+		private bool _busy;
+		private bool _closed;
 
 		public ReflogWindow(RepositoryUserControl repositoryUserControl)
 		{
 			InitializeComponent();
-			// 注意：此处不能调用 PreferencesLocalization.Apply——基类 ForkPlusDialogWindow
-			// 在 Loaded 时已自动本地化。构造函数里 LoadReflog() 会把 StatusText.Text 动态
-			// 设置为状态文案（"Reflog is empty." / "{0} entries loaded." 等），构造期先 Apply
-			// 会把 XAML 默认提示文本缓存为 Original，Loaded 时基类的二次 Apply 将从缓存恢复，
-			// 覆盖真实状态文案（表现为状态栏恒显示"双击条目可跳转"提示）。
 			_repositoryUserControl = repositoryUserControl;
-			ApplyLocalization();
-			LoadReflog();
-			// 列头与行对齐同步（2026-09-30 修复）：行内容区相对 ListBox 有 ListBoxItem
-			// Padding=6 的左右内缩 + 竖滚动条占位，表头 Grid 需按已实现行容器的真实
-			// 几何补 Margin，否则表头与下方内容错位（详见 ReflogListView_LayoutUpdated）。
+			_module = repositoryUserControl?.GitModule;
+			Title = Tr("Reflog");
+			HeaderTitle.Text = Tr("Reflog History");
+			RepoTitle.Text = repositoryUserControl?.RepositoryName;
+			IndexHeader.Text = "HEAD / SHA";
+			OperationHeader.Text = Tr("Operation") + " / " + Tr("Commit Subject");
+			TimeHeader.Text = Tr("Time");
+			RefreshButton.Content = Tr("Refresh");
+			MoreButton.Content = Tr("Load more");
+			JumpButton.Content = Tr("Jump to...");
+			CopyButton.Content = Tr("Copy SHA");
+			SearchBox.Placeholder = Tr("Search loaded history by operation, commit, SHA or HEAD@{n}");
+			TimelineLegendText.Text = Tr("Accent dots are operations performed in ForkPlus; gray dots are other reflog entries.");
+			ToolTip.SetTip(IndexedOnly, TimelineLegendText.Text);
+			ToolTip.SetTip(TimelineLegendText, TimelineLegendText.Text);
 			ReflogListView.LayoutUpdated += ReflogListView_LayoutUpdated;
+			Closed += (_, _) => _closed = true;
+			Loaded += (_, _) => LoadReflog();
 		}
 
-		/// <summary>
-		/// 表头列与行内容对齐：从首个已实现行容器反推行内容区在 ListBox 内的原点与右缘
-		/// （自动覆盖 ListBox 模板内边距与竖滚动条占宽），把表头 Grid 的 Margin 校准为
-		/// [origin+6, 右缘+6]；目标值与当前值相等时短路，避免重入布局风暴。
-		/// LayoutUpdated 在容器首次实现/滚动条出现消失/窗口缩放时都会触发，无需单独挂事件。
-		/// </summary>
+		private static string Tr(string key) => PreferencesLocalization.Current(key);
+		private ReflogViewItem Selected => ReflogListView.SelectedItem as ReflogViewItem;
+
+		private void SetBusy(bool busy)
+		{
+			_busy = busy;
+			RefreshButton.IsEnabled = MoreButton.IsEnabled = SearchBox.IsEnabled = IndexedOnly.IsEnabled = !busy;
+			UpdateDetails();
+		}
+
+		private async void LoadReflog()
+		{
+			if (_closed || _busy) return;
+			SetBusy(true);
+			var previous = Selected;
+			_position = null;
+			_items = [];
+			HeadText.Text = StatusText.Text = "";
+			MoreButton.IsVisible = false;
+			ReflogListView.ItemsSource = null;
+			EmptyText.Text = Tr("Loading...");
+			try
+			{
+				if (_module == null || _module != _repositoryUserControl.GitModule)
+				{
+					EmptyText.Text = Tr("No active repository.");
+					return;
+				}
+				int limit = _limit;
+				var data = await System.Threading.Tasks.Task.Run(() =>
+				{
+					var log = new ReflogHistoryProvider().Read(_module, limit + 1);
+					if (!log.Succeeded) throw new InvalidOperationException(log.Error.FriendlyDescription);
+					var entries = log.Result;
+					bool more = entries.Count > limit;
+					if (more) entries.RemoveAt(limit);
+					var position = entries.Count == 0 ? null : SnapshotGitCommand.Position(_module, "");
+					if (position?.Succeeded == false) throw new InvalidOperationException(position.Error.FriendlyDescription);
+					return (items: BuildViewItems(entries, new UndoIndexStore(_module).Load()), position: position?.Result, more);
+				});
+				if (_closed) return;
+				if (_module != _repositoryUserControl.GitModule) { EmptyText.Text = Tr("No active repository."); return; }
+				_position = data.position;
+				if (_position != null)
+					HeadText.Text = (_position.CurrentBranchName ?? "HEAD") + "  ·  " + _position.HeadSha[..8];
+				_items = data.items;
+				MoreButton.IsVisible = data.more;
+				Filter(previous);
+			}
+			catch (Exception ex) { if (!_closed) EmptyText.Text = ex.Message; }
+			finally { if (!_closed) SetBusy(false); }
+		}
+
+		internal static List<ReflogViewItem> BuildViewItems(List<ReflogEntry> reflog, Dictionary<string, UndoIndexEntry> index)
+		{
+			List<ReflogViewItem> items = new(reflog.Count);
+			HashSet<string> used = [];
+			for (int i = 0; i < reflog.Count; i++)
+			{
+				var entry = reflog[i];
+				string key = entry.TimestampUtc is DateTime time
+					? UndoIndexEntry.EventKey(entry.Sha, time, entry.ReflogSubject) : entry.Sha;
+				// Old SHA-only records described the pre-operation state. Never infer a new event from them.
+				UndoIndexEntry match = null;
+				if (entry.TimestampUtc.HasValue && index != null && used.Add(key)) index.TryGetValue(key, out match);
+				bool hit = !string.IsNullOrWhiteSpace(match?.OperationName);
+				items.Add(new ReflogViewItem(entry, hit ? match.OperationName : entry.ReflogSubject, hit, i == 0, i == reflog.Count - 1));
+			}
+			return items;
+		}
+
+		private void Filter(ReflogViewItem previous)
+		{
+			string query = SearchBox.Text?.Trim() ?? "";
+			bool Matches(string text) => text?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
+			bool indexed = IndexedOnly.IsChecked == true;
+			var visible = !indexed && query.Length == 0 ? _items : _items.Where(item => (!indexed || item.IsIndexedOperation) &&
+				(query.Length == 0 || Matches(item.OperationName) || Matches(item.RawReflogSubject) ||
+				 Matches(item.CommitSubject) || Matches(item.Sha) || Matches(item.IndexDisplay))).ToList();
+			for (int i = 0; i < visible.Count; i++)
+			{
+				var item = visible[i];
+				bool first = i == 0, last = i == visible.Count - 1;
+				if (first != item.IsFirst || last != item.IsLast)
+					visible[i] = new ReflogViewItem(item.Entry, item.OperationName, item.IsIndexedOperation, first, last);
+			}
+			ReflogListView.ItemsSource = visible;
+			ReflogListView.SelectedItem = previous == null ? null : visible.FirstOrDefault(item =>
+				item.Index == previous.Index && item.Sha == previous.Sha && item.Entry.TimestampUtc == previous.Entry.TimestampUtc &&
+				item.RawReflogSubject == previous.RawReflogSubject);
+			EmptyText.Text = _items.Count == 0 ? Tr("Reflog is empty.") : visible.Count == 0 ? Tr("No matches") : "";
+			StatusText.Text = visible.Count == _items.Count ? PreferencesLocalization.FormatCurrent("{0} entries loaded.", _items.Count)
+				: $"{visible.Count} / {_items.Count}";
+			UpdateDetails();
+		}
+
+		private void UpdateDetails()
+		{
+			var selected = Selected;
+			CopyButton.IsEnabled = !_busy && selected != null;
+			JumpButton.IsEnabled = CopyButton.IsEnabled && _position != null && selected.Sha != _position.HeadSha;
+			TargetText.Text = selected == null ? Tr("Select an entry to inspect the target commit.")
+				: $"{selected.IndexDisplay}  ·  {selected.Sha}";
+			DetailText.IsVisible = selected != null;
+			DetailText.Text = selected == null ? "" : $"{selected.TimeDisplay}   {selected.RawReflogSubject}";
+			ToolTip.SetTip(TargetText, TargetText.Text);
+			ToolTip.SetTip(DetailText, DetailText.Text);
+		}
+
+		private void SearchChanged(object sender, TextChangedEventArgs e) { if (!_busy && _items.Count > 0) Filter(Selected); }
+		private void FilterChanged(object sender, RoutedEventArgs e) { if (!_busy && _items.Count > 0) Filter(Selected); }
+		private void RefreshButton_Click(object sender, RoutedEventArgs e) => LoadReflog();
+		private void MoreClicked(object sender, RoutedEventArgs e)
+		{
+			_limit += ReflogHistoryProvider.DefaultMaxCount;
+			LoadReflog();
+		}
+
+		private void ReflogListView_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateDetails();
+
+		private async void CopyClicked(object sender, RoutedEventArgs e)
+		{
+			if (Selected == null || Clipboard == null) return;
+			try { await Clipboard.SetTextAsync(Selected.Sha); StatusText.Text = Tr("Copied"); }
+			catch (Exception ex) { StatusText.Text = ex.Message; }
+		}
+
+		private void ReflogListView_MouseDoubleClick(object sender, TappedEventArgs e)
+		{
+			if (e.Source is Control source && source.DataContext == Selected) JumpToSelected();
+		}
+
+		private void JumpButton_Click(object sender, RoutedEventArgs e) => JumpToSelected();
+
+		private void JumpToSelected()
+		{
+			var selected = Selected;
+			var position = _position;
+			if (!JumpButton.IsEnabled || selected == null || position == null || _module != _repositoryUserControl.GitModule) return;
+			var message = PreferencesLocalization.FormatCurrent(
+				"Move {0} from {1} to {2} ({3})?\n\nIndex and working tree must be clean. Only the local branch or detached HEAD and local files will change.",
+				position.CurrentBranchName ?? "HEAD", position.HeadSha[..8], selected.ShaDisplay, selected.IndexDisplay);
+			var confirm = new MessageBoxWindow(Tr("Jump to Reflog Entry"), message, Tr("Jump"), Tr("Cancel"), true, 550.0);
+			confirm.SetOwnerCompat(this);
+			if (!confirm.ShowDialog().GetValueOrDefault() || _closed || _busy || selected != Selected || position != _position) return;
+			SetBusy(true);
+			_repositoryUserControl.JumpToReflog(_module, position, selected.Entry, result =>
+			{
+				if (_closed) return;
+				SetBusy(false);
+				if (result.Succeeded) LoadReflog();
+				else
+				{
+					_position = null;
+					UpdateDetails();
+					var error = new MessageBoxWindow(Title, result.Error.FriendlyDescription, Tr("OK"), "", false, 550.0);
+					error.SetOwnerCompat(this);
+					error.ShowDialog();
+				}
+			});
+		}
 		private void ReflogListView_LayoutUpdated(object sender, EventArgs e)
 		{
 			global::Avalonia.Controls.Control container = ReflogListView.GetRealizedContainers().FirstOrDefault();
@@ -85,156 +231,8 @@ namespace ForkPlus.UI.Dialogs
 			}
 		}
 
-		private void ApplyLocalization()
-		{
-			string language = ForkPlusSettings.Default.UiLanguage;
-			Title = PreferencesLocalization.Translate("Reflog", language);
-			HeaderTitle.Text = PreferencesLocalization.Translate("Reflog History", language);
-			IndexHeader.Text = PreferencesLocalization.Translate("Index", language);
-			ShaHeader.Text = PreferencesLocalization.Translate("SHA", language);
-			OperationHeader.Text = PreferencesLocalization.Translate("Operation", language);
-			CommitSubjectHeader.Text = PreferencesLocalization.Translate("Commit Subject", language);
-			TimeHeader.Text = PreferencesLocalization.Translate("Time", language);
-			RefreshButton.Content = PreferencesLocalization.Translate("Refresh", language);
-			JumpButton.Content = PreferencesLocalization.Translate("Jump to...", language);
-			StatusText.Text = PreferencesLocalization.Translate("Double-click an entry to jump to that state.", language);
-			TimelineLegendText.Text = PreferencesLocalization.Translate("Accent dots are operations performed in ForkPlus; gray dots are other reflog entries.", language);
-		}
-
-		/// <summary>读取 reflog 并填充 ListView。</summary>
-		private void LoadReflog()
-		{
-			if (_repositoryUserControl?.GitModule == null)
-			{
-				StatusText.Text = PreferencesLocalization.Translate("No active repository.", ForkPlusSettings.Default.UiLanguage);
-				ReflogListView.ItemsSource = null;
-				return;
-			}
-
-			GitModule gitModule = _repositoryUserControl.GitModule;
-			List<ReflogEntry> reflog = new ReflogHistoryProvider().ReadHeadReflog(gitModule);
-			if (reflog.Count == 0)
-			{
-				StatusText.Text = PreferencesLocalization.Translate("Reflog is empty.", ForkPlusSettings.Default.UiLanguage);
-				ReflogListView.ItemsSource = null;
-				return;
-			}
-
-			// 加载 UndoIndexStore 一次性 join（避免每条 reflog 都查一次磁盘）
-			Dictionary<string, UndoIndexEntry> index = new UndoIndexStore(gitModule).Load();
-
-			List<ReflogViewItem> items = BuildViewItems(reflog, index);
-			ReflogListView.ItemsSource = items;
-			StatusText.Text = string.Format(PreferencesLocalization.Translate("{0} entries loaded.", ForkPlusSettings.Default.UiLanguage), items.Count);
-		}
-
-		/// <summary>
-		/// WS9：reflog × undo-index 的 left-outer join 装配行视图模型。
-		/// internal 供单元测试直接断言命中/未命中行为，UI 装配与纯逻辑共用同一条路径。
-		/// 时间线首/末标记在此计算：首条上方不画线、末条下方不画线。
-		/// </summary>
-		internal static List<ReflogViewItem> BuildViewItems(List<ReflogEntry> reflog, Dictionary<string, UndoIndexEntry> index)
-		{
-			List<ReflogViewItem> items = new List<ReflogViewItem>(reflog.Count);
-			for (int i = 0; i < reflog.Count; i++)
-			{
-			ReflogEntry entry = reflog[i];
-			// 命中判定：sha 在索引中且操作名非空（空名索引条目视为未命中，降级到原生 subject）
-			bool isIndexed = false;
-			string operationName = entry.ReflogSubject ?? "";
-			if (index != null
-				&& index.TryGetValue(entry.Sha, out UndoIndexEntry indexed)
-				&& !string.IsNullOrEmpty(indexed.OperationName))
-			{
-				isIndexed = true;
-				operationName = indexed.OperationName;
-			}
-				items.Add(new ReflogViewItem(entry, operationName, isIndexed, isFirst: i == 0, isLast: i == reflog.Count - 1));
-			}
-			return items;
-		}
-
-		private void RefreshButton_Click(object sender, RoutedEventArgs e)
-		{
-			LoadReflog();
-		}
-
-		private void ReflogListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
-		{
-			JumpButton.IsEnabled = ReflogListView.SelectedItem is ReflogViewItem;
-		}
-
-		private void ReflogListView_MouseDoubleClick(object sender, global::Avalonia.Input.TappedEventArgs e)
-		{
-			JumpToSelected();
-		}
-
-		private void JumpButton_Click(object sender, RoutedEventArgs e)
-		{
-			JumpToSelected();
-		}
-
-		/// <summary>双击或点 Jump to... 按钮时触发：弹窗确认后走 AddUndoable 跳转。</summary>
-		private void JumpToSelected()
-		{
-			if (!(ReflogListView.SelectedItem is ReflogViewItem selected))
-			{
-				return;
-			}
-			string language = ForkPlusSettings.Default.UiLanguage;
-			string message = string.Format(
-				PreferencesLocalization.Translate("Jump to HEAD to {0} ({1})?\n\nThis will reset your current branch and working tree to that state. You can undo this afterwards.", language),
-				selected.ShaDisplay, selected.OperationName);
-			MessageBoxWindow confirmDialog = new MessageBoxWindow(
-				PreferencesLocalization.Translate("Jump to Reflog Entry", language),
-				message,
-				PreferencesLocalization.Translate("Jump", language),
-				PreferencesLocalization.Translate("Cancel", language),
-				showCancelButton: true,
-				550.0);
-			// 修复（2026-09-30，"跳转确认弹窗取消后主窗口压到 Reflog 窗口上面"）：
-			// ForkPlusDialogWindow 构造自动 SetOwnerCompat(MainWindow.Instance)，本弹窗却从
-			// ReflogWindow（非模态独立窗口）弹出——ShowDialog shim 以 MainWindow 做 Avalonia
-			// owner，关闭时 Avalonia 重新激活 owner，主窗口跳到最前把 Reflog 窗口压到下面。
-			// 显式改挂本窗口（同 InteractiveRebaseWindow 确认弹窗先例），关闭后焦点回到 Reflog。
-			confirmDialog.SetOwnerCompat(this);
-			if (!confirmDialog.ShowDialog().GetValueOrDefault())
-			{
-				return;
-			}
-
-			GitModule gitModule = _repositoryUserControl?.GitModule;
-			if (gitModule == null || string.IsNullOrEmpty(selected.Sha))
-			{
-				return;
-			}
-			string sha = selected.Sha;
-			string opName = string.Format(PreferencesLocalization.Translate("Jump to HEAD@{{{0}}}", language), selected.Index);
-			_repositoryUserControl.AddUndoable(opName, delegate(JobMonitor monitor)
-			{
-				GitCommand resetCmd = new GitCommand(App.OverrideCredentialHelperBt, "reset", "--hard", sha);
-				monitor?.Append(null, resetCmd);
-				ProcessOutputHandler handler = new ProcessOutputHandler(monitor);
-				ExecuteWithCallbackResponse resp = new GitRequest(gitModule).Command(resetCmd).ExecuteWithCallbackBt(handler.StdoutHandler, handler.StderrHandler, monitor);
-				if (monitor != null && monitor.IsCanceled)
-				{
-					return GitCommandResult.Failure(new GitCommandError.Cancelled());
-				}
-				ISpawnError error = resp.Error;
-				if (error != null)
-				{
-					return GitCommandResult.Failure(error.ToGitCommandError());
-				}
-				if (!resp.Result.Success)
-				{
-					return GitCommandResult.Failure(new GitCommandError.GitError(handler.FullOutput(), handler.Stderr()));
-				}
-				return GitCommandResult.Success();
-			}, JobFlags.SaveToLog | JobFlags.ShowOnToolbar);
-		}
 	}
 
-	/// <summary>ReflogWindow 的 ListView 行视图模型。WS9：附加时间线标记（命中索引/首末条）与相对时间。</summary>
 	public sealed class ReflogViewItem
 	{
 		private readonly ReflogEntry _entry;
@@ -252,7 +250,7 @@ namespace ForkPlus.UI.Dialogs
 			IsLast = isLast;
 		}
 
-		/// <summary>完整 40 字符 sha。JumpToSelected 用它构造 reset --hard 参数。</summary>
+		internal ReflogEntry Entry => _entry;
 		public string Sha => _entry.Sha ?? "";
 
 		/// <summary>reflog 索引（HEAD@{N} 的 N）。JumpToSelected 用它生成操作名。</summary>
@@ -281,7 +279,10 @@ namespace ForkPlus.UI.Dialogs
 		/// <summary>行内主文案。命中索引时为 UI 友好操作名（XAML 中加粗显示）；未命中为原始 reflog 动作。</summary>
 		public string OperationName { get; }
 
-		/// <summary>原始 reflog 消息（如 "commit: fix: bug" / "reset: moving to HEAD~1"）。命中索引时仍保留在悬停提示中。</summary>
+		// Avoid repeating the same subject on both lines.
+		public string OperationDisplay => !IsIndexedOperation && CommitSubject.Length > 0 &&
+			OperationName == "commit: " + CommitSubject ? PreferencesLocalization.Current("Commit") : OperationName;
+
 		public string RawReflogSubject => _entry.ReflogSubject ?? "";
 
 		public string CommitSubject => _entry.CommitSubject ?? "";

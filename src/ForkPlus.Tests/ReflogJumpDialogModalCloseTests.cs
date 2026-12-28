@@ -61,9 +61,8 @@ namespace ForkPlus.Tests
 							reflogWindow.SetOwnerCompat(mainWindow);
 							reflogWindow.ShowAtOwnerScreen();
 							Dispatcher.UIThread.RunJobs();
-							// 真仓库必有 reflog（初始提交），断言列表装配完成并选中首条
-							Assert.NotEmpty(reflogWindow.ReflogListView.ItemsSource as IEnumerable);
-							reflogWindow.ReflogListView.SelectedIndex = 0;
+							Assert.True(UiClick.WaitFor(() => reflogWindow.ReflogListView.ItemCount > 1));
+							reflogWindow.ReflogListView.SelectedIndex = 1;
 							Dispatcher.UIThread.RunJobs();
 
 						// 点击动作投进模态 frame：Footer chrome 延迟装配，自重投轮询直到

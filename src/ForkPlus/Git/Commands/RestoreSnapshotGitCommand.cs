@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Linq;
 using ForkPlus.Git.Interaction;
 using ForkPlus.Jobs;
 using ForkPlus.UI.UserControls.Preferences;
@@ -46,12 +48,51 @@ namespace ForkPlus.Git.Commands
 				: GitCommandResult<bool>.Failure(status.ToGitCommandError());
 		}
 
-		// The UI holds the repository's history gate from selection through completion.
+		internal static GitCommandResult Changed() => GitCommandResult.Failure(new GitCommandError.GenericError(
+			PreferencesLocalization.Current("History changed. Refresh and check HEAD before restoring.")));
+
+		private static GitCommandResult CheckOperation(GitModule module)
+		{
+			string dir = module.GitDir();
+			string[] states = ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer", "BISECT_START"];
+			if (states.Any(state => Path.Exists(Path.Combine(dir, state))))
+				return GitCommandResult.Failure(new GitCommandError.GenericError(
+					PreferencesLocalization.Current("Finish or abort the current Git operation first.")));
+			return GitCommandResult.Success();
+		}
+
+		internal static GitCommandResult Jump(GitModule module, UndoEntry expected, ReflogEntry target, JobMonitor monitor)
+		{
+			if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+			if (expected == null || target == null || target.Index < 0 || !Sha.TryParse(target.Sha, out _) ||
+				expected.HeadSha == target.Sha) return Changed();
+			var valid = CheckOperation(module);
+			if (!valid.Succeeded) return valid;
+			var dirty = IsDirty(module);
+			if (!dirty.Succeeded) return dirty.ToGitCommandResult();
+			if (dirty.Result) return GitCommandResult.Failure(new GitCommandError.GenericError(
+				PreferencesLocalization.Current("Commit or stash all changes, including untracked files, before jumping.")));
+			var git = new GitRequest(module);
+			var selector = git.Command("rev-parse", "--verify", $"HEAD@{{{target.Index}}}").Execute(silent: true);
+			if (!selector.Success || selector.Stdout.Trim() != target.Sha) return Changed();
+			var position = SnapshotGitCommand.Position(module, expected.OperationName);
+			if (!position.Succeeded) return position.ToGitCommandResult();
+			if (!expected.SamePosition(position.Result)) return Changed();
+			if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+			var reset = git.Command(new GitCommand(ReliableGitFlags.Prefix, "reset", "--keep", target.Sha)).Execute(monitor);
+			return reset.Success ? GitCommandResult.Success() : GitCommandResult.Failure(reset.ToGitCommandError());
+		}
+
+		// The job holds the history gate. Recheck after any UI confirmations.
 		// Keep the original history in place until all local steps have succeeded.
 		internal GitCommandResult RestoreHistory(GitModule module, UndoRedoStack history, UndoEntry target,
 			UndoEntry expected, bool stashFirst, JobMonitor monitor)
 		{
 			if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
+			if (!history.Matches(expected) || (!history.AvailableUndos.Contains(target) && !history.RedoHistory.Contains(target)))
+				return Changed();
+			var operation = CheckOperation(module);
+			if (!operation.Succeeded) return operation;
 			var valid = Validate(module, target, expected);
 			if (!valid.Succeeded) return valid;
 			var position = SnapshotGitCommand.Position(module, target.OperationName);
@@ -84,12 +125,15 @@ namespace ForkPlus.Git.Commands
 			if (!dirty.Succeeded) return dirty.ToGitCommandResult();
 			if (dirty.Result)
 				return GitCommandResult.Failure(new GitCommandError.GenericError("Working tree changed before restore"));
-			var result = Execute(module, target, monitor);
-			if (result.Succeeded) history.JumpTo(target, current);
+			var result = Execute(module, target, monitor, current);
+			if (result.Succeeded) history.CommitRestore(target, current);
 			return result;
 		}
 
-		public GitCommandResult Execute(GitModule gitModule, UndoEntry target, JobMonitor monitor)
+		public GitCommandResult Execute(GitModule gitModule, UndoEntry target, JobMonitor monitor) =>
+			Execute(gitModule, target, monitor, null);
+
+		private GitCommandResult Execute(GitModule gitModule, UndoEntry target, JobMonitor monitor, UndoEntry expected)
 		{
 			if (monitor?.IsCanceled == true) return GitCommandResult.Failure(new GitCommandError.Cancelled());
 			if (gitModule == null || target == null)
@@ -97,6 +141,7 @@ namespace ForkPlus.Git.Commands
 			var position = SnapshotGitCommand.Position(gitModule, target.OperationName);
 			if (!position.Succeeded) return position.ToGitCommandResult();
 			var current = position.Result;
+			if (expected != null && !expected.SamePosition(current)) return Changed();
 			var valid = Validate(gitModule, target, current);
 			if (!valid.Succeeded) return valid;
 			var git = new GitRequest(gitModule);
@@ -132,7 +177,7 @@ namespace ForkPlus.Git.Commands
 				if (current.HeadSha != target.HeadSha)
 				{
 					monitor?.Update(0.5, PreferencesLocalization.FormatCurrent("Resetting HEAD to {0}...", target.HeadSha[..7]));
-					var reset = Run("reset", "--hard", target.HeadSha);
+					var reset = Run("reset", "--keep", target.HeadSha);
 					if (!reset.Succeeded) return reset;
 				}
 			}

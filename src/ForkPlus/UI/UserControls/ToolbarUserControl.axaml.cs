@@ -392,26 +392,21 @@ namespace ForkPlus.UI.UserControls
 	{
 		// v3.0.4：开关关闭时隐藏 Undo/Redo 按钮组
 		bool enabled = ForkPlusSettings.Default.UndoRedoEnabled;
-		bool undoRedoVisibility = enabled ? true : false;
-		UndoToolbarButton.IsVisible = undoRedoVisibility;
-		UndoToolbarDropdownButton.IsVisible = undoRedoVisibility;
-		RedoToolbarButton.IsVisible = undoRedoVisibility;
-		RedoToolbarDropdownButton.IsVisible = undoRedoVisibility;
-		// v3.4.1：独立 Reflog 按钮也跟随 UndoRedo 开关可见性，但始终可用
-		ReflogToolbarButton.IsVisible = undoRedoVisibility;
-		if (!enabled)
-		{
-			return;
-		}
+		UndoToolbarButton.IsVisible = enabled;
+		UndoToolbarDropdownButton.IsVisible = enabled;
+		RedoToolbarButton.IsVisible = enabled;
+		RedoToolbarDropdownButton.IsVisible = enabled;
 		RepositoryUserControl repo = _subscribedUndoRedoRepo;
+		ReflogToolbarButton.IsVisible = true;
+		ReflogToolbarButton.IsEnabled = repo != null;
+		global::Avalonia.Controls.ToolTip.SetTip(ReflogToolbarButton,Preferences.PreferencesLocalization.Current("View Reflog..."));
+		if (!enabled) return;
 		bool canUndo = repo != null && repo.UndoRedoStack.CanUndo;
 		bool canRedo = repo != null && repo.UndoRedoStack.CanRedo;
 		UndoToolbarButton.IsEnabled = canUndo;
 		UndoToolbarDropdownButton.IsEnabled = canUndo;
 		RedoToolbarButton.IsEnabled = canRedo;
 		RedoToolbarDropdownButton.IsEnabled = canRedo;
-		// v3.4.1：Reflog 按钮只要有活动仓库就启用，不依赖 UndoRedoStack 是否为空
-		ReflogToolbarButton.IsEnabled = repo != null;
 		string undoLabel = Preferences.PreferencesLocalization.Current("Undo");
 		string redoLabel = Preferences.PreferencesLocalization.Current("Redo");
 		global::Avalonia.Controls.ToolTip.SetTip(UndoToolbarButton,canUndo
@@ -420,7 +415,6 @@ namespace ForkPlus.UI.UserControls
 		global::Avalonia.Controls.ToolTip.SetTip(RedoToolbarButton,canRedo
 			? redoLabel + ": " + repo.UndoRedoStack.LastRedoOperationName
 			: redoLabel);
-		global::Avalonia.Controls.ToolTip.SetTip(ReflogToolbarButton,Preferences.PreferencesLocalization.Current("View Reflog..."));
 	}
 
 	/// <summary>v3.0.4：供设置变更后调用，刷新 Undo/Redo 按钮可见性。</summary>
@@ -429,55 +423,46 @@ namespace ForkPlus.UI.UserControls
 		RefreshUndoRedoButtons();
 	}
 
-	private void UndoToolbarDropdownButtonContextMenu_Opened(object sender, RoutedEventArgs e)
+	private void UndoToolbarDropdownButtonContextMenu_Opened(object sender, RoutedEventArgs e) =>
+		PopulateHistoryMenu((ContextMenu)sender, false);
+
+	private void RedoToolbarDropdownButtonContextMenu_Opened(object sender, RoutedEventArgs e) =>
+		PopulateHistoryMenu((ContextMenu)sender, true);
+
+	private void PopulateHistoryMenu(ContextMenu menu, bool redo)
 	{
-		ContextMenu contextMenu = sender as ContextMenu;
-		contextMenu.Items.Clear();
-		RepositoryUserControl repo = _mainWindow?.TabManager.ActiveRepositoryUserControl;
-		if (repo == null)
-		{
-			return;
-		}
-		string language = ForkPlusSettings.Default.UiLanguage;
-		contextMenu.Items.Add(new HeaderMenuItem(Preferences.PreferencesLocalization.Translate("Undo History", language)));
-		contextMenu.Items.Add(new Separator());
+		menu.Items.Clear();
+		var repo = _mainWindow?.TabManager.ActiveRepositoryUserControl;
+		if (repo == null) return;
+
+		string Tr(string key) => Preferences.PreferencesLocalization.Current(key);
+		var stack = repo.UndoRedoStack;
+		var entries = redo ? stack.RedoHistory : stack.AvailableUndos;
+		menu.Items.Add(new HeaderMenuItem(Tr(redo ? "Redo History" : "Undo History")));
+		menu.Items.Add(new Separator());
 		int index = 1;
-		foreach (ForkPlus.Undo.UndoEntry entry in repo.UndoRedoStack.AvailableUndos)
+		foreach (var entry in entries)
 		{
-			ForkPlus.Undo.UndoEntry entryCopy = entry;
-			MenuItem item = new MenuItem
-			{
-				Header = index + ". " + (string.IsNullOrEmpty(entry.OperationName) ? Preferences.PreferencesLocalization.Translate("(unknown)", language) : entry.OperationName)
-			};
-			item.Click += delegate
-			{
-				repo.RestoreHistory(false, entryCopy);
-			};
-			contextMenu.Items.Add(item);
-			index++;
+			string name = string.IsNullOrEmpty(entry.OperationName) ? Tr("(unknown)") : entry.OperationName;
+			var item = new MenuItem { Header = $"{index++}. {name}" };
+			string destination = entry.DeletedBranches != null ? string.Join(", ", entry.DeletedBranches.Keys)
+				: $"{entry.CurrentBranchName ?? "HEAD"}  ·  {entry.HeadSha}";
+			global::Avalonia.Controls.ToolTip.SetTip(item, $"{destination}\n{entry.TimestampUtc.ToLocalTime():g}");
+			item.Click += (_, _) => repo.RestoreHistory(redo, entry);
+			menu.Items.Add(item);
 		}
-		// P3.3：超栈深度提示
-		if (repo.UndoRedoStack.LostCount > 0)
+		if (!redo && stack.LostCount > 0)
 		{
-			contextMenu.Items.Add(new Separator());
-			MenuItem lostItem = new MenuItem
+			menu.Items.Add(new MenuItem
 			{
-				Header = Preferences.PreferencesLocalization.FormatCurrent("{0} older operations not in history (use reflog to recover)", repo.UndoRedoStack.LostCount),
+				Header = Preferences.PreferencesLocalization.FormatCurrent("{0} older operations not in history", stack.LostCount),
 				IsEnabled = false
-			};
-			contextMenu.Items.Add(lostItem);
+			});
 		}
-		// v3.4.0：Reflog 视图入口（始终可见，让用户能看完整 reflog 历史 + 跳转）
-		contextMenu.Items.Add(new Separator());
-		MenuItem viewReflogItem = new MenuItem
-		{
-			Header = Preferences.PreferencesLocalization.Translate("View Reflog...", language)
-		};
-		viewReflogItem.Click += delegate
-		{
-			ShowReflogWindow(repo);
-		};
-		contextMenu.Items.Add(viewReflogItem);
+		if (entries.Count > 0) menu.Items.Add(new Separator());
+		var viewReflog = new MenuItem { Header = Tr("View Reflog...") };
+		viewReflog.Click += (_, _) => ShowReflogWindow(repo);
+		menu.Items.Add(viewReflog);
 	}
 
 	/// <summary>v3.4.0：打开 Reflog 视图窗口（非模态，可同时操作仓库）。</summary>
@@ -490,49 +475,6 @@ namespace ForkPlus.UI.UserControls
 		ForkPlus.UI.Dialogs.ReflogWindow window = new ForkPlus.UI.Dialogs.ReflogWindow(repo);
 		window.SetOwnerCompat(_mainWindow);
 		window.ShowAtOwnerScreen(); // 修复链 23：跟随主窗口所在屏幕
-	}
-
-	private void RedoToolbarDropdownButtonContextMenu_Opened(object sender, RoutedEventArgs e)
-	{
-		ContextMenu contextMenu = sender as ContextMenu;
-		contextMenu.Items.Clear();
-		RepositoryUserControl repo = _mainWindow?.TabManager.ActiveRepositoryUserControl;
-		if (repo == null)
-		{
-			return;
-		}
-		string language = ForkPlusSettings.Default.UiLanguage;
-		contextMenu.Items.Add(new HeaderMenuItem(Preferences.PreferencesLocalization.Translate("Redo History", language)));
-		contextMenu.Items.Add(new Separator());
-		int index = 1;
-		foreach (ForkPlus.Undo.UndoEntry entry in repo.UndoRedoStack.RedoHistory)
-		{
-			ForkPlus.Undo.UndoEntry entryCopy = entry;
-			MenuItem item = new MenuItem
-			{
-				Header = index + ". " + (string.IsNullOrEmpty(entry.OperationName) ? Preferences.PreferencesLocalization.Translate("(unknown)", language) : entry.OperationName)
-			};
-			item.Click += delegate
-			{
-				repo.RestoreHistory(true, entryCopy);
-			};
-			contextMenu.Items.Add(item);
-			index++;
-		}
-		// v3.4.0：Reflog 视图入口（与 Undo 下拉对称）
-		if (index > 1)
-		{
-			contextMenu.Items.Add(new Separator());
-		}
-		MenuItem viewReflogItem = new MenuItem
-		{
-			Header = Preferences.PreferencesLocalization.Translate("View Reflog...", language)
-		};
-		viewReflogItem.Click += delegate
-		{
-			ShowReflogWindow(repo);
-		};
-		contextMenu.Items.Add(viewReflogItem);
 	}
 
 		private void InitializeAppearanceToolBarButtonContextMenu()

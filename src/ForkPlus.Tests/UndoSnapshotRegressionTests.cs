@@ -27,6 +27,98 @@ namespace ForkPlus.Tests
 
 		public void Dispose() => TestRepoFactory.Cleanup(_root);
 
+		[Fact]
+		public void EventTimeUsesHeadMovementInsteadOfCommitDate()
+		{
+			var position = Capture();
+			Git("update-ref -m move HEAD HEAD~1");
+			// Date the last move independently of both commits in this disposable files-backend fixture.
+			string path = FileAt(".git/logs/HEAD");
+			var lines = File.ReadAllLines(path);
+			lines[^1] = System.Text.RegularExpressions.Regex.Replace(lines[^1], @"(?<=> )\d+(?= [+-]\d{4}\t)", "1600000000");
+			File.WriteAllLines(path, lines);
+			var log = new ReflogHistoryProvider().ReadHeadReflog(_module);
+			Assert.Equal("move", log[0].ReflogSubject);
+			Assert.NotEqual(position.HeadSha, log[0].Sha);
+			Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1600000000).UtcDateTime, log[0].TimestampUtc);
+		}
+
+		[Fact]
+		public void JumpRejectsUntrackedFilesInProgressOperationsAndShiftedSelectors()
+		{
+			var before = Capture();
+			var target = new ReflogHistoryProvider().ReadHeadReflog(_module)[1];
+			bool Jump() => RestoreSnapshotGitCommand.Jump(_module, before, target, new JobMonitor()).Succeeded;
+			Git("config status.showUntrackedFiles no");
+			File.WriteAllText(FileAt("unsaved"), "local");
+			Assert.False(Jump());
+			Assert.Equal("local", File.ReadAllText(FileAt("unsaved")));
+			File.Delete(FileAt("unsaved"));
+			File.WriteAllText(FileAt(".git/MERGE_HEAD"), target.Sha);
+			Assert.False(Jump());
+			File.Delete(FileAt(".git/MERGE_HEAD"));
+			Git("reset --keep HEAD");
+			Assert.False(Jump());
+			Assert.Equal(before.HeadSha, Git("rev-parse HEAD"));
+		}
+
+		[Fact]
+		public void UndoDoesNotRewindExternalCommitEvenWithFreshConfirmation()
+		{
+			var stack = new UndoRedoStack();
+			var before = Capture();
+			Git("commit --allow-empty -m internal");
+			stack.RecordBeforeOperation(before, Capture());
+			Git("commit --allow-empty -m external");
+			var external = Capture();
+			var restore = new RestoreSnapshotGitCommand();
+			Assert.False(restore.RestoreHistory(_module, stack, before, external, false, new JobMonitor()).Succeeded);
+			Assert.Equal(external.HeadSha, Git("rev-parse HEAD"));
+			Assert.Same(before, Assert.Single(stack.UndoHistory));
+			stack.RecordBeforeOperation(external, Capture());
+			Assert.Same(external, Assert.Single(stack.UndoHistory));
+		}
+
+		[Fact]
+		public void SwitchingBranchesAtTheSameShaInvalidatesUndoAndJump()
+		{
+			var stack = new UndoRedoStack();
+			var before = Capture();
+			Git("commit --allow-empty -m internal");
+			var after = Capture();
+			stack.RecordBeforeOperation(before, after);
+			Git("checkout -b another");
+			var now = Capture();
+			Assert.Equal(after.HeadSha, now.HeadSha);
+			Assert.False(stack.Matches(now));
+			var target = new ReflogHistoryProvider().ReadHeadReflog(_module)[2];
+			Assert.False(RestoreSnapshotGitCommand.Jump(_module, after, target, new JobMonitor()).Succeeded);
+			Assert.False(new RestoreSnapshotGitCommand().RestoreHistory(_module, stack, before, now, false, new JobMonitor()).Succeeded);
+			Assert.Equal("another", Git("branch --show-current"));
+			Assert.Equal(after.HeadSha, Git("rev-parse HEAD"));
+		}
+
+		[Fact]
+		public void MultiStepRestorePreservesTransitionNamesAndActualStates()
+		{
+			var stack = new UndoRedoStack();
+			foreach (string name in new[] { "A", "B", "C" })
+			{
+				var before = Capture().WithOperationName(name);
+				Git("commit --allow-empty -m " + name);
+				stack.RecordBeforeOperation(before, Capture());
+			}
+			var restore = new RestoreSnapshotGitCommand();
+			Assert.True(restore.RestoreHistory(_module, stack, stack.AvailableUndos[2], Capture(), false, new JobMonitor()).Succeeded);
+			foreach (string name in new[] { "A", "B", "C" })
+			{
+				var next = stack.RedoHistory[0];
+				Assert.Equal(name, next.OperationName);
+				Assert.True(restore.RestoreHistory(_module, stack, next, Capture(), false, new JobMonitor()).Succeeded);
+				Assert.Equal(name, Git("log -1 --format=%s"));
+			}
+		}
+
 		private UndoEntry Capture()
 		{
 			var result = new SnapshotGitCommand().Execute(_module, "operation");

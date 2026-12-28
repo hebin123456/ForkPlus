@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using ForkPlus.Git;
 using Newtonsoft.Json;
 
@@ -9,12 +10,12 @@ namespace ForkPlus.Undo
 	/// <summary>
 	/// v3.3.0：.git/forkplus-undo-index.json 的读写。
 	///
-	/// 存储 {HeadSha → UndoIndexEntry} 映射，为 reflog 条目附加 UI 友好的操作名。
+	/// 按目标 SHA、操作时间和 Git 消息匹配事件，为 reflog 条目附加 UI 友好的操作名。
 	///
 	/// 设计要点：
 	/// - 文件位置：&lt;gitdir&gt;/forkplus-undo-index.json（与 reflog 同生命周期，clone 后是空的）
 	/// - 文件损坏时静默删除重建，不阻断 Undo/Redo
-	/// - 容量上限：默认保留最近 500 条（防止无限增长），LRU 淘汰
+	/// - 容量上限：默认保留最近 500 条（防止无限增长），按记录时间淘汰
 	/// - 写入是原子的（先写临时文件再 rename），避免崩溃导致文件损坏
 	/// </summary>
 	public class UndoIndexStore
@@ -81,7 +82,7 @@ namespace ForkPlus.Undo
 					{
 						if (entry != null && !string.IsNullOrEmpty(entry.HeadSha))
 						{
-							_cache[entry.HeadSha] = entry;
+							_cache[entry.Key] = entry;
 						}
 					}
 				}
@@ -95,7 +96,7 @@ namespace ForkPlus.Undo
 			return _cache;
 		}
 
-		/// <summary>记录一条操作。已存在同 HeadSha 的条目会被覆盖。</summary>
+		/// <summary>记录一条操作。同 SHA 的不同事件分别保存。</summary>
 		public void Record(UndoIndexEntry entry)
 		{
 			if (entry == null || string.IsNullOrEmpty(entry.HeadSha))
@@ -103,7 +104,7 @@ namespace ForkPlus.Undo
 				return;
 			}
 			Dictionary<string, UndoIndexEntry> index = Load();
-			index[entry.HeadSha] = entry;
+			index[entry.Key] = entry;
 			TrimToCapacity(index);
 			Save(index);
 		}
@@ -116,7 +117,7 @@ namespace ForkPlus.Undo
 				return null;
 			}
 			Dictionary<string, UndoIndexEntry> index = Load();
-			return index.TryGetValue(headSha, out UndoIndexEntry entry) ? entry : null;
+			return index.Values.Where(entry => entry.HeadSha == headSha).MaxBy(entry => entry.TimestampUtc);
 		}
 
 		/// <summary>持久化索引到磁盘。原子写入：先写临时文件再 rename。</summary>
@@ -135,14 +136,7 @@ namespace ForkPlus.Undo
 				list.Sort((a, b) => DateTime.Compare(b.TimestampUtc, a.TimestampUtc));
 				string json = JsonConvert.SerializeObject(list, Formatting.Indented);
 
-				// 原子写入：先写到 .tmp，再 rename 覆盖
-				string tmpPath = path + ".tmp";
-				File.WriteAllText(tmpPath, json);
-				if (File.Exists(path))
-				{
-					File.Delete(path);
-				}
-				File.Move(tmpPath, path);
+				FileHelper.AtomicWrite(path, json);
 			}
 			catch
 			{
@@ -163,7 +157,7 @@ namespace ForkPlus.Undo
 			int removeCount = index.Count - _capacity;
 			for (int i = 0; i < removeCount; i++)
 			{
-				index.Remove(sorted[i].HeadSha);
+				index.Remove(sorted[i].Key);
 			}
 		}
 

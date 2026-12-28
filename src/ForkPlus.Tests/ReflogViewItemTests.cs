@@ -251,26 +251,20 @@ namespace ForkPlus.Tests
 		// ===== WS9：BuildViewItems 的 sha 命中 → 操作名装配（纯逻辑，UI 与测试共用路径） =====
 
 		[Fact]
-		public void BuildViewItems_IndexHit_UsesFriendlyNameAndIndexedFlag()
+		public void BuildViewItems_RepeatedSha_MatchesOnlyTheRecordedEvent()
 		{
-			List<ReflogEntry> reflog = new List<ReflogEntry>
-			{
-				MakeReflogEntry(0),
-				MakeReflogEntry(1)
-			};
-			Dictionary<string, UndoIndexEntry> index = new Dictionary<string, UndoIndexEntry>
-			{
-				{ SampleSha, new UndoIndexEntry(SampleSha, "Commit 'fix'", DateTime.UtcNow) }
-			};
+			var now = DateTime.UtcNow;
+			var entry = new UndoIndexEntry(SampleSha, "Commit 'fix'", now) { ReflogSubject = "commit: fix" };
+			var index = new Dictionary<string, UndoIndexEntry> { [entry.Key] = entry };
+			var items = ReflogWindow.BuildViewItems([
+				MakeReflogEntry(0, reflogSubject: "reset: moving to main", timestampUtc: now),
+				MakeReflogEntry(1, timestampUtc: now),
+				MakeReflogEntry(2, timestampUtc: now.AddSeconds(-1))], index);
 
-			List<ReflogViewItem> items = ReflogWindow.BuildViewItems(reflog, index);
-
-			Assert.Equal(2, items.Count);
-			foreach (ReflogViewItem item in items)
-			{
-				Assert.True(item.IsIndexedOperation, "sha 命中索引的条目应标记为已索引");
-				Assert.Equal("Commit 'fix'", item.OperationName);
-			}
+			Assert.False(items[0].IsIndexedOperation);
+			Assert.True(items[1].IsIndexedOperation);
+			Assert.Equal("Commit 'fix'", items[1].OperationName);
+			Assert.False(items[2].IsIndexedOperation);
 		}
 
 		[Fact]

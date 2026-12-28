@@ -317,6 +317,7 @@ namespace ForkPlus.UI.UserControls
 
 		public void OpenRepository(GitModule gitModule)
 		{
+			if (GitModule != gitModule) UndoRedoStack.Clear();
 			GitModule = gitModule;
 			CommitGraphCache = new CommitGraphCache(gitModule);
 			if (gitModule.Type == ModuleType.Submodule)
@@ -1062,13 +1063,7 @@ namespace ForkPlus.UI.UserControls
 					if (!snapshot.Succeeded || monitor.IsCanceled || monitor.State == JobMonitorState.Failed ||
 						result?.Succeeded != true || module != GitModule) return;
 
-					var entry = snapshot.Result;
-					UndoRedoStack.RecordBeforeOperation(entry);
-					try
-					{
-						new UndoIndexStore(module).Record(new UndoIndexEntry(entry.HeadSha, operationName, entry.TimestampUtc));
-					}
-					catch (Exception ex) { Log.Warn("Cannot update undo index: " + ex.Message); }
+					RecordOperation(module, snapshot.Result);
 				}
 				finally
 				{
@@ -1092,6 +1087,63 @@ namespace ForkPlus.UI.UserControls
 			}, flags, showMessageWhenDone);
 		}
 
+		private void RecordOperation(GitModule module, UndoEntry before)
+		{
+			var after = SnapshotGitCommand.Position(module, before.OperationName);
+			if (module != GitModule) return;
+			if (!after.Succeeded)
+			{
+				UndoRedoStack.Clear();
+				Log.Warn("Cannot verify HEAD after operation: " + after.Error.FriendlyDescription);
+				return;
+			}
+			UndoRedoStack.RecordBeforeOperation(before, after.Result);
+			if (before.SamePosition(after.Result)) return;
+			try
+			{
+				var latest = new ReflogHistoryProvider().ReadHeadReflog(module, 1).FirstOrDefault();
+				if (latest?.TimestampUtc is DateTime time && latest.Sha == after.Result.HeadSha)
+					new UndoIndexStore(module).Record(new UndoIndexEntry(latest.Sha, before.OperationName, time)
+						{ ReflogSubject = latest.ReflogSubject });
+			}
+			catch (Exception ex) { Log.Warn("Cannot update undo index: " + ex.Message); }
+		}
+
+		internal void JumpToReflog(GitModule module, UndoEntry expected, ReflogEntry target, Action<GitCommandResult> completed)
+		{
+			var name = PreferencesLocalization.FormatCurrent("Jump to HEAD@{{{0}}}", target.Index);
+			JobQueue.Add(name, monitor =>
+			{
+				GitCommandResult result;
+				_historyGate.Wait();
+				try
+				{
+					result = module == GitModule ? RestoreSnapshotGitCommand.Jump(module, expected, target, monitor)
+						: RestoreSnapshotGitCommand.Changed();
+					// Jump requires a clean index and worktree, so the old HEAD is a complete snapshot.
+					if (result.Succeeded && module == GitModule)
+					{
+						if (ForkPlusSettings.Default.UndoRedoEnabled) RecordOperation(module, expected.WithOperationName(name));
+						else UndoRedoStack.Clear();
+					}
+				}
+				catch (Exception ex) { result = GitCommandResult.Failure(ex); }
+				finally { _historyGate.Release(); }
+				if (!result.Succeeded) monitor.Fail(result.Error.FriendlyDescription);
+				Dispatcher.Post(() =>
+				{
+					if (module == GitModule)
+					{
+						InvalidateAndRefresh(SubDomain.All);
+						RaiseUndoRedoStateChanged();
+					}
+					completed(result);
+				});
+			}, JobFlags.SaveToLog | JobFlags.ShowOnToolbar);
+		}
+
+		private bool _preparingRestore;
+
 		public void Undo() => RestoreHistory(false, null);
 
 		public void Redo() => RestoreHistory(true, null);
@@ -1101,29 +1153,34 @@ namespace ForkPlus.UI.UserControls
 		internal async void RestoreHistory(bool redo, UndoEntry selected)
 		{
 			var module = GitModule;
-			if (module == null || !_historyGate.Wait(0)) return;
-			bool queued = false;
+			if (module == null || _preparingRestore || !ForkPlusSettings.Default.UndoRedoEnabled) return;
+			_preparingRestore = true;
 			try
 			{
 				var history = redo ? UndoRedoStack.RedoHistory : UndoRedoStack.AvailableUndos;
 				var target = selected ?? history.FirstOrDefault();
 				if (target == null || !history.Contains(target)) return;
+				// Take the gate only inside the queued job. A job already ahead of us may need it.
+				bool StillSelected() => module == GitModule && ForkPlusSettings.Default.UndoRedoEnabled &&
+					(redo ? UndoRedoStack.RedoHistory : UndoRedoStack.AvailableUndos).FirstOrDefault() == history[0];
 				string label = PreferencesLocalization.Current(redo ? "Redo" : "Undo");
 				if (target.DeletedBranches != null)
 				{
 					JobQueue.Add(label, monitor =>
 					{
 						GitCommandResult restored;
+						_historyGate.Wait();
 						try
 						{
-							restored = RemoveLocalBranchGitCommand.Restore(module, target.DeletedBranches, monitor);
+							restored = StillSelected() && !monitor.IsCanceled
+								? RemoveLocalBranchGitCommand.Restore(module, target.DeletedBranches, monitor)
+								: RestoreSnapshotGitCommand.Changed();
 							if (restored.Succeeded) UndoRedoStack.CompleteBranchRecovery(target);
 						}
 						catch (Exception ex) { restored = GitCommandResult.Failure(ex); }
 						finally { _historyGate.Release(); }
 						FinishRestore(module, restored, monitor);
 					});
-					queued = true;
 					return;
 				}
 				var checks = await System.Threading.Tasks.Task.Run(() =>
@@ -1139,6 +1196,11 @@ namespace ForkPlus.UI.UserControls
 					ShowRestoreFailureAsync(!checks.position.Succeeded ? checks.position.Error : checks.status.Error);
 					return;
 				}
+				if (!StillSelected() || !UndoRedoStack.Matches(checks.position.Result))
+				{
+					ShowRestoreFailureAsync(RestoreSnapshotGitCommand.Changed().Error);
+					return;
+				}
 				if (!ConfirmAndStashBeforeRestore(checks.status.Result, label, out bool stashFirst)) return;
 				bool forcePush = false;
 				if (checks.pushed && !ConfirmPushedUndo(label, out forcePush)) return;
@@ -1147,10 +1209,13 @@ namespace ForkPlus.UI.UserControls
 				JobQueue.Add(label, monitor =>
 				{
 					GitCommandResult result;
+					_historyGate.Wait();
 					try
 					{
-						result = new RestoreSnapshotGitCommand().RestoreHistory(module, UndoRedoStack,
-							target, checks.position.Result, stashFirst, monitor);
+						result = StillSelected()
+							? new RestoreSnapshotGitCommand().RestoreHistory(module, UndoRedoStack,
+								target, checks.position.Result, stashFirst, monitor)
+							: RestoreSnapshotGitCommand.Changed();
 						if (result.Succeeded && forcePush && !monitor.IsCanceled && GitModule == module)
 							result = ForcePushCurrentBranch(monitor);
 					}
@@ -1159,10 +1224,9 @@ namespace ForkPlus.UI.UserControls
 
 					FinishRestore(module, result, monitor);
 				});
-				queued = true;
 			}
 			catch (Exception ex) { ShowRestoreFailureAsync(new GitCommandError.CallbackUnknownError(ex.Message)); }
-			finally { if (!queued) _historyGate.Release(); }
+			finally { _preparingRestore = false; }
 		}
 
 		private void FinishRestore(GitModule module, GitCommandResult result, JobMonitor monitor)

@@ -591,7 +591,7 @@ namespace ForkPlus.Tests
 						reflog.Show();
 						Dispatcher.UIThread.RunJobs();
 
-						// 条目装配（构造即 LoadReflog；join undo-index 未命中 → reflog 原生 subject）
+						// 条目装配（异步读取；join undo-index 未命中 → reflog 原生 subject）
 						Assert.True(UiClick.WaitFor(delegate
 						{
 							return reflog.ReflogListView.ItemsSource != null
@@ -649,14 +649,14 @@ namespace ForkPlus.Tests
 						Assert.True(handled[0], "模态确认框处理器未执行：" + handlerError[0]);
 						Assert.Null(handlerError[0]);
 
-						// AddUndoable 后台 reset --hard：轮询终态（ReflogWindow 不自动关）
+						// 后台 reset --keep：轮询终态（ReflogWindow 不自动关）
 						Assert.True(UiClick.WaitFor(delegate
 						{
 							return TestRepoFactory.GitOutput(repo, "rev-parse HEAD").Trim() == expectedSha;
-						}), "跳转应把 HEAD reset --hard 到所选 reflog 状态（15s 超时）");
+						}), "跳转应把 HEAD reset --keep 到所选 reflog 状态（15s 超时）");
 						Assert.True(
 							TestRepoFactory.GitOutput(repo, "rev-parse main").Trim() == expectedSha,
-							"reset --hard 应移动当前分支 main（实际 " + TestRepoFactory.GitOutput(repo, "rev-parse main").Trim() + "）");
+							"reset --keep 应移动当前分支 main（实际 " + TestRepoFactory.GitOutput(repo, "rev-parse main").Trim() + "）");
 						// 工作区 = f3 提交状态：f1-f3/base 在、b.txt 无
 						foreach (string f in new[] { "base.txt", "f1.txt", "f2.txt", "f3.txt" })
 						{
@@ -664,17 +664,29 @@ namespace ForkPlus.Tests
 						}
 						Assert.False(File.Exists(Path.Combine(repo, "b.txt")), "b.txt 不应在 f3 状态工作区");
 
-						// Refresh 按钮：跳转后重读 reflog（新 reset 条目入列）
-						UiClick.Click(reflog.RefreshButton);
-						Dispatcher.UIThread.RunJobs();
+						// 跳转后应自动重读 reflog，不能依赖手动刷新。
 						Assert.True(UiClick.WaitFor(delegate
 						{
 							return reflog.ReflogListView.ItemsSource != null
 								&& reflog.ReflogListView.ItemsSource.OfType<ReflogViewItem>().Count() > items.Count;
 						}), "刷新后应看到 reset 产生的新 reflog 条目");
+						var latest = reflog.ReflogListView.ItemsSource.OfType<ReflogViewItem>().First();
+						Assert.True(latest.IsIndexedOperation);
+						Assert.Equal(expectedSha, latest.Sha);
+						Assert.False(reflog.ReflogListView.ItemsSource.OfType<ReflogViewItem>().Skip(1).Any(i => i.IsIndexedOperation));
+						reflog.ReflogListView.SelectedIndex = 1;
+						Dispatcher.UIThread.RunJobs();
 						ScreenshotHelper.Snap(reflog, "14-reflog-after-jump", ModuleDir);
-
 						reflog.Close();
+
+						repoControl.Undo();
+						Assert.True(UiClick.WaitFor(() => repoControl.UndoRedoStack.CanRedo && repoControl.JobQueue.IsIdle));
+						Assert.Equal(items[0].Sha, TestRepoFactory.GitOutput(repo, "rev-parse HEAD").Trim());
+						Assert.True(File.Exists(Path.Combine(repo, "b.txt")));
+						repoControl.Redo();
+						Assert.True(UiClick.WaitFor(() => !repoControl.UndoRedoStack.CanRedo && repoControl.JobQueue.IsIdle));
+						Assert.Equal(expectedSha, TestRepoFactory.GitOutput(repo, "rev-parse HEAD").Trim());
+						Assert.False(File.Exists(Path.Combine(repo, "b.txt")));
 					}
 					finally
 					{

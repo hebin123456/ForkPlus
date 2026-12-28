@@ -129,6 +129,23 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void DifferentMovesToTheSameShaSurviveReload()
+		{
+			var module = CreateGitModule();
+			var store = new UndoIndexStore(module);
+			var first = MakeEntry("sha1", "First", DateTime.UtcNow);
+			first.ReflogSubject = "checkout: moving from one to two";
+			var second = MakeEntry("sha1", "Second", first.TimestampUtc.AddMinutes(1));
+			second.ReflogSubject = "reset: moving to HEAD~1";
+			store.Record(first);
+			store.Record(second);
+			var reopened = new UndoIndexStore(module);
+			Assert.Equal(first.OperationName, reopened.Load()[first.Key].OperationName);
+			Assert.Equal(second.OperationName, reopened.Load()[second.Key].OperationName);
+			Assert.Equal(second.OperationName, reopened.Lookup("sha1").OperationName);
+		}
+
+		[Fact]
 		public void Record_SameHeadShaTwice_OverwritesExistingEntry()
 		{
 			UndoIndexStore store = new UndoIndexStore(CreateGitModule());

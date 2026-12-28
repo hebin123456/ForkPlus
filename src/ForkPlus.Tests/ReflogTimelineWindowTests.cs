@@ -15,6 +15,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Threading;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
@@ -43,7 +44,7 @@ namespace ForkPlus.Tests
 						ReflogEntry target = reflog[1];
 						string friendlyName = "Checkout 'main' (e2e timeline)";
 						new UndoIndexStore(repoControl.GitModule).Record(
-							new UndoIndexEntry(target.Sha, friendlyName, DateTime.UtcNow, "Checkout"));
+							new UndoIndexEntry(target.Sha, friendlyName, target.TimestampUtc.Value, "Checkout") { ReflogSubject = target.ReflogSubject });
 
 						// —— 开窗：构造即 LoadReflog → BuildViewItems left-outer join ——
 						var dialog = new ReflogWindow(repoControl);
@@ -59,7 +60,7 @@ namespace ForkPlus.Tests
 						List<ReflogViewItem> items = dialog.ReflogListView.ItemsSource.OfType<ReflogViewItem>().ToList();
 
 						// —— 1) 命中条目：IsIndexedOperation + 友好名；未命中条目：降级原始消息 ——
-						ReflogViewItem hit = items.First(delegate (ReflogViewItem i) { return i.Sha == target.Sha; });
+						ReflogViewItem hit = items.First(delegate (ReflogViewItem i) { return i.Index == target.Index; });
 						Assert.True(hit.IsIndexedOperation, "命中 sha 的条目应标记 IsIndexedOperation");
 						Assert.Equal(friendlyName, hit.OperationName);
 						Assert.Contains(hit.RawReflogSubject, hit.TooltipText, StringComparison.Ordinal);
@@ -127,6 +128,29 @@ namespace ForkPlus.Tests
 					double headerRight = headerOrigin.X + dialog.HeaderColumns.Bounds.Width;
 					Assert.InRange(headerRight, rowContentRight - 0.6, rowContentRight + 0.6);
 
+					dialog.ReflogListView.SelectedItem = hit;
+					Dispatcher.UIThread.RunJobs();
+					var selection = Assert.IsAssignableFrom<ISolidColorBrush>(UI.Theme.FindBrush("TextBox.Selection.Background"));
+					var labels = hitContainer.GetVisualDescendants().OfType<TextBlock>().ToList();
+					Assert.NotEmpty(labels);
+					Assert.All(labels, label =>
+					{
+						var ink = Assert.IsAssignableFrom<ISolidColorBrush>(label.Foreground);
+						Assert.True(UI.ThemeContrast.Ratio(ink.Color, selection.Color) >= 4.5);
+					});
+					dialog.ReflogListView.SelectedIndex = 0;
+					Assert.False(dialog.JumpButton.IsEnabled);
+					dialog.SearchBox.Text = hit.IndexDisplay;
+					Assert.True(UiClick.WaitFor(() => dialog.ReflogListView.ItemCount == 1));
+					var filtered = Assert.IsType<ReflogViewItem>(dialog.ReflogListView.Items[0]);
+					Assert.Equal(target.Index, filtered.Index);
+					Assert.True(filtered.IsFirst && filtered.IsLast);
+					dialog.IndexedOnly.IsChecked = true;
+					dialog.SearchBox.Text = "";
+					Assert.True(UiClick.WaitFor(() => dialog.ReflogListView.ItemCount == 1));
+					dialog.SearchBox.Text = "no match 100%";
+					Assert.True(UiClick.WaitFor(() => dialog.ReflogListView.ItemCount == 0));
+					Assert.False(dialog.JumpButton.IsEnabled);
 					dialog.Close();
 					}
 					finally

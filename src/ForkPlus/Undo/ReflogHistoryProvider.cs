@@ -1,62 +1,48 @@
 using System;
 using System.Collections.Generic;
 using ForkPlus.Git;
+using ForkPlus.Git.Commands;
 using ForkPlus.Git.Interaction;
 
 namespace ForkPlus.Undo
 {
-	/// <summary>
-	/// v3.3.0：读取 git reflog 并解析为历史列表。
-	///
-	/// reflog 是 git 原生持久化的（.git/logs/HEAD），默认保留 90 天。
-	/// 用作 Undo/Redo 的真相源：跨会话保留 + CLI 操作天然兼容 + 无栈深度限制。
-	///
-	/// 输出格式：索引 0 = 最近一次操作，索引 N = N 步之前的操作（与 git reflog HEAD@{N} 一致）。
-	/// v3.4.0：新增 TimestampUtc 字段，供 Reflog 视图显示时间。
-	/// </summary>
+	/// <summary>Read Git's per-worktree HEAD log independently of the session undo stack.</summary>
 	public class ReflogHistoryProvider
 	{
-		/// <summary>默认读取的最大 reflog 条目数（防止超大 reflog 拖慢 UI）。</summary>
 		public const int DefaultMaxCount = 200;
 
-		/// <summary>
-		/// 读取 HEAD reflog 列表。失败时返回空列表（永不抛出）。
-		/// 输出顺序：索引 0 = 最近一次，索引 N = N 步前。
-		/// </summary>
-		public List<ReflogEntry> ReadHeadReflog(GitModule gitModule, int maxCount = DefaultMaxCount)
+		public List<ReflogEntry> ReadHeadReflog(GitModule module, int maxCount = DefaultMaxCount)
 		{
-			List<ReflogEntry> result = new List<ReflogEntry>();
-			if (gitModule == null || maxCount <= 0)
-			{
-				return result;
-			}
+			var read = Read(module, maxCount);
+			return read.Succeeded ? read.Result : [];
+		}
+
+		internal GitCommandResult<List<ReflogEntry>> Read(GitModule module, int maxCount)
+		{
+			List<ReflogEntry> entries = [];
+			if (module == null || maxCount <= 0) return GitCommandResult<List<ReflogEntry>>.Success(entries);
 			try
 			{
-				// 用 %x00 (NUL) 分隔字段，避免 commit message 含换行干扰解析
-				// 字段顺序：%H（sha） %x00 %gs（reflog subject） %x00 %s（commit subject） %x00 %ci（committer date iso）
-				GitRequestResult r = new GitRequest(gitModule)
-					.Command("reflog", "HEAD", "--pretty=format:%H%x00%gs%x00%s%x00%ci", $"--max-count={maxCount}")
-					.Execute(silent: true);
-				if (!r.Success || string.IsNullOrEmpty(r.Stdout))
+				// %ci belongs to the commit. %gD with --date=unix dates the actual HEAD movement.
+				var git = new GitRequest(module);
+				var result = git.Command("reflog", "show", "--date=unix", "--no-color",
+					"--format=%H%x00%gs%x00%s%x00%gD", $"--max-count={maxCount}", "HEAD", "--").Execute(silent: true);
+				if (!result.Success)
 				{
-					return result;
+					// A repository before its first commit has no HEAD log yet.
+					var head = git.Command("rev-parse", "-q", "--verify", "HEAD").Execute(silent: true);
+					if (head.ExitCode != 1 || !git.Command("symbolic-ref", "-q", "HEAD").Execute(silent: true).Success)
+						return GitCommandResult<List<ReflogEntry>>.Failure(result.ToGitCommandError());
 				}
-				// reflog 输出每行一条；commit subject 不会跨行（被 %s 限制为单行 subject）
-				string[] lines = r.Stdout.Split(Consts.Chars.NewLine);
-				for (int i = 0; i < lines.Length; i++)
+				else
 				{
-					ReflogEntry entry = ParseLine(lines[i], i);
-					if (entry != null)
-					{
-						result.Add(entry);
-					}
+					var lines = result.Stdout.Split('\n');
+					for (int i = 0; i < lines.Length; i++)
+						if (ParseLine(lines[i].TrimEnd('\r'), i) is { } entry) entries.Add(entry);
 				}
+				return GitCommandResult<List<ReflogEntry>>.Success(entries);
 			}
-			catch
-			{
-				// 静默：reflog 读取失败不阻断 Undo/Redo
-			}
-			return result;
+			catch (Exception ex) { return GitCommandResult<List<ReflogEntry>>.Failure(ex); }
 		}
 
 		/// <summary>解析单行 reflog 输出。失败返回 null。internal 供单元测试直接调用。</summary>
@@ -81,7 +67,14 @@ namespace ForkPlus.Undo
 			// v3.4.0：解析 %ci（committer date iso，形如 "2026-07-19 10:00:00 +0800"）
 			if (parts.Length > 3 && !string.IsNullOrWhiteSpace(parts[3]))
 			{
-				entry.TimestampUtc = ParseIsoDate(parts[3]);
+				var selector = parts[3];
+				int start = selector.LastIndexOf("@{", StringComparison.Ordinal);
+				if (start >= 0 && selector.EndsWith('}') && long.TryParse(selector[(start + 2)..^1], out long seconds))
+				{
+					if (seconds is >= -62135596800 and <= 253402300799)
+						entry.TimestampUtc = DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime;
+				}
+				else entry.TimestampUtc = ParseIsoDate(selector);
 			}
 			return entry;
 		}

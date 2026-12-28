@@ -11,6 +11,13 @@ namespace ForkPlus.Undo
 		private readonly LinkedList<UndoEntry> _undoStack = new();
 		private readonly LinkedList<UndoEntry> _redoStack = new();
 
+		private UndoEntry _expectedPosition;
+
+		internal bool Matches(UndoEntry current)
+		{
+			lock (_sync) return _expectedPosition == null || _expectedPosition.SamePosition(current);
+		}
+
 		public bool CanUndo { get { lock (_sync) return _undoStack.Count > 0; } }
 		public bool CanRedo { get { lock (_sync) return _redoStack.Count > 0; } }
 		public int LostCount { get; private set; }
@@ -39,11 +46,19 @@ namespace ForkPlus.Undo
 				if (_undoStack.First?.Value == entry && entry?.DeletedBranches != null) _undoStack.RemoveFirst();
 		}
 
-		public void RecordBeforeOperation(UndoEntry entry)
+		public void RecordBeforeOperation(UndoEntry entry) => RecordBeforeOperation(entry, null);
+
+		internal void RecordBeforeOperation(UndoEntry entry, UndoEntry after)
 		{
 			if (entry == null) return;
 			lock (_sync)
 			{
+				if (entry.DeletedBranches == null)
+				{
+					// Do not bridge unrecorded commits or checkouts when starting a new chain.
+					if (!Matches(entry)) Clear();
+					_expectedPosition = after;
+				}
 				_undoStack.AddFirst(entry);
 				if (_undoStack.Count > MaxDepth)
 				{
@@ -74,20 +89,38 @@ namespace ForkPlus.Undo
 		{
 			lock (_sync)
 			{
-				if (_undoStack.Contains(target)) return MoveTo(_undoStack, _redoStack, target, currentEntry);
+				if (target == null || target.DeletedBranches != null) return null;
+				if (AvailableUndos.Contains(target)) return MoveTo(_undoStack, _redoStack, target, currentEntry);
 				if (_redoStack.Contains(target)) return MoveTo(_redoStack, _undoStack, target, currentEntry);
 				return null;
 			}
 		}
 
-		// Equivalent to moving one step at a time. The adjacent state must be on top.
-		private static UndoEntry MoveTo(LinkedList<UndoEntry> source, LinkedList<UndoEntry> destination,
-			UndoEntry target, UndoEntry current)
+		// Operation names describe transitions, not the saved states themselves.
+		// Undo C,B,A stores state after A with label A, after B with B and after C with C.
+		internal void CommitRestore(UndoEntry target, UndoEntry current)
 		{
-			if (current != null) destination.AddFirst(current);
+			lock (_sync)
+			{
+				bool undo = _undoStack.Contains(target);
+				var source = undo ? _undoStack : _redoStack;
+				var destination = undo ? _redoStack : _undoStack;
+				MoveTo(source, destination, target, current, transferLabels: true);
+				_expectedPosition = target;
+			}
+		}
+
+		private static UndoEntry MoveTo(LinkedList<UndoEntry> source, LinkedList<UndoEntry> destination,
+			UndoEntry target, UndoEntry current, bool transferLabels = false)
+		{
+			void Push(UndoEntry state, UndoEntry transition)
+			{
+				if (state != null) destination.AddFirst(transferLabels ? state.WithOperationName(transition.OperationName) : state);
+			}
+			Push(current, source.First.Value);
 			while (source.First.Value != target)
 			{
-				destination.AddFirst(source.First.Value);
+				Push(source.First.Value, source.First.Next.Value);
 				source.RemoveFirst();
 			}
 			source.RemoveFirst();
@@ -100,6 +133,7 @@ namespace ForkPlus.Undo
 			{
 				_undoStack.Clear();
 				_redoStack.Clear();
+				_expectedPosition = null;
 				LostCount = 0;
 			}
 		}
