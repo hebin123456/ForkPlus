@@ -21,14 +21,8 @@ namespace ForkPlus.UI.Dialogs.Accounts
 	{
 		private readonly JobQueue _jobQueue = new JobQueue();
 
-		protected override bool IsSubmitAllowed
-		{
-			get
-			{
-				SetStatus(ForkPlusDialogStatus.None, "");
-				return !string.IsNullOrEmpty(TokenTextBox.Text);
-			}
-		}
+		private Job _login;
+		protected override bool IsSubmitAllowed => _login == null && !string.IsNullOrWhiteSpace(TokenTextBox?.Text);
 
 		public OpenAiLoginWindow()
 		{
@@ -38,41 +32,59 @@ namespace ForkPlus.UI.Dialogs.Accounts
 			base.SubmitButtonTitle = PreferencesLocalization.Current("Sign In");
 			TokenTextBox.TextChanged += delegate
 			{
+				SetStatus(ForkPlusDialogStatus.None, "");
 				UpdateSubmitButton();
+			};
+			Closed += (_, _) =>
+			{
+				_login?.Monitor.Cancel();
+				_login = null;
 			};
 			UpdateSubmitButton();
 		}
 
 		protected override void OnSubmit()
 		{
-			string text = TokenTextBox.Text;
-			string serverUrl = "https://api.openai.com";
-			PrivateAccessTokenAuthentication authentication = new PrivateAccessTokenAuthentication(serverUrl, "generic", text);
-			Connection connection = new Connection(serverUrl, authentication);
-			OpenAiService service = new OpenAiService(connection);
-			DisableEditableControls();
-			SetStatus(ForkPlusDialogStatus.InProgress, "Signing in...");
-			_jobQueue.Add(PreferencesLocalization.Current("Signing in..."), delegate
+			if (!IsSubmitAllowed) return;
+			const string server = "https://api.openai.com";
+			var authentication = new PrivateAccessTokenAuthentication(server, "generic", TokenTextBox.Text.Trim());
+			var service = new OpenAiService(new Connection(server, authentication));
+			TokenTextBox.IsEnabled = false;
+			string label = PreferencesLocalization.Current("Signing in...");
+			SetStatus(ForkPlusDialogStatus.InProgress, label);
+			_login = _jobQueue.Add(label, monitor =>
 			{
-				ServiceResult<OpenAiResponse> result = service.Test();
-				base.Dispatcher.Post(delegate
+				bool valid = false;
+				try
 				{
-					if (!result.Succeeded)
-					{
-						EnableEditableControls();
-						SetStatus(ForkPlusDialogStatus.Error, result.Error.FriendlyMessage);
-					}
-					else if (!authentication.Save())
-					{
-						SetStatus(ForkPlusDialogStatus.Error, "Cannot save authentication");
-					}
-					else
+					var response = service.Test(monitor);
+					valid = response.Succeeded && !string.IsNullOrWhiteSpace(response.Result?.Message);
+				}
+				catch (Exception ex)
+				{
+					Log.Warn("OpenAI login test failed: " + ex.GetType().Name);
+				}
+				Dispatcher.Post(() =>
+				{
+					if (_login?.Monitor != monitor || monitor.IsCanceled || !IsVisible) return;
+					_login = null;
+					TokenTextBox.IsEnabled = true;
+					bool saved = false;
+					try { saved = valid && authentication.Save(); }
+					catch (Exception ex) { Log.Warn("Cannot save OpenAI credentials: " + ex.GetType().Name); }
+					if (saved)
 					{
 						ForkPlusSettings.Default.OpenAiLoggedIn = true;
 						CloseWithOk();
+						return;
 					}
+					SetStatus(ForkPlusDialogStatus.Error, PreferencesLocalization.Current(valid
+						? "Cannot save authentication"
+						: "Connection failed. Check the address, API key and model."));
+					UpdateSubmitButton();
 				});
-			});
+			}, JobFlags.Hidden, showMessageWhenDone: false);
+			UpdateSubmitButton();
 		}
 
 		private void TokenConfigurationUrlButton_Click(object sender, RoutedEventArgs e)

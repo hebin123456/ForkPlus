@@ -103,7 +103,7 @@ namespace ForkPlus.UI.Dialogs
 				nameof(GeneralTabItem) => "General|Source Code Folder|Diff View|Preview diff|Show -+ marks|Font size:|Disable syntax highlighting|Sort commits:|Fetch remotes automatically|Always include tags into fetch|Tab indicator for uncommitted changes|Update submodules automatically on checkout|Space character in branch names:|Push automatically on commit|Compact branch labels|Undo|Redo|Pull with rebase by default|Language:|Latest version URL:|Disable update check|Dangerous operations|Show Delete Repository in tab menus",
 				nameof(AppearanceTabItem) => "Appearance|Theme|Dark|Light|Follow system|Custom Colors|Background image|Interface font sizes|Menus|Sidebar|Commit list",
 				nameof(CommitTabItem) => "Commit|Commit Message|Spell checking:|Length indicator:|Page guide at column:|Commit message regex:|Sign commits by default:|GPG",
-				nameof(AiReviewTabItem) => "AI Enhancement|AI Review|Inference service URL:|API Key:|Model:|Skills|Retry count:|Max timeout (seconds):",
+				nameof(AiReviewTabItem) => "AI Enhancement|AI Review|Test connection|Refresh models|Inference service URL:|API Key:|Model:|Skills|Retry count:|Max timeout (seconds):",
 				nameof(GitTabItem) => "Git|Git Instance:|Enable verbose Git output|git-mm|git-ai|Enable AI attribution (git-ai)|Global User Information|User name|Email|Check Git environment",
 				nameof(CredentialsTabItem) => "Credentials|Add credential|Password|User name|Host|Token|Saved credentials|Ask Again for All Hosts",
 				nameof(IntegrationTabItem) => "Integration|Issue Tracker Integration|External Merge Tools|External Diff Tools|Shell|Arguments:",

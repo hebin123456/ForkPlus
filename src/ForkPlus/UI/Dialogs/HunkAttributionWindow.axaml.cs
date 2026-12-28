@@ -44,6 +44,7 @@ namespace ForkPlus.UI.Dialogs
 			_service = service ?? new HunkAttributionService();
 			_editor = editor;
 			_defaultFilePath = defaultFilePath;
+			ShowLogo = false;
 			InitializeComponent();
 			DialogTitle = Translate("Hunk Attribution");
 			SubmitButtonTitle = Translate("Close");
@@ -367,6 +368,7 @@ namespace ForkPlus.UI.Dialogs
 		private void SetAiStatus(string text)
 		{
 			AiStatusTextBlock.Text = text;
+			Avalonia.Controls.ToolTip.SetTip(AiStatusTextBlock, text);
 		}
 
 		private static string SanitizeFileName(string label)

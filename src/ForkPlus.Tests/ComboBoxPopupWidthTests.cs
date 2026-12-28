@@ -32,6 +32,41 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void EditableComboBox_BindsUserTextAndKeepsSearchableDropDown()
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			HeadlessAppBootstrap.Run(delegate
+			{
+				var combo = new ComboBox { Width = 180, Height = 32, IsEditable = true, PlaceholderText = "Manifest branch",
+					ItemsSource = new[] { "master", "develop", new string('a', 80) }, Text = "custom/队伍" };
+				ForkPlus.UI.Controls.ComboBoxSearch.SetIsEnabled(combo, true);
+				var window = new Window { Width = 370, Height = 220, Content = combo };
+				try
+				{
+					window.Show();
+					Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
+					TextBox input = combo.GetVisualDescendants().OfType<TextBox>().Single(item => item.Name == "PART_EditableTextBox");
+					Assert.True(input.IsEffectivelyVisible);
+					Assert.Equal(combo.Text, input.Text);
+					Assert.Equal(combo.PlaceholderText, input.PlaceholderText);
+					input.SetCurrentValue(TextBox.TextProperty, "feature/long-清单");
+					Assert.Equal(input.Text, combo.Text);
+					Assert.Equal(-1, combo.SelectedIndex);
+					Assert.Equal(combo.Bounds.Width, MeasureDropDownBorderWidth(combo), 1);
+					var popup = combo.GetVisualDescendants().OfType<Popup>().Single(item => item.Name == "PART_Popup");
+					Assert.True(popup.Child.GetVisualDescendants().OfType<Control>().Single(item => item.Name == "PART_SearchBox").IsVisible);
+					combo.IsDropDownOpen = false;
+					Assert.Equal("feature/long-清单", input.Text);
+					combo.SelectedIndex = 1;
+					Dispatcher.UIThread.RunJobs(DispatcherPriority.Background);
+					Assert.Equal("develop", combo.Text);
+					Assert.Equal("develop", input.Text);
+				}
+				finally { window.Close(); }
+			});
+		}
+
+		[Fact]
 		public void StandardComboBox_DropDownWidth_MatchesComboBoxWidth()
 		{
 			HeadlessAppBootstrap.EnsureStarted();

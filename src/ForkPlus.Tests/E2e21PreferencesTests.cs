@@ -934,6 +934,141 @@ namespace ForkPlus.Tests
 		// ============================ 8) AI Review：归一化/校验/技能 ============================
 
 		[Fact]
+		public void AiReviewPreferences_ProbeSendsOnlyTheSelectedModelAndWithdrawsStaleResults()
+		{
+			var snap = SnapshotPrefs();
+			using var original = OpenAiStubServer.Start();
+			using var next = OpenAiStubServer.Start();
+			using var started = new System.Threading.ManualResetEventSlim();
+			using var resume = new System.Threading.ManualResetEventSlim();
+			try
+			{
+				var settings = ForkPlusSettings.Default;
+				settings.AiReviewAutoFetchModels = true;
+				settings.AiReviewServiceUrl = original.BaseUrl;
+				settings.AiReviewApiKey = "original-test-key";
+				settings.AiReviewSelectedModel = "manual-model";
+				settings.AiReviewModels = new[] { "other-model" };
+				settings.AiDevSkillList = "[{\"Name\":\"review\",\"Content\":\"private-test-skill\"}]";
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var window = NewPrefsWindow();
+					try
+					{
+						var page = SelectPage<AiReviewPreferencesUserControl>(window, window.AiReviewTabItem);
+						Assert.NotEqual('\0', page.ApiKeyTextBox.PasswordChar);
+						Assert.Equal("manual-model", page.ModelComboBox.Text);
+						Assert.Empty(original.ChatRequestBodies);
+						SetText(page.ServiceUrlTextBox, next.BaseUrl + "/v1/chat/completions");
+						Assert.Equal(original.BaseUrl, settings.AiReviewServiceUrl);
+						Assert.True(page.StatusContainer.IsVisible);
+						UiClick.Click(page.RefreshModelsButton);
+						Assert.Equal(0, next.ModelsRequestCount);
+						Assert.Empty(next.ChatRequestBodies);
+						Assert.False(page.StopButton.IsVisible);
+
+						// Finish entering a different key and type a model that is absent from /models.
+						SetText(page.ApiKeyTextBox, "");
+						SetText(page.ApiKeyTextBox, "local");
+						SetText(page.ApiKeyTextBox, "local-probe-key");
+						var editor = page.ModelComboBox.GetVisualDescendants().OfType<TextBox>().Single(item => item.Name == "PART_EditableTextBox");
+						Assert.True(editor.IsEffectivelyVisible);
+						editor.SetCurrentValue(TextBox.TextProperty, "custom-model");
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => next.ModelsRequestCount == 1 && !page.StopButton.IsVisible, 6000),
+							$"models={next.ModelsRequestCount}, enabled={page.AutoFetchModelsCheckBox.IsChecked}, " +
+							$"focus={page.ServiceUrlTextBox.IsKeyboardFocusWithin}/{page.ApiKeyTextBox.IsKeyboardFocusWithin}, " +
+							$"pending={page.StopButton.IsVisible}, status={page.StatusTextBlock.Text}");
+						Assert.Equal("custom-model", page.ModelComboBox.Text);
+						Assert.Equal("custom-model", editor.Text);
+						Assert.Empty(next.ChatRequestBodies);
+						Assert.Equal(0, original.ModelsRequestCount);
+
+						UiClick.Click(page.TestConnectionButton);
+						Assert.True(UiClick.WaitFor(() => next.ChatRequestBodies.Count == 1 && !page.StopButton.IsVisible, 6000));
+						Assert.Equal(TrFormat("Connection successful. {0} responded.", "custom-model"), page.StatusTextBlock.Text);
+						Assert.Equal("Bearer local-probe-key", next.ChatAuthorizationHeaders.Single());
+						var envelope = JObject.Parse(next.ChatRequestBodies.Single());
+						Assert.Equal("custom-model", (string)envelope["model"]);
+						Assert.False((bool)envelope["stream"]);
+						Assert.Equal(2, envelope["messages"].Count());
+						Assert.Equal("This is a test request. Please answer in one word whether it was successful.",
+							(string)envelope["messages"][1]["content"]);
+						Assert.DoesNotContain("private-test-skill", next.ChatRequestBodies.Single());
+						Assert.DoesNotContain("local-probe-key", page.StatusTextBlock.Text);
+						Assert.Equal(1, next.ModelsRequestCount);
+						WorkspaceNavigationTests.SaveWorkspace(window, "ai-settings-test");
+						E2e24AiTests.CheckInDarkTheme(window, "ai-settings-dark", () =>
+						{
+							Assert.Equal("custom-model", editor.Text);
+							Assert.NotEqual('\0', page.ApiKeyTextBox.PasswordChar);
+						});
+
+						next.ChatResponder = _ =>
+						{
+							started.Set();
+							resume.Wait(TimeSpan.FromSeconds(8));
+							return "old reply";
+						};
+						UiClick.Click(page.TestConnectionButton);
+						Assert.True(UiClick.WaitFor(() => started.IsSet && page.StopButton.IsVisible));
+						editor.SetCurrentValue(TextBox.TextProperty, "another-model");
+						Dispatcher.UIThread.RunJobs();
+						Assert.False(page.StopButton.IsVisible);
+						Assert.False(page.StatusContainer.IsVisible);
+						resume.Set();
+						next.ChatResponder = _ => "new reply";
+						UiClick.Click(page.TestConnectionButton);
+						Assert.True(UiClick.WaitFor(() => next.ChatRequestBodies.Count == 3 && !page.StopButton.IsVisible, 6000));
+						Assert.Equal(TrFormat("Connection successful. {0} responded.", "another-model"), page.StatusTextBlock.Text);
+						Assert.Equal("another-model", settings.AiReviewSelectedModel);
+						Assert.Equal(next.BaseUrl, settings.AiReviewServiceUrl);
+						Assert.Equal(1, next.ModelsRequestCount);
+						window.Width = 760;
+						window.Height = 500;
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(page.ModelComboBox.Bounds.Width >= 180);
+						WorkspaceNavigationTests.SaveWorkspace(window, "ai-settings-small");
+						started.Reset();
+						resume.Reset();
+						next.ChatResponder = _ =>
+						{
+							started.Set();
+							resume.Wait(TimeSpan.FromSeconds(6));
+							return "ignored";
+						};
+						UiClick.Click(page.TestConnectionButton);
+						Assert.True(UiClick.WaitFor(() => started.IsSet && page.StopButton.IsVisible));
+						UiClick.Click(page.StopButton);
+						Assert.True(page.TestConnectionButton.IsVisible);
+						Assert.Equal(Tr("Stopped"), page.StatusTextBlock.Text);
+						resume.Set();
+						// Typing a different address alone must leave both previously known values in place.
+						SetText(page.ServiceUrlTextBox, original.BaseUrl);
+						Assert.Equal(next.BaseUrl, settings.AiReviewServiceUrl);
+						Assert.Empty(original.ChatRequestBodies);
+						Assert.Equal(0, original.ModelsRequestCount);
+						UiClick.Click(page.TestConnectionButton);
+						Assert.True(UiClick.WaitFor(() => original.ChatRequestBodies.Count == 1 && !page.StopButton.IsVisible, 6000));
+						Assert.Equal(original.BaseUrl, settings.AiReviewServiceUrl);
+						Assert.Equal("another-model", editor.Text);
+						Assert.Equal("another-model", settings.AiReviewSelectedModel);
+						Assert.Equal(TrFormat("Connection successful. {0} responded.", "another-model"), page.StatusTextBlock.Text);
+					}
+					finally
+					{
+						resume.Set();
+						window.Close();
+					}
+				});
+			}
+			finally
+			{
+				RestorePrefs(snap);
+			}
+		}
+
+		[Fact]
 		public void AiReviewSettings_UrlNormalizationAndSkills()
 		{
 			var snap = SnapshotPrefs();
@@ -1021,6 +1156,21 @@ namespace ForkPlus.Tests
 						Assert.Equal(countBefore, ai.SkillListBox.Items.Count);
 
 						ScreenshotHelper.Snap(window, "07-ai-review-tab", ModuleDir);
+						UiClick.Click(ai.OpenSkills);
+						Dispatcher.UIThread.RunJobs();
+						WorkspaceNavigationTests.SaveWorkspace(window, "ai-skills");
+						var edit = UiClick.FindAll<Button>(ai.SkillListBox).First(b => Equals(b.Content, Tr("Edit")));
+						UiClick.Click(edit);
+						Assert.Equal("Empty Skill", ai.SkillNameTextBox.Text);
+						SetText(ai.SkillNameTextBox, "");
+						UiClick.Click(edit);
+						Assert.Equal("My Skill", ai.SkillNameTextBox.Text);
+						Assert.Equal("updated content", skillInput.Text);
+						SetText(skillInput, "updated from editor");
+						skillInput.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, KeyModifiers = KeyModifiers.Control });
+						Dispatcher.UIThread.RunJobs();
+						Assert.Contains("updated from editor", ForkPlusSettings.Default.AiDevSkillList);
+						Assert.Equal(2, ai.SkillListBox.ItemCount);
 
 						// —— 删除技能（列表项内 × 按钮，Tag=AiSkillEntry）——
 						Button removeButton = UiClick.FindAll<Button>(ai.SkillListBox)

@@ -123,7 +123,7 @@ namespace ForkPlus.Tests
 			});
 		}
 
-		private static void CheckInDarkTheme(Window window, string name, Action verify)
+		internal static void CheckInDarkTheme(Window window, string name, Action verify)
 		{
 			var settings = ForkPlusSettings.Default;
 			var previous = (settings.Theme, settings.FollowSystemTheme);
@@ -246,6 +246,32 @@ namespace ForkPlus.Tests
 			}
 		}
 
+		[Theory]
+		[InlineData(false, null, true)]
+		[InlineData(true, "stop", true)]
+		[InlineData(true, null, false)]
+		[InlineData(false, "length", false)]
+		[InlineData(false, "content_filter", false)]
+		public void AiStream_RetainsFileWhitespaceAndDetectsTruncation(bool omitDone, string finishReason, bool complete)
+		{
+			var snap = SnapshotPrefs();
+			const string source = "    return 42;\r\n\r\n";
+			using var server = OpenAiStubServer.Start(_ => source);
+			server.OmitDone = omitDone;
+			server.FinishReason = finishReason;
+			ConfigureAi(server);
+			try
+			{
+				var response = ForkPlus.Accounts.AiServices.OpenAiService.CreateFromAiReviewSettings()
+					.OpenAiRequestStreamingWithRetry("test", new ForkPlus.Jobs.JobMonitor());
+				Assert.True(response.Succeeded);
+				Assert.Equal("return 42;", response.Result.Message);
+				Assert.Equal(source, response.Result.SourceText);
+				Assert.Equal(complete, response.Result.IsComplete);
+			}
+			finally { RestorePrefs(snap); }
+		}
+
 		[Fact]
 		public void AiStash_PreservesUserEditsAndOnlyAppliesCompleteSuggestions()
 		{
@@ -269,16 +295,64 @@ namespace ForkPlus.Tests
 						button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 						Assert.Equal("original", input.Text);
 						input.Text = "my new draft";
-						Assert.True(UiClick.WaitFor(() => button.IsEnabled, 15000));
+						Assert.True(UiClick.WaitFor(() => !button.IsBusy, 15000));
 						Assert.Equal("my new draft", input.Text);
 						UiClick.Click(button);
-						Assert.True(UiClick.WaitFor(() => button.IsEnabled, 15000));
+						Assert.True(UiClick.WaitFor(() => !button.IsBusy, 15000));
 						Assert.Equal("stash draft changes", input.Text);
 						Assert.Equal(2, server.ChatRequestBodies.Count);
+						input.Text = "keep this";
+						button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+						Assert.True(button.IsBusy && button.IsEnabled);
+						UiClick.Click(button);
+						Assert.False(button.IsBusy);
+						Assert.Equal("keep this", input.Text);
+						Assert.True(button.IsEnabled);
 					}
 					finally
 					{
 						dialog.Close();
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally
+			{
+				RestorePrefs(snap);
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
+		[Fact]
+		public void AiDevelopment_IncompleteStreamDoesNotApplyEvenACompleteLookingFileBlock()
+		{
+			string repo = TestRepoFactory.CreateBasic();
+			var snap = SnapshotPrefs();
+			using var server = OpenAiStubServer.Start(_ => "===FILE: b.txt===\nDELETE\n");
+			server.OmitDone = true;
+			ConfigureAi(server);
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var repository = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var dev = new AiDevelopmentWindow(repository, repository.GitModule);
+					try
+					{
+						dev.Show();
+						Assert.True(WaitForModels(dev.ModelComboBox));
+						byte[] before = File.ReadAllBytes(Path.Combine(repo, "b.txt"));
+						dev.AllowEdits.IsChecked = true;
+						dev.InputTextBox.Text = "review this file";
+						RunJobs();
+						UiClick.Click(dev.SendButton);
+						Assert.True(UiClick.WaitFor(() => server.ChatRequestBodies.Count == 1 && !dev.StopButton.IsVisible, 10000));
+						Assert.Equal(before, File.ReadAllBytes(Path.Combine(repo, "b.txt")));
+						Assert.DoesNotContain(dev.MessagePanel.GetVisualDescendants().OfType<Button>(), b => Equals(b.Content, Tr("Undo AI Changes")));
+					}
+					finally
+					{
+						dev.Close();
 						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
 					}
 				});

@@ -1061,6 +1061,7 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/UI/Dialogs/AiCommitComposerWindow.axaml.cs",
 				"src/ForkPlus/UI/Dialogs/AiDevelopmentWindow.axaml.cs",
 				"src/ForkPlus/UI/Dialogs/AiModelComboBoxHelper.cs",
+				"src/ForkPlus/UI/Dialogs/AiConflictResolution.cs",
 				"src/ForkPlus/UI/Dialogs/AiStashMessageHelper.cs",
 				"src/ForkPlus/UI/Dialogs/AiResultWindowBase.cs",
 				"src/ForkPlus/UI/Dialogs/AiSuggestionPreviewWindow.axaml.cs",

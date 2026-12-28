@@ -218,12 +218,20 @@
                Hidden），迁移时被换成裸 TextPresenter——编辑型 ComboBox 输入超宽文本时
                同样拖不中可视区外的文字。补回 ScrollViewer（Avalonia 契约名
                PART_ScrollViewer），Background=Transparent 防止盖掉外层 border 的背景。 -->
-          <ScrollViewer x:Name="PART_ScrollViewer" Background="Transparent" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden">
-            <TextPresenter x:Name="PART_TextPresenter" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}" Text="{TemplateBinding Text}" SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}" CaretIndex="{TemplateBinding CaretIndex}" PasswordChar="{TemplateBinding PasswordChar}" TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="{TemplateBinding TextWrapping}" SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}" />
-          </ScrollViewer>
+          <Grid>
+            <ScrollViewer x:Name="PART_ScrollViewer" Background="Transparent" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden">
+              <TextPresenter x:Name="PART_TextPresenter" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="{TemplateBinding Padding}" Text="{TemplateBinding Text}" SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}" CaretIndex="{TemplateBinding CaretIndex}" PasswordChar="{TemplateBinding PasswordChar}" TextAlignment="{TemplateBinding TextAlignment}" TextWrapping="{TemplateBinding TextWrapping}" SelectionBrush="{TemplateBinding SelectionBrush}" SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}" />
+            </ScrollViewer>
+            <TextBlock x:Name="PlaceholderElement" Text="{TemplateBinding PlaceholderText}" IsVisible="False"
+                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Padding="{TemplateBinding Padding}"
+                       TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+          </Grid>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
+    <Style Selector="^:empty /template/ TextBlock#PlaceholderElement">
+      <Setter Property="IsVisible" Value="True"/>
+    </Style>
   </ControlTheme>
   <ControlTemplate x:Key="ComboBoxEditableTemplate" TargetType="ComboBox">
     <Grid x:Name="templateRoot">
@@ -231,7 +239,7 @@
         <ColumnDefinition Width="*" />
         <ColumnDefinition MinWidth="20" Width="0" />
       </Grid.ColumnDefinitions>
-      <Popup Grid.ColumnSpan="2" Placement="Bottom" HorizontalOffset="0" VerticalOffset="-8" IsLightDismissEnabled="True" x:Name="PART_Popup">
+      <Popup Grid.ColumnSpan="2" Placement="Bottom" HorizontalOffset="0" VerticalOffset="1" Margin="1" IsLightDismissEnabled="True" x:Name="PART_Popup">
         <Popup.IsOpen>
           <Binding Path="IsDropDownOpen" Mode="TwoWay"><Binding.RelativeSource><RelativeSource Mode="TemplatedParent" /></Binding.RelativeSource></Binding>
         </Popup.IsOpen>
@@ -240,24 +248,13 @@
             <Border.Width>
               <Binding Path="Bounds.Width" RelativeSource="{RelativeSource TemplatedParent}" />
             </Border.Width>
-            <ScrollViewer Background="#00FFFFFF" Margin="2" x:Name="DropDownScrollViewer">
-              <Grid Background="#00FFFFFF" x:Name="grid">
-                <Canvas HorizontalAlignment="Left" Height="0" VerticalAlignment="Top" Width="0" Background="#00FFFFFF" x:Name="canvas">
-                  <Rectangle x:Name="opaqueRect">
-                    <Rectangle.Fill>
-                      <Binding ElementName="dropDownBorder" Path="Background" />
-                    </Rectangle.Fill>
-                    <Rectangle.Height>
-                      <Binding ElementName="dropDownBorder" Path="Bounds.Height" />
-                    </Rectangle.Height>
-                    <Rectangle.Width>
-                      <Binding ElementName="dropDownBorder" Path="Bounds.Width" />
-                    </Rectangle.Width>
-                  </Rectangle>
-                </Canvas>
+            <DockPanel Background="Transparent" LastChildFill="True">
+              <controls:PlaceholderTextBox DockPanel.Dock="Top" Margin="4,4,4,2" Placeholder="Search" Icon="{DynamicResource SearchOnIcon}"
+                       Theme="{DynamicResource SearchPanelPlaceholderTextBox}" IsVisible="False" x:Name="PART_SearchBox"/>
+              <ScrollViewer Background="Transparent" Margin="2" x:Name="DropDownScrollViewer">
                 <ItemsPresenter x:Name="ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
-              </Grid>
-            </ScrollViewer>
+              </ScrollViewer>
+            </DockPanel>
           </Border>
         </Border>
       </Popup>
@@ -266,13 +263,11 @@
           <Binding Path="IsDropDownOpen" Mode="TwoWay"><Binding.RelativeSource><RelativeSource Mode="TemplatedParent" /></Binding.RelativeSource></Binding>
         </ToggleButton.IsChecked>
       </ToggleButton>
-      <Border Margin="0" CornerRadius="3,0,0,3" BorderThickness="1" Padding="4,2" Background="{DynamicResource TextBox.Static.Background}" BorderBrush="#00FFFFFF" x:Name="border">
-        <TextBox Text="" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="PART_EditableTextBox" Theme="{StaticResource ComboBoxEditableTextBox}">
-          <TextBox.IsReadOnly>
-            <Binding Path="IsReadOnly"><Binding.RelativeSource><RelativeSource Mode="TemplatedParent" /></Binding.RelativeSource></Binding>
-          </TextBox.IsReadOnly>
-        </TextBox>
-      </Border>
+      <TextBox x:Name="PART_EditableTextBox" Theme="{StaticResource ComboBoxEditableTextBox}"
+               Text="{TemplateBinding Text, Mode=TwoWay}" PlaceholderText="{TemplateBinding PlaceholderText}"
+               FontSize="{TemplateBinding FontSize}" Foreground="{TemplateBinding Foreground}"
+               VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" Margin="2,1,0,1" Padding="5,0"
+               Background="Transparent"/>
     </Grid>
   </ControlTemplate>
   <ControlTheme x:Key="{x:Type ComboBox}" TargetType="ComboBox">
@@ -313,6 +308,12 @@
       </Setter.Value>
     </Setter>
     <Setter Property="Template" Value="{StaticResource ComboBoxTemplate}" />
+    <Style Selector="^[IsEditable=true]">
+      <Setter Property="Template" Value="{StaticResource ComboBoxEditableTemplate}"/>
+    </Style>
+    <Style Selector="^[IsEditable=true]:focus-within">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    </Style>
 
     <!-- 分支下拉框搜索过滤（2026-09-28）：.searchable 类由 ComboBoxSearch 附加行为维护
         （controls:ComboBoxSearch.IsEnabled="True"），仅显示弹层内 PART_SearchBox；

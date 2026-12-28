@@ -175,7 +175,10 @@ namespace ForkPlus.Tests
 		}
 
 		/// <summary>流式 SSE 响应：把 reply 拆 3 片逐片下行（真实走 chunk 管线），[DONE] 终止。</summary>
-		private static void RespondSse(HttpListenerContext context, string reply)
+		internal bool OmitDone { get; set; }
+		internal string FinishReason { get; set; }
+
+		private void RespondSse(HttpListenerContext context, string reply)
 		{
 			context.Response.StatusCode = 200;
 			context.Response.ContentType = "text/event-stream";
@@ -191,7 +194,9 @@ namespace ForkPlus.Tests
 						writer.Write("data: " + data + "\n\n");
 						writer.Flush();
 					}
-					writer.Write("data: [DONE]\n\n");
+					if (FinishReason != null)
+						writer.Write("data: {\"choices\":[{\"finish_reason\":\"" + FinishReason + "\"}]}\n\n");
+					if (!OmitDone) writer.Write("data: [DONE]\n\n");
 					writer.Flush();
 				}
 			}

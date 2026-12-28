@@ -67,6 +67,16 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 
 在 720 × 480 的窗口中查看[检视](screens/ai/ai-review-small.png)、[对话](screens/ai/ai-conversation-small.png)与[提交编排](screens/ai/ai-commits-small.png)。
 
+### 模型连接、分组与冲突预览
+
+| 连接测试 | 暂存前核对 |
+| --- | --- |
+| [![模型与测试](screens/ai/ai-settings-test.png)](screens/ai/ai-settings-test.png) | [![冲突合并前后的差异](screens/ai/ai-conflict-preview.png)](screens/ai/ai-conflict-preview.png) |
+
+- [深色连接页](screens/ai/ai-settings-dark.png)支持手填模型。更换服务地址后，客户端不会自动将已保存的密钥发给新服务。请核对地址，再重新输入密钥或点「测试连接」。
+- [任务分组](screens/ai/ai-tasks.png)支持 Ctrl+F 或 ⌘F 聚焦搜索，Esc 先清空查询。查看[没有匹配项时的小窗口](screens/ai/ai-tasks-small.png)和[分组中的停止操作](screens/ai/ai-grouping.png)。
+- 冲突解决会向所选服务发送磁盘上的整个冲突文件。先看差异，确认后才写入并暂存。切换文件或关闭窗口会取消请求。预览期间原文或冲突索引有变化时会放弃写入。
+
 ### 仓库工具
 
 [Reflog 时间线](screens/tools/reflog-wide.png)可以查找操作、刷新记录和[预览恢复](screens/tools/reflog-preview.png)。窗口变窄时预览移到[当前记录下方](screens/tools/reflog-small.png)。确认前可以用 Esc 退出预览。

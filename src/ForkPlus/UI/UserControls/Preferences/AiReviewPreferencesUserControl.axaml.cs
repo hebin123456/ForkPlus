@@ -1,370 +1,487 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Markup;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using ForkPlus.Accounts.AiServices;
 using ForkPlus.Jobs;
 using ForkPlus.Settings;
 using ForkPlus.UI.Dialogs;
+using ForkPlus.Utils.Http;
 using Newtonsoft.Json;
-using Avalonia.Layout;
-using Avalonia.Styling;
-using Avalonia.Interactivity;
-using Avalonia.Input;
-using Avalonia.Threading;
-using ForkPlus.UI.UserControls.Preferences;
 
 namespace ForkPlus.UI.UserControls.Preferences
 {
 	public partial class AiReviewPreferencesUserControl : UserControl
 	{
-		private readonly JobQueue _jobQueue = new JobQueue();
-
+		private readonly JobQueue _jobQueue = new();
+		private CancellationTokenSource _refreshDelay;
+		private bool _refreshNeeded;
+		private Job _request;
 		private bool _initialized;
-		private List<AiSkillEntry> _skills = new List<AiSkillEntry>();
-		private TextBox _skillInputTextBox;
-		private TextBlock _skillLineNumbers;
+		private bool _loadingModels;
+		private bool _testing;
+		private string _url;
+		private string _key;
+		private string _boundUrl;
+		private string _selectedModel;
+		private List<AiSkillEntry> _skills = new();
+		private int _lineCount;
 
 		public AiReviewPreferencesUserControl()
 		{
-		 InitializeComponent();
-		 PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
-
-		 // Build line-numbered input area
-		 BuildCustomSkillInputArea();
-
-		 AddCustomSkillButton.Click += AddSkillButton_Click;
-		 LoadSkillButton.Click += LoadSkillButton_Click;
-
-		 // Localize buttons
-		 CtrlEnterHintTextBlock.Text = PreferencesLocalization.Current("Ctrl+Enter to add");
+			InitializeComponent();
+			PreferencesLocalization.ApplyCurrent(this);
+			AutomationProperties.SetName(RefreshModelsButton, PreferencesLocalization.Current("Refresh models"));
+			SkillContent.TextChanged += (_, _) => UpdateSkillEditor();
+			SkillNameTextBox.TextChanged += (_, _) => UpdateSkillEditor();
+			SkillContent.AddHandler(InputElement.KeyDownEvent, SkillContent_KeyDown, RoutingStrategies.Tunnel);
+			AddCustomSkillButton.Click += AddSkillButton_Click;
+			LoadSkillButton.Click += LoadSkillButton_Click;
+			ServiceUrlTextBox.TextChanged += CredentialsChanged;
+			ApiKeyTextBox.TextChanged += CredentialsChanged;
+			ServiceUrlTextBox.LostFocus += (_, _) => ScheduleRefresh();
+			ApiKeyTextBox.LostFocus += (_, _) => ScheduleRefresh();
+			AutoFetchModelsCheckBox.IsCheckedChanged += AutoFetchModelsCheckBox_Changed;
+			ModelComboBox.PropertyChanged += (_, change) =>
+			{
+				if (change.Property == ComboBox.TextProperty && !_loadingModels && _initialized)
+					SaveCurrentModel();
+			};
+			Unloaded += (_, _) =>
+			{
+				if (_request != null) SetStatus("");
+				CancelRequest();
+			};
+			Loaded += (_, _) => ScheduleRefresh();
 		}
 
-		private void BuildCustomSkillInputArea()
+		public void Initialize()
 		{
-			var innerGrid = new Grid();
-			innerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
-			innerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-			_skillLineNumbers = new TextBlock
-			{
-				FontFamily = new FontFamily("Consolas"),
-				FontSize = 12,
-				Padding = new Thickness(4, 4, 2, 0),
-				Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)),
-				Background = new SolidColorBrush(Color.FromRgb(0xF0, 0xF0, 0xF0)),
-				TextWrapping = TextWrapping.NoWrap,
-				VerticalAlignment = VerticalAlignment.Top
-			};
-			Grid.SetColumn(_skillLineNumbers, 0);
-			innerGrid.Children.Add(_skillLineNumbers);
-
-			var scrollViewer = new ScrollViewer
-			{
-				VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-				HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-				BorderThickness = new Thickness(0),
-				Padding = new Thickness(0),
-				VerticalAlignment = VerticalAlignment.Stretch,
-				HorizontalAlignment = HorizontalAlignment.Stretch
-			};
-
-			_skillInputTextBox = new TextBox
-			{
-				AcceptsReturn = true,
-				AcceptsTab = true,
-				TextWrapping = TextWrapping.NoWrap,
-				BorderThickness = new Thickness(0),
-				Padding = new Thickness(4, 0, 0, 0),
-				FontFamily = new FontFamily("Consolas"),
-				FontSize = 12,
-				VerticalAlignment = VerticalAlignment.Top,
-				HorizontalAlignment = HorizontalAlignment.Stretch,
-				MaxWidth = 2000
-			};
-			_skillInputTextBox.TextChanged += CustomSkillInputBox_TextChanged;
-			_skillInputTextBox.AddHandler(global::Avalonia.Input.InputElement.KeyDownEvent,CustomSkillInputBox_PreviewKeyDown,global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
-
-			scrollViewer.Content = _skillInputTextBox;
-			Grid.SetColumn(scrollViewer, 1);
-			innerGrid.Children.Add(scrollViewer);
-
-			CustomSkillInputBorder.Child = innerGrid;
-			UpdateCustomSkillLineNumbers();
+			if (_initialized) return;
+			var settings = ForkPlusSettings.Default;
+			LoadSkills();
+			UpdateSkillEditor();
+			ServiceUrlTextBox.Text = settings.AiReviewServiceUrl;
+			ApiKeyTextBox.Text = settings.AiReviewApiKey;
+			_url = _boundUrl = OpenAiService.NormalizeServiceUrl(ServiceUrlTextBox.Text ?? "");
+			_key = ApiKeyTextBox.Text ?? "";
+			AutoFetchModelsCheckBox.IsChecked = settings.AiReviewAutoFetchModels;
+			RetryCountTextBox.Text = settings.AiReviewRetryCount.ToString();
+			TimeoutTextBox.Text = settings.AiReviewTimeoutSeconds.ToString();
+			_selectedModel = settings.AiReviewSelectedModel ?? "";
+			RefreshModelItems(settings.AiReviewModels, _selectedModel);
+			_initialized = true;
+			_refreshNeeded = settings.AiReviewModels is not { Length: > 0 };
+			ScheduleRefresh();
 		}
 
-		private void CustomSkillInputBox_TextChanged(object sender, TextChangedEventArgs e)
+		public void Save()
 		{
-			UpdateCustomSkillLineNumbers();
+			if (!_initialized) return;
+			SyncCredentials();
+			SaveCurrentModel();
+			CancelRequest();
+			ForkPlusSettings.Default.Save();
 		}
 
-		private void UpdateCustomSkillLineNumbers()
+		private void UpdateSkillEditor()
 		{
-			if (_skillInputTextBox == null || _skillLineNumbers == null) return;
-			// Migration note：WPF TextBox.LineCount → Avalonia 无该属性，按 Text 换行统计。
-			string text = _skillInputTextBox.Text ?? string.Empty;
-			int lineCount = text.Length == 0 ? 1 : text.Split('\n').Length;
-			var sb = new System.Text.StringBuilder();
-			for (int i = 1; i <= lineCount; i++)
+			CtrlEnterHintTextBlock.Text = PreferencesLocalization.Current("Ctrl+Enter to add");
+			string content = SkillContent.Text ?? "";
+			int lines = 1 + content.AsSpan().Count('\n');
+			if (lines != _lineCount)
 			{
-				sb.AppendLine(i.ToString());
+				var numbers = new StringBuilder();
+				for (int i = 1; i <= lines; ++i) numbers.Append(i).AppendLine();
+				LineNumbers.Text = numbers.ToString();
+				_lineCount = lines;
 			}
-			_skillLineNumbers.Text = sb.ToString();
+			AddCustomSkillButton.IsEnabled = !string.IsNullOrWhiteSpace(content);
+			bool exists = _skills.Any(skill => skill.Name == SkillNameTextBox.Text?.Trim());
+			AddCustomSkillButton.Content = PreferencesLocalization.Current(exists ? "Update skill" : "Add Skill");
 		}
 
-		private void CustomSkillInputBox_PreviewKeyDown(object sender, global::Avalonia.Input.KeyEventArgs e)
+		private void SkillContent_KeyDown(object sender, KeyEventArgs e)
 		{
-			if (e.Key == global::Avalonia.Input.Key.Enter && (global::ForkPlus.UI.WpfCompat.Keyboard.Modifiers & global::ForkPlus.UI.WpfCompat.ModifierKeys.Control) == global::ForkPlus.UI.WpfCompat.ModifierKeys.Control)
+			if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Control)
 			{
 				e.Handled = true;
-				AddSkillButton_Click(sender, null);
+				AddSkillButton_Click(sender, e);
 			}
 		}
 
 		private void AddSkillButton_Click(object sender, RoutedEventArgs e)
 		{
-		 string text = (_skillInputTextBox.Text ?? "").Trim();
-		 if (string.IsNullOrEmpty(text))
-		  return;
+			string content = SkillContent.Text?.Trim();
+			if (string.IsNullOrEmpty(content)) return;
+			string name = SkillNameTextBox.Text?.Trim();
+			if (string.IsNullOrEmpty(name))
+			{
+				name = content.Split(new[] { '\r', '\n' }, 2)[0].Trim();
+				if (name.Length > 40) name = name[..40];
+			}
+			UpsertSkill(name, content);
+			SaveSkills();
+			SkillContent.Clear();
+			SkillNameTextBox.Clear();
+		}
 
-		 string name = (SkillNameTextBox.Text ?? "").Trim();
-		 if (string.IsNullOrEmpty(name))
-		 {
-		  // Auto-detect name from first line of content
-		  string[] lines = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-		  name = lines.Length > 0 ? lines[0].Trim() : PreferencesLocalization.Current("Unnamed");
-		 }
-		 if (name.Length > 40) name = name.Substring(0, 40);
+		private void UpsertSkill(string name, string content)
+		{
+			var entry = _skills.FirstOrDefault(skill => skill.Name == name);
+			if (entry != null)
+				entry.Content = content;
+			else
+				_skills.Add(new AiSkillEntry { Name = name, Content = content });
+		}
 
-		 var existing = _skills.FirstOrDefault(s => s.Name == name);
-		 if (existing != null)
-		 {
-		  existing.Content = text;
-		 }
-		 else
-		 {
-		  _skills.Add(new AiSkillEntry { Name = name, Content = text });
-		 }
-
-		 RefreshSkillList();
-		 _skillInputTextBox.Clear();
-		 SkillNameTextBox.Clear();
-
-		 if (_initialized)
-		 {
-		  SaveSkills();
-		 }
+		private void OpenSkills_Click(object sender, RoutedEventArgs e)
+		{
+			SkillNameTextBox.Focus();
+			SkillSection.BringIntoView();
 		}
 
 		private void LoadSkillButton_Click(object sender, RoutedEventArgs e)
 		{
-		 Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog
-		 {
-		  Title = PreferencesLocalization.Current("Select skill file"),
-		  Filter = PreferencesLocalization.Current("Text files (*.md;*.txt)") + "|*.md;*.txt|" + PreferencesLocalization.Current("All files (*.*)") + "|*.*",
-		  CheckFileExists = true,
-		  Multiselect = true
-		 };
-		 if (dialog.ShowDialog() == true)
-		 {
-		  int loadedCount = 0;
-		  foreach (string fileName in dialog.FileNames)
-		  {
-		   try
-		   {
-		    string fileNameOnly = System.IO.Path.GetFileNameWithoutExtension(fileName);
-		    string content = System.IO.File.ReadAllText(fileName);
-		    if (string.IsNullOrWhiteSpace(content))
-		     continue;
-
-		    var existing = _skills.FirstOrDefault(s => s.Name == fileNameOnly);
-		    if (existing != null)
-		    {
-		     existing.Content = content;
-		    }
-		    else
-		    {
-		     _skills.Add(new AiSkillEntry { Name = fileNameOnly, Content = content });
-		    }
-		    loadedCount++;
-		   }
-		   catch (Exception ex)
-		   {
-		    new MessageBoxWindow("Failed to load file", PreferencesLocalization.FormatCurrent("Failed to load file '{0}': {1}", fileName, ex.Message), "OK", showCancelButton: false, showWarningIcon: true).ShowDialog();
-		   }
-		  }
-			if (loadedCount > 0)
+			var dialog = new Microsoft.Win32.OpenFileDialog
 			{
-				RefreshSkillList();
-				if (_initialized)
+				Title = PreferencesLocalization.Current("Select skill file"),
+				Filter = PreferencesLocalization.Current("Text files (*.md;*.txt)") + "|*.md;*.txt|" + PreferencesLocalization.Current("All files (*.*)") + "|*.*",
+				CheckFileExists = true,
+				Multiselect = true
+			};
+			if (dialog.ShowDialog() != true) return;
+			bool changed = false;
+			foreach (string file in dialog.FileNames)
+			{
+				try
 				{
-					SaveSkills();
+					string content = System.IO.File.ReadAllText(file);
+					if (string.IsNullOrWhiteSpace(content)) continue;
+					UpsertSkill(System.IO.Path.GetFileNameWithoutExtension(file), content);
+					changed = true;
+				}
+				catch (Exception ex)
+				{
+					new MessageBoxWindow(PreferencesLocalization.Current("Failed to load file"),
+						PreferencesLocalization.FormatCurrent("Failed to load file '{0}': {1}", file, ex.Message),
+						"OK", showCancelButton: false, showWarningIcon: true).ShowDialog();
 				}
 			}
-		  }
-		 }
-
-		private void RemoveSkillButton_Click(object sender, RoutedEventArgs e)
-		{
-		 if (sender is Button button && button.Tag is AiSkillEntry entry)
-		 {
-		  _skills.Remove(entry);
-		  RefreshSkillList();
-		  if (_initialized)
-		  {
-		   SaveSkills();
-		  }
-		 }
+			if (changed) SaveSkills();
 		}
 
 		private void RefreshSkillList()
 		{
 			SkillListBox.Items.Clear();
-
 			foreach (var skill in _skills)
 			{
-				var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
-
-				var removeButton = global::ForkPlus.UI.WpfCompat.ToolTipCompat.WithTip(new Button
+				var details = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+				details.Children.Add(new TextBlock
 				{
-					Content = "×",					Width = 20,					Height = 20,					FontSize = 12,					Padding = new Thickness(0),					Margin = new Thickness(0, 0, 4, 0),					Tag = skill				},PreferencesLocalization.Current("Remove this skill")
-);
-				removeButton.Click += RemoveSkillButton_Click;
-				panel.Children.Add(removeButton);
-
-				// Show name + single-line preview
-				string preview = skill.Content.Replace("\r\n", " ").Replace("\n", " ").Replace("\r", " ");
-				if (preview.Length > 80) preview = preview.Substring(0, 80) + "...";
-
-				var textBlock = new TextBlock
+					Text = skill.Name, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis
+				});
+				var preview = new TextBlock
 				{
-					Text = $"{skill.Name} — {preview}",
-					FontSize = 12,
-					VerticalAlignment = VerticalAlignment.Center,
+					Text = skill.Content[..Math.Min(160, skill.Content.Length)].ReplaceLineEndings(" "),
 					TextTrimming = TextTrimming.CharacterEllipsis
 				};
-				panel.Children.Add(textBlock);
-
-				SkillListBox.Items.Add(new ListBoxItem { Content = panel });
+				preview.Classes.Add("reportContext");
+				details.Children.Add(preview);
+				var edit = new Button { Content = PreferencesLocalization.Current("Edit") };
+				edit.Classes.Add("workspaceLink");
+				edit.Click += (_, _) =>
+				{
+					if (!string.IsNullOrWhiteSpace(SkillContent.Text) || !string.IsNullOrWhiteSpace(SkillNameTextBox.Text))
+					{
+						SkillContent.Focus();
+						CtrlEnterHintTextBlock.Text = PreferencesLocalization.Current("Save or clear your draft before editing another skill.");
+						return;
+					}
+					SkillNameTextBox.Text = skill.Name;
+					SkillContent.Text = skill.Content;
+					SkillContent.Focus();
+				};
+				var remove = new Button { Content = PreferencesLocalization.Current("Remove"), Tag = skill };
+				remove.Classes.Add("workspaceLink");
+				ToolTip.SetTip(remove, PreferencesLocalization.Current("Remove this skill"));
+				remove.Click += (_, _) =>
+				{
+					_skills.Remove(skill);
+					SaveSkills();
+				};
+				Grid.SetColumn(edit, 1);
+				Grid.SetColumn(remove, 2);
+				SkillListBox.Items.Add(new ListBoxItem
+				{
+					Content = new Grid
+					{
+						ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"),
+						ColumnSpacing = 6,
+						Children = { details, edit, remove }
+					}
+				});
 			}
-		}
-
-		private static string AddLineNumbers(string content)
-		{
-		 if (string.IsNullOrEmpty(content))
-		  return "";
-
-		 string[] lines = content.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
-		 int pad = lines.Length.ToString().Length;
-		 return string.Join("\n", lines.Select((line, idx) => (idx + 1).ToString().PadLeft(pad) + " | " + line));
+			SkillListBox.IsVisible = _skills.Count > 0;
+			UpdateSkillEditor();
 		}
 
 		private void SaveSkills()
 		{
-		 ForkPlusSettings.Default.AiDevSkillList = JsonConvert.SerializeObject(_skills);
+			if (_initialized)
+				ForkPlusSettings.Default.AiDevSkillList = JsonConvert.SerializeObject(_skills);
+			RefreshSkillList();
 		}
 
 		private void LoadSkills()
 		{
-		 try
-		 {
-		  string json = ForkPlusSettings.Default.AiDevSkillList ?? "[]";
-		  _skills = JsonConvert.DeserializeObject<List<AiSkillEntry>>(json) ?? new List<AiSkillEntry>();
-		 }
-		 catch
-		 {
-		  _skills = new List<AiSkillEntry>();
-		 }
-		 RefreshSkillList();
-		}
-
-		public void Initialize()
-		{
-			LoadSkills();
-			ServiceUrlTextBox.Text = ForkPlusSettings.Default.AiReviewServiceUrl;
-			ApiKeyTextBox.Text = ForkPlusSettings.Default.AiReviewApiKey;
-			AutoFetchModelsCheckBox.IsChecked = ForkPlusSettings.Default.AiReviewAutoFetchModels;
-			RetryCountTextBox.Text = ForkPlusSettings.Default.AiReviewRetryCount.ToString();
-			TimeoutTextBox.Text = ForkPlusSettings.Default.AiReviewTimeoutSeconds.ToString();
-			RefreshModelItems(ForkPlusSettings.Default.AiReviewModels, ForkPlusSettings.Default.AiReviewSelectedModel);
-			_initialized = true;
-			if (ForkPlusSettings.Default.AiReviewAutoFetchModels && ForkPlusSettings.Default.AiReviewModels.Length == 0 && IsConfigured())
+			try
 			{
-				RefreshModels();
+				var skills = JsonConvert.DeserializeObject<List<AiSkillEntry>>(ForkPlusSettings.Default.AiDevSkillList ?? "[]");
+				_skills = skills?.Where(s => s?.Name != null && s.Content != null).ToList() ?? new();
 			}
-		}
-
-		public void Save()
-		{
-			if (_initialized)
+			catch (JsonException)
 			{
-				SaveSkills();
+				_skills = new();
 			}
-			SaveCurrentModel();
-			ForkPlusSettings.Default.Save();
+			RefreshSkillList();
 		}
 
-		private void ServiceUrlTextBox_TextChanged(object sender, TextChangedEventArgs e)
+		private void CredentialsChanged(object sender, TextChangedEventArgs args)
 		{
-			if (!_initialized)
+			if (!_initialized) return;
+			SyncCredentials();
+		}
+
+		private void SyncCredentials()
+		{
+			string url = OpenAiService.NormalizeServiceUrl(ServiceUrlTextBox.Text ?? "");
+			string key = ApiKeyTextBox.Text ?? "";
+			if (url == _url && key == _key) return;
+
+			bool keyChanged = key != _key;
+			_url = url;
+			_key = key;
+			CancelRequest();
+			// Never pair a previously saved key with a newly typed endpoint automatically.
+			if (keyChanged || string.IsNullOrEmpty(_key)) _boundUrl = _url;
+			if (_boundUrl != _url)
 			{
+				SetStatus(PreferencesLocalization.Current("Address changed. Re-enter the key or test the connection to use it here."));
 				return;
 			}
-			ForkPlusSettings.Default.AiReviewServiceUrl = NormalizeUrl(ServiceUrlTextBox.Text);
-			if (ForkPlusSettings.Default.AiReviewAutoFetchModels)
-			{
-				RefreshModels();
-			}
+			StoreCredentials();
+			_refreshNeeded = true;
+			SetStatus("");
+			ScheduleRefresh();
 		}
 
-		private void ApiKeyTextBox_TextChanged(object sender, TextChangedEventArgs e)
+		private void StoreCredentials()
 		{
-			if (!_initialized)
+			var settings = ForkPlusSettings.Default;
+			if (settings.AiReviewServiceUrl != _url || settings.AiReviewApiKey != _key)
 			{
-				return;
+				settings.AiReviewModels = Array.Empty<string>();
+				RefreshModelItems(Array.Empty<string>(), _selectedModel);
 			}
-			ForkPlusSettings.Default.AiReviewApiKey = ApiKeyTextBox.Text ?? "";
-			if (ForkPlusSettings.Default.AiReviewAutoFetchModels)
+			settings.AiReviewServiceUrl = _url;
+			settings.AiReviewApiKey = _key;
+		}
+
+		private bool HasEndpoint()
+		{
+			return Uri.TryCreate(_url, UriKind.Absolute, out var uri)
+				&& (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+				&& uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0
+				&& !string.IsNullOrWhiteSpace(_key);
+		}
+
+		private bool CanAutoRefresh()
+		{
+			return AutoFetchModelsCheckBox.IsChecked == true && _boundUrl == _url && HasEndpoint();
+		}
+
+		private async void ScheduleRefresh()
+		{
+			_refreshDelay?.Cancel();
+			if (!_initialized || !_refreshNeeded || !CanAutoRefresh() || _request != null ||
+				ServiceUrlTextBox.IsKeyboardFocusWithin || ApiKeyTextBox.IsKeyboardFocusWithin) return;
+			using var delay = new CancellationTokenSource();
+			_refreshDelay = delay;
+			try
 			{
-				RefreshModels();
+				await Task.Delay(550, delay.Token);
+				if (_refreshDelay != delay || delay.IsCancellationRequested || !IsLoaded ||
+					ServiceUrlTextBox.IsKeyboardFocusWithin || ApiKeyTextBox.IsKeyboardFocusWithin) return;
+				_refreshDelay = null;
+				if (_refreshNeeded && _request == null && CanAutoRefresh()) StartRequest(test: false);
 			}
+			catch (OperationCanceledException) when (delay.IsCancellationRequested) { }
+			finally { if (_refreshDelay == delay) _refreshDelay = null; }
 		}
 
 		private void AutoFetchModelsCheckBox_Changed(object sender, RoutedEventArgs e)
 		{
-			if (!_initialized)
+			if (!_initialized) return;
+			ForkPlusSettings.Default.AiReviewAutoFetchModels = AutoFetchModelsCheckBox.IsChecked == true;
+			if (!ForkPlusSettings.Default.AiReviewAutoFetchModels && !_testing)
 			{
+				CancelRequest();
+				SetStatus("");
+			}
+			else
+			{
+				_refreshNeeded = true;
+				ScheduleRefresh();
+			}
+		}
+
+		private void SaveCurrentModel()
+		{
+			if (_loadingModels || !_initialized) return;
+			string selected = ModelComboBox.Text?.Trim() ?? "";
+			if (selected != _selectedModel)
+			{
+				if (_testing) CancelRequest();
+				if (_request == null && _boundUrl == _url) SetStatus("");
+				_selectedModel = selected;
+			}
+			if (_boundUrl == _url) ForkPlusSettings.Default.AiReviewSelectedModel = selected;
+		}
+
+		private void RefreshModelsButton_Click(object sender, RoutedEventArgs e) => StartRequest(test: false);
+		private void TestConnectionButton_Click(object sender, RoutedEventArgs e) => StartRequest(test: true);
+
+		private void StopButton_Click(object sender, RoutedEventArgs e)
+		{
+			CancelRequest();
+			SetStatus(PreferencesLocalization.Current("Stopped"));
+		}
+
+		private void CancelRequest()
+		{
+			_refreshDelay?.Cancel();
+			if (_request == null) return;
+			_request.Monitor.Cancel();
+			_request = null;
+			SetBusy(false);
+		}
+
+		private void StartRequest(bool test)
+		{
+			SyncCredentials();
+			_refreshDelay?.Cancel();
+			if (_request != null) return;
+			SaveCurrentModel();
+			if (!HasEndpoint())
+			{
+				SetStatus(PreferencesLocalization.Current("Set service URL and API key first."));
 				return;
 			}
-			ForkPlusSettings.Default.AiReviewAutoFetchModels = AutoFetchModelsCheckBox.IsChecked.GetValueOrDefault();
-			if (ForkPlusSettings.Default.AiReviewAutoFetchModels)
+			if (test && string.IsNullOrWhiteSpace(_selectedModel))
 			{
-				RefreshModels();
+				SetStatus(PreferencesLocalization.Current("Enter or select a model before testing."));
+				ModelComboBox.Focus();
+				return;
+			}
+			if (!test && _boundUrl != _url)
+			{
+				SetStatus(PreferencesLocalization.Current("Address changed. Re-enter the key or test the connection to use it here."));
+				return;
+			}
+			// Capture settings before starting the worker. Later field edits must not change this request.
+			_refreshNeeded = false;
+			string model = _selectedModel;
+			var auth = new ForkPlus.Accounts.PrivateAccessTokenAuthentication(_url, "ai-review", _key);
+			var service = new OpenAiService(new Connection(_url, auth, ForkPlusSettings.Default.AiReviewTimeoutSeconds), model);
+			_testing = test;
+			SetBusy(true);
+			SetStatus(PreferencesLocalization.Current(test ? "Testing connection..." : "Refreshing models..."));
+			string jobName = PreferencesLocalization.Current(test ? "Test connection" : "Refresh AI models");
+			_request = _jobQueue.Add(jobName, monitor =>
+			{
+				ServiceResult response = null;
+				try
+				{
+					response = test ? service.Test(monitor) : service.ListModels(monitor);
+				}
+				catch (Exception ex)
+				{
+					// Provider messages can echo secrets. Keep them out of the log and UI.
+					Log.Warn("AI connection check failed: " + ex.GetType().Name);
+				}
+				Dispatcher.Post(() =>
+				{
+					if (_request?.Monitor != monitor || monitor.IsCanceled) return;
+					_request = null;
+					SetBusy(false);
+					if (response?.Succeeded != true)
+					{
+						SetStatus(response?.Error is ServiceError.HttpError http
+							? PreferencesLocalization.FormatCurrent("The service returned HTTP {0}. Check the address, API key and model.", (int)http.ErrorCode)
+							: PreferencesLocalization.Current("Connection failed. Check the address, API key and model."));
+						return;
+					}
+					if (test)
+					{
+						if (string.IsNullOrWhiteSpace(((ServiceResult<OpenAiResponse>)response).Result?.Message))
+						{
+							SetStatus(PreferencesLocalization.Current("The model returned an empty response."));
+							return;
+						}
+						_boundUrl = _url;
+						StoreCredentials();
+						ForkPlusSettings.Default.AiReviewSelectedModel = model;
+						SetStatus(PreferencesLocalization.FormatCurrent("Connection successful. {0} responded.", model));
+						return;
+					}
+					var models = ((ServiceResult<string[]>)response).Result ?? Array.Empty<string>();
+					ForkPlusSettings.Default.AiReviewModels = models;
+					if (string.IsNullOrWhiteSpace(_selectedModel) && models.Length > 0)
+						_selectedModel = ForkPlusSettings.Default.AiReviewSelectedModel = models[0];
+					RefreshModelItems(models, _selectedModel);
+					SetStatus(PreferencesLocalization.FormatCurrent("Detected {0} models.", models.Length));
+				});
+			}, JobFlags.Hidden, showMessageWhenDone: false);
+		}
+
+		private void RefreshModelItems(string[] models, string selectedModel)
+		{
+			_loadingModels = true;
+			try
+			{
+				ModelComboBox.Items.Clear();
+				foreach (string model in models ?? Array.Empty<string>())
+					ModelComboBox.Items.Add(model);
+				if (ModelComboBox.Items.Contains(selectedModel)) ModelComboBox.SelectedItem = selectedModel;
+				ModelComboBox.Text = selectedModel;
+			}
+			finally
+			{
+				_loadingModels = false;
 			}
 		}
 
-		private void ModelComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+		private void SetBusy(bool busy)
 		{
-			if (_initialized)
-			{
-				SaveCurrentModel();
-			}
+			BusyIndicator.IsVisible = StopButton.IsVisible = busy;
+			TestConnectionButton.IsVisible = RefreshModelsButton.IsEnabled = !busy;
+			if (!busy) _testing = false;
 		}
 
-		private void ModelComboBox_LostFocus(object sender, RoutedEventArgs e)
+		private void SetStatus(string message)
 		{
-			if (_initialized)
-			{
-				SaveCurrentModel();
-			}
-		}
-
-		private void RefreshModelsButton_Click(object sender, RoutedEventArgs e)
-		{
-			RefreshModels();
+			StatusContainer.IsVisible = !string.IsNullOrWhiteSpace(message);
+			StatusTextBlock.Text = message;
 		}
 
 		private void RetryCountTextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -391,98 +508,6 @@ namespace ForkPlus.UI.UserControls.Preferences
 				value = 300;
 			}
 			ForkPlusSettings.Default.AiReviewTimeoutSeconds = Math.Max(10, value);
-		}
-
-		private void RefreshModels()
-		{
-			SaveCurrentModel();
-			ForkPlusSettings.Default.AiReviewServiceUrl = NormalizeUrl(ServiceUrlTextBox.Text);
-			ForkPlusSettings.Default.AiReviewApiKey = ApiKeyTextBox.Text ?? "";
-			if (!IsConfigured())
-			{
-				SetStatus("Set service URL and API key first.");
-				return;
-			}
-			SetBusy(true);
-			SetStatus("Refreshing models...");
-			string selectedModel = ForkPlusSettings.Default.AiReviewSelectedModel;
-			_jobQueue.Add(PreferencesLocalization.Current("Refresh AI models"), delegate
-			{
-				var response = OpenAiService.CreateFromAiReviewSettings().ListModels();
-				Dispatcher.Post(delegate
-				{
-					SetBusy(false);
-					if (!response.Succeeded)
-					{
-						SetStatus(response.Error.FriendlyMessage);
-						return;
-					}
-					ForkPlusSettings.Default.AiReviewModels = response.Result;
-					if (string.IsNullOrWhiteSpace(selectedModel) && response.Result.Length > 0)
-					{
-						ForkPlusSettings.Default.AiReviewSelectedModel = response.Result[0];
-						selectedModel = response.Result[0];
-					}
-					RefreshModelItems(response.Result, selectedModel);
-					SetStatus(PreferencesLocalization.FormatCurrent("Detected {0} models.", response.Result.Length));
-				});
-			}, JobFlags.Hidden, showMessageWhenDone: false);
-		}
-
-		private void RefreshModelItems(string[] models, string selectedModel)
-		{
-			ModelComboBox.Items.Clear();
-			foreach (string model in models ?? new string[0])
-			{
-				ModelComboBox.Items.Add(model);
-			}
-			if (!string.IsNullOrWhiteSpace(selectedModel))
-			{
-				ModelComboBox.Text = selectedModel;
-			}
-			else if (ModelComboBox.Items.Count > 0)
-			{
-				ModelComboBox.SelectedIndex = 0;
-			}
-		}
-
-		private void SaveCurrentModel()
-		{
-			ForkPlusSettings.Default.AiReviewSelectedModel = (ModelComboBox.Text ?? "").Trim();
-		}
-
-		private bool IsConfigured()
-		{
-			return !string.IsNullOrWhiteSpace(ServiceUrlTextBox.Text) && !string.IsNullOrWhiteSpace(ApiKeyTextBox.Text);
-		}
-
-		private void SetBusy(bool busy)
-		{
-			BusyIndicator.IsVisible = busy ? true : false;
-			RefreshModelsButton.IsEnabled = !busy;
-		}
-
-		private void SetStatus(string text)
-		{
-			StatusTextBlock.Text = PreferencesLocalization.Current(text);
-		}
-
-		private static string NormalizeUrl(string url)
-		{
-			string normalized = (url ?? "").Trim().TrimEnd('/');
-			if (normalized.EndsWith("/v1/models", StringComparison.OrdinalIgnoreCase))
-			{
-				return normalized.Substring(0, normalized.Length - "/v1/models".Length);
-			}
-			if (normalized.EndsWith("/v1/chat/completions", StringComparison.OrdinalIgnoreCase))
-			{
-				return normalized.Substring(0, normalized.Length - "/v1/chat/completions".Length);
-			}
-			if (normalized.EndsWith("/v1", StringComparison.OrdinalIgnoreCase))
-			{
-				return normalized.Substring(0, normalized.Length - "/v1".Length);
-			}
-			return normalized;
 		}
 	}
 }

@@ -94,7 +94,8 @@ namespace ForkPlus.UI.Dialogs
 		protected bool ShowLogo { get; set; } = true;
 
 		private bool IsGitOperation => Classes.Contains("gitOperation");
-		private bool HasFullWidthBody => IsGitOperation || Classes.Contains("fullWidthBody");
+		private bool IsWorkspaceDialog => Classes.Contains("workspaceDialog");
+		private bool HasFullWidthBody => IsGitOperation || IsWorkspaceDialog || Classes.Contains("fullWidthBody");
 		private Border _commandPanel;
 
 
@@ -555,8 +556,8 @@ namespace ForkPlus.UI.Dialogs
 				stackPanel.VerticalAlignment = VerticalAlignment.Center;
 				var header = new Border
 				{
-					MinHeight = 64,
-					Margin = new Thickness(0, 0, 0, 12),
+					MinHeight = IsWorkspaceDialog ? 48 : 64,
+					Margin = new Thickness(0, 0, 0, IsWorkspaceDialog ? 0 : 12),
 					Child = stackPanel
 				};
 				Grid.SetColumn(header, 1);
@@ -849,6 +850,13 @@ namespace ForkPlus.UI.Dialogs
 				forkDialogFooter.Margin = new Thickness(0, 4, 0, 0);
 				forkDialogFooter.SubmitButton.Classes.Add("operationSubmit");
 				forkDialogFooter.CancelButton.Classes.Add("operationCancel");
+			}
+			else if (IsWorkspaceDialog)
+			{
+				forkDialogFooter.Margin = new Thickness(0, 6, 0, 0);
+				forkDialogFooter.SubmitButton.Classes.Add("aiAction");
+				forkDialogFooter.SubmitButton.Classes.Add("primary");
+				forkDialogFooter.CancelButton.Classes.Add("aiAction");
 			}
 			// Migration note（2026-09-03，"弹窗取消按钮固定是 Cancel 没有国际化"修复）：
 			// Footer XAML 的 Cancel 按钮文本硬编码 "Cancel"（WPF 原版同样如此），未显式设置

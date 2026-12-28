@@ -371,6 +371,13 @@ namespace ForkPlus.UI.Dialogs
 					{
 						break;
 					}
+					if (result.Result?.IsComplete != true)
+					{
+						// Never execute a file tool or stage a write from a truncated tool prompt or patch.
+						result = ServiceResult<OpenAiResponse>.Failure(new ServiceError.RemoteServiceError(
+							PreferencesLocalization.Current("The AI response was incomplete. No files were changed. Please retry.")));
+						break;
+					}
 					// 检测 AI 回复里是否含工具调用标签
 				string roundResponse = result.Result.Message;
 				FileToolRequest toolRequest = ParseFileToolRequest(roundResponse);

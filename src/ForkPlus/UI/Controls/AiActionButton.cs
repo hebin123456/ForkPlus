@@ -1,10 +1,10 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using ForkPlus.Accounts.AiServices;
 using ForkPlus.UI.UserControls.Preferences;
 using Avalonia.Layout;
-using Avalonia.Styling;
 using Avalonia.Interactivity;
 
 namespace ForkPlus.UI.Controls
@@ -27,12 +27,14 @@ namespace ForkPlus.UI.Controls
 			"M 9,4 C 10.7,10.5 11.5,11.3 18,13 C 11.5,14.7 10.7,15.5 9,22 C 7.3,15.5 6.5,14.7 0,13 C 6.5,11.3 7.3,10.5 9,4 Z " +
 			"M 18,0 L 19.4,3.6 L 23,5 L 19.4,6.4 L 18,10 L 16.6,6.4 L 13,5 L 16.6,3.6 Z");
 
-		private readonly TextBlock _label = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+		private readonly TextBlock _label = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
 		private readonly PathIcon _icon = new PathIcon { Data = Sparkles, Width = 13, Height = 13 };
 		private readonly ProgressBar _progress = new ProgressBar { Width = 16, Height = 3, IsVisible = false };
 		private object _savedToolTip;
 		private bool _wasEnabled;
 		private bool _isBusy;
+		private System.Action _stop;
+		internal bool IsBusy => _isBusy;
 		// v4.0.9：busy 期间按钮上直接可见的动态状态（排队等待/重试/生成进度），
 		// 解决此前仅 ToolTip 承载、不悬停看不到的问题（AI 服务排队时 UI 静默最长 30 分钟）
 		private string _busyStatus;
@@ -53,17 +55,20 @@ namespace ForkPlus.UI.Controls
 
 		public AiActionButton()
 		{
-			// v4.0.5：垂直 Padding 2→0——内嵌 CJK 回退字体生效后 12px 字行高 ≈17.5px，
-			// Height=22（内槽 20px）再扣垂直 4px 只剩 16px，"🤖 AI 提交"类中文文案上下被裁。
-			Padding = new Thickness(8, 0, 8, 0);
-			Height = 22;
-			FontSize = 12;
-			VerticalAlignment = VerticalAlignment.Center;
-			Content = new StackPanel
+			Classes.Add("aiInline");
+			Grid.SetColumn(_label, 1);
+			Content = new Grid
 			{
-				Orientation = Orientation.Horizontal,
-				Spacing = 5,
+				ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+				ColumnSpacing = 6,
 				Children = { _icon, _progress, _label }
+			};
+			// Register before the caller's Click handler. A stop must never start another request.
+			Click += (_, e) =>
+			{
+				if (!_isBusy) return;
+				e.Handled = true;
+				_stop?.Invoke();
 			};
 			UpdateContent();
 			Loaded += AiActionButton_Loaded;
@@ -82,7 +87,7 @@ namespace ForkPlus.UI.Controls
 		}
 
 		/// <summary>忙碌期间保留按钮原始状态。</summary>
-		public void SetBusy(bool busy, string busyToolTip = null)
+		public void SetBusy(bool busy, string busyToolTip = null, System.Action stop = null)
 		{
 			if (busy)
 			{
@@ -91,13 +96,15 @@ namespace ForkPlus.UI.Controls
 					_savedToolTip = ToolTip;
 					_wasEnabled = IsEnabled;
 				}
+				_stop = stop;
 				ToolTip = busyToolTip;
-				IsEnabled = false;
+				IsEnabled = _wasEnabled && _stop != null;
 			}
 			else if (_isBusy)
 			{
 				ToolTip = busyToolTip ?? _savedToolTip;
 				_savedToolTip = null;
+				_stop = null;
 				IsEnabled = _wasEnabled;
 				_busyStatus = null;
 			}
@@ -122,8 +129,14 @@ namespace ForkPlus.UI.Controls
 		private void UpdateContent()
 		{
 			string label = string.IsNullOrWhiteSpace(ActionVerb) ? "AI" : "AI " + ActionVerb;
-			string text = PreferencesLocalization.Current(label);
+			string text = PreferencesLocalization.Current(_stop == null ? label : "Stop");
+			if (_stop != null)
+			{
+				string description = PreferencesLocalization.Current("Stop the current AI task");
+				ToolTip = description + "\n" + (_busyStatus ?? PreferencesLocalization.Current(label));
+			}
 			_label.Text = _isBusy && !string.IsNullOrWhiteSpace(_busyStatus) ? text + " · " + _busyStatus : text;
+			AutomationProperties.SetName(this, _label.Text);
 		}
 
 		private static void OnActionVerbChanged(global::Avalonia.AvaloniaObject d, global::Avalonia.AvaloniaPropertyChangedEventArgs e)

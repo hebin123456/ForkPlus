@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Controls.Templates;
 using Avalonia.Media;
 using ForkPlus.Accounts.AiServices;
@@ -57,6 +59,18 @@ namespace ForkPlus.UI.Dialogs
 			Suggest.Content = T("Group with AI");
 			Privacy.Text = T("AI receives only paths and change types for up to 100 unassigned files. Review suggestions before saving.");
 
+			EmptyTasks.Text = T("Enter a task name, then select files to move into it.");
+			TaskList.ItemTemplate = new FuncDataTemplate<ChangeTask>((task, _) =>
+			{
+				if (task == null) return new TextBlock();
+				var name = new TextBlock { Text = task.Name, TextTrimming = TextTrimming.CharacterEllipsis };
+				var count = new TextBlock { Text = task.Files.Count.ToString(), FontSize = 12 };
+				Grid.SetColumn(count, 1);
+				var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Children = { name, count } };
+				ToolTip.SetTip(row, task.Name);
+				return row;
+			});
+			AddHandler(KeyDownEvent, HandleShortcuts, RoutingStrategies.Tunnel);
 			TaskList.SelectionChanged += (_, _) =>
 			{
 				Draft.Text = Selected?.Draft ?? "";
@@ -86,7 +100,7 @@ namespace ForkPlus.UI.Dialogs
 				string state = !_changes.TryGetValue(path, out var change) ? T("Not in current changes")
 					: change.Both ? T("Staged") + " + " + T("Unstaged")
 					: change.First.Staged ? T("Staged") : T("Unstaged");
-				var row = new StackPanel { Spacing = 2, Margin = new Thickness(3) };
+				var row = new StackPanel { Spacing = 2 };
 				row.Children.Add(new TextBlock { Text = path, TextTrimming = TextTrimming.CharacterEllipsis });
 				row.Children.Add(new TextBlock { Text = state + "   ·   " + (Tasks.Owner(path)?.Name ?? T("Unassigned")),
 					FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -96,12 +110,37 @@ namespace ForkPlus.UI.Dialogs
 			Assign.Click += (_, _) => MoveFiles(Selected);
 			Unassign.Click += (_, _) => MoveFiles(null);
 			Suggest.Click += (_, _) => SuggestTasks();
+			StopSuggestion.Content = T("Stop");
+			StopSuggestion.Click += (_, _) =>
+			{
+				_request?.Cancel();
+				SetSuggestionRequest(null);
+				Notice.Text = T("Stopped");
+				Suggest.Focus();
+			};
 			Closed += (_, _) => _request?.Cancel();
 			RefreshTasks(InitialTask);
 			RebuildFiles();
 			SelectFiles(selected.Where(_changes.ContainsKey).ToHashSet(StringComparer.Ordinal));
 			if (Files.SelectedIndex >= 0) Files.ScrollIntoView(Files.SelectedIndex);
-			if (Tasks.Items.Count == 0) Notice.Text = T("Enter a task name, then select files to move into it.");
+			Loaded += (_, _) => { if (Selected == null) TaskName.Focus(); };
+		}
+
+		private void HandleShortcuts(object sender, KeyEventArgs e)
+		{
+			if (_request != null || e.Handled) return;
+			if (e.Key == Key.F && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
+			{
+				e.Handled = true;
+				Search.Focus();
+				Search.SelectAll();
+			}
+			else if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None &&
+				Search.IsKeyboardFocusWithin && !string.IsNullOrEmpty(Search.Text))
+			{
+				e.Handled = true;
+				Search.Clear();
+			}
 		}
 
 		private void SelectFiles(HashSet<string> paths)
@@ -133,6 +172,10 @@ namespace ForkPlus.UI.Dialogs
 
 		private void RefreshButtons()
 		{
+			EmptyTasks.IsVisible = TaskList.ItemCount == 0;
+			EmptyFiles.IsVisible = Files.ItemCount == 0;
+			if (EmptyFiles.IsVisible) EmptyFiles.Text = T(_allPaths is { Length: 0 } ? "No files" : "No matches");
+			SelectionCount.Text = PreferencesLocalization.FormatCurrent("Selected {0} of {1}", Files.SelectedItems.Count, Files.ItemCount);
 			Draft.IsEnabled = RenameTask.IsEnabled = DeleteTask.IsEnabled = Selected != null;
 			Assign.IsEnabled = Selected != null && Files.SelectedItems.Count > 0;
 			Unassign.IsEnabled = Files.SelectedItems.Count > 0;
@@ -181,7 +224,7 @@ namespace ForkPlus.UI.Dialogs
 			}
 			// Avalonia normally restores each selected item with IndexOf on the new
 			// source. Keep the same intersection in one pass for multi-selection.
-			if (Files.SelectedItems.Count > 1)
+			if (Files.SelectedItems.Count > 0)
 			{
 				var keep = Files.SelectedItems.Cast<string>().ToHashSet(StringComparer.Ordinal);
 				Files.SelectedItems.Clear();
@@ -222,26 +265,36 @@ namespace ForkPlus.UI.Dialogs
 			if (_request == null) base.OnSubmit();
 		}
 
+		private void SetSuggestionRequest(JobMonitor monitor)
+		{
+			_request = monitor;
+			bool busy = monitor != null;
+			Editor.IsEnabled = !busy;
+			StopSuggestion.IsVisible = Activity.IsVisible = Activity.IsIndeterminate = busy;
+			UpdateSubmitButton();
+			if (busy) StopSuggestion.Focus();
+		}
+
 		private async void SuggestTasks()
 		{
 			if (_request != null || !AiWindowService.EnsureAiConfigured()) return;
 			var input = new TaskSuggestions(Tasks, _changes.Values.Select(change => change.First));
 			if (input.Count == 0) return;
-			var monitor = _request = new JobMonitor();
-			Editor.IsEnabled = false;
-			UpdateSubmitButton();
+			var monitor = new JobMonitor();
+			SetSuggestionRequest(monitor);
 			Notice.Text = PreferencesLocalization.FormatCurrent("Grouping with {0}...", ForkPlusSettings.Default.AiReviewSelectedModel);
 			try
 			{
 				var ai = OpenAiService.CreateFromAiReviewSettings();
 				string prompt = input.Prompt(ForkPlusSettings.Default.UiLanguage);
 				var result = await Task.Run(() => ai.OpenAiRequestStreamingWithRetry(prompt, monitor));
-				if (monitor.IsCanceled || !IsVisible) return;
+				if (_request != monitor || monitor.IsCanceled || !IsVisible) return;
 				if (!result.Succeeded) { Notice.Text = result.Error.FriendlyMessage; return; }
 				int first = Tasks.Items.Count;
 				int count = input.Apply(result.Result?.Message, Tasks);
 				if (count > 0)
 				{
+					// The AI command groups unassigned files across the worktree. Show the resulting tasks.
 					UnassignedOnly.IsChecked = false;
 					Search.Text = "";
 					RefreshTasks(Tasks.Items[first]);
@@ -250,12 +303,14 @@ namespace ForkPlus.UI.Dialogs
 				Notice.Text = count == 0 ? T("No usable suggestions") :
 					PreferencesLocalization.FormatCurrent("Review {0} suggested file assignments before saving.", count);
 			}
-			catch (Exception ex) { if (IsVisible) Notice.Text = ex.Message; }
+			catch (Exception ex) { if (_request == monitor && !monitor.IsCanceled && IsVisible) Notice.Text = ex.Message; }
 			finally
 			{
-				_request = null;
-				Editor.IsEnabled = true;
-				UpdateSubmitButton();
+				if (_request == monitor)
+				{
+					SetSuggestionRequest(null);
+					if (IsVisible) (Suggest.IsEnabled ? (Avalonia.Controls.Control)Suggest : Files).Focus();
+				}
 			}
 		}
 	}

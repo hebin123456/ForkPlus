@@ -17,7 +17,7 @@
 //   03-side-by-side-merge  三方并排合并窗口(图14-3)
 //   04-ai-resolve-button   冲突视图上的"AI 解决冲突"按钮
 //   05-ai-resolving        AI 正在解决冲突(busy 态)
-//   06-ai-resolve-confirm  "AI 已解决所有冲突。是否应用解决后的内容?"确认弹窗
+//   06-ai-resolve-confirm  核对文件差异，确认应用并暂存
 //   07-ai-resolved         AI 解析写回后的已解决视图
 using System;
 using System.IO;
@@ -184,6 +184,81 @@ namespace ForkPlus.Tests
 			finally { TestRepoFactory.Cleanup(repo); }
 		}
 
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public void AiResolve_DoesNotOverwriteAnExternalEditOrAChangedIndex(bool changeIndexOnly)
+		{
+			HeadlessAppBootstrap.EnsureStarted();
+			string repo = TestRepoFactory.CreateConflict();
+			var snapshot = SnapshotAiPrefs();
+			using var server = OpenAiStubServer.Start(_ => "this must not be written\n");
+			ConfigureAi(server);
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var conflict = OpenCommitViewAndWaitConflict(repo, "conflicted.txt", out var owner);
+					string path = Path.Combine(repo, "conflicted.txt");
+					string original = File.ReadAllText(path);
+					bool attempted = false;
+					string warningText = "";
+					Exception error = null;
+					try
+					{
+						Dispatcher.UIThread.Post(async () =>
+						{
+							while (conflict.AiResolveButton.IsBusy)
+							{
+								await System.Threading.Tasks.Task.Delay(30);
+								var preview = WpfApp.Windows.OfType<AiSuggestionPreviewWindow>().FirstOrDefault(w => w.IsVisible);
+								if (preview != null && !attempted)
+								{
+									try
+									{
+										if (changeIndexOnly) TestRepoFactory.GitOutput(repo, "add -- conflicted.txt");
+										else File.WriteAllText(path, "external edit\n");
+										attempted = true;
+										var apply = UiClick.FindAll<Button>(preview).Single(b =>
+											UiClick.ContentText(b) == E2eMainWindowHarness.Tr("Apply and stage"));
+										UiClick.Click(apply);
+									}
+									catch (Exception ex)
+									{
+										error = ex;
+										preview.Close(false);
+									}
+								}
+								var warning = WpfApp.Windows.OfType<MessageBoxWindow>().FirstOrDefault(w => w.IsVisible);
+								if (warning != null)
+								{
+									warningText = string.Join(" ", UiClick.FindAll<TextBlock>(warning).Select(t => t.Text));
+									warning.Close(false);
+								}
+							}
+						}, DispatcherPriority.Background);
+						UiClick.Click(conflict.AiResolveButton);
+						Assert.True(UiClick.WaitFor(() => !conflict.AiResolveButton.IsBusy, 15000));
+						Assert.Null(error);
+						Assert.True(attempted, $"Preview not shown. Requests {server.ChatRequestBodies.Count}, " +
+							$"visible {conflict.AiResolveButton.IsEffectivelyVisible}, loaded {conflict.IsLoaded}, " +
+							$"file {conflict.FileNameTextBlock.FilePath}, warning {warningText}");
+						Assert.Equal(changeIndexOnly ? original : "external edit\n", File.ReadAllText(path));
+						if (changeIndexOnly)
+							Assert.Equal(original.TrimEnd(), TestRepoFactory.GitOutput(repo, "show :conflicted.txt").TrimEnd());
+						else
+							Assert.Contains("UU conflicted.txt", TestRepoFactory.GitOutput(repo, "status --porcelain"));
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(owner, repo); }
+				});
+			}
+			finally
+			{
+				RestoreAiPrefs(snapshot);
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
 		// ============================ ch-14 AI 辅助解决冲突(用例2) ============================
 
 		[Fact]
@@ -217,6 +292,15 @@ namespace ForkPlus.Tests
 							"AI Resolve 按钮应可见(AI 已配置且未解决)");
 						ManualScreenshotHelper.Snap(window, "04-ai-resolve-button", "14-conflicts");
 
+						string source = File.ReadAllText(Path.Combine(repo, "conflicted.txt"));
+						UiClick.Click(conflict.AiResolveButton);
+						Assert.True(UiClick.WaitFor(() => server.ChatRequestBodies.Count > 0, 7000));
+						Assert.True(conflict.AiResolveButton.IsBusy && conflict.AiResolveButton.IsEnabled);
+						UiClick.Click(conflict.AiResolveButton);
+						Assert.False(conflict.AiResolveButton.IsBusy);
+						Assert.Equal(source, File.ReadAllText(Path.Combine(repo, "conflicted.txt")));
+						Assert.Contains("UU conflicted.txt", TestRepoFactory.GitOutput(repo, "status --porcelain"));
+
 						var handled = new bool[1];
 						var handlerError = new string[1];
 						// 异步模态泵:轮询等确认对话框出现 → 截图 06 → 点 Apply → AI 写回。
@@ -226,11 +310,18 @@ namespace ForkPlus.Tests
 						{
 							try
 							{
-								MessageBoxWindow confirm = null;
+								AiSuggestionPreviewWindow confirm = null;
 								for (int tries = 0; tries < 700; tries++)
 								{
 									await System.Threading.Tasks.Task.Delay(50);
-									confirm = WpfApp.Windows.OfType<MessageBoxWindow>()
+									var warning = WpfApp.Windows.OfType<MessageBoxWindow>().FirstOrDefault(w => w.IsVisible);
+									if (warning != null)
+									{
+										handlerError[0] = string.Join(" ", UiClick.FindAll<TextBlock>(warning).Select(block => block.Text));
+										warning.Close(false);
+										return;
+									}
+									confirm = WpfApp.Windows.OfType<AiSuggestionPreviewWindow>()
 										.FirstOrDefault(w => w.IsVisible);
 									if (confirm != null)
 									{
@@ -243,8 +334,9 @@ namespace ForkPlus.Tests
 									return;
 								}
 								ManualScreenshotHelper.Snap(confirm, "06-ai-resolve-confirm", "14-conflicts");
+								WorkspaceNavigationTests.SaveWorkspace(confirm, "ai-conflict-preview");
 								Button apply = UiClick.FindAll<Button>(confirm)
-									.FirstOrDefault(b => UiClick.ContentText(b) == E2eMainWindowHarness.Tr("Apply"));
+									.FirstOrDefault(b => UiClick.ContentText(b) == E2eMainWindowHarness.Tr("Apply and stage"));
 								if (apply == null)
 								{
 									handlerError[0] = "确认弹窗 Apply 按钮未找到";
@@ -267,7 +359,7 @@ namespace ForkPlus.Tests
 						// 等待确认 + 写回完成(stub 返回后 continuation + 模态泵推进)
 						Assert.True(UiClick.WaitFor(delegate
 						{
-							return handled[0] || handlerError[0] != null;
+							return (handled[0] && !conflict.AiResolveButton.IsBusy) || handlerError[0] != null;
 						}, 30000), "AI 解析确认处理未在超时内完成");
 						Assert.True(handlerError[0] == null, "模态泵 handler 异常:\n" + handlerError[0]);
 						Assert.True(handled[0], "AI 确认对话框处理未执行");

@@ -63,7 +63,7 @@
                       BorderThickness="0" Click="CopySha_Click" x:Name="CopySha">
                 <Path Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" Fill="{DynamicResource SecondaryLabelBrush}" Data="M4,2 L12,2 L12,14 L4,14 Z M6,4 L6,12 L10,12 L10,4 Z M2,4 L2,16 L14,16 L14,14 L13,14 L13,15 L3,15 L3,5 L4,5 L4,4 Z"/>
               </Button>
-              <controls:AiActionButton Grid.Column="2" ActionVerb="Explain" Click="AiExplainCommitButton_Click"
+              <controls:AiActionButton Grid.Column="2" ActionVerb="Explain" Height="22" MaxWidth="150" Padding="7,0" Click="AiExplainCommitButton_Click"
                        ToolTip.Tip="Use AI to explain this commit" x:Name="AiExplainCommitButton" />
             </Grid>
             <TextBlock Grid.Row="1" Classes="workspaceHint" Text="REFS" x:Name="ReferencesTextBlock" />

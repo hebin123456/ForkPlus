@@ -2,11 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
-using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup;
-using System.Threading.Tasks;
 using ForkPlus.Accounts.AiServices;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
@@ -16,7 +14,6 @@ using ForkPlus.UI.Commands;
 using ForkPlus.UI.Controls;
 using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls.Preferences;
-using ForkPlus.Utils.Http;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Interactivity;
@@ -34,13 +31,14 @@ namespace ForkPlus.UI.UserControls
 
 		private ChangedFile _changedFile;
 
-		private bool _aiResolving;
+		private readonly AiConflictResolution _aiResolution = new();
 
 		private GitModule GitModule => _repositoryUserControl.GitModule;
 
 		public MergeConflictUserControl()
 		{
 			InitializeComponent();
+			Unloaded += (_, _) => _aiResolution.Cancel();
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			LocalGitPointView.CustomFontStyle = true;
 			RemoteGitPointView.CustomFontStyle = true;
@@ -48,6 +46,9 @@ namespace ForkPlus.UI.UserControls
 
 		public void SetConflict(RepositoryUserControl repositoryUserControl, DiffContent fileContent, RepositoryState repositoryState, ChangedFile changedFile, bool resolved)
 		{
+			// Status refreshes recreate ChangedFile instances for the same path while a request is running.
+			if (resolved || _repositoryUserControl != repositoryUserControl || _changedFile?.Path != changedFile.Path)
+				_aiResolution.Cancel();
 			_repositoryUserControl = repositoryUserControl;
 			_fileContent = fileContent;
 			_repositoryState = repositoryState;
@@ -149,266 +150,18 @@ namespace ForkPlus.UI.UserControls
 			}
 		}
 
-		/// <summary>AI 解决当前文件的冲突：读取磁盘上带冲突标记的文件，发送给 AI，
-		/// 用户确认后通过 ResolveMergeConflictGitCommand 写回。</summary>
-		private async void AiResolveButton_Click(object sender, RoutedEventArgs e)
+		private void AiResolveButton_Click(object sender, RoutedEventArgs e)
 		{
-			// v3.9.2：修复按钮无反应——之前 _aiResolving 卡在 true 会导致永远静默 return
-			if (_aiResolving)
-			{
-				// v3.9.2：排队时给用户明确反馈，不再完全没反应
-				new MessageBoxWindow(
-					PreferencesLocalization.Current("AI Resolve"),
-					PreferencesLocalization.Current("AI is still resolving conflicts. Please wait for the current task to finish."),
-					PreferencesLocalization.Current("OK"),
-					showCancelButton: false).ShowDialog();
-				return;
-			}
-			if (_changedFile == null || _repositoryUserControl?.GitModule == null)
-			{
-				// v3.9.2：状态未就绪也给反馈
-				new MessageBoxWindow(
-					PreferencesLocalization.Current("AI Resolve"),
-					PreferencesLocalization.Current("Cannot resolve conflicts: file or repository is not ready."),
-					PreferencesLocalization.Current("OK"),
-					showCancelButton: false,
-					showWarningIcon: true).ShowDialog();
-				return;
-			}
-			// v3.8.3：async void 方法必须捕获所有异常，否则未处理异常会导致应用闪退
-			try
-			{
-			await AiResolveButton_ClickCore();
-			}
-			catch (Exception ex)
-			{
-				Log.Error("AI Resolve crashed: " + ex);
-				_aiResolving = false;
-				AiResolveButton.SetBusy(false);
-			}
-		}
-
-		private async Task AiResolveButton_ClickCore()
-		{
-			if (!OpenAiService.IsAiReviewConfigured())
-		{
-			// v3.8.2：用 ForkPlus 自定义弹窗替换原生 MessageBox
-			new MessageBoxWindow(
-				PreferencesLocalization.Current("AI Resolve"),
-				PreferencesLocalization.Current("AI is not configured. Please configure AI review settings in Preferences first."),
-				PreferencesLocalization.Current("OK"),
-				showCancelButton: false,
-				showWarningIcon: true).ShowDialog();
-			return;
-		}
-			GitModule gitModule = _repositoryUserControl.GitModule;
-			string filePath;
-			try
-			{
-				filePath = gitModule.MakePath(_changedFile.Path);
-			}
-			catch (Exception ex)
-			{
-				Log.Error("AI Resolve: failed to resolve file path: " + ex.Message);
-				// v3.9.2：路径解析失败不再静默，给用户反馈
-				new MessageBoxWindow(
-					PreferencesLocalization.Current("AI Resolve"),
-					PreferencesLocalization.FormatCurrent("Failed to resolve file path: {0}", ex.Message),
-					PreferencesLocalization.Current("OK"),
-					showCancelButton: false,
-					showWarningIcon: true).ShowDialog();
-				return;
-			}
-			string conflictedContent;
-			try
-			{
-				conflictedContent = File.ReadAllText(filePath);
-			}
-			catch (Exception ex)
-			{
-				Log.Error("AI Resolve: failed to read conflict file: " + ex.Message);
-			new MessageBoxWindow(
-				PreferencesLocalization.Current("AI Resolve"),
-				PreferencesLocalization.FormatCurrent("Failed to read conflict file: {0}", ex.Message),
-				PreferencesLocalization.Current("OK"),
-				showCancelButton: false,
-				showWarningIcon: true).ShowDialog();
-			return;
-		}
-			if (string.IsNullOrEmpty(conflictedContent)
-				|| !conflictedContent.Contains("<<<<<<<") || !conflictedContent.Contains(">>>>>>>"))
-			{
-				new MessageBoxWindow(
-				PreferencesLocalization.Current("AI Resolve"),
-				PreferencesLocalization.Current("No conflict markers found in the file."),
-				PreferencesLocalization.Current("OK"),
-				showCancelButton: false).ShowDialog();
-			return;
-		}
-
-			_aiResolving = true;
-		// v3.9.0：统一用 AiActionButton.SetBusy 管理 Loading 态
-		AiResolveButton.SetBusy(true, PreferencesLocalization.Current("AI is resolving conflicts..."));
-
-		string fileName = Path.GetFileName(_changedFile.Path);
-		string prompt = OpenAiService.BuildResolveConflictsPrompt(fileName, conflictedContent);
-
-		StringBuilder responseBuilder = new StringBuilder();
-		Exception requestError = null;
-		bool canceled = false;
-
-		await Task.Run(delegate
-		{
-			try
-			{
-				OpenAiService aiService = OpenAiService.CreateFromAiReviewSettings();
-				JobMonitor monitor = new JobMonitor();
-				// v4.0.9 修复（"AI 解决冲突排队时无反馈"）：此前裸 JobMonitor 未订阅进度回调，
-				// OpenAiRequestStreamingWithRetry 遇排队类错误（429/busy 等）每 30s 静默重试、
-				// 最长可等 30 分钟（MaxQueuedWaitSeconds），按钮全程只显示静态 busy 态，用户
-				// 以为卡死。订阅进度回调，把"排队中。{0} 后再次检查..."/"重试中..."同步到按钮
-				// 可见文案（与 AI 检视窗口状态栏对齐）。
-				monitor.SetProgressAction(delegate
+			var repository = _repositoryUserControl;
+			var file = _changedFile;
+			_aiResolution.Start(repository, file, AiResolveButton, () => _changedFile?.Path == file.Path && _repositoryUserControl == repository,
+				result =>
 				{
-					string message = monitor.ProgressMessage;
-					Dispatcher.Post(delegate
-					{
-						if (_aiResolving)
-						{
-							AiResolveButton.SetBusyStatus(message);
-						}
-					});
+					if (!result.Succeeded)
+						new ErrorWindow(repository, result.Error).ShowDialog();
+					else
+						repository.InvalidateAndRefresh(SubDomain.Status, null, RepositoryViewMode.CommitViewMode);
 				});
-				long receivedChars = 0L;
-				long reportedChars = -1L;
-				ServiceResult<OpenAiResponse> result = aiService.OpenAiRequestStreamingWithRetry(
-					prompt,
-					monitor,
-					delegate(string delta)
-					{
-						if (string.IsNullOrEmpty(delta))
-						{
-							return;
-						}
-						lock (responseBuilder)
-						{
-							responseBuilder.Append(delta);
-							receivedChars += delta.Length;
-							// 生成中每 200 字符刷新一次已接收字数，让用户感知进度
-							if (receivedChars - reportedChars >= 200)
-							{
-								reportedChars = receivedChars;
-								Dispatcher.Post(delegate
-								{
-									if (_aiResolving)
-									{
-										AiResolveButton.SetBusyStatus(PreferencesLocalization.FormatCurrent("Generating... ({0} chars)", receivedChars));
-									}
-								});
-							}
-						}
-					});
-				if (monitor.IsCanceled)
-				{
-					canceled = true;
-					return;
-				}
-				if (!result.Succeeded)
-				{
-					requestError = new Exception(result.Error?.FriendlyMessage ?? PreferencesLocalization.Current("Unknown error"));
-				}
-			}
-			catch (Exception ex)
-			{
-				requestError = ex;
-			}
-		}).ConfigureAwait(true);
-
-			// v3.8.3：await 后控件可能已卸载（用户切换了 Tab/文件），async void 未捕获异常会闪退
-			if (!IsLoaded)
-			{
-				_aiResolving = false;
-				return;
-			}
-			AiResolveButton.SetBusy(false);
-			_aiResolving = false;
-
-			if (canceled)
-			{
-				return;
-			}
-			if (requestError != null)
-			{
-				Log.Error("AI Resolve failed: " + requestError.Message);
-				new MessageBoxWindow(
-					PreferencesLocalization.Current("AI Resolve"),
-					PreferencesLocalization.FormatCurrent("AI resolve failed: {0}", requestError.Message),
-					PreferencesLocalization.Current("OK"),
-					showCancelButton: false,
-					showWarningIcon: true).ShowDialog();
-				return;
-			}
-
-			string resolved;
-			lock (responseBuilder)
-			{
-				resolved = responseBuilder.ToString();
-			}
-			resolved = OpenAiService.StripCodeFences(resolved);
-			if (string.IsNullOrWhiteSpace(resolved))
-			{
-				new MessageBoxWindow(
-					PreferencesLocalization.Current("AI Resolve"),
-					PreferencesLocalization.Current("AI returned empty content. Aborting."),
-					PreferencesLocalization.Current("OK"),
-					showCancelButton: false,
-					showWarningIcon: true).ShowDialog();
-				return;
-			}
-			if (resolved.Contains("<<<<<<<") || resolved.Contains(">>>>>>>") || resolved.Contains("======="))
-			{
-				new MessageBoxWindow(
-					PreferencesLocalization.Current("AI Resolve"),
-					PreferencesLocalization.Current("AI output still contains conflict markers. Please review and try again, or resolve manually."),
-					PreferencesLocalization.Current("OK"),
-					showCancelButton: false,
-					showWarningIcon: true).ShowDialog();
-				return;
-			}
-
-			if (!new MessageBoxWindow(
-				PreferencesLocalization.Current("AI Resolve"),
-				PreferencesLocalization.Current("AI resolved all conflicts. Apply the resolved content?"),
-				PreferencesLocalization.Current("Apply"),
-				PreferencesLocalization.Current("Cancel"),
-				showCancelButton: true,
-				550.0).ShowDialog().GetValueOrDefault())
-			{
-				return;
-			}
-
-			try
-			{
-				GitCommandResult gitResult = new ResolveMergeConflictGitCommand().Execute(gitModule, _changedFile, resolved);
-				if (!gitResult.Succeeded)
-				{
-					new ErrorWindow(_repositoryUserControl, gitResult.Error).ShowDialog();
-				}
-				else
-				{
-					_repositoryUserControl.InvalidateAndRefresh(SubDomain.Status, null, RepositoryViewMode.CommitViewMode);
-				}
-			}
-			catch (Exception ex)
-			{
-				Log.Error("AI Resolve: failed to write back: " + ex.Message);
-				new MessageBoxWindow(
-					PreferencesLocalization.Current("AI Resolve"),
-					PreferencesLocalization.FormatCurrent("Failed to apply resolved content: {0}", ex.Message),
-					PreferencesLocalization.Current("OK"),
-					showCancelButton: false,
-					showWarningIcon: true).ShowDialog();
-			}
 		}
 
 		private void MergeCheckBox_Changed(object sender, RoutedEventArgs e)

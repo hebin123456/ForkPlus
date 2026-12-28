@@ -6,6 +6,10 @@ namespace ForkPlus.Accounts.AiServices
 	{
 		public string Message { get; }
 
+		// Chat messages are trimmed for display. Code must keep leading indentation and end-of-file newlines.
+		internal string SourceText { get; init; }
+		internal bool IsComplete { get; init; } = true;
+
 		public OpenAiResponse(string message)
 		{
 			Message = message;

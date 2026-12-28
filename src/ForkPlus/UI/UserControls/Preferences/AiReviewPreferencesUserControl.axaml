@@ -1,79 +1,122 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.AiReviewPreferencesUserControl">
-  <ScrollViewer Background="Transparent" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-  <Border Classes="formGroup" Margin="0,0,10,4" VerticalAlignment="Top">
-  <Grid MinWidth="560">
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="170" />
-      <ColumnDefinition Width="*" />
-      <ColumnDefinition Width="Auto" />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <TextBlock Grid.Row="0" Grid.Column="0" Text="AI Model Configuration" Theme="{DynamicResource SettingsHeaderTextBlockStyle}" />
-    <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Inference service URL:" />
-    <controls:PlaceholderTextBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,8,0,0" Padding="4,2,4,2" Placeholder="https://api.openai.com" TextChanged="ServiceUrlTextBox_TextChanged" x:Name="ServiceUrlTextBox" />
-    <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" Text="API Key:" />
-    <controls:PlaceholderTextBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,8,0,0" Padding="4,2,4,2" Placeholder="API key" TextChanged="ApiKeyTextBox_TextChanged" x:Name="ApiKeyTextBox" />
-    <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Model:" />
-    <ComboBox Grid.Row="3" Grid.Column="1" Margin="10,8,0,0" Height="26" VerticalContentAlignment="Center" IsEditable="True" SelectionChanged="ModelComboBox_SelectionChanged" LostFocus="ModelComboBox_LostFocus" x:Name="ModelComboBox" />
-    <Button Grid.Row="3" Grid.Column="2" Margin="6,8,0,0" Width="26" Height="26" Padding="4" ToolTip.Tip="Refresh models" Click="RefreshModelsButton_Click" x:Name="RefreshModelsButton">
-      <Image Source="{DynamicResource RefreshIcon}" />
-    </Button>
-    <CheckBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,8,0,0" Content="Automatically fetch mounted models from URL and API key" IsCheckedChanged="AutoFetchModelsCheckBox_Changed" x:Name="AutoFetchModelsCheckBox" />
-    <TextBlock Grid.Row="5" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Retry count:" />
-    <TextBox Text="" Grid.Row="5" Grid.Column="1" Margin="10,8,0,0" Width="48" HorizontalAlignment="Left" TextChanged="RetryCountTextBox_TextChanged" x:Name="RetryCountTextBox" />
-    <TextBlock Grid.Row="6" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Max timeout (seconds):" />
-    <TextBox Text="" Grid.Row="6" Grid.Column="1" Margin="10,8,0,0" Width="48" HorizontalAlignment="Left" TextChanged="TimeoutTextBox_TextChanged" x:Name="TimeoutTextBox" />
-    <DockPanel Grid.Row="7" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,8,0,0" x:Name="StatusContainer">
-      <ProgressBar DockPanel.Dock="Left" Margin="0,0,6,0" Width="14" Height="14" x:Name="BusyIndicator" IsVisible="False">
-        <ProgressBar.Theme>
-          <DynamicResource ResourceKey="CircularProgressBar" />
-        </ProgressBar.Theme>
-      </ProgressBar>
-      <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="StatusTextBlock" />
-    </DockPanel>
-    <!-- Skills section - unified layout matching the menu pattern above -->
-    <TextBlock Grid.Row="8" Grid.Column="0" Grid.ColumnSpan="3" Text="Skills" Margin="0,12,0,0" Theme="{DynamicResource SettingsHeaderTextBlockStyle}" />
-    
-    <!-- Row 9: Skill name input + Add button -->
-    <TextBlock Grid.Row="9" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Skill name:" />
-    <TextBox Text="" Grid.Row="9" Grid.Column="1" Margin="10,8,0,0" Padding="4,2,4,2" VerticalContentAlignment="Center" x:Name="SkillNameTextBox" />
-    <!-- 垂直 Padding=0：主题固定 Height=24，垂直 Padding 4 把内容槽挤到 14px < 行高 → 裁字（2026-09-05 修复） -->
-    <Button Grid.Row="9" Grid.Column="2" Margin="6,8,0,0" Padding="8,0,8,0" FontSize="12" x:Name="AddCustomSkillButton">
-      <TextBlock Text="Add Skill" TextDecorations="{x:Null}" />
-    </Button>
-    
-    <!-- Row 10: Skill content editor -->
-    <TextBlock Grid.Row="10" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Top" HorizontalAlignment="Right" Text="Content:" />
-    <Border Grid.Row="10" Grid.Column="1" Grid.ColumnSpan="2" Height="120" Margin="10,4,0,0" BorderBrush="{DynamicResource ForkPlusDialogDescriptionForeground}" BorderThickness="1" CornerRadius="2" x:Name="CustomSkillInputBorder" />
-    
-    <!-- Row 11: Import file button + hint -->
-    <TextBlock Grid.Row="11" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Import:" />
-    <StackPanel Grid.Row="11" Grid.Column="1" Margin="10,8,0,0" Orientation="Horizontal">
-      <Button Padding="8,0,8,0" FontSize="12" x:Name="LoadSkillButton">
-        <TextBlock Text="Load Skill File..." TextDecorations="{x:Null}" />
-      </Button>
-      <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource SecondaryLabelBrush}" Margin="8,0,0,0" x:Name="CtrlEnterHintTextBlock" Text="Ctrl+Enter to add" />
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="ForkPlus.UI.UserControls.Preferences.AiReviewPreferencesUserControl">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector=":is(TextBox).aiField">
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="Padding" Value="9,0"/>
+    </Style>
+  </UserControl.Styles>
+  <ScrollViewer Background="Transparent" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Classes="formPage">
+      <Border Classes="formGroup">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Classes="sectionHeading" Text="AI Model Configuration"/>
+            <Button Grid.Column="1" Classes="workspaceLink locate" x:Name="OpenSkills" Content="Skills" Click="OpenSkills_Click"/>
+          </Grid>
+          <StackPanel Spacing="5">
+            <TextBlock Classes="label" Text="Inference service URL:" x:Name="AddressLabel"/>
+            <controls:PlaceholderTextBox Classes="aiField" Placeholder="https://api.openai.com"
+                AutomationProperties.LabeledBy="{Binding #AddressLabel}" x:Name="ServiceUrlTextBox"/>
+          </StackPanel>
+          <StackPanel Spacing="5">
+            <TextBlock Classes="label" Text="API Key:" x:Name="KeyLabel"/>
+            <controls:PlaceholderTextBox Classes="aiField" Placeholder="API key" PasswordChar="●"
+                AutomationProperties.LabeledBy="{Binding #KeyLabel}" x:Name="ApiKeyTextBox"/>
+          </StackPanel>
+          <StackPanel Spacing="5">
+            <TextBlock Classes="label" Text="Model:" x:Name="ModelLabel"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <ComboBox IsEditable="True" VerticalContentAlignment="Center" MinHeight="32"
+                        AutomationProperties.LabeledBy="{Binding #ModelLabel}" x:Name="ModelComboBox"/>
+              <Button Grid.Column="1" Width="34" Height="32" Padding="7" ToolTip.Tip="Refresh models"
+                      Click="RefreshModelsButton_Click" x:Name="RefreshModelsButton">
+                <Image Source="{DynamicResource RefreshIcon}"/>
+              </Button>
+            </Grid>
+          </StackPanel>
+          <CheckBox x:Name="AutoFetchModelsCheckBox">
+            <TextBlock Text="Automatically fetch mounted models from URL and API key" TextWrapping="Wrap"/>
+          </CheckBox>
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+            <StackPanel Spacing="5">
+              <TextBlock x:Name="RetryLabel" Text="Retry count:" Classes="label"/>
+              <TextBox Classes="aiField" x:Name="RetryCountTextBox" AutomationProperties.LabeledBy="{Binding #RetryLabel}"
+                       TextChanged="RetryCountTextBox_TextChanged"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="5">
+              <TextBlock x:Name="TimeoutLabel" Text="Max timeout (seconds):" Classes="label"/>
+              <TextBox Classes="aiField" x:Name="TimeoutTextBox" AutomationProperties.LabeledBy="{Binding #TimeoutLabel}"
+                       TextChanged="TimeoutTextBox_TextChanged"/>
+            </StackPanel>
+          </Grid>
+          <Border Background="{DynamicResource PanelBackgroundBrush}" CornerRadius="7" Padding="12,10">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <StackPanel Spacing="4" VerticalAlignment="Center">
+                <TextBlock Classes="fieldNote" Text="Send a short test message to the selected model without repository content."/>
+                <DockPanel x:Name="StatusContainer" IsVisible="False">
+                  <ProgressBar DockPanel.Dock="Left" Margin="0,0,8,0" Width="16" Height="16" x:Name="BusyIndicator"
+                               IsVisible="False" IsIndeterminate="True" Theme="{DynamicResource CircularProgressBar}"/>
+                  <TextBlock x:Name="StatusTextBlock" TextWrapping="Wrap" VerticalAlignment="Center" MaxLines="4"
+                             TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                </DockPanel>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="aiAction primary" Content="Test connection" x:Name="TestConnectionButton"
+                      Click="TestConnectionButton_Click"/>
+              <Button Grid.Column="1" Classes="aiAction" Content="Stop" x:Name="StopButton"
+                      Click="StopButton_Click" IsVisible="False"/>
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Border>
+      <Border Classes="formGroup" x:Name="SkillSection">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="sectionHeading" Text="Skills"/>
+              <TextBlock Classes="fieldNote" Text="Saved skills are included in AI development requests."/>
+            </StackPanel>
+            <Button Grid.Column="1" Classes="aiAction" x:Name="LoadSkillButton" Content="Load Skill File..."/>
+          </Grid>
+          <StackPanel Spacing="5">
+            <TextBlock Text="Skill name:" Classes="label" x:Name="SkillLabel"/>
+            <TextBox Classes="aiField" x:Name="SkillNameTextBox" AutomationProperties.LabeledBy="{Binding #SkillLabel}"/>
+          </StackPanel>
+          <StackPanel Spacing="5">
+            <TextBlock Text="Content:" Classes="label" x:Name="SkillContentLabel"/>
+            <Border Height="144" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6"
+                    Background="{DynamicResource TextBox.Static.Background}" ClipToBounds="True" x:Name="CustomSkillInputBorder">
+              <ScrollViewer Background="Transparent" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock x:Name="LineNumbers" FontFamily="Consolas" FontSize="13" LineHeight="19"
+                             Padding="10,8" TextAlignment="Right" Foreground="{DynamicResource SecondaryLabelBrush}"
+                             Background="{DynamicResource PanelBackgroundBrush}"/>
+                  <TextBox Grid.Column="1" x:Name="SkillContent" FontFamily="Consolas" FontSize="13" LineHeight="19"
+                           AcceptsReturn="True" AcceptsTab="True" Padding="10,8" BorderThickness="0"
+                           AutomationProperties.LabeledBy="{Binding #SkillContentLabel}" TextWrapping="NoWrap"
+                           ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                </Grid>
+              </ScrollViewer>
+            </Border>
+          </StackPanel>
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBlock Grid.Column="0" Classes="fieldNote" VerticalAlignment="Center" Text="Ctrl+Enter to add" x:Name="CtrlEnterHintTextBlock"/>
+            <Button Grid.Column="1" Classes="aiAction primary" x:Name="AddCustomSkillButton" Content="Add Skill"/>
+          </Grid>
+          <Grid ColumnDefinitions="Auto,Auto" ColumnSpacing="10">
+            <TextBlock Classes="label" VerticalAlignment="Center" Text="Loaded skills:"/>
+            <Border Grid.Column="1" Classes="numberChip">
+              <TextBlock Text="{Binding #SkillListBox.ItemCount}" Foreground="{DynamicResource WorkspaceTintText}"/>
+            </Border>
+          </Grid>
+          <ListBox x:Name="SkillListBox" Classes="aiList" Margin="0" MaxHeight="226" ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+        </StackPanel>
+      </Border>
     </StackPanel>
-    
-    <!-- Row 12: Loaded skills list (scrollable with max height) -->
-    <TextBlock Grid.Row="12" Grid.Column="0" Margin="0,8,0,0" VerticalAlignment="Top" HorizontalAlignment="Right" Text="Loaded skills:" />
-    <ListBox Grid.Row="12" Grid.Column="1" Grid.ColumnSpan="2" Margin="10,4,0,0" Height="200" BorderThickness="1" ScrollViewer.VerticalScrollBarVisibility="Auto" x:Name="SkillListBox" />
-  </Grid>
-  </Border>
   </ScrollViewer>
 </UserControl>

@@ -1341,6 +1341,7 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/AiDevelopmentWindow.axaml.cs", "class", "ParsedAiChanges", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/AiDevelopmentWindow.axaml.cs", "class", "ParsedFileChange", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/AiModelComboBoxHelper.cs", "class", "AiModelComboBoxHelper", "UNIT-SOURCE-COVERAGE-001"),
+				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/AiConflictResolution.cs", "class", "AiConflictResolution", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/AiStashMessageHelper.cs", "class", "AiStashMessageHelper", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/AiResultWindowBase.cs", "class", "AiResultWindowBase", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Dialogs/AiSuggestionPreviewWindow.axaml.cs", "class", "AiSuggestionPreviewWindow", "UNIT-SOURCE-COVERAGE-001"),

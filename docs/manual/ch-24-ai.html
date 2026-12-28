@@ -21,61 +21,44 @@
   <a href="ch-25-dialogs.html">对话框与工具</a>
 </nav>
 <main class="manual-main">
-  <p>ForkPlus 提供三组 AI 增强能力：<strong>提交信息组合（AI 提交编排）</strong>、<strong>代码审查（代码检视）</strong>与<strong>AI 开发助手</strong>。它们共用同一套模型配置（在「偏好设置 → AI」页指定后端与模型）。窗口右上角的模型下拉可随时切换所用模型，供智能分组/检视/对话的模型可动态拉取。</p>
+  <p>先在<a href="ch-21-preferences.html#ai-connection">偏好设置 → AI 增强</a>选择服务和模型，点击「测试连接」。连接测试只发送固定短消息。实际使用各项功能前，请确认仓库允许把相应内容发送给所选服务。</p>
 
   <h2 id="grouping">选择 AI 提交工具</h2>
-  <p>只想整理文件时，使用<a href="ch-05-commit.html#ai-group">任务里的 AI 分组</a>。它依据文件路径和改动类型提供建议。需要让 AI 分析实际代码差异时，再使用提交编排或代码审查，先确认服务可信且允许向它发送相关代码。</p>
-  <p>使用 git-ai 时，在「偏好设置 → Git」开启 AI 归属及报告检查点，ForkPlus 会为 AI 开发与代码审查中实际应用的改动记录检查点。</p>
-
-  <h2>提交信息组合（AI 提交编排）</h2>
-  <p>当工作区有批量暂存（Staged）文件时，可用「AI 提交编排」让 AI 把一整批改动<strong>按语义拆分为多个逻辑提交</strong>，并为每组自动生成提交信息。窗口分为三栏：</p>
   <ul>
-    <li><strong>提交分组</strong>（左）：AI 生成的提交分组列表，每项带文件数，可点选切换。</li>
-    <li><strong>本组文件</strong>（中）：当前分组包含的文件路径。</li>
-    <li><strong>提交消息</strong>（右）：当前分组的<strong>标题</strong>与<strong>描述</strong>，可在此人工编辑后应用。</li>
-  </ul>
-  <p>右侧底部还会展示该分组的<strong>理由</strong>（Reason），说明 AI 为何把若干文件归到同一提交，便于审查其分组逻辑。底部「全部应用」把各组按序应用为多个提交；「重试」可让 AI 重新编排。</p>
-
-  <figure>
-    <img src="screenshots/24-ai/01-ai-composer.png" alt="AI 提交编排窗口" loading="lazy">
-    <figcaption>图 24-1　「AI 提交编排」：3 个暂存文件被拆为 2 组（Refactor App entry point 2 文件 / Add documentation notes 1 文件），并附每组理由</figcaption>
-  </figure>
-
-  <div class="tip"><strong>小贴士：</strong>分组依据是改动之间的功能关联而非目录位置——左侧示例中即使 <code>app.cs</code> 与 <code>util.cs</code> 都在 <code>src/</code>，它与引用它的入口重构一起归组；独立的文档改动则单独成组。应用前务必核对「提交消息」栏内容。</div>
-
-  <h2>代码审查（代码检视）</h2>
-  <p>「代码检视」窗口对多个待审查文件逐一运行 AI 审查，采用三栏布局：</p>
-  <ul>
-    <li><strong>文件树</strong>（左）：待审查文件与文件夹结构，带绿色对勾表示该文件已检视。</li>
-    <li><strong>代码 / Diff 视图</strong>（中）：当前文件的统一 Diff（如 <code>@@ -0,0 +1,1 @@</code>），新增行以浅绿色高亮。</li>
-    <li><strong>检视结果</strong>（右）：当前文件的问题报告；无问题时显示「此文件没有报告发现的问题。」。可通过「全部检视结果」下拉在单文件与全量结果间切换。</li>
-  </ul>
-  <p>窗口标题显示审查规模（如「对 3 个文件进行代码检视」），右上同样可选模型与「重试」。</p>
-
-  <figure>
-    <img src="screenshots/24-ai/02-ai-code-review.png" alt="AI 代码检视窗口" loading="lazy">
-    <figcaption>图 24-2　「代码检视」三栏：文件树（含 docs/src）、Diff 视图（docs/notes.md 新增行）与右侧检视结果（无发现问题）</figcaption>
-  </figure>
-
-  <h2>AI 开发助手</h2>
-  <p>「AI 辅助开发」是一个面向当前仓库的<strong>对话式助手</strong>，采用聊天界面：右侧为自己提出的需求，左侧为 AI 响应。具备：</p>
-  <ul>
-    <li><strong>会话上下文</strong>：AI 会记住本次会话的先前对话，便于多轮迭代。</li>
-    <li><strong>请求状态</strong>：显式显示「排队中…」「正在请求 AI（模型名）…」等处理中状态。</li>
-    <li><strong>发送快捷键</strong>：按 <kbd>Enter</kbd> 发送，<kbd>Shift</kbd>+<kbd>Enter</kbd> 换行。</li>
-    <li><strong>清空 / 发送</strong>按钮：底部输入框右侧提供「清空」与「发送（Enter）」。此处演示向 AI 提出「给 App 类添加 Main 方法」的开发需求，AI 正在生成响应。</li>
+    <li>想把改动分给不同任务，打开<a href="ch-05-commit.html#ai-group">改动分组</a>并点「AI 分组」。服务最多收到 100 个未分组文件的路径与改动类型。建议会先放到对话框中，保存后才更新当前工作树的任务和草稿。保存不会暂存文件或提交。</li>
+    <li>想将已暂存的变更拆成多个本地提交，使用「AI 提交编排」。模型会分析实际差异。</li>
+    <li>想看懂历史提交，在修订详情点「AI 解释」。服务会收到提交标题、正文与差异摘要。可复制解释，或更换模型后重试。</li>
   </ul>
 
+  <h2>拆分暂存文件</h2>
+  <p>在提交编排窗口选中一个分组，核对本组文件、标题和描述。可逐组修改提交消息，切换分组后再回来检查。窗口变窄时，编辑区会移到下方。</p>
   <figure>
-    <img src="screenshots/24-ai/03-ai-development.png" alt="AI 辅助开发窗口" loading="lazy">
-    <figcaption>图 24-3　「AI 辅助开发」：发送需求「Add a Main method to App class」后 AI 进入排队/响应状态；支持 Enter 发送、会话记忆</figcaption>
+    <img src="screenshots/24-ai/01-ai-composer.png" alt="AI 提交编排中的分组、文件和可编辑的提交消息" loading="lazy">
+    <figcaption>图 24-1　三个暂存文件分成两次提交</figcaption>
   </figure>
+  <p><strong>确认按钮会在当前分支创建本地提交。</strong>请先检查按钮上的提交数和未分配文件提示。完成后，在历史与本地变更中核对新提交和剩余文件。</p>
 
-  <h2>AI 冲突解析</h2>
-  <p>除了上述三组窗口，AI 能力还可直接用于<strong>合并冲突的自动解决</strong>：当合并（或拉取、变基、应用 Stash）引发冲突时，可在冲突视图中点击 <strong>🤖 AI 解决冲突</strong> 按钮，让 AI 读取带冲突标记的文件并智能合并两侧变更、去除冲突标记；确认应用后写回并暂存。</p>
-  <p>其模型与后端同样取自「偏好设置 → AI」页的 <em>AI 检视设置</em>，无需单独配置。详细步骤（如何配置 AI、点击 AI 解析按钮、查看合并结果与确认写回）见 <a href="ch-14-conflicts.html">第 14 章 · 合并冲突解决</a> 的「AI 辅助解决冲突」一节。</p>
+  <h2>对照差异检视代码</h2>
+  <p>检视窗口打开后先显示整份报告。选择文件时，差异随之切换。「当前文件」只展示能对应到该文件的意见。如果模型只返回了整体结论，请切回全部结果。切换文件和报告范围不会重新请求模型。</p>
+  <figure>
+    <img src="screenshots/24-ai/02-ai-code-review.png" alt="在检视窗口中对照差异和完整报告" loading="lazy">
+    <figcaption>图 24-2　对照变更和检视报告，窄窗口中报告位于差异下方</figcaption>
+  </figure>
+  <p>建议有可定位的替换内容时，先打开差异预览，再确认是否应用。如果本地原文已有变化，请重新检视。</p>
 
-  <div class="tip"><strong>小贴士：</strong>AI 功能以本地假服务（stub 模型）验证时返回占位响应；接入真实模型后，提交编排、代码审查与开发助手的输出质量取决于所选模型与后端配置。请在「偏好设置 → AI」页填写可用的 API 端点与密钥。</div>
+  <h2>AI 辅助开发</h2>
+  <p>要先讨论方案，可点「规划测试」等起始建议。它会填入可编辑的草稿并切到只读提问，按「发送」后才发出请求。发送按钮旁可切换 Enter 或 Ctrl+Enter 发送。</p>
+  <p><strong>只读提问仍可读取文件并将内容发给模型。</strong>勾选「允许直接修改文件」后，模型返回的文件操作可直接写入工作区，包括删除。每条消息以加入队列时的选择为准。修改开关只影响随后发送的消息。</p>
+  <figure>
+    <img src="screenshots/24-ai/03-ai-development.png" alt="AI 辅助开发中的多轮对话、权限开关和输入区" loading="lazy">
+    <figcaption>图 24-3　可回看和复制每轮回复，向上浏览时新内容不会把阅读位置拖回底部</figcaption>
+  </figure>
+  <p>想终止生成时点「停止」。已完成的改动仍在工作区，可在对应回复查看文件和差异，按需使用「撤销 AI 修改」。如果启用了 git-ai 归属及报告检查点，ForkPlus 会为辅助开发和代码检视中实际应用的改动记录检查点。</p>
+
+  <h2>生成贮藏消息与解决冲突</h2>
+  <p>在贮藏或部分贮藏窗口点「AI」生成消息。如果等待期间手动编辑了消息，结果不会覆盖草稿。生成消息不执行贮藏。</p>
+  <p>合并发生冲突时，可选「AI 解决冲突」。这会发送包含冲突标记的完整文件。请在差异预览中核对两侧，再决定是否<a href="ch-14-conflicts.html">应用并暂存</a>。</p>
+  <div class="tip">插图使用示例仓库和本地模拟服务。真实模型的输出会随服务、模型和请求内容变化。</div>
 </main>
 <footer class="manual-footer">
   ForkPlus 用户手册 · 第 24 章 · AI 功能

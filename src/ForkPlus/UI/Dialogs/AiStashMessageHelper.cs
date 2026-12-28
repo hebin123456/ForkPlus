@@ -17,7 +17,7 @@ namespace ForkPlus.UI.Dialogs
 		// 仅在用户没有继续输入时替换草稿，避免提交半截回复或请求失败丢失原文。
 		internal static void Generate(Window owner, GitModule module, AiActionButton button, TextBox message, List<string> paths = null)
 		{
-			if (!button.IsEnabled || !AiWindowService.EnsureAiConfigured())
+			if (!button.IsEnabled || button.IsBusy || !AiWindowService.EnsureAiConfigured())
 			{
 				return;
 			}
@@ -46,7 +46,7 @@ namespace ForkPlus.UI.Dialogs
 			}
 
 			string draft = message.Text;
-			button.SetBusy(true, PreferencesLocalization.Current("AI is generating..."));
+			bool pending = true;
 			Job job = null;
 			job = repository.JobQueue.Add(title, monitor =>
 			{
@@ -84,11 +84,10 @@ namespace ForkPlus.UI.Dialogs
 				Dispatcher.UIThread.Post(delegate
 				{
 					owner.Closed -= Cancel;
+					if (!pending) return;
+					pending = false;
 					button.SetBusy(false);
-					if (monitor.IsCanceled)
-					{
-						return;
-					}
+					if (monitor.IsCanceled || !owner.IsVisible) return;
 					if (error != null)
 					{
 						new ErrorWindow(error).ShowDialog();
@@ -106,8 +105,17 @@ namespace ForkPlus.UI.Dialogs
 				});
 			}, JobFlags.SaveToLog);
 			owner.Closed += Cancel;
+			button.SetBusy(true, PreferencesLocalization.Current("AI is generating..."), Stop);
 
-			void Cancel(object sender, EventArgs e) => job.Monitor.Cancel();
+			void Cancel(object sender, EventArgs e) => Stop();
+
+			void Stop()
+			{
+				owner.Closed -= Cancel;
+				pending = false;
+				job.Monitor.Cancel();
+				button.SetBusy(false);
+			}
 
 			void Inform(string text) => new MessageBoxWindow(title, PreferencesLocalization.Current(text), "OK", showCancelButton: false).ShowDialog();
 		}

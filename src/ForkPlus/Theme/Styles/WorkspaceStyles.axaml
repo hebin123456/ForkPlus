@@ -46,6 +46,21 @@
     <Setter Property="VerticalAlignment" Value="Center"/>
     <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
   </Style>
+  <Style Selector="Button.aiInline">
+    <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}"/>
+    <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="MaxWidth" Value="200"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="Padding" Value="9,0"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
   <Style Selector="Button.workspaceLink">
     <Setter Property="MinHeight" Value="30"/>
     <Setter Property="FontSize" Value="12"/>
@@ -170,7 +185,7 @@
     <Setter Property="BorderBrush" Value="{DynamicResource TextBox.Selection.Background}"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
-  <Style Selector="Button.aiAction /template/ Border#ShadowBorder">
+  <Style Selector="Button.aiAction /template/ Border#ShadowBorder, Button.aiInline /template/ Border#ShadowBorder, Button.workspaceLink /template/ Border#ShadowBorder">
     <Setter Property="IsVisible" Value="False"/>
   </Style>
   <Style Selector="Button.aiAction:focus-visible /template/ Border#Border">

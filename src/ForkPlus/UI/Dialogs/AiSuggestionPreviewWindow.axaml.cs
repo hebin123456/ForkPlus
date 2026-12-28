@@ -23,7 +23,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private readonly string _newText;
 
-		public AiSuggestionPreviewWindow(RepositoryUserControl repositoryUserControl, string file, string comment, string oldText, string newText)
+		public AiSuggestionPreviewWindow(RepositoryUserControl repositoryUserControl, string file, string comment, string oldText, string newText, bool stageConflict = false)
 		{
 			_repositoryUserControl = repositoryUserControl;
 			_file = file;
@@ -31,9 +31,9 @@ namespace ForkPlus.UI.Dialogs
 			_newText = newText;
 			ShowLogo = false;
 			InitializeComponent();
-			base.DialogTitle = Translate("Suggestion Preview");
+			base.DialogTitle = Translate(stageConflict ? "AI Resolve" : "Suggestion Preview");
 			base.DialogDescription = string.IsNullOrWhiteSpace(comment) ? file : file + "\n" + comment;
-			base.SubmitButtonTitle = Translate("Apply suggestion");
+			base.SubmitButtonTitle = Translate(stageConflict ? "Apply and stage" : "Apply suggestion");
 			base.CancelButtonTitle = Translate("Close");
 			base.Loaded += AiSuggestionPreviewWindow_Loaded;
 		}

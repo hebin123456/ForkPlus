@@ -61,28 +61,28 @@
   <div class="tip"><strong>小贴士：</strong>做完选择后记得暂存并提交合并结果。若想放弃合并返回合并前的状态，可参考「历史改写」章节的 Reset 操作。</div>
 
   <h2>AI 辅助解决冲突</h2>
-  <p>ForkPlus 可以借助 AI 自动合并冲突，免去逐块手动选择。使用前请先在「偏好设置 → AI」中配置 AI 检视服务地址、API 密钥与模型（即 <em>AI 检视设置</em>）。配置完成后，进入冲突视图即可看到 <strong>🤖 AI 解决冲突</strong> 按钮。</p>
+  <p>请先在<a href="ch-21-preferences.html#ai-connection">偏好设置 → AI 增强</a>中配置服务地址、API 密钥与模型。选择有文本冲突的文件，或进入三方合并窗口，点击「AI 解决冲突」。</p>
 
   <figure>
     <img src="screenshots/14-conflicts/04-ai-resolve-button.png" alt="配置 AI 后的冲突视图" loading="lazy">
     <figcaption>图 14-4　配置 AI 后，冲突视图显示「AI 解决冲突」按钮</figcaption>
   </figure>
 
-  <p>点击 <strong>AI 解决冲突</strong> 按钮，ForkPlus 会读取当前工作区中仍带冲突标记（<code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> / <code>=======</code> / <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>）的文件内容，连同文件清单发送给 AI，要求其智能合并两侧变更、保留非冲突上下文并去除所有标记。处理过程中按钮会进入忙碌状态并显示进度。</p>
+  <p>这会把磁盘上仍带冲突标记的<strong>完整文件</strong>发给所选服务。等待期间可点「停止」。三方编辑器中尚未写回的手动选择不会作为请求内容发送。</p>
 
   <figure>
     <img src="screenshots/14-conflicts/05-ai-resolving.png" alt="AI 正在解决冲突" loading="lazy">
     <figcaption>图 14-5　AI 正在读取带冲突标记的文件并生成合并结果（忙碌状态）</figcaption>
   </figure>
 
-  <p>AI 返回合并结果后，ForkPlus 会先校验其中不再残留冲突标记，再弹出确认对话框，把「AI 已解决所有冲突。是否应用解决后的内容？」展示给你。</p>
+  <p>请在预览中逐行核对原文件和建议内容，检查两侧需要保留的代码。「关闭」会放弃建议。</p>
 
   <figure>
     <img src="screenshots/14-conflicts/06-ai-resolve-confirm.png" alt="AI 冲突解析确认" loading="lazy">
-    <figcaption>图 14-6　AI 返回合并结果，等待用户确认</figcaption>
+    <figcaption>图 14-6　左侧为原文件，右侧为建议结果，确认后写入并暂存该文件</figcaption>
   </figure>
 
-  <p>确认「应用」后，ForkPlus 会将 AI 生成的合并内容写回文件、暂存到索引并刷新冲突视图，冲突被解决。建议在应用后审阅最终内容再提交。</p>
+  <p>选择「应用并暂存」会写入当前文件并执行 <code>git add</code>。若等待期间文件、编辑器内容或索引中的冲突版本已变化，旧建议将不再应用。请按当前内容重新处理冲突。</p>
 
   <figure>
     <img src="screenshots/14-conflicts/07-ai-resolved.png" alt="AI 冲突已解决" loading="lazy">

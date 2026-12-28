@@ -45,9 +45,10 @@ namespace ForkPlus.Accounts.AiServices
 			return new OpenAiService(new Connection(serviceUrl, authentication, ForkPlusSettings.Default.AiReviewTimeoutSeconds), model ?? ForkPlusSettings.Default.AiReviewSelectedModel);
 		}
 
-		public ServiceResult<OpenAiResponse> Test()
+		public ServiceResult<OpenAiResponse> Test(JobMonitor monitor = null)
 		{
-			return OpenAiRequest("This is a test request. Please answer in one word whether it was successful.");
+			var probe = CreateChatRequest("This is a test request. Please answer in one word whether it was successful.");
+			return LocalizeCancellationError(Request(probe, OpenAiResponse.Decode, monitor));
 		}
 
 		public ServiceResult<OpenAiResponse> GenerateCommitMessage(string patchString, GitModule gitModule, JobMonitor monitor, Action<string> onChunk = null)
@@ -749,26 +750,14 @@ namespace ForkPlus.Accounts.AiServices
 			return text;
 		}
 
-		public ServiceResult<string[]> ListModels()
+		public ServiceResult<string[]> ListModels(JobMonitor monitor = null)
 		{
-			return RequestWithRetry(new ApiRequest(HttpMethod.Get, "/v1/models"), DecodeModels, null);
+			return RequestWithRetry(new ApiRequest(HttpMethod.Get, "/v1/models"), DecodeModels, monitor);
 		}
 
 		public ServiceResult<OpenAiResponse> OpenAiRequest(string message)
 		{
-			ApiRequest apiRequest = new ApiRequest(HttpMethod.Post, "/v1/chat/completions");
-			JObject jObject = new JObject();
-			jObject.Add("role", "system");
-			jObject.Add("content", "You are a helpful assistant.");
-			JObject jObject2 = new JObject();
-			jObject2.Add("role", "user");
-			jObject2.Add("content", message);
-			JObject jObject3 = new JObject();
-			jObject3.Add("model", _model);
-			jObject3.Add("messages", new JArray(jObject, jObject2));
-			jObject3.Add("stream", false);
-			apiRequest.SetJson(jObject3);
-			return LocalizeCancellationError(Request(apiRequest, OpenAiResponse.Decode));
+			return LocalizeCancellationError(Request(CreateChatRequest(message), OpenAiResponse.Decode));
 		}
 
 		private ServiceResult<OpenAiResponse> OpenAiRequestWithRetry(string message, JobMonitor monitor)
@@ -934,35 +923,35 @@ namespace ForkPlus.Accounts.AiServices
 
 		private ServiceResult<OpenAiResponse> OpenAiRequestStreaming(string message, JobMonitor monitor, Action<string> onChunk)
 		{
-			ApiRequest request = CreateChatStreamRequest(message);
-			StringBuilder content = new StringBuilder();
-			Connection.HttpRequestResult httpResult = Connection.RequestStream(request, true, monitor, delegate(string line)
-			{
-				ParseSseLine(line, content, monitor, onChunk);
-			});
-			if (!httpResult.Succeeded)
-			{
-				return ServiceResult<OpenAiResponse>.Failure(DecodeStreamError(httpResult.Error));
-			}
-			// 代码围栏可能是最后一个文件的结束标记。只有明确需要纯文本的调用方才剥离外层围栏。
-			return ServiceResult<OpenAiResponse>.Success(new OpenAiResponse(content.ToString().Trim()));
+			return ReadChatStream(CreateChatStreamRequest(message), monitor, onChunk);
 		}
 
 		/// <summary>多轮对话流式请求：携带历史消息上下文。</summary>
 		private ServiceResult<OpenAiResponse> OpenAiRequestStreaming(IList<JObject> historyMessages, string systemPrompt, string currentUserMessage, JobMonitor monitor, Action<string> onChunk)
 		{
-			ApiRequest request = CreateChatStreamRequest(historyMessages, systemPrompt, currentUserMessage);
-			StringBuilder content = new StringBuilder();
-			Connection.HttpRequestResult httpResult = Connection.RequestStream(request, true, monitor, delegate(string line)
+			return ReadChatStream(CreateChatStreamRequest(historyMessages, systemPrompt, currentUserMessage), monitor, onChunk);
+		}
+
+		private ServiceResult<OpenAiResponse> ReadChatStream(ApiRequest request, JobMonitor monitor, Action<string> onChunk)
+		{
+			var content = new StringBuilder();
+			bool finished = false;
+			bool incomplete = false;
+			var httpResult = Connection.RequestStream(request, true, monitor, line =>
 			{
-				ParseSseLine(line, content, monitor, onChunk);
+				ParseSseLine(line, content, monitor, onChunk, ref finished, ref incomplete);
 			});
 			if (!httpResult.Succeeded)
 			{
 				return ServiceResult<OpenAiResponse>.Failure(DecodeStreamError(httpResult.Error));
 			}
 			// 代码围栏可能是最后一个文件的结束标记。只有明确需要纯文本的调用方才剥离外层围栏。
-			return ServiceResult<OpenAiResponse>.Success(new OpenAiResponse(content.ToString().Trim()));
+			string source = content.ToString();
+			return ServiceResult<OpenAiResponse>.Success(new OpenAiResponse(source.Trim())
+			{
+				SourceText = source,
+				IsComplete = finished && !incomplete
+			});
 		}
 
 		/// <summary>
@@ -984,33 +973,44 @@ namespace ForkPlus.Accounts.AiServices
 			return error;
 		}
 
-		private static void ParseSseLine(string line, StringBuilder content, JobMonitor monitor, Action<string> onChunk)
+		private static void ParseSseLine(string line, StringBuilder content, JobMonitor monitor, Action<string> onChunk,
+			ref bool finished, ref bool incomplete)
 		{
-			// SSE 格式：每行以 "data: " 开头，内容是 JSON chunk；空行是事件分隔；":" 开头是注释/keepalive。
-			if (string.IsNullOrEmpty(line) || line.StartsWith(":") || !line.StartsWith("data:"))
-			{
-				return;
-			}
+			if (string.IsNullOrEmpty(line) || !line.StartsWith("data:", StringComparison.Ordinal)) return;
 			string data = line.Substring(5).Trim();
+			if (data.Length == 0) return;
 			if (data == "[DONE]")
 			{
+				finished = true;
 				return;
 			}
+
+			string delta;
 			try
 			{
-				JObject chunk = JObject.Parse(data);
-				string delta = chunk["choices"]?[0]?["delta"]?["content"]?.Value<string>();
-				if (!string.IsNullOrEmpty(delta))
+				var chunk = JObject.Parse(data);
+				if (chunk["error"] != null) incomplete = true;
+				// Some compatible services only send finish_reason. An empty choices array can carry final usage.
+				if (chunk["choices"] is not JArray { Count: > 0 } choices) return;
+				var choice = choices[0];
+				string reason = choice["finish_reason"]?.Value<string>();
+				if (!string.IsNullOrEmpty(reason))
 				{
-					content.Append(delta);
-					monitor?.Append(delta);
-					onChunk?.Invoke(delta);
+					if (reason == "stop") finished = true;
+					else incomplete = true;
 				}
+				delta = choice["delta"]?["content"]?.Value<string>();
 			}
-			catch
+			catch (Exception ex) when (ex is Newtonsoft.Json.JsonException or InvalidOperationException or ArgumentException or InvalidCastException)
 			{
-				// 忽略部分行/keepalive 的 JSON 解析错误
+				// The chat can still display readable chunks, but an incomplete stream must never change files.
+				incomplete = true;
+				return;
 			}
+			if (string.IsNullOrEmpty(delta)) return;
+			content.Append(delta);
+			monitor?.Append(delta);
+			onChunk?.Invoke(delta);
 		}
 
 		private ApiRequest CreateChatStreamRequest(string message)
@@ -1380,7 +1380,7 @@ namespace ForkPlus.Accounts.AiServices
 			return models.ToArray();
 		}
 
-		private static string NormalizeServiceUrl(string serviceUrl)
+		internal static string NormalizeServiceUrl(string serviceUrl)
 		{
 			string normalized = (serviceUrl ?? "https://api.openai.com").Trim().TrimEnd('/');
 			if (normalized.EndsWith("/v1/models", StringComparison.OrdinalIgnoreCase))

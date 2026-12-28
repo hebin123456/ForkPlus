@@ -1,7 +1,9 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -222,6 +224,104 @@ namespace ForkPlus.Tests
 			Assert.Same(manual, tasks.Owner("private.cs"));
 			Assert.Null(tasks.Owner("b.cs"));
 			Assert.Equal("Docs", tasks.Owner("d.md").Name);
+		}
+
+		[Fact]
+		public void SearchAndEscapePreserveVisibleSelectionsAndTheCommitDraft()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var tasks = new ChangeTasks();
+				var group = tasks.Create("提交编排");
+				tasks.Move("src/build.cs", group);
+				var files = new[] { FileChange("src/build.cs"), FileChange("tests/build.cs"), FileChange("docs/guide.md") };
+				var dialog = new ChangeTasksWindow(tasks, files, group, new[] { "src/build.cs", "tests/build.cs" });
+				try
+				{
+					dialog.Show();
+					Dispatcher.UIThread.RunJobs();
+					dialog.Draft.Text = "统一提交说明与文件分组的显示";
+					dialog.Draft.Focus();
+					dialog.Draft.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F,
+						KeyModifiers = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control });
+					Dispatcher.UIThread.RunJobs();
+					Assert.True(dialog.Search.IsKeyboardFocusWithin);
+					dialog.Search.Text = "src/";
+					Dispatcher.UIThread.RunJobs();
+					Assert.Equal("src/build.cs", Assert.Single(dialog.Files.SelectedItems.Cast<string>()));
+					dialog.Search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+					Dispatcher.UIThread.RunJobs();
+					Assert.True(dialog.IsVisible);
+					Assert.Equal(3, dialog.Files.ItemCount);
+					Assert.Equal("src/build.cs", Assert.Single(dialog.Files.SelectedItems.Cast<string>()));
+					Assert.Equal("统一提交说明与文件分组的显示", dialog.Draft.Text);
+					WorkspaceNavigationTests.SaveWorkspace(dialog, "ai-tasks");
+					dialog.Width = 720;
+					dialog.Height = 500;
+					dialog.Search.Text = "empty";
+					Dispatcher.UIThread.RunJobs();
+					Assert.True(dialog.EmptyFiles.IsEffectivelyVisible);
+					Assert.False(dialog.Assign.IsEnabled);
+					Assert.True(dialog.TaskList.Bounds.Height >= 40);
+					Assert.True(dialog.Files.Bounds.Height >= 40);
+					WorkspaceNavigationTests.SaveWorkspace(dialog, "ai-tasks-small");
+				}
+				finally { dialog.Close(); }
+			});
+		}
+
+		[Fact]
+		public void StopAndRetryGroupingKeepsNewSelectionAndIgnoresLateResults()
+		{
+			using var started = new ManualResetEventSlim();
+			using var release = new ManualResetEventSlim();
+			int calls = 0;
+			using var server = OpenAiStubServer.Start(_ =>
+			{
+				if (Interlocked.Increment(ref calls) == 1)
+				{
+					started.Set();
+					release.Wait(TimeSpan.FromSeconds(8));
+					return """[{"name":"Old","ids":[0]}]""";
+				}
+				return """[{"name":"New","ids":[0]}]""";
+			});
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var prefs = ForkPlusSettings.Default;
+				var old = (prefs.AiReviewServiceUrl, prefs.AiReviewApiKey, prefs.AiReviewSelectedModel);
+				var tasks = new ChangeTasks();
+				var changes = new[] { FileChange("src/test.cs"), FileChange("docs/guide.md") };
+				var dialog = new ChangeTasksWindow(tasks, changes, null, new[] { "src/test.cs" });
+				try
+				{
+					(prefs.AiReviewServiceUrl, prefs.AiReviewApiKey, prefs.AiReviewSelectedModel) = (server.BaseUrl, "local", "test-model");
+					dialog.Show();
+					Dispatcher.UIThread.RunJobs();
+					dialog.Search.Text = "test";
+					UiClick.Click(dialog.Suggest);
+					Assert.True(UiClick.WaitFor(() => started.IsSet && dialog.StopSuggestion.IsEffectivelyVisible));
+					Assert.False(dialog.Editor.IsEnabled);
+					Assert.True(dialog.StopSuggestion.IsEffectivelyEnabled);
+					WorkspaceNavigationTests.SaveWorkspace(dialog, "ai-grouping");
+					UiClick.Click(dialog.StopSuggestion);
+					Assert.True(dialog.Editor.IsEnabled);
+					Assert.False(dialog.StopSuggestion.IsVisible);
+					Assert.Equal("test", dialog.Search.Text);
+					Assert.Empty(dialog.Tasks.Items);
+					UiClick.Click(dialog.Suggest);
+					release.Set();
+					Assert.True(UiClick.WaitFor(() => calls == 2 && dialog.Editor.IsEnabled, 12000));
+					Assert.Equal("New", Assert.Single(dialog.Tasks.Items).Name);
+					Assert.Empty(tasks.Items);
+				}
+				finally
+				{
+					release.Set();
+					dialog.Close();
+					(prefs.AiReviewServiceUrl, prefs.AiReviewApiKey, prefs.AiReviewSelectedModel) = old;
+				}
+			});
 		}
 
 		[Fact]
