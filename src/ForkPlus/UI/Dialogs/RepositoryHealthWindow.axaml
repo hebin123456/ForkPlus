@@ -3,11 +3,14 @@
     xmlns:usercontrols="clr-namespace:ForkPlus.UI.UserControls" x:Class="ForkPlus.UI.Dialogs.RepositoryHealthWindow"
     Title="Repository Health" Width="992" Height="712" MinWidth="600" MinHeight="460">
   <Grid RowDefinitions="Auto,*">
-    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,14">
-      <TextBlock Text="Repository Health" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
-      <controls:AutoTooltipTextBlock Grid.Column="1" x:Name="RepositoryNameTextBlock" Margin="14,0"
-          Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-      <Button Grid.Column="2" Height="30" Padding="14,0" Content="Refresh" x:Name="RefreshButton" Click="Refresh_Click"/>
+    <Grid Classes="reportHeading" ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="2" VerticalAlignment="Center">
+        <TextBlock Classes="reportTitle" Text="Repository Health"/>
+        <controls:AutoTooltipTextBlock Classes="reportContext" x:Name="RepositoryNameTextBlock"
+             ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+      </StackPanel>
+      <Button Grid.Column="1" Classes="formAction" Content="Refresh" x:Name="RefreshButton" Click="Refresh_Click"
+              VerticalAlignment="Center" ToolTip.Tip="F5"/>
     </Grid>
     <usercontrols:RepositoryHealthUserControl Grid.Row="1" x:Name="RepositoryHealthUserControl"/>
   </Grid>

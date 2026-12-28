@@ -295,6 +295,7 @@ namespace ForkPlus.UI.UserControls
 		[Null]
 		private string _initialRef;
 		private bool _activityLoaded, _codeLoaded, _aiLoaded;
+		private ForkPlus.Services.CalendarDateRange? _activityFilter;
 		private int _activityToken, _codeToken;
 
 		private PlotModel _linePlotModel;
@@ -417,7 +418,7 @@ namespace ForkPlus.UI.UserControls
 
 		private void ShowPage(Button tab)
 		{
-			ActivityPage.IsVisible = DateRangeButton.IsVisible = tab == ActivityTab;
+			ActivityPage.IsVisible = ActivityTools.IsVisible = DateRangeButton.IsVisible = tab == ActivityTab;
 			CodeLinesPage.IsVisible = tab == LinesTab;
 			AiPage.IsVisible = tab == AiTab;
 			foreach (var button in new[] { ActivityTab, LinesTab, AiTab })
@@ -440,6 +441,28 @@ namespace ForkPlus.UI.UserControls
 				InitializeAiRangeComboBox();
 			}
 		}
+
+		private void Navigation_SizeChanged(object sender, SizeChangedEventArgs e)
+		{
+			// Leave the range and refresh actions on their own line on small panes.
+			bool stacked = e.NewSize.Width < 780;
+			Grid.SetRow(ActivityTools, stacked ? 1 : 0);
+			Grid.SetColumn(ActivityTools, stacked ? 0 : 1);
+			Grid.SetColumnSpan(ActivityTools, stacked ? 2 : 1);
+		}
+
+		internal void RefreshCurrentPage()
+		{
+			if (_gitModule == null) return;
+			if (ActivityPage.IsVisible && ActivityRefreshButton.IsEnabled)
+				UpdatePreview(_gitModule, _activityFilter);
+			else if (CodeLinesPage.IsVisible && CodeLinesRefreshButton.IsEnabled)
+				RefreshCodeLines(_currentCodeLinesRef, reloadRefs: true);
+			else if (AiPage.IsVisible && AiRefreshButton.IsEnabled)
+				RefreshAiStats(_currentAiRangeCount, forceRefresh: true);
+		}
+
+		private void ActivityRefresh_Click(object sender, RoutedEventArgs e) => RefreshCurrentPage();
 
 		private void Charts_SizeChanged(object sender, SizeChangedEventArgs e)
 		{
@@ -477,6 +500,8 @@ namespace ForkPlus.UI.UserControls
 		{
 			if (_gitModule != gitModule || gitModule == null) return;
 			int token = ++_activityToken;
+			_activityFilter = dateRange;
+			ActivityRefreshButton.IsEnabled = false;
 			if (dateRange.HasValue)
 			{
 				await Task.Delay(180);
@@ -496,12 +521,14 @@ namespace ForkPlus.UI.UserControls
 				Log.Warn("Cannot load repository statistics: " + ex.Message);
 			}
 			if (token != _activityToken || _gitModule != gitModule) return;
+			ActivityRefreshButton.IsEnabled = true;
 			if (stats == null || stats.AuthorStat.Length == 0)
 			{
 				FallbackUserControl.FallbackTitle = Translate(stats == null ? "Unable to generate statistics" : "No commits yet");
 				_activityLoaded = false;
 				return;
 			}
+			_activityLoaded = true;
 			_isCalendarUpdatingInProgress = true;
 			if (dateRange == null)
 			{

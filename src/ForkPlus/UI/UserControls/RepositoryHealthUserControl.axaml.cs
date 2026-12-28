@@ -150,6 +150,19 @@ namespace ForkPlus.UI.UserControls
 			ApplyLocalization();
 		}
 
+		private void Summary_SizeChanged(object sender, SizeChangedEventArgs e)
+		{
+			var cells = ((Grid)sender).Children;
+			bool compact = e.NewSize.Width < 780;
+			for (int i = 0; i < cells.Count; i++)
+			{
+				Grid.SetColumn(cells[i], compact ? i % 2 * 2 : i);
+				Grid.SetColumnSpan(cells[i], compact ? 2 : 1);
+				Grid.SetRow(cells[i], compact ? i / 2 : 0);
+			}
+			((Border)cells[2]).BorderThickness = compact ? default : new Thickness(1, 0, 0, 0);
+		}
+
 		private void Columns_SizeChanged(object sender, SizeChangedEventArgs e)
 		{
 			bool stacked = e.NewSize.Width < 840;

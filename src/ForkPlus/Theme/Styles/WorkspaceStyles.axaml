@@ -1,10 +1,12 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- Opt-in styles only. Keep document, editor, graph and plugin templates independent. -->
-  <Style Selector="Border.formGroup">
+  <Style Selector="Border.formGroup, Border.reportPanel">
     <Setter Property="Background" Value="{DynamicResource ListBox.Static.Background}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="8"/>
+  </Style>
+  <Style Selector="Border.formGroup">
     <Setter Property="Padding" Value="16,14"/>
   </Style>
   <Style Selector="TextBlock.sectionHeading">
@@ -56,5 +58,38 @@
   </Style>
   <Style Selector="Border.stageHeading.current Border.stageMark">
     <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+  </Style>
+  <Style Selector="Grid.reportHeading">
+    <Setter Property="MinHeight" Value="48"/>
+    <Setter Property="ColumnSpacing" Value="12"/>
+    <Setter Property="Margin" Value="0,0,0,12"/>
+  </Style>
+  <Style Selector="TextBlock.reportTitle">
+    <Setter Property="FontSize" Value="18"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+  <Style Selector=":is(TextBlock).reportContext">
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+  <Style Selector="Button.workspaceMode">
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="CornerRadius" Value="5"/>
+    <Setter Property="Padding" Value="12,4"/>
+    <Setter Property="Margin" Value="0,0,6,4"/>
+  </Style>
+  <Style Selector="Button.workspaceMode.active">
+    <Setter Property="Background" Value="{DynamicResource TextBox.Selection.Background}"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBox.Selection.Foreground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource TextBox.Selection.Background}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="Button.workspaceMode.active /template/ Border#ShadowBorder">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="Button.workspaceMode:focus-visible /template/ Border#Border">
+    <Setter Property="BorderBrush" Value="{DynamicResource ForegroundBrush}"/>
   </Style>
 </Styles>

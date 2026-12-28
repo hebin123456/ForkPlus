@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Interactivity;
+using Avalonia.Input;
 using ForkPlus.Settings;
 
 namespace ForkPlus.UI.Dialogs
@@ -47,6 +48,17 @@ namespace ForkPlus.UI.Dialogs
 		private void RepositoryStatisticsWindow_Loaded(object sender, RoutedEventArgs e)
 		{
 			StatisticsUserControl.ShowStatistics(_gitModule, _initialRef, _scrollToCodeLines);
+		}
+
+		protected override void OnKeyDown(KeyEventArgs e)
+		{
+			if (!e.Handled && e.KeyModifiers == KeyModifiers.None && e.Key == Key.F5)
+			{
+				e.Handled = true;
+				StatisticsUserControl.RefreshCurrentPage();
+				return;
+			}
+			base.OnKeyDown(e);
 		}
 
 	}

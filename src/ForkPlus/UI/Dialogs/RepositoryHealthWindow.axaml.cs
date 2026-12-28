@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Input;
 using ForkPlus.UI.UserControls;
 using ForkPlus.UI.UserControls.Preferences;
 
@@ -28,5 +29,16 @@ namespace ForkPlus.UI.Dialogs
 			RefreshButton.IsEnabled = false;
 			RepositoryHealthUserControl.ShowHealth(_repositoryUserControl, () => RefreshButton.IsEnabled = true);
 		}
+		protected override void OnKeyDown(KeyEventArgs e)
+		{
+			if (!e.Handled && e.KeyModifiers == KeyModifiers.None && e.Key == Key.F5)
+			{
+				e.Handled = true;
+				if (RefreshButton.IsEnabled) Refresh_Click(RefreshButton, e);
+				return;
+			}
+			base.OnKeyDown(e);
+		}
+
 	}
 }

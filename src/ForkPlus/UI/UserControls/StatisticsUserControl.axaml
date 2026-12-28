@@ -8,25 +8,12 @@
   </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Border.panel">
-      <Setter Property="Background" Value="{DynamicResource ListBox.Static.Background}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="5"/>
       <Setter Property="Padding" Value="14,12"/>
     </Style>
     <Style Selector="TextBlock.title">
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="Margin" Value="0,0,0,8"/>
-    </Style>
-    <Style Selector="Button.page">
-      <Setter Property="Height" Value="30"/>
-      <Setter Property="Padding" Value="14,0"/>
-    </Style>
-    <Style Selector="Button.page.active">
-      <Setter Property="Background" Value="{DynamicResource TextBox.Selection.Background}"/>
-      <Setter Property="Foreground" Value="{DynamicResource TextBox.Selection.Foreground}"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="ScrollViewer.page">
       <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
@@ -38,19 +25,22 @@
     </Style>
   </UserControl.Styles>
   <Grid RowDefinitions="Auto,*">
-    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,8" SizeChanged="Navigation_SizeChanged">
       <WrapPanel>
-        <Button Classes="page" x:Name="ActivityTab" Content="Commits" Click="Page_Click"/>
-        <Button Classes="page" x:Name="LinesTab" Content="Code lines" Margin="6,0" Click="Page_Click"/>
-        <Button Classes="page" x:Name="AiTab" Content="AI Authorship" Click="Page_Click"/>
+        <Button Classes="page workspaceMode" x:Name="ActivityTab" Content="Commits" Click="Page_Click"/>
+        <Button Classes="page workspaceMode" x:Name="LinesTab" Content="Code lines" Click="Page_Click"/>
+        <Button Classes="page workspaceMode" x:Name="AiTab" Content="AI Authorship" Click="Page_Click"/>
       </WrapPanel>
-      <controls:DateRangeButton Grid.Column="1" x:Name="DateRangeButton" VerticalAlignment="Center"/>
+      <StackPanel Grid.Column="1" x:Name="ActivityTools" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,0,0,4">
+        <controls:DateRangeButton x:Name="DateRangeButton" VerticalAlignment="Center"/>
+        <Button Classes="formAction" x:Name="ActivityRefreshButton" Click="ActivityRefresh_Click" Content="Refresh" ToolTip.Tip="F5"/>
+      </StackPanel>
     </Grid>
     <ScrollViewer Grid.Row="1" x:Name="ActivityPage" Classes="page">
       <Grid>
         <StackPanel x:Name="StatsContainer" Spacing="12">
           <Grid ColumnDefinitions="3*,12,2*" RowDefinitions="Auto,Auto" SizeChanged="Charts_SizeChanged">
-            <Border Classes="panel" x:Name="MonthlyPanel">
+            <Border Classes="panel reportPanel" x:Name="MonthlyPanel">
               <Grid RowDefinitions="Auto,*">
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="Commits per month" Classes="title"/>
@@ -59,7 +49,7 @@
                 <oxy:PlotView Grid.Row="1" Height="222" x:Name="LinePlot" DefaultTrackerTemplate="{DynamicResource TrackerControlDataTemplate}"/>
               </Grid>
             </Border>
-            <Border Grid.Column="2" Classes="panel" x:Name="AuthorsPanel">
+            <Border Grid.Column="2" Classes="panel reportPanel" x:Name="AuthorsPanel">
               <Grid RowDefinitions="Auto,116,Auto,*">
                 <TextBlock Text="Top contributors" Classes="title"/>
                 <oxy:PlotView Grid.Row="1" x:Name="PiePlot" Height="116" DefaultTrackerTemplate="{DynamicResource TrackerControlDataTemplate}"/>
@@ -82,7 +72,7 @@
               </Grid>
             </Border>
           </Grid>
-          <Border Classes="panel">
+          <Border Classes="panel reportPanel">
             <StackPanel>
               <TextBlock Classes="title" Text="Contributions"/>
               <Viewbox Stretch="Uniform" HorizontalAlignment="Stretch" MaxHeight="156">
@@ -91,13 +81,13 @@
             </StackPanel>
           </Border>
           <Grid ColumnDefinitions="2*,12,3*" RowDefinitions="Auto,Auto">
-            <Border Classes="panel" x:Name="WeekPanel">
+            <Border Classes="panel reportPanel" x:Name="WeekPanel">
               <StackPanel>
                 <TextBlock Text="Commits per weekday" Classes="title"/>
                 <oxy:PlotView Height="162" x:Name="WeekDayPlot" DefaultTrackerTemplate="{DynamicResource TrackerControlDataTemplate}"/>
               </StackPanel>
             </Border>
-            <Border Classes="panel" Grid.Column="2" x:Name="HourPanel">
+            <Border Classes="panel reportPanel" Grid.Column="2" x:Name="HourPanel">
               <StackPanel>
                 <TextBlock Text="Commits per day hour" Classes="title"/>
                 <oxy:PlotView Height="162" x:Name="DayHourPlot" DefaultTrackerTemplate="{DynamicResource TrackerControlDataTemplate}"/>
@@ -109,7 +99,7 @@
       </Grid>
     </ScrollViewer>
     <ScrollViewer Grid.Row="1" Classes="page" x:Name="CodeLinesPage" IsVisible="False">
-      <Border Classes="panel" VerticalAlignment="Top">
+      <Border Classes="panel reportPanel" VerticalAlignment="Top">
         <StackPanel x:Name="CodeLinesSection">
           <Grid Margin="0,0,0,0">
             <Grid.ColumnDefinitions>
@@ -139,7 +129,7 @@
                   </Border>
                 </Popup>
               </Grid>
-              <Button Content="Refresh" Padding="10,0" x:Name="CodeLinesRefreshButton" Click="CodeLinesRefreshButton_Click" />
+              <Button Classes="formAction" Content="Refresh" ToolTip.Tip="F5" x:Name="CodeLinesRefreshButton" Click="CodeLinesRefreshButton_Click" />
             </StackPanel>
           </Grid>
           <!-- 临时排除输入：每行一个 glob（语义同 .gitignore，如 tests/、**/*.Tests/、bin/）。
@@ -152,7 +142,7 @@
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0" Text="Exclude:" VerticalAlignment="Center" Margin="0,0,6,0" />
             <controls:PlaceholderTextBox Grid.Column="1" x:Name="CodeLinesExcludeBox" AcceptsReturn="True" Height="50" VerticalContentAlignment="Top" TextWrapping="Wrap" Placeholder="One glob per line, e.g. tests/  **/*.Tests/  bin/" />
-            <Button Grid.Column="2" Content="Recount with excludes" Padding="10,0" Margin="6,0,0,0" VerticalAlignment="Bottom" x:Name="CodeLinesRecountButton" Click="CodeLinesRecountButton_Click" />
+            <Button Classes="formAction" Grid.Column="2" Content="Recount with excludes" Margin="6,0,0,0" VerticalAlignment="Bottom" x:Name="CodeLinesRecountButton" Click="CodeLinesRecountButton_Click" />
           </Grid>
           <TextBlock Margin="0,12,0,0" x:Name="CodeLinesSummary" TextWrapping="Wrap" />
           <TextBlock Margin="0,12,0,0" x:Name="CodeLinesError" TextWrapping="Wrap" Foreground="{DynamicResource ForegroundBrush}" IsVisible="False" />
@@ -209,7 +199,7 @@
       </Border>
     </ScrollViewer>
     <ScrollViewer Grid.Row="1" Classes="page" x:Name="AiPage" IsVisible="False">
-      <Border Classes="panel" VerticalAlignment="Top">
+      <Border Classes="panel reportPanel" VerticalAlignment="Top">
         <StackPanel x:Name="AiAuthorshipSection">
           <Grid Margin="0,0,0,0">
             <Grid.ColumnDefinitions>
@@ -220,7 +210,7 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
               <TextBlock Text="Range:" VerticalAlignment="Center" Margin="0,0,6,0" />
               <ComboBox Width="190" Margin="0,0,8,0" x:Name="AiRangeComboBox" SelectionChanged="AiRangeComboBox_SelectionChanged" />
-              <Button Content="Refresh" Padding="10,0" x:Name="AiRefreshButton" Click="AiRefreshButton_Click" />
+              <Button Classes="formAction" Content="Refresh" ToolTip.Tip="F5" x:Name="AiRefreshButton" Click="AiRefreshButton_Click" />
             </StackPanel>
           </Grid>
           <TextBlock Margin="0,12,0,0" x:Name="AiStatsSummary" TextWrapping="Wrap" />

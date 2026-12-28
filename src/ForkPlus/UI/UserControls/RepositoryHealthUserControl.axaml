@@ -18,12 +18,6 @@
     </DataTemplate>
   </UserControl.Resources>
   <UserControl.Styles>
-    <Style Selector="Border.panel">
-      <Setter Property="Background" Value="{DynamicResource ListBox.Static.Background}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="5"/>
-    </Style>
     <Style Selector="Border.rows">
       <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
       <Setter Property="BorderThickness" Value="0,1,0,0"/>
@@ -36,7 +30,7 @@
     </Style>
     <Style Selector="ToggleButton.heading">
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="Height" Value="40"/>
+      <Setter Property="MinHeight" Value="40"/>
       <Setter Property="Template">
         <ControlTemplate>
           <Border x:Name="Hit" Background="Transparent" CornerRadius="4" Padding="14,0">
@@ -117,41 +111,41 @@
   </UserControl.Styles>
   <Grid>
     <Grid x:Name="ContentContainer" IsVisible="False" RowDefinitions="Auto,*">
-      <Border Classes="panel" Padding="0,13" Margin="0,0,0,14">
-        <Grid ColumnDefinitions="1*,1.25*,1.25*,1*">
+      <Border Classes="panel reportPanel" Padding="0,13" Margin="0,0,0,14">
+        <Grid ColumnDefinitions="1*,1.25*,1.25*,1*" RowDefinitions="Auto,Auto" RowSpacing="12" SizeChanged="Summary_SizeChanged">
           <Border Grid.Column="0" Padding="12,0" BorderThickness="0,0,0,0" BorderBrush="{DynamicResource BorderBrush}">
             <StackPanel Spacing="5">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <Path Data="M3 5H10L12 8H21V20H3Z M3 10H21" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
-                <TextBlock Text=".git size" Classes="caption"/>
-              </StackPanel>
+              <DockPanel>
+                <Path Margin="0,0,7,0" Data="M3 5H10L12 8H21V20H3Z M3 10H21" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                <TextBlock Text=".git size" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+              </DockPanel>
               <TextBlock x:Name="GitSizeValueText" Classes="value" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="1" Padding="12,0" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderBrush}">
             <StackPanel Spacing="5">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <Path Data="M3 7L12 2L21 7V17L12 22L3 17Z M3 7L12 12L21 7 M12 12V22 M8 5L17 10" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
-                <TextBlock Text="Pack files" Classes="caption"/>
-              </StackPanel>
+              <DockPanel>
+                <Path Margin="0,0,7,0" Data="M3 7L12 2L21 7V17L12 22L3 17Z M3 7L12 12L21 7 M12 12V22 M8 5L17 10" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                <TextBlock Text="Pack files" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+              </DockPanel>
               <TextBlock x:Name="PackedObjectsValueText" Classes="value" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="2" Padding="12,0" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderBrush}">
             <StackPanel Spacing="5">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <Path Data="M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
-                <TextBlock Text="Loose objects" Classes="caption"/>
-              </StackPanel>
+              <DockPanel>
+                <Path Margin="0,0,7,0" Data="M3 3H10V10H3Z M14 3H21V10H14Z M3 14H10V21H3Z M14 14H21V21H14Z" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                <TextBlock Text="Loose objects" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+              </DockPanel>
               <TextBlock x:Name="LooseObjectsValueText" Classes="value" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="3" Padding="12,0" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderBrush}">
             <StackPanel Spacing="5">
-              <StackPanel Orientation="Horizontal" Spacing="7">
-                <Path Data="M12 3L22 21H2Z M12 9V14 M12 16V18" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
-                <TextBlock Text="Attention items" Classes="caption"/>
-              </StackPanel>
+              <DockPanel>
+                <Path Margin="0,0,7,0" Data="M12 3L22 21H2Z M12 9V14 M12 16V18" Stretch="Uniform" Width="15" Height="15" StrokeThickness="1.6" Stroke="{DynamicResource LinkTextBrush}" VerticalAlignment="Center"/>
+                <TextBlock Text="Attention items" Classes="caption" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+              </DockPanel>
               <TextBlock x:Name="AttentionItemsValueText" Classes="value" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             </StackPanel>
           </Border>
@@ -160,7 +154,7 @@
       <ScrollViewer Grid.Row="1" Background="{DynamicResource Window.Dialog.Background}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <Grid Background="{DynamicResource Window.Dialog.Background}" ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto" SizeChanged="Columns_SizeChanged">
           <StackPanel x:Name="BranchColumn" Spacing="12">
-          <Border Classes="panel" x:Name="StaleBranchSection">
+          <Border Classes="panel reportPanel" x:Name="StaleBranchSection">
             <Grid RowDefinitions="Auto,Auto">
               <Grid ColumnDefinitions="*,Auto">
                 <ToggleButton Classes="heading" x:Name="StaleToggle" IsChecked="True">
@@ -185,7 +179,7 @@
               </Border>
             </Grid>
           </Border>
-          <Border Classes="panel" x:Name="MergedBranchSection">
+          <Border Classes="panel reportPanel" x:Name="MergedBranchSection">
             <Grid RowDefinitions="Auto,Auto">
               <Grid ColumnDefinitions="*,Auto">
                 <ToggleButton Classes="heading" x:Name="MergedToggle" IsChecked="True">
@@ -209,7 +203,7 @@
               </Border>
             </Grid>
           </Border>
-          <Border Classes="panel" x:Name="DivergedBranchSection">
+          <Border Classes="panel reportPanel" x:Name="DivergedBranchSection">
             <Grid RowDefinitions="Auto,Auto">
               <Grid ColumnDefinitions="*,Auto">
                 <ToggleButton Classes="heading" x:Name="DivergedToggle" IsChecked="True">
@@ -233,7 +227,7 @@
           </Border>
           </StackPanel>
           <StackPanel x:Name="StorageColumn" Grid.Column="2" Spacing="12" Margin="14,0,0,0">
-          <Border Classes="panel" x:Name="SizeBreakdownSection">
+          <Border Classes="panel reportPanel" x:Name="SizeBreakdownSection">
             <Grid RowDefinitions="Auto,Auto">
               <Grid ColumnDefinitions="*,Auto">
                 <ToggleButton Classes="heading" x:Name="SizeToggle" IsChecked="True">
@@ -265,7 +259,7 @@
               </Border>
             </Grid>
           </Border>
-          <Border Classes="panel" x:Name="LargestFilesSection">
+          <Border Classes="panel reportPanel" x:Name="LargestFilesSection">
             <Grid RowDefinitions="Auto,Auto">
               <Grid ColumnDefinitions="*,Auto">
                 <ToggleButton Classes="heading" x:Name="FilesToggle" IsChecked="True">

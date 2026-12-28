@@ -3,10 +3,12 @@
     xmlns:usercontrols="clr-namespace:ForkPlus.UI.UserControls" x:Class="ForkPlus.UI.Dialogs.RepositoryStatisticsWindow"
     Title="Repository Statistics" Width="1024" Height="746" MinWidth="660" MinHeight="460">
   <Grid RowDefinitions="Auto,*">
-    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,6,0,14">
-      <TextBlock Text="Repository Statistics" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
-      <controls:AutoTooltipTextBlock Grid.Column="1" x:Name="RepositoryNameTextBlock" Margin="14,0"
-          Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+    <Grid Classes="reportHeading" ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="2" VerticalAlignment="Center">
+        <TextBlock Classes="reportTitle" Text="Repository Statistics"/>
+        <controls:AutoTooltipTextBlock Classes="reportContext" x:Name="RepositoryNameTextBlock"
+             ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+      </StackPanel>
     </Grid>
     <usercontrols:StatisticsUserControl Grid.Row="1" x:Name="StatisticsUserControl"/>
   </Grid>
