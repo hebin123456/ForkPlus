@@ -1,0 +1,40 @@
+<ui:CustomWindow x:Class="ForkPlus.UI.Dialogs.HistoryReviewWindow" xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="clr-namespace:ForkPlus.UI"
+    Width="882" Height="608" MinWidth="640" MinHeight="430" WindowStartupLocation="CenterOwner">
+  <Border Background="{DynamicResource BackgroundBrush}">
+  <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" Margin="18,14" RowSpacing="10">
+    <TextBlock x:Name="Heading" FontSize="18" FontWeight="SemiBold"/>
+    <TextBlock Grid.Row="1" x:Name="Hint" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+    <Grid Grid.Row="2" x:Name="Ranges" ColumnDefinitions="Auto,*,Auto,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="6" ColumnSpacing="8">
+      <TextBlock x:Name="OldLabel" VerticalAlignment="Center"/>
+      <TextBox x:Name="OldBase" Grid.Column="1"/>
+      <TextBlock Grid.Column="2" VerticalAlignment="Center" Text=".."/>
+      <TextBox x:Name="OldTip" Grid.Column="3"/>
+      <TextBlock Grid.Row="1" x:Name="NewLabel" VerticalAlignment="Center"/>
+      <TextBox Grid.Row="1" x:Name="NewBase" Grid.Column="1"/>
+      <TextBlock Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" Text=".."/>
+      <TextBox Grid.Row="1" x:Name="NewTip" Grid.Column="3"/>
+      <Button x:Name="Compare" Grid.RowSpan="2" Grid.Column="4" VerticalAlignment="Center" Padding="14,5"/>
+    </Grid>
+    <Border Grid.Row="3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="5" ClipToBounds="True">
+      <Grid>
+        <ListBox x:Name="Lines" BorderThickness="0" Padding="0,6" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="MinHeight" Value="0"/>
+              <Setter Property="Padding" Value="0"/>
+              <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            </Style>
+          </ListBox.Styles>
+        </ListBox>
+        <TextBlock x:Name="Notice" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20" TextWrapping="Wrap"/>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+      <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+      <Button Grid.Column="1" x:Name="CopyButton" IsEnabled="False" MinWidth="80"/>
+      <Button Grid.Column="2" x:Name="Done" MinWidth="80"/>
+    </Grid>
+  </Grid>
+  </Border>
+</ui:CustomWindow>

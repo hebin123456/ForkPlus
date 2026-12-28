@@ -12,14 +12,27 @@ namespace ForkPlus.UI.Dialogs
 {
 	public partial class GitWorkflowWindow : ForkPlusDialogWindow
 	{
-		internal GitWorkflowWindow(string title, string hint, IEnumerable<KeyValuePair<string, string>> rows, string confirm = null)
+		internal GitWorkflowWindow(string title, string hint, IEnumerable<KeyValuePair<string, string>> rows, string confirm = null, bool searchable = false)
 		{
 			ShowLogo = ShowHeader = false;
 			InitializeComponent();
 			CanResize = true;
 			Title = Heading.Text = Current(title);
 			Hint.Text = hint;
-			ItemsList.ItemsSource = rows.ToArray();
+			var items = rows.ToArray();
+			ItemsList.ItemsSource = items;
+			if (searchable)
+			{
+				FilterBox.IsVisible = true;
+				FilterBox.PlaceholderText = Current("Filter");
+				FilterBox.TextChanged += (_, _) =>
+				{
+					string query = FilterBox.Text?.Trim() ?? "";
+					ItemsList.ItemsSource = items.Where(item => item.Key.Contains(query, StringComparison.OrdinalIgnoreCase)
+						|| item.Value.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+					Heading.Text = Current(title) + $"   ·   {ItemsList.ItemCount} / {items.Length}";
+				};
+			}
 			SubmitButtonTitle = Current(confirm ?? "Close");
 			ShowCancelButton = confirm != null;
 		}

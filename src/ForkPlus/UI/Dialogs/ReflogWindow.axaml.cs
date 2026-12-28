@@ -43,6 +43,7 @@ namespace ForkPlus.UI.Dialogs
 			_repositoryUserControl = repositoryUserControl;
 			_module = repositoryUserControl?.GitModule;
 			Title = Tr("Reflog");
+			PatchesButton.Content = Tr("Compare patches");
 			HeaderTitle.Text = Tr("Reflog History");
 			RepoTitle.Text = repositoryUserControl?.RepositoryName;
 			IndexHeader.Text = "HEAD / SHA";
@@ -233,7 +234,7 @@ namespace ForkPlus.UI.Dialogs
 			BranchButton.IsEnabled = CopyButton.IsEnabled;
 			BranchPanel.IsEnabled = !_busy;
 			JumpButton.IsEnabled = CopyButton.IsEnabled && _position != null && selected.Sha != _position.HeadSha;
-			PreviewButton.IsEnabled = JumpButton.IsEnabled;
+			PatchesButton.IsEnabled = PreviewButton.IsEnabled = JumpButton.IsEnabled;
 			TargetText.Text = selected == null ? Tr("Select an entry to inspect the target commit.")
 				: $"{selected.IndexDisplay}  ·  {selected.Sha}";
 			DetailText.IsVisible = selected != null;
@@ -261,6 +262,12 @@ namespace ForkPlus.UI.Dialogs
 			PreviewCommits.ItemsSource = PreviewFiles.ItemsSource = null;
 			PreviewButton.Content = Tr("Preview changes");
 			BranchButton.Content = Tr("Create recovery branch");
+		}
+
+		private async void PatchesClicked(object sender, RoutedEventArgs e)
+		{
+			if (PatchesButton.IsEnabled && Selected != null && _position != null && _module == _repositoryUserControl.GitModule)
+				await new HistoryReviewWindow(_module.Path, Selected.Sha, _position.HeadSha).ShowDialog(this);
 		}
 
 		private async void PreviewClicked(object sender, RoutedEventArgs e)

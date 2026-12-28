@@ -94,6 +94,8 @@ namespace ForkPlus.UI.UserControls
 
 		public void ApplyLocalization()
 		{
+			ResolutionLabel.Text = PreferencesLocalization.Current("Merge resolution");
+			global::Avalonia.Controls.ToolTip.SetTip(ResolutionButton, ResolutionLabel.Text);
 			CommitRadioButton.Content = PreferencesLocalization.Translate("Commit", ForkPlusSettings.Default.UiLanguage);
 			ChangesRadioButton.Content = PreferencesLocalization.Translate("Changes", ForkPlusSettings.Default.UiLanguage);
 			FileTreeRadioButton.Content = PreferencesLocalization.Translate("File Tree", ForkPlusSettings.Default.UiLanguage);
@@ -109,9 +111,18 @@ namespace ForkPlus.UI.UserControls
 			RefreshLayout();
 		}
 
+		private async void ResolutionClicked(object sender, RoutedEventArgs e)
+		{
+			if (_target is RevisionDiffTarget.Revision revision && FullRevisionDetails?.RevisionDetails?.Parents?.Length == 2
+				&& revision.Sha == FullRevisionDetails.RevisionDetails.Sha && RepositoryUserControl.GitModule is GitModule module
+				&& TopLevel.GetTopLevel(this) is Window owner)
+				await new HistoryReviewWindow(module.Path, revision.Sha.ToString()).ShowDialog(owner);
+		}
+
 		public void ShowRevisionDetails(RevisionDiffTarget target, [Null] string fileToSelect = null, bool selectCommitTab = false)
 		{
 			bool commitTabWasDisabled = CommitRadioButton.IsEnabled == false || FileTreeRadioButton.IsEnabled == false;
+			ResolutionButton.IsVisible = false;
 			_target = target;
 			if (target is RevisionDiffTarget.Revision)
 			{
@@ -269,6 +280,7 @@ namespace ForkPlus.UI.UserControls
 								{
 									ContentContainer.ShowContent();
 									FullRevisionDetails = fullRevisionDetailsResponse.Result;
+									ResolutionButton.IsVisible = target is RevisionDiffTarget.Revision && FullRevisionDetails.RevisionDetails?.Parents?.Length == 2;
 									_target = target;
 									if (target is RevisionDiffTarget.Revision)
 									{

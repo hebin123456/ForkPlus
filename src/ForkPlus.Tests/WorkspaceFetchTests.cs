@@ -42,12 +42,25 @@ namespace ForkPlus.Tests
 					var host = new Window { Width = 920, Height = 585 };
 					var view = new WorkspaceOverviewControl(() => entries, work, null, false, (_, _) => true, null, host.Close);
 					host.Content = view;
-					int previews = 0, count = 0;
+					int previews = 0, count = 0, filtered = 0;
+					string report = null;
 					bool approve = false;
 					using var handler = Window.WindowOpenedEvent.AddClassHandler<GitWorkflowWindow>((window, _) =>
 					{
 						Dispatcher.UIThread.Post(() =>
 						{
+							if (window.FilterBox.IsVisible)
+							{
+								report = string.Join("\n", window.ItemsList.Items.Cast<object>());
+								window.FilterBox.Text = next.Trim()[..8];
+								Dispatcher.UIThread.Post(() =>
+								{
+									filtered = window.ItemsList.ItemCount;
+									ScreenshotHelper.Snap(window, "report", "batch-results");
+									window.Close();
+								});
+								return;
+							}
 							previews++;
 							count = window.ItemsList.ItemCount;
 							window.Close(approve);
@@ -69,6 +82,10 @@ namespace ForkPlus.Tests
 						Assert.Equal(next, GitOutput(work, "rev-parse HEAD"));
 						Assert.Equal(WorkspaceFetchState.Skipped, view.Rows.Items.Cast<WorkspaceRow>().Single(r => r.Path == local).FetchState);
 						Assert.Equal(WorkspaceFetchState.Pulled, view.Rows.Items.Cast<WorkspaceRow>().Single(r => r.Path == work).FetchState);
+						UiClick.Click(view.ReportButton);
+						Assert.Equal(1, filtered);
+						Assert.Contains(start.Trim()[..8] + " → " + next.Trim()[..8], report);
+						Assert.Contains(local, report);
 					}
 					finally { view.Detach(); host.Close(); }
 				});

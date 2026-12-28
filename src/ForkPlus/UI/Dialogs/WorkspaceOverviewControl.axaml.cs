@@ -592,6 +592,15 @@ namespace ForkPlus.UI.Dialogs
 			}
 		}
 
+		private KeyValuePair<string, string>[] _report = [];
+		private string _reportSummary;
+
+		private void Report_Click(object sender, RoutedEventArgs e)
+		{
+			if (_report.Length > 0)
+				new GitWorkflowWindow("Batch report", _reportSummary, _report, searchable: true).ShowDialog();
+		}
+
 		private void Fetch_Click(object sender, RoutedEventArgs e) => RunBatch(false);
 		private void Retry_Click(object sender, RoutedEventArgs e) => RunBatch(true);
 
@@ -610,6 +619,9 @@ namespace ForkPlus.UI.Dialogs
 
 			using var work = new CancellationTokenSource();
 			_fetch = work;
+			ReportButton.IsVisible = false;
+			var details = new ConcurrentDictionary<string, (string Reason, string Tip)>(WorkspaceScanner.PathComparer);
+			void Detail(WorkspaceEntry entry, string reason, string tip) => details[entry.Path] = (reason, tip);
 			ScopeBox.IsEnabled = Filters.IsEnabled = SearchBox.IsEnabled = ClearButton.IsEnabled = false;
 			RefreshButton.Content = Current("Stop");
 			foreach (var row in _results)
@@ -649,8 +661,8 @@ namespace ForkPlus.UI.Dialogs
 				var entries = targets.Values.Select(row => row.Status.Entry).ToArray();
 				void Publish(WorkspaceEntry entry, WorkspaceFetchState state, string common) =>
 					pending.Enqueue((entry, state, common));
-				if (_jobs == null) await WorkspaceFetch.RunAsync(entries, Publish, work.Token, pulls);
-				else await WorkspaceFetch.ScheduleAsync(_jobs, entries, Publish, work, pulls);
+				if (_jobs == null) await WorkspaceFetch.RunAsync(entries, Publish, work.Token, pulls, Detail);
+				else await WorkspaceFetch.ScheduleAsync(_jobs, entries, Publish, work, pulls, Detail);
 				Drain();
 				if (!_closed && changed.Count > 0)
 				{
@@ -681,11 +693,26 @@ namespace ForkPlus.UI.Dialogs
 				_invalidate?.Invoke(changed, refreshed);
 			}
 			int fetched = 0, skipped = 0, failed = 0, stopped = 0;
+			var report = new List<KeyValuePair<string, string>>(targets.Count);
+			static string Short(string sha) => sha is { Length: >= 8 } ? sha[..8] : "—";
 			foreach (var row in targets.Values)
 			{
 				var state = row.FetchState;
 				if (state is WorkspaceFetchState.Queued or WorkspaceFetchState.Fetching)
 					state = work.IsCancellationRequested ? WorkspaceFetchState.Stopped : WorkspaceFetchState.Failed;
+				// Preserve specific failure categories before the row switches to the general pull retry state.
+				row.SetBatchState(state, true);
+				var result = row.FetchHint;
+				string revision = "";
+				if (pulls != null)
+				{
+					var plan = pulls[row.Path];
+					var detail = details.GetValueOrDefault(row.Path);
+					if (detail.Reason != null) result += " · " + Current(detail.Reason);
+					revision = "    " + (plan.Branch ?? "—") + "    " + Short(plan.Commit);
+					if (detail.Tip != null) revision += " → " + Short(detail.Tip);
+				}
+				report.Add(new(row.Name + "   ·   " + result, row.Path + revision));
 				if (pulls != null && WorkspaceFetch.CanRetry(state)) state = WorkspaceFetchState.PullFailed;
 				_fetchHistory[row.Path] = state;
 				if (state is WorkspaceFetchState.Fetched or WorkspaceFetchState.Pulled or WorkspaceFetchState.Current) fetched++;
@@ -698,6 +725,10 @@ namespace ForkPlus.UI.Dialogs
 				"Completed {0}   Failed {1}   Skipped {2}   Stopped {3}. Failed repositories remain checked.", fetched, failed, skipped, stopped);
 			if (work.IsCancellationRequested)
 				FetchSummary.Text += "   " + Current("Refresh to check the latest status.");
+			_report = report.ToArray();
+			_reportSummary = FetchSummary.Text;
+			ReportButton.Content = Current("Batch report");
+			ReportButton.IsVisible = true;
 			for (int i = 0; i < _results.Count; i++)
 			{
 				var row = _results[i];

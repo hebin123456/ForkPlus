@@ -114,6 +114,7 @@
       <WrapPanel>
         <Button x:Name="FetchButton" Margin="0,0,6,0" Click="Fetch_Click" IsEnabled="False"/>
         <Button x:Name="PullButton" Click="Pull_Click" Margin="0,0,6,0" IsEnabled="False"/>
+        <Button x:Name="ReportButton" Margin="0,0,6,0" Click="Report_Click" IsVisible="False"/>
         <Button x:Name="RetryButton" Click="Retry_Click" IsVisible="False"/>
       </WrapPanel>
       <Button Grid.Column="1" x:Name="CopyButton" Content="Copy Path" Click="Copy_Click" IsEnabled="False"/>

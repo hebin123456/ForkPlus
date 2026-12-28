@@ -97,9 +97,17 @@ namespace ForkPlus.Git.Commands
 
 		// Run under the same per-common-directory gate as Fetch. Pin the merge to a
 		// verified object, never merge FETCH_HEAD or a branch chosen by pull config.
-		internal static async Task<WorkspaceFetchState> PullAsync(WorkspaceEntry entry, PullPlan plan, CancellationToken token)
+		internal static async Task<WorkspaceFetchState> PullAsync(WorkspaceEntry entry, PullPlan plan, CancellationToken token,
+			Action<WorkspaceEntry, string, string> detail = null)
 		{
-			if (plan.Skip != null || await PlanAsync(entry, token) != plan) return WorkspaceFetchState.Skipped;
+			WorkspaceFetchState Skip(string reason)
+			{
+				detail?.Invoke(entry, reason ?? "Repository changed after preview", null);
+				return WorkspaceFetchState.Skipped;
+			}
+			if (plan.Skip != null) return Skip(plan.Skip);
+			var current = await PlanAsync(entry, token);
+			if (current != plan) return Skip(current.Skip);
 			string path = entry.Path;
 			var fetch = await WorkspaceFetch.GitAsync(path, new GitCommand(App.OverrideCredentialHelperBt,
 				"fetch", "--quiet", "--no-tags", "--no-prune", "--no-prune-tags", "--no-write-fetch-head",
@@ -109,19 +117,21 @@ namespace ForkPlus.Git.Commands
 			string target = tip.Output.Trim();
 			if (tip.ExitCode != 0 || target.Length is not (40 or 64) || !target.All(Uri.IsHexDigit))
 				return WorkspaceFetchState.Failed;
-			if (await PlanAsync(entry, token) != plan) return WorkspaceFetchState.Skipped;
+			current = await PlanAsync(entry, token);
+			if (current != plan) return Skip(current.Skip);
 			if (target == plan.Commit) return WorkspaceFetchState.Current;
 			// One ancestry check distinguishes a fast-forward from a local-only lead.
 			var mergeBase = await WorkspaceFetch.GitAsync(path, new GitCommand("merge-base", plan.Commit, target), token, raw: true);
-			if (mergeBase.ExitCode != 0) return mergeBase.ExitCode == 1 ? WorkspaceFetchState.Skipped : WorkspaceFetchState.Failed;
+			if (mergeBase.ExitCode != 0) return mergeBase.ExitCode == 1 ? Skip("History diverged or was rewritten") : WorkspaceFetchState.Failed;
 			string ancestor = mergeBase.Output.Trim();
 			if (ancestor == target) return WorkspaceFetchState.Current;
-			if (ancestor != plan.Commit) return WorkspaceFetchState.Skipped;
+			if (ancestor != plan.Commit) return Skip("History diverged or was rewritten");
 			token.ThrowIfCancellationRequested();
 			// Don't interrupt checkout halfway through index/worktree updates when Stop is pressed.
 			var merge = await WorkspaceFetch.GitAsync(path, new GitCommand("-c", "submodule.recurse=false",
 				"-c", "branch." + plan.Branch + ".mergeOptions=", "merge", "--ff-only", "--no-autostash",
 				"--no-overwrite-ignore", "--no-squash", "--no-edit", "--", target), CancellationToken.None, raw: true);
+			if (merge.ExitCode == 0) detail?.Invoke(entry, null, target);
 			return merge.ExitCode == 0 ? WorkspaceFetchState.Pulled : WorkspaceFetchState.Failed;
 		}
 	}

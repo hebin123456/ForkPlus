@@ -40,7 +40,8 @@ namespace ForkPlus.Git.Commands
 
 		internal static Task ScheduleAsync(JobQueue jobs, WorkspaceEntry[] entries,
 			Action<WorkspaceEntry, WorkspaceFetchState, string> report, CancellationTokenSource work,
-			IReadOnlyDictionary<string, WorkspaceOperations.PullPlan> pulls = null)
+			IReadOnlyDictionary<string, WorkspaceOperations.PullPlan> pulls = null,
+			Action<WorkspaceEntry, string, string> detail = null)
 		{
 			var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 			var targets = entries.ToArray();
@@ -63,7 +64,7 @@ namespace ForkPlus.Git.Commands
 				try
 				{
 					if (monitor.IsCanceled) work.Cancel();
-					RunAsync(targets, Update, work.Token, pulls).GetAwaiter().GetResult();
+					RunAsync(targets, Update, work.Token, pulls, detail).GetAwaiter().GetResult();
 					if (work.IsCancellationRequested) monitor.Cancel();
 					else if (failures > 0) monitor.Fail($"{failed} ({failures})");
 					else monitor.Success(title);
@@ -87,7 +88,8 @@ namespace ForkPlus.Git.Commands
 
 		internal static async Task RunAsync(IEnumerable<WorkspaceEntry> selected,
 			Action<WorkspaceEntry, WorkspaceFetchState, string> report, CancellationToken token,
-			IReadOnlyDictionary<string, WorkspaceOperations.PullPlan> pulls = null)
+			IReadOnlyDictionary<string, WorkspaceOperations.PullPlan> pulls = null,
+			Action<WorkspaceEntry, string, string> detail = null)
 		{
 			// Discover common directories off the UI thread. Only one worker can
 			// write a given repository's refs, even with per-worktree remotes.
@@ -115,7 +117,7 @@ namespace ForkPlus.Git.Commands
 					try
 					{
 						result = pulls == null ? await FetchAsync(entry.Path, completed, ct)
-							: await WorkspaceOperations.PullAsync(entry, pulls[entry.Path], ct);
+							: await WorkspaceOperations.PullAsync(entry, pulls[entry.Path], ct, detail);
 					}
 					catch (OperationCanceledException)
 					{
@@ -192,7 +194,8 @@ namespace ForkPlus.Git.Commands
 		}
 
 		internal static async Task<(int ExitCode, string Output, string Error)> GitAsync(
-			string path, GitCommand command, CancellationToken token, bool raw = false)
+			string path, GitCommand command, CancellationToken token, bool raw = false,
+			int outputLimit = OutputLimit, bool localOnly = false)
 		{
 			token.ThrowIfCancellationRequested();
 			using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -204,6 +207,7 @@ namespace ForkPlus.Git.Commands
 				start.Arguments = string.Empty;
 				foreach (string argument in command.ToArray()) start.ArgumentList.Add(argument);
 			}
+			if (localOnly) start.Environment["GIT_NO_LAZY_FETCH"] = "1";
 			start.Environment[Consts.Env.NoPrompt] = "1";
 			start.Environment["GIT_TERMINAL_PROMPT"] = "0";
 			start.Environment["LC_ALL"] = "C";
@@ -215,7 +219,7 @@ namespace ForkPlus.Git.Commands
 			try
 			{
 				process.StandardInput.Close();
-				var stdout = DrainAsync(process.StandardOutput, ct);
+				var stdout = DrainAsync(process.StandardOutput, ct, outputLimit);
 				var stderr = DrainAsync(process.StandardError, ct);
 				await Task.WhenAll(stdout, stderr, process.WaitForExitAsync(ct)).WaitAsync(ct);
 				return (process.ExitCode, await stdout, await stderr);
@@ -232,13 +236,13 @@ namespace ForkPlus.Git.Commands
 
 		private const int OutputLimit = 32768;
 
-		private static async Task<string> DrainAsync(StreamReader stream, CancellationToken token)
+		private static async Task<string> DrainAsync(StreamReader stream, CancellationToken token, int limit = OutputLimit)
 		{
 			var buffer = new char[4096];
 			var text = new StringBuilder();
 			int read;
 			while ((read = await stream.ReadAsync(buffer.AsMemory(), token)) > 0)
-				text.Append(buffer, 0, Math.Min(read, OutputLimit - text.Length));
+				text.Append(buffer, 0, Math.Min(read, limit - text.Length));
 			return text.ToString();
 		}
 	}
