@@ -18,13 +18,14 @@
       <Setter Property="Foreground" Value="{DynamicResource SystemAccentBrush}" />
     </Style>
   </UserControl.Styles>
-  <Grid Margin="0,0,0,22" MinHeight="20" HorizontalAlignment="Center" VerticalAlignment="Top">
+  <Grid Margin="6,0" MinHeight="20" HorizontalAlignment="Center" VerticalAlignment="Top">
     <Grid.RowDefinitions>
-      <RowDefinition Height="35" />
+      <RowDefinition Height="Auto" MinHeight="36" />
       <RowDefinition />
+      <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
     <Grid.Children>
-      <Grid Margin="0,10,0,6">
+      <Grid Margin="0,6" VerticalAlignment="Center">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="48" />
           <ColumnDefinition />
@@ -34,7 +35,10 @@
           <!-- 文本必须在用点以本地值给出（"LFS"/"not LFS" 为产品术语不翻译，见原版修复注释）。 -->
           <TextBlock Grid.Column="0" x:Name="LfsLabel" Text="LFS" HorizontalAlignment="Left" Theme="{DynamicResource LfsLabel}" />
           <TextBlock Grid.Column="0" x:Name="NotLfsLabel" Text="not LFS" Theme="{DynamicResource NotLfsLabel}" />
-          <TextBlock Grid.Column="1" Margin="4,0,4,0" HorizontalAlignment="Center" FontSize="13" FontWeight="Medium" x:Name="TitleTextBlock" />
+          <Border Grid.Column="1" x:Name="RoleMarker" Padding="6,0" BorderThickness="3,0,0,0" CornerRadius="2" HorizontalAlignment="Center">
+            <TextBlock x:Name="TitleTextBlock" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{DynamicResource ForegroundBrush}" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+          </Border>
         </Grid.Children>
       </Grid>
       <Grid Grid.Row="1">
@@ -113,7 +117,7 @@
                               </Button>
                               <TextBlock Grid.Row="1" Margin="2,2,2,2" FontSize="13" HorizontalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis" x:Name="FileExtensionTextBlock">
                                 <TextBlock.Foreground>
-                                  <DynamicResource ResourceKey="ForegroundBrush.Gray" />
+                                  <DynamicResource ResourceKey="SecondaryLabelBrush" />
                                 </TextBlock.Foreground>
                               </TextBlock>
                               <ProgressBar Grid.Row="2" Margin="2,4,2,0" VerticalAlignment="Center" x:Name="LfsProgressBar" Classes="lfs" />
@@ -129,14 +133,14 @@
           </Border>
         </Grid.Children>
       </Grid>
-      <StackPanel Grid.Row="1" Margin="0,0,0,-22" Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Center">
-        <StackPanel.Children>
-          <TextBlock VerticalAlignment="Top" HorizontalAlignment="Center" FontSize="13" x:Name="DescriprionTextBlock">
+      <Grid Grid.Row="2" Margin="0,4,0,0" ColumnDefinitions="*,Auto" HorizontalAlignment="Center" MinHeight="26">
+        <Grid.Children>
+          <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12" x:Name="DescriprionTextBlock">
             <TextBlock.Foreground>
-              <DynamicResource ResourceKey="ForegroundBrush.Gray" />
+              <DynamicResource ResourceKey="SecondaryLabelBrush" />
             </TextBlock.Foreground>
           </TextBlock>
-          <Button Margin="2,3,0,1" Padding="0,2,0,0" Height="14" Width="12" BorderThickness="0" x:Name="SaveAsDropDownButton" Focusable="False" Click="SaveAsDropDownButton_Click">
+          <Button Grid.Column="1" Margin="4,0,0,0" Padding="0" CornerRadius="5" Height="26" Width="26" ToolTip.Tip="Save As..." BorderThickness="0" x:Name="SaveAsDropDownButton" Focusable="False" Click="SaveAsDropDownButton_Click">
             <Button.Background>
               <SolidColorBrush>#00FFFFFF</SolidColorBrush>
             </Button.Background>
@@ -156,8 +160,8 @@
               </Path.Data>
             </Path>
           </Button>
-        </StackPanel.Children>
-      </StackPanel>
+        </Grid.Children>
+      </Grid>
     </Grid.Children>
   </Grid>
 </UserControl>

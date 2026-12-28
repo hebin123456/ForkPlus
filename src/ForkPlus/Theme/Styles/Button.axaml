@@ -368,35 +368,46 @@
         <Setter Property="Background" Value="#00FFFFFF" />
     </Style></ControlTheme>
   <ControlTheme x:Key="RevisionDetailsBarButton" TargetType="RadioButton">
-    
-    <Setter Property="Background" Value="#00FFFFFF" />
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
     <Setter Property="Margin" Value="0" />
-    <Setter Property="Padding" Value="22,2" />
-    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="18,2" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="FontSize" Value="14" />
+    <Setter Property="CornerRadius" Value="5" />
     <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="RadioButton">
-          <Grid Background="#00FFFFFF">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <ContentPresenter Grid.Row="0" Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="contentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
-          </Grid>
-          
-        </ControlTemplate>
-      </Setter.Value>
+      <ControlTemplate TargetType="RadioButton">
+        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}">
+          <ContentPresenter Name="contentPresenter" Focusable="False" Margin="{TemplateBinding Padding}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Foreground="{TemplateBinding Foreground}" Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
     </Setter>
-  
-    <Style Selector="^:checked /template/ ContentPresenter#contentPresenter">
-        <Setter Value="{DynamicResource SystemAccentBrush}" Property="Foreground" />
+    <Style Selector="^:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Button.MouseOver.Background}"/>
     </Style>
-    <Style Selector="^:disabled /template/ ContentPresenter#contentPresenter">
-        <Setter Value="{DynamicResource TabItem.Disabled.Foreground}" Property="Foreground" />
-    </Style></ControlTheme>
+    <Style Selector="^:checked">
+      <Setter Property="Foreground" Value="{DynamicResource LinkTextBrush}"/>
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="^.binaryMode:checked">
+      <Setter Property="Background" Value="{DynamicResource TextBox.Selection.Background}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBox.Selection.Foreground}"/>
+    </Style>
+    <Style Selector="^:focus-visible">
+      <Setter Property="BorderBrush" Value="{DynamicResource ForegroundBrush}"/>
+    </Style>
+    <Style Selector="^:disabled">
+      <Setter Property="Foreground" Value="{DynamicResource TabItem.Disabled.Foreground}" />
+    </Style>
+  </ControlTheme>
   <!--
       WPF migration note: 焦点视觉样式 RadioButton.FocusVisual 已移除（Avalonia 无 FocusVisualStyle 机制，焦点视觉由主题内部处理；所有引用点已随 FocusVisualStyle 属性删除）。
       原始片段：

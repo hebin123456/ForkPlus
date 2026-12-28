@@ -116,10 +116,9 @@ namespace ForkPlus.Plugins.BuiltIn.ImageDiff
 			_side = side;
 			_statusLabel = showTitle ? RoleStatusLabel(role) : null;
 			DiffImageSource = diffImageSource;
-			if (titleBrush != null)
-			{
-				TitleTextBlock.Foreground = titleBrush;
-			}
+			// Keep the text legible on both themes and clear a previous side's accent on reuse.
+			RoleMarker.BorderBrush = titleBrush;
+			RoleMarker.IsVisible = !string.IsNullOrEmpty(_statusLabel);
 			TitleTextBlock.Text = string.IsNullOrEmpty(_statusLabel) ? "" : PluginEnvironment.Translate(_statusLabel);
 			long valueOrDefault = side?.Size ?? side?.Data?.Length ?? 0L;
 			DescriprionTextBlock.Text = PluginSizeFormat.ReadableFileSize(valueOrDefault);
@@ -404,7 +403,7 @@ namespace ForkPlus.Plugins.BuiltIn.ImageDiff
 				return "";
 			}
 			string arg = PluginSizeFormat.Format(fileSize);
-			return $"W: {imageSource.PixelSize.Width}px | H: {imageSource.PixelSize.Height}px ({arg})";
+			return $"{imageSource.PixelSize.Width} × {imageSource.PixelSize.Height} px  ·  {arg}";
 		}
 
 	}

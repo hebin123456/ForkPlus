@@ -21,12 +21,13 @@
       <pd:BinaryContentPanel Grid.Column="0" x:Name="SrcFileContentUserControl" />
       <pd:BinaryContentPanel Grid.Column="1" x:Name="DstFileContentUserControl" />
       <ContentControl Grid.Column="0" Grid.ColumnSpan="2" x:Name="HexDiffViewContainer" />
-      <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Height="24" HorizontalAlignment="Center" x:Name="ViewModeButtonsContainer">
-        <StackPanel.Children>
-          <RadioButton Grid.Column="0" Grid.Row="0" IsCheckedChanged="ViewModeSelectedItem_Changed" x:Name="SideBySideRadioButton">Side-by-Side<RadioButton.VerticalAlignment>Top</RadioButton.VerticalAlignment><RadioButton.Theme><StaticResource ResourceKey="RevisionDetailsBarButton" /></RadioButton.Theme></RadioButton>
-          <RadioButton Grid.Column="1" Grid.Row="0" IsCheckedChanged="ViewModeSelectedItem_Changed" x:Name="HexRadioButton">Hex<RadioButton.VerticalAlignment>Top</RadioButton.VerticalAlignment><RadioButton.Theme><StaticResource ResourceKey="RevisionDetailsBarButton" /></RadioButton.Theme></RadioButton>
-        </StackPanel.Children>
-      </StackPanel>
+      <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Center"
+                 Margin="6,4,6,2" x:Name="ViewModeButtonsContainer">
+        <RadioButton Theme="{DynamicResource RevisionDetailsBarButton}" Classes="binaryMode" MinHeight="30" Padding="11,3"
+                     Margin="3,2" FontSize="13" IsCheckedChanged="ViewModeSelectedItem_Changed" x:Name="SideBySideRadioButton" Content="Side-by-Side" />
+        <RadioButton Theme="{DynamicResource RevisionDetailsBarButton}" Classes="binaryMode" MinHeight="30" Padding="11,3"
+                     Margin="3,2" FontSize="13" IsCheckedChanged="ViewModeSelectedItem_Changed" x:Name="HexRadioButton" Content="Hex" />
+      </WrapPanel>
       <pd:DiffFallbackPanel Grid.Row="0" Grid.RowSpan="2" Grid.Column="0" Grid.ColumnSpan="2" x:Name="FallbackUserControl" />
     </Grid.Children>
   </Grid>

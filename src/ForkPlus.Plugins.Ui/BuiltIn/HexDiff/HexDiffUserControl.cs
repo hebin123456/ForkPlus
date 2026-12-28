@@ -83,7 +83,9 @@ namespace ForkPlus.Plugins.BuiltIn.HexDiff
 			RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
 			// 共享工具栏
-			DockPanel toolbar = new DockPanel { Margin = new Thickness(4, 2, 4, 2), LastChildFill = false };
+			var toolbar = new WrapPanel { Margin = new Thickness(10, 4, 2, 4) };
+			var rowSize = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+			toolbar.Children.Add(rowSize);
 
 			TextBlock bprLabel = new TextBlock
 			{
@@ -91,32 +93,30 @@ namespace ForkPlus.Plugins.BuiltIn.HexDiff
 				VerticalAlignment = VerticalAlignment.Center,
 				Margin = new Thickness(0, 0, 4, 0)
 			};
-			DockPanel.SetDock(bprLabel, Dock.Left);
-			toolbar.Children.Add(bprLabel);
+			rowSize.Children.Add(bprLabel);
 
 			_bytesPerRowComboBox = new ComboBox
 			{
-				Width = 60,
+				Width = 72,
+				MinHeight = 30,
 				VerticalAlignment = VerticalAlignment.Center,
-				Margin = new Thickness(0, 0, 8, 0)
+				Margin = new Thickness(0, 2, 12, 2)
 			};
 			_bytesPerRowComboBox.Items.Add(8);
 			_bytesPerRowComboBox.Items.Add(16);
 			_bytesPerRowComboBox.Items.Add(32);
 			_bytesPerRowComboBox.SelectedItem = PluginEnvironment.HexBytesPerRow;
 			_bytesPerRowComboBox.SelectionChanged += BytesPerRowComboBox_SelectionChanged;
-			DockPanel.SetDock(_bytesPerRowComboBox, Dock.Left);
-			toolbar.Children.Add(_bytesPerRowComboBox);
+			rowSize.Children.Add(_bytesPerRowComboBox);
 
 			_showAsciiCheckBox = new CheckBox
 			{
 				Content = PluginEnvironment.Translate("Show ASCII"),
 				IsChecked = PluginEnvironment.HexShowAscii,
 				VerticalAlignment = VerticalAlignment.Center,
-				Margin = new Thickness(0, 0, 8, 0)
+				Margin = new Thickness(0, 2, 12, 2)
 			};
 			_showAsciiCheckBox.IsCheckedChanged+=ShowAsciiCheckBox_Changed;
-			DockPanel.SetDock(_showAsciiCheckBox, Dock.Left);
 			toolbar.Children.Add(_showAsciiCheckBox);
 
 			_showOffsetCheckBox = new CheckBox
@@ -124,10 +124,9 @@ namespace ForkPlus.Plugins.BuiltIn.HexDiff
 			Content = PluginEnvironment.Translate("Show offset"),
 			IsChecked = PluginEnvironment.HexShowOffset,
 			VerticalAlignment = VerticalAlignment.Center,
-			Margin = new Thickness(0, 0, 8, 0)
+			Margin = new Thickness(0, 2, 12, 2)
 		};
 		_showOffsetCheckBox.IsCheckedChanged+=ShowOffsetCheckBox_Changed;
-		DockPanel.SetDock(_showOffsetCheckBox, Dock.Left);
 		toolbar.Children.Add(_showOffsetCheckBox);
 
 		// v3.1.1：左右行对齐 — 默认勾上。勾上时左右两侧 HexEditor 同步垂直/水平滚动，
@@ -137,9 +136,8 @@ namespace ForkPlus.Plugins.BuiltIn.HexDiff
 			Content = PluginEnvironment.Translate("Sync scroll"),
 			IsChecked = true,
 			VerticalAlignment = VerticalAlignment.Center,
-			Margin = new Thickness(0, 0, 8, 0)
+			Margin = new Thickness(0, 2, 12, 2)
 		};
-		DockPanel.SetDock(_syncScrollCheckBox, Dock.Left);
 		toolbar.Children.Add(_syncScrollCheckBox);
 
 			Children.Add(toolbar);
@@ -147,7 +145,7 @@ namespace ForkPlus.Plugins.BuiltIn.HexDiff
 
 			// v3.6.5：MD5 行 — 与列头同构的两列布局，左侧 src（修改前）MD5，右侧 dst（修改后）MD5。
 			// 实际 Text 在 SetContent 时填充。用等宽字体避免 hash 串错位。
-			Grid md5Grid = new Grid();
+			var md5Grid = new Grid { Margin = new Thickness(6, 0, 6, 4) };
 			md5Grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 			md5Grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
@@ -177,6 +175,8 @@ namespace ForkPlus.Plugins.BuiltIn.HexDiff
 			md5Grid.Children.Add(_dstMd5TextBlock);
 			SetColumn(_dstMd5TextBlock, 1);
 
+			_srcMd5TextBlock.Bind(ToolTip.TipProperty, _srcMd5TextBlock.GetObservable(TextBlock.TextProperty));
+			_dstMd5TextBlock.Bind(ToolTip.TipProperty, _dstMd5TextBlock.GetObservable(TextBlock.TextProperty));
 			Children.Add(md5Grid);
 			SetRow(md5Grid, 1);
 

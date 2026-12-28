@@ -22,6 +22,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ForkPlus.Plugins.BuiltIn.HexDiff;
@@ -61,6 +62,21 @@ namespace ForkPlus.Tests
 			return binaryDiff;
 		}
 
+		private static void AssertModeBar(Panel panel, RadioButton current)
+		{
+			Dispatcher.UIThread.RunJobs();
+			var modes = panel.Children.OfType<RadioButton>().ToArray();
+			Assert.Same(current, Assert.Single(modes, button => button.IsChecked == true));
+			Assert.All(modes, button =>
+			{
+				Assert.True(button.Bounds.Height >= 30, button.Name);
+				Assert.InRange(button.Bounds.Right, 0, panel.Bounds.Width + 1);
+			});
+			var text = Assert.IsAssignableFrom<ISolidColorBrush>(current.Foreground);
+			var background = Assert.IsAssignableFrom<ISolidColorBrush>(current.Background);
+			Assert.True(ThemeContrast.Ratio(text.Color, background.Color) >= 4.5);
+		}
+
 		[Fact]
 		public void ImageDiff_CommitView_ViewSwitch_SwipeDrag_OnionSkinSlider_HighlightPixels_AndHex()
 		{
@@ -91,11 +107,13 @@ namespace ForkPlus.Tests
 						FileControlHeaderUserControl header = UiClick.FindAll<FileControlHeaderUserControl>(window).First();
 						Assert.True(header.HighlightPixelsToggleButtonEnabled,
 							"差异图存在时 header 的 HighlightPixels 开关应启用（DiffImageSourceChanged）");
+						AssertModeBar(binaryDiff.ViewModeButtonsContainer, binaryDiff.SideBySideRadioButton);
 						ScreenshotHelper.Snap(window, "01-image-side-by-side", "09-binarydiff");
 
 						// ===== 2) Swipe 视图：分割线裁剪（ClipX = 左列占位宽度）=====
 						binaryDiff.SwipeRadioButton.IsChecked = true; // IsCheckedChanged → ImageDiffSelectedItem_Changed
 						Dispatcher.UIThread.RunJobs();
+						AssertModeBar(binaryDiff.ViewModeButtonsContainer, binaryDiff.SwipeRadioButton);
 						Assert.True(binaryDiff.SwipeImageDiffView.IsVisible, "Swipe 单选后 SwipeImageDiffView 应显示");
 						OverlayImageControl overlay = binaryDiff.SwipeImageDiffView.OverlayImage;
 						Assert.True(UiClick.WaitFor(delegate

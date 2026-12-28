@@ -26,7 +26,9 @@ namespace ForkPlus.Plugins.BuiltIn.HexDiff
 			RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
 			// 工具栏
-			DockPanel toolbar = new DockPanel { Margin = new Thickness(4, 2, 4, 2), LastChildFill = false };
+			var toolbar = new WrapPanel { Margin = new Thickness(10, 4, 2, 4) };
+			var rowSize = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+			toolbar.Children.Add(rowSize);
 
 			// 字节宽度下拉
 			TextBlock bprLabel = new TextBlock
@@ -35,22 +37,21 @@ namespace ForkPlus.Plugins.BuiltIn.HexDiff
 				VerticalAlignment = VerticalAlignment.Center,
 				Margin = new Thickness(0, 0, 4, 0)
 			};
-			DockPanel.SetDock(bprLabel, Dock.Left);
-			toolbar.Children.Add(bprLabel);
+			rowSize.Children.Add(bprLabel);
 
 			_bytesPerRowComboBox = new ComboBox
 			{
-				Width = 60,
+				Width = 72,
+				MinHeight = 30,
 				VerticalAlignment = VerticalAlignment.Center,
-				Margin = new Thickness(0, 0, 8, 0)
+				Margin = new Thickness(0, 2, 12, 2)
 			};
 			_bytesPerRowComboBox.Items.Add(8);
 			_bytesPerRowComboBox.Items.Add(16);
 			_bytesPerRowComboBox.Items.Add(32);
 			_bytesPerRowComboBox.SelectedItem = PluginEnvironment.HexBytesPerRow;
 			_bytesPerRowComboBox.SelectionChanged += BytesPerRowComboBox_SelectionChanged;
-			DockPanel.SetDock(_bytesPerRowComboBox, Dock.Left);
-			toolbar.Children.Add(_bytesPerRowComboBox);
+			rowSize.Children.Add(_bytesPerRowComboBox);
 
 			// ASCII 开关
 			_showAsciiCheckBox = new CheckBox
@@ -58,10 +59,9 @@ namespace ForkPlus.Plugins.BuiltIn.HexDiff
 				Content = PluginEnvironment.Translate("Show ASCII"),
 				IsChecked = PluginEnvironment.HexShowAscii,
 				VerticalAlignment = VerticalAlignment.Center,
-				Margin = new Thickness(0, 0, 8, 0)
+				Margin = new Thickness(0, 2, 12, 2)
 			};
 			_showAsciiCheckBox.IsCheckedChanged+=ShowAsciiCheckBox_Changed;
-			DockPanel.SetDock(_showAsciiCheckBox, Dock.Left);
 			toolbar.Children.Add(_showAsciiCheckBox);
 
 			// Offset 开关
@@ -70,31 +70,32 @@ namespace ForkPlus.Plugins.BuiltIn.HexDiff
 				Content = PluginEnvironment.Translate("Show offset"),
 				IsChecked = PluginEnvironment.HexShowOffset,
 				VerticalAlignment = VerticalAlignment.Center,
-				Margin = new Thickness(0, 0, 8, 0)
+				Margin = new Thickness(0, 2, 12, 2)
 			};
 			_showOffsetCheckBox.IsCheckedChanged+=ShowOffsetCheckBox_Changed;
-			DockPanel.SetDock(_showOffsetCheckBox, Dock.Left);
 			toolbar.Children.Add(_showOffsetCheckBox);
 
 			// 搜索按钮
 			Button searchButton = global::ForkPlus.Plugins.PluginCompat.WithTip(new Button
 			{
-				Content = "🔍",				Width = 28,				Height = 22,				Margin = new Thickness(0, 0, 4, 0),				VerticalAlignment = VerticalAlignment.Center
+				Content = "🔍",
+				Width = 32, MinHeight = 30, Padding = new Thickness(0),
+				Margin = new Thickness(0, 2, 6, 2),
+				VerticalAlignment = VerticalAlignment.Center
 			},PluginEnvironment.Translate("Search (ASCII or hex bytes like 41 42)"));
 			searchButton.Click += SearchButton_Click;
-			DockPanel.SetDock(searchButton, Dock.Left);
 			toolbar.Children.Add(searchButton);
 
 			// 复制为原始字节
 			Button copyRawButton = new Button
 			{
 				Content = PluginEnvironment.Translate("Copy as raw bytes"),
-				Height = 22,
-				Padding = new Thickness(6, 0, 6, 0),
+				MinHeight = 30,
+				Padding = new Thickness(10, 3),
+				Margin = new Thickness(0, 2),
 				VerticalAlignment = VerticalAlignment.Center
 			};
 			copyRawButton.Click += CopyRawButton_Click;
-			DockPanel.SetDock(copyRawButton, Dock.Left);
 			toolbar.Children.Add(copyRawButton);
 
 			Children.Add(toolbar);

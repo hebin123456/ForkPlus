@@ -4,15 +4,15 @@
   <UserControl.Resources>
     <!-- v4.3.1：图片对比的「还原大小 (N%)」悬浮按钮样式——压在图片之上的半透明胶囊。
          不用默认按钮底色（会与图片撞色/被吞掉），改用中性深底 + 细描边 + 投影：
-         任何图片背景上都读得清。高度 28、上下内边距 0（避免默认模板的垂直裁剪）。 -->
+         任何图片背景上都读得清。最小高度 32，随字体增高。 -->
     <ControlTheme x:Key="ImageZoomResetButton" TargetType="Button">
       <Setter Property="Background" Value="#B3000000" />
       <Setter Property="Foreground" Value="#FFFFFFFF" />
       <Setter Property="BorderBrush" Value="#40FFFFFF" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="14" />
-      <Setter Property="Padding" Value="14,0" />
-      <Setter Property="Height" Value="28" />
+      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="Padding" Value="14,4" />
+      <Setter Property="MinHeight" Value="32" />
       <Setter Property="FontSize" Value="13" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -55,14 +55,17 @@
       <img:SwipeImageDiffUserControl Grid.Column="0" Grid.ColumnSpan="2" x:Name="SwipeImageDiffView" />
       <img:OnionSkinImageDiffUserControl Grid.Column="0" Grid.ColumnSpan="2" x:Name="OnionSkinImageDiffView" />
       <ContentControl Grid.Column="0" Grid.ColumnSpan="2" x:Name="HexDiffViewContainer" />
-      <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Orientation="Horizontal" Height="24" HorizontalAlignment="Center" x:Name="ViewModeButtonsContainer">
-        <StackPanel.Children>
-          <RadioButton Grid.Column="0" Grid.Row="0" IsCheckedChanged="ImageDiffSelectedItem_Changed" x:Name="SideBySideRadioButton">Side-by-Side<RadioButton.VerticalAlignment>Top</RadioButton.VerticalAlignment><RadioButton.Theme><StaticResource ResourceKey="RevisionDetailsBarButton" /></RadioButton.Theme></RadioButton>
-          <RadioButton Grid.Column="1" Grid.Row="0" IsCheckedChanged="ImageDiffSelectedItem_Changed" x:Name="SwipeRadioButton">Swipe<RadioButton.VerticalAlignment>Top</RadioButton.VerticalAlignment><RadioButton.Theme><StaticResource ResourceKey="RevisionDetailsBarButton" /></RadioButton.Theme></RadioButton>
-          <RadioButton Grid.Column="2" Grid.Row="0" IsCheckedChanged="ImageDiffSelectedItem_Changed" x:Name="OnionSkinRadioButton">Onion Skin<RadioButton.VerticalAlignment>Top</RadioButton.VerticalAlignment><RadioButton.Theme><StaticResource ResourceKey="RevisionDetailsBarButton" /></RadioButton.Theme></RadioButton>
-          <RadioButton Grid.Column="3" Grid.Row="0" IsCheckedChanged="ImageDiffSelectedItem_Changed" x:Name="HexRadioButton">Hex<RadioButton.VerticalAlignment>Top</RadioButton.VerticalAlignment><RadioButton.Theme><StaticResource ResourceKey="RevisionDetailsBarButton" /></RadioButton.Theme></RadioButton>
-        </StackPanel.Children>
-      </StackPanel>
+      <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Center"
+                 Margin="6,4,6,2" x:Name="ViewModeButtonsContainer">
+        <RadioButton Theme="{DynamicResource RevisionDetailsBarButton}" Classes="binaryMode" MinHeight="30" Padding="11,3"
+                     Margin="3,2" FontSize="13" IsCheckedChanged="ImageDiffSelectedItem_Changed" x:Name="SideBySideRadioButton" Content="Side-by-Side" />
+        <RadioButton Theme="{DynamicResource RevisionDetailsBarButton}" Classes="binaryMode" MinHeight="30" Padding="11,3"
+                     Margin="3,2" FontSize="13" IsCheckedChanged="ImageDiffSelectedItem_Changed" x:Name="SwipeRadioButton" Content="Swipe" />
+        <RadioButton Theme="{DynamicResource RevisionDetailsBarButton}" Classes="binaryMode" MinHeight="30" Padding="11,3"
+                     Margin="3,2" FontSize="13" IsCheckedChanged="ImageDiffSelectedItem_Changed" x:Name="OnionSkinRadioButton" Content="Onion Skin" />
+        <RadioButton Theme="{DynamicResource RevisionDetailsBarButton}" Classes="binaryMode" MinHeight="30" Padding="11,3"
+                     Margin="3,2" FontSize="13" IsCheckedChanged="ImageDiffSelectedItem_Changed" x:Name="HexRadioButton" Content="Hex" />
+      </WrapPanel>
       <!-- v4.3.1：图片被滚轮缩放/拖动后，在对比视图中间偏下悬浮一枚「还原大小 (N%)」胶囊。
            文案含动态百分比，由代码按当前语言生成；Margin 上边距 90 → 视觉下移约 45px。
            仅并排/滑动/洋葱皮显示（Hex 不可缩放，选中时由代码隐藏）。 -->
