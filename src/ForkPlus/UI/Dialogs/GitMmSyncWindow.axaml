@@ -1,164 +1,71 @@
-<dialogs:ForkPlusDialogWindow Width="560" SizeToContent="Height" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.GitMmSyncWindow" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.Resources>
-      <ControlTheme x:Key="GitMmAdvancedOptionsHeaderToggleStyle" TargetType="ToggleButton">
-        <Setter Property="Template">
-          <Setter.Value>
-            <ControlTemplate TargetType="ToggleButton">
-              <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" CornerRadius="0">
-                <DockPanel Margin="{TemplateBinding Padding}">
-                  <TextBlock Text="&gt;" Width="12" VerticalAlignment="Center" x:Name="ArrowText" />
-                  <ContentPresenter Content="{TemplateBinding Content}" Margin="4,0,0,0" VerticalAlignment="Center" ContentTemplate="{TemplateBinding ContentTemplate}"/>
-                </DockPanel>
-              </Border>
-            </ControlTemplate>
-          </Setter.Value>
-        </Setter>
-        <Style Selector="^:checked /template/ TextBlock#ArrowText">
-          <Setter Property="Text" Value="v" />
-        </Style>
-      </ControlTheme>
-      <ControlTheme x:Key="GitMmAdvancedOptionsExpanderStyle" TargetType="Expander">
-        <Setter Property="Template">
-          <Setter.Value>
-            <ControlTemplate TargetType="Expander">
-              <DockPanel>
-                <ToggleButton DockPanel.Dock="Top" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}" Content="{TemplateBinding Header}" Padding="6,3" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource BackgroundBrush}" HorizontalContentAlignment="Left" Theme="{StaticResource GitMmAdvancedOptionsHeaderToggleStyle}" />
-                <ContentPresenter Content="{TemplateBinding Content}" DockPanel.Dock="Bottom" x:Name="ExpandSite" IsVisible="False" ContentTemplate="{TemplateBinding ContentTemplate}"/>
-              </DockPanel>
-            </ControlTemplate>
-          </Setter.Value>
-        </Setter>
-        <Style Selector="^:expanded /template/ ContentPresenter#ExpandSite">
-          <Setter Property="IsVisible" Value="True" />
-        </Style>
-      </ControlTheme>
-    </Grid.Resources>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid Grid.Row="1" Grid.Column="1" Margin="0,10,0,0">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition />
-      </Grid.ColumnDefinitions>
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <TextBlock Grid.Column="0" Grid.Row="0" Text="Workspace:" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      <TextBlock Grid.Column="1" Grid.Row="0" Margin="8,4,0,4" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="WorkspacePathTextBlock" />
-      <TextBlock Grid.Column="0" Grid.Row="1" Text="Checkout jobs:" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      <StackPanel Grid.Column="1" Grid.Row="1" Orientation="Horizontal" Margin="8,4,0,4">
-      <ComboBox Width="70" HorizontalAlignment="Left" x:Name="CheckoutJobsComboBox">
-        <ComboBoxItem Content="1" />
-        <ComboBoxItem Content="2" />
-        <ComboBoxItem Content="3" />
-        <ComboBoxItem Content="4" />
-        <ComboBoxItem Content="5" />
-        <ComboBoxItem Content="6" />
-        <ComboBoxItem Content="7" />
-        <ComboBoxItem Content="8" />
-        <ComboBoxItem Content="9" />
-        <ComboBoxItem Content="10" />
-      </ComboBox>
-        <TextBlock Text="Fetch jobs:" Margin="16,0,6,0" FontSize="13" VerticalAlignment="Center" />
-        <ComboBox Width="70" HorizontalAlignment="Left" x:Name="FetchJobsComboBox">
-          <ComboBoxItem Content="1" />
-          <ComboBoxItem Content="2" />
-          <ComboBoxItem Content="3" />
-          <ComboBoxItem Content="4" />
-          <ComboBoxItem Content="5" />
-          <ComboBoxItem Content="6" />
-          <ComboBoxItem Content="7" />
-          <ComboBoxItem Content="8" />
-          <ComboBoxItem Content="9" />
-          <ComboBoxItem Content="10" />
-        </ComboBox>
-      </StackPanel>
-      <!-- 5.6.2：检出任务数下方新增「根 MR id」输入框（git mm sync -s <id>，仅正整数，留空不加） -->
-      <TextBlock Grid.Column="0" Grid.Row="2" Text="Root MR id:" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,4,0,0" />
-      <TextBox Grid.Column="1" Grid.Row="2" Margin="8,4,0,4" Width="120" HorizontalAlignment="Left" x:Name="RootMrIdTextBox" ToolTip.Tip="-s &lt;id&gt; (positive integer)" />
-      <CheckBox Grid.Column="1" Grid.Row="2" Margin="146,4,0,4" HorizontalAlignment="Left" x:Name="ReviewCheckBox" Content="Review sync" ToolTip.Tip="Local scan only. The manifest may include other projects." />
-      <Expander Grid.Column="0" Grid.Row="3" Grid.ColumnSpan="2" Margin="0,6,0,0" Header="Advanced Options" IsExpanded="False" Theme="{StaticResource GitMmAdvancedOptionsExpanderStyle}">
-        <Grid Margin="0,4,0,0">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition />
-          </Grid.ColumnDefinitions>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-          <Image Grid.Column="0" Grid.Row="0" Margin="0,4,0,0" Height="14" Width="14" VerticalAlignment="Center" HorizontalAlignment="Right" Source="avares://ForkPlus/Assets/Warning.png" x:Name="ForceSyncWarningImage" />
-          <CheckBox Grid.Column="1" Grid.Row="0" Margin="8,4,0,0" HorizontalAlignment="Left" Content="_Force sync" ToolTip.Tip="--force-sync" x:Name="ForceSyncCheckBox" />
-          <CheckBox Grid.Column="1" Grid.Row="1" Margin="8,4,0,0" HorizontalAlignment="Left" Content="Detach local branches" ToolTip.Tip="-d" x:Name="DetachCheckBox" />
-          <CheckBox Grid.Column="1" Grid.Row="2" Margin="8,4,0,0" HorizontalAlignment="Left" Content="Update manifest" ToolTip.Tip="--update-manifest" x:Name="UpdateManifestCheckBox" />
-          <Grid Grid.Column="1" Grid.Row="3" Margin="8,4,0,0">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="135" />
-              <ColumnDefinition Width="135" />
-              <ColumnDefinition Width="170" />
-            </Grid.ColumnDefinitions>
-            <CheckBox Grid.Column="0" Content="Local only" ToolTip.Tip="-l" x:Name="LocalOnlyCheckBox" />
-            <CheckBox Grid.Column="1" Content="Network only" ToolTip.Tip="-n" x:Name="NetworkOnlyCheckBox" />
-            <CheckBox Grid.Column="2" Content="Fail fast" ToolTip.Tip="--fail-fast" x:Name="FailFastCheckBox" />
-          </Grid>
-          <Grid Grid.Column="1" Grid.Row="4" Margin="8,4,0,0">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="135" />
-              <ColumnDefinition Width="135" />
-              <ColumnDefinition Width="170" />
-            </Grid.ColumnDefinitions>
-            <CheckBox Grid.Column="0" Content="All branches" ToolTip.Tip="-a" x:Name="AllBranchesCheckBox" />
-            <CheckBox Grid.Column="1" Content="Fetch tags" ToolTip.Tip="--tags" x:Name="TagsCheckBox" />
-            <CheckBox Grid.Column="2" Content="Fetch submodules" ToolTip.Tip="--fetch-submodules" x:Name="FetchSubmodulesCheckBox" />
-          </Grid>
-          <Grid Grid.Column="1" Grid.Row="5" Margin="8,4,0,0">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="135" />
-              <ColumnDefinition Width="135" />
-              <ColumnDefinition Width="170" />
-            </Grid.ColumnDefinitions>
-            <CheckBox Grid.Column="0" Content="Force checkout" ToolTip.Tip="--force-checkout" x:Name="ForceCheckoutCheckBox" />
-            <CheckBox Grid.Column="1" Content="Force fetch" ToolTip.Tip="--force-fetch" x:Name="ForceFetchCheckBox" />
-            <CheckBox Grid.Column="2" Content="Remove dirty projects" ToolTip.Tip="--force-remove-dirty" x:Name="ForceRemoveDirtyCheckBox" />
-          </Grid>
+<dialogs:ForkPlusDialogWindow Classes="gitOperation" Width="570" MinWidth="460" SizeToContent="Height"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.GitMmSyncWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,*,Auto">
+    <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" Classes="operationForm">
+      <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="14" RowSpacing="10" RowDefinitions="Auto,Auto,Auto">
+          <TextBlock Grid.Row="0" Classes="fieldLabel" MaxWidth="108" TextWrapping="Wrap" Text="Workspace:"/>
+          <TextBlock Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="3" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="WorkspacePathTextBlock" />
+          <TextBlock Grid.Row="1" Classes="fieldLabel" MaxWidth="108" TextWrapping="Wrap" Text="Checkout jobs:"/>
+          <ComboBox Grid.Row="1" Grid.Column="1" MinWidth="78" x:Name="CheckoutJobsComboBox">
+            <ComboBoxItem Content="1" />
+            <ComboBoxItem Content="2" />
+            <ComboBoxItem Content="3" />
+            <ComboBoxItem Content="4" />
+            <ComboBoxItem Content="5" />
+            <ComboBoxItem Content="6" />
+            <ComboBoxItem Content="7" />
+            <ComboBoxItem Content="8" />
+            <ComboBoxItem Content="9" />
+            <ComboBoxItem Content="10" />
+          </ComboBox>
+          <TextBlock Grid.Row="1" Grid.Column="2" Classes="fieldLabel" MaxWidth="108" TextWrapping="Wrap" Text="Fetch jobs:"/>
+          <ComboBox Grid.Row="1" Grid.Column="3" MinWidth="78" x:Name="FetchJobsComboBox">
+            <ComboBoxItem Content="1" />
+            <ComboBoxItem Content="2" />
+            <ComboBoxItem Content="3" />
+            <ComboBoxItem Content="4" />
+            <ComboBoxItem Content="5" />
+            <ComboBoxItem Content="6" />
+            <ComboBoxItem Content="7" />
+            <ComboBoxItem Content="8" />
+            <ComboBoxItem Content="9" />
+            <ComboBoxItem Content="10" />
+          </ComboBox>
+          <TextBlock Grid.Row="2" Classes="fieldLabel" MaxWidth="108" TextWrapping="Wrap" Text="Root MR id:"/>
+          <TextBox Grid.Row="2" Grid.Column="1" Classes="operationInput" x:Name="RootMrIdTextBox" ToolTip.Tip="-s &lt;id&gt; (positive integer)" />
+          <CheckBox Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="2" x:Name="ReviewCheckBox" Content="Review sync" ToolTip.Tip="Local scan only. The manifest may include other projects." />
         </Grid>
-      </Expander>
-      <TextBlock Grid.Column="0" Grid.Row="8" Text="Command Preview:" FontSize="13" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,8,0,0" />
-      <Grid Grid.Column="1" Grid.Row="8" Margin="8,8,0,0">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <ScrollViewer Grid.Column="0" MaxHeight="120" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-          <TextBlock FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="CommandPreviewTextBlock" />
-        </ScrollViewer>
-        <!-- Bug 修复（2026-09-07，"命令预览右侧没有复制按钮"）：同 InitGitMmRepositoryWindow——
-             XAML 内联预览不走基类 AddCommandPreview，迁移漏掉了复制按钮。 -->
-        <Button x:Name="CommandPreviewCopyButton" Grid.Column="1" Click="CommandPreviewCopyButton_Click" Background="Transparent" BorderThickness="0" Padding="2" Margin="4,2,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Cursor="Hand" ToolTip.Tip="Copy to clipboard">
-          <Path Width="14" Height="14" Stretch="Uniform" Fill="{DynamicResource SecondaryLabelBrush}" Data="M4,2 L12,2 L12,14 L4,14 Z M6,4 L6,12 L10,12 L10,4 Z M2,4 L2,16 L14,16 L14,14 L13,14 L13,15 L3,15 L3,5 L4,5 L4,4 Z" />
-        </Button>
-      </Grid>
+        <Expander Classes="advanced" HorizontalAlignment="Stretch" Header="Advanced Options" HorizontalContentAlignment="Stretch">
+          <StackPanel Spacing="8">
+            <UniformGrid Columns="2" RowSpacing="4" ColumnSpacing="10">
+              <CheckBox Content="Local only" ToolTip.Tip="-l" x:Name="LocalOnlyCheckBox" />
+              <CheckBox Content="Network only" ToolTip.Tip="-n" x:Name="NetworkOnlyCheckBox" />
+              <CheckBox Content="Detach local branches" ToolTip.Tip="-d" x:Name="DetachCheckBox" />
+              <CheckBox Content="Update manifest" ToolTip.Tip="--update-manifest" x:Name="UpdateManifestCheckBox" />
+              <CheckBox Content="All branches" ToolTip.Tip="-a" x:Name="AllBranchesCheckBox" />
+              <CheckBox Content="Fetch tags" ToolTip.Tip="--tags" x:Name="TagsCheckBox" />
+              <CheckBox Content="Fetch submodules" ToolTip.Tip="--fetch-submodules" x:Name="FetchSubmodulesCheckBox" />
+              <CheckBox Content="Fail fast" ToolTip.Tip="--fail-fast" x:Name="FailFastCheckBox" />
+            </UniformGrid>
+            <Border Height="1" Background="{DynamicResource BorderBrush}"/>
+            <UniformGrid Columns="2" RowSpacing="4" ColumnSpacing="10">
+              <CheckBox Content="_Force sync" ToolTip.Tip="--force-sync" x:Name="ForceSyncCheckBox" />
+              <CheckBox Content="Force checkout" ToolTip.Tip="--force-checkout" x:Name="ForceCheckoutCheckBox" />
+              <CheckBox Content="Force fetch" ToolTip.Tip="--force-fetch" x:Name="ForceFetchCheckBox" />
+              <CheckBox Content="Remove dirty projects" ToolTip.Tip="--force-remove-dirty" x:Name="ForceRemoveDirtyCheckBox" />
+            </UniformGrid>
+          </StackPanel>
+        </Expander>
+      </StackPanel>
+    </ScrollViewer>
+    <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="0,12,0,0" ColumnDefinitions="Auto,*" ColumnSpacing="8" x:Name="ForceWarning" IsVisible="False">
+      <Image Height="14" VerticalAlignment="Center" Source="avares://ForkPlus/Assets/Warning.png" x:Name="ForceSyncWarningImage" />
+      <TextBlock Grid.Column="1" Text="Check force options before syncing. Local changes may be lost." TextWrapping="Wrap" VerticalAlignment="Center"/>
     </Grid>
   </Grid>
 </dialogs:ForkPlusDialogWindow>
-

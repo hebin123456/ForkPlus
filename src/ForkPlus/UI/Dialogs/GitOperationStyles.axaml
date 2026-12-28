@@ -1,0 +1,111 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Local to Git operation windows. Keep other dialogs and popup menus on their own themes. -->
+  <Style Selector="ScrollViewer.operationForm">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+    <Setter Property="MaxHeight" Value="390"/>
+  </Style>
+  <Style Selector="Border.operationCommand, Border.operationOptions">
+    <Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="7"/>
+  </Style>
+  <Style Selector="Border.operationCommand">
+    <Setter Property="Padding" Value="12,9"/>
+    <Setter Property="Margin" Value="0,14,0,0"/>
+  </Style>
+  <Style Selector="TextBlock.fieldLabel">
+    <Setter Property="MinWidth" Value="86"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style Selector="ComboBox, :is(TextBox).operationInput, Button#SubreposDropDownButton">
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="CornerRadius" Value="5"/>
+  </Style>
+  <Style Selector=":is(TextBox).operationInput">
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Padding" Value="8,4"/>
+  </Style>
+  <Style Selector="CheckBox">
+    <Setter Property="MinHeight" Value="24"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+  </Style>
+  <Style Selector="ScrollViewer.operationForm CheckBox">
+    <Setter Property="Padding" Value="7,0,0,0"/>
+    <Setter Property="ContentTemplate">
+      <DataTemplate>
+        <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+      </DataTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollViewer.operationForm CheckBox /template/ Grid#TemplateRoot">
+    <Setter Property="Height" Value="NaN"/>
+  </Style>
+  <Style Selector="CheckBox:disabled">
+    <Setter Property="Opacity" Value="0.55"/>
+  </Style>
+  <Style Selector="CheckBox:checked /template/ Border#CheckBoxBorder">
+    <Setter Property="Background" Value="{DynamicResource TextBox.Selection.Background}"/>
+  </Style>
+  <Style Selector="CheckBox:checked /template/ Path#OptionMark">
+    <Setter Property="Fill" Value="{DynamicResource TextBox.Selection.Foreground}"/>
+  </Style>
+  <Style Selector="Button.operationSubmit, Button.operationCancel">
+    <Setter Property="MinWidth" Value="86"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="CornerRadius" Value="5"/>
+  </Style>
+  <Style Selector="Button.operationSubmit:not(:disabled) /template/ Border#Border">
+    <Setter Property="BorderBrush" Value="{DynamicResource TextBox.Selection.Background}"/>
+  </Style>
+  <Style Selector="Button.operationSubmit:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource TextBox.Selection.Background}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource TextBox.Selection.Background}"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBox.Selection.Foreground}"/>
+  </Style>
+  <Style Selector="Button.operationSubmit:pointerover">
+    <Setter Property="Opacity" Value="0.88"/>
+  </Style>
+  <Style Selector="Button#CommandPreviewCopyButton /template/ Border#ShadowBorder">
+    <Setter Property="IsVisible" Value="False"/>
+  </Style>
+  <Style Selector="Expander.advanced > StackPanel">
+    <Setter Property="Margin" Value="0,0,0,10"/>
+  </Style>
+  <Style Selector="Expander.advanced">
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Classes="operationOptions">
+          <StackPanel>
+            <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                          Content="{TemplateBinding Header}" MinHeight="38" Cursor="Hand" HorizontalAlignment="Stretch">
+              <ToggleButton.Template>
+                <ControlTemplate>
+                  <Border Name="ToggleSurface" Background="Transparent" CornerRadius="6" Padding="12,9">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" VerticalAlignment="Center">
+                      <ContentPresenter Content="{TemplateBinding Content}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      <Path Grid.Column="1" Name="Chevron" Data="M0,0 L5,5 L10,0" StrokeThickness="1.6"
+                            Stroke="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </ControlTemplate>
+              </ToggleButton.Template>
+            </ToggleButton>
+            <ContentPresenter Content="{TemplateBinding Content}" IsVisible="{TemplateBinding IsExpanded}"
+                              Margin="12,0,12,0" HorizontalContentAlignment="Stretch"/>
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^ /template/ ToggleButton:checked /template/ Path#Chevron">
+      <Setter Property="RenderTransform" Value="rotate(180deg)"/>
+    </Style>
+    <Style Selector="^ /template/ ToggleButton:pointerover /template/ Border#ToggleSurface">
+      <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
+    </Style>
+  </Style>
+</Styles>

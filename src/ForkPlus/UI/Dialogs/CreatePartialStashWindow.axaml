@@ -1,20 +1,12 @@
-<dialogs:ForkPlusDialogWindow Height="370" Width="590" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.CreatePartialStashWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid Grid.Row="1" Grid.Column="1" Margin="0,10,0,0">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="*" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <ListBox Grid.Row="0" Margin="0,0,0,2" Background="{DynamicResource TextBox.Static.Background}" x:Name="PartialStashListBox" Theme="{DynamicResource NoSelectionListBoxStyle}">
+<dialogs:ForkPlusDialogWindow Classes="gitOperation" Width="570" MinWidth="460" Height="425" MinHeight="350" CanResize="True"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.CreatePartialStashWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,*">
+    <Grid Grid.Row="1" Grid.ColumnSpan="2" RowDefinitions="*,Auto" RowSpacing="8">
+      <ListBox Grid.Row="0" Background="{DynamicResource TextBox.Static.Background}" x:Name="PartialStashListBox" Theme="{DynamicResource NoSelectionListBoxStyle}">
         <ListBox.ItemTemplate>
           <DataTemplate>
             <Grid>
@@ -27,8 +19,6 @@
                 <CheckBox.IsChecked>
                   <Binding Path="Selected" />
                 </CheckBox.IsChecked>
-<!-- Migration note：WPF CheckBox.FocusVisualStyle 块已删（Avalonia 无 FocusVisualStyle） -->
-
               </CheckBox>
               <Image Grid.Column="1" VerticalAlignment="Center" Width="16" Margin="4,0,4,0">
                 <Image.Source>
@@ -44,12 +34,12 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-      <Grid Grid.Row="1" Margin="0,4,0,4">
+      <Grid Grid.Row="1">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
-        <controls:PlaceholderTextBox TextChanged="StashMessage_TextChanged" Grid.Column="0" Padding="4,2,4,2" Placeholder="Stash message (optional)" Icon="{DynamicResource SidebarStashIcon}" x:Name="StashMessageTextBox" />
+        <controls:PlaceholderTextBox Classes="operationInput" TextChanged="StashMessage_TextChanged" Grid.Column="0" Placeholder="Stash message (optional)" Icon="{DynamicResource SidebarStashIcon}" x:Name="StashMessageTextBox" />
         <controls:AiActionButton Grid.Column="1" Margin="6,0,0,0" Click="AiGenerateStashNameButton_Click" ToolTip.Tip="Use AI to generate a stash message" x:Name="AiGenerateStashNameButton" />
       </Grid>
     </Grid>

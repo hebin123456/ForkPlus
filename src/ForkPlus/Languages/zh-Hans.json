@@ -2,6 +2,7 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Check force options before syncing. Local changes may be lost.": "同步前请检查强制选项，本地更改可能会丢失。",
     "Sparse checkout": "稀疏检出",
     "Choose folders to keep. Root files and files in parent folders stay visible. Each list shows up to 100 examples.": "选择要保留的目录。根目录及上级目录中的直属文件会保留。每组最多展示 100 条样例。",
     "Selected folders ({0})": "仅看已选目录 ({0})",

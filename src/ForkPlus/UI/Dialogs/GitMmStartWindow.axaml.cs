@@ -210,19 +210,22 @@ namespace ForkPlus.UI.Dialogs
 		{
 			bool allSubrepos = AllSubreposCheckBox.IsChecked.GetValueOrDefault();
 			SubreposDropDownButton.IsEnabled = !allSubrepos;
+			SubreposDropDownButton.IsVisible = !allSubrepos;
 			if (allSubrepos)
 			{
-				SubreposDropDownButton.Content = Translate("All sub repositories");
+				global::Avalonia.Controls.ToolTip.SetTip(SubreposDropDownButton, null);
 				return;
 			}
 			if (_selectedSubrepoPaths.Count == 0)
 			{
 				SubreposDropDownButton.Content = Translate("Select sub repositories");
+				global::Avalonia.Controls.ToolTip.SetTip(SubreposDropDownButton, null);
 				return;
 			}
 			SubreposDropDownButton.Content = string.Join(", ", _subrepos
 				.Where((GitMmSubrepoItem subrepo) => _selectedSubrepoPaths.Contains(subrepo.Path))
 				.Select((GitMmSubrepoItem subrepo) => subrepo.Name));
+			global::Avalonia.Controls.ToolTip.SetTip(SubreposDropDownButton, SubreposDropDownButton.Content);
 		}
 
 		private void InitializeCommandPreviewHandlers()
@@ -235,25 +238,9 @@ namespace ForkPlus.UI.Dialogs
 			HeadCheckBox.IsCheckedChanged+=delegate { RefreshCommandPreview(); };
 		}
 
-		// Bug 修复（2026-09-07，"命令预览右侧没有复制按钮"）：同 InitGitMmRepositoryWindow——
-		// XAML 内联预览不走基类 AddCommandPreview（自带复制按钮），迁移漏掉了，点击复制到剪贴板。
-		private void CommandPreviewCopyButton_Click(object sender, RoutedEventArgs e)
+		protected override string GetCommandPreview()
 		{
-			if (!string.IsNullOrWhiteSpace(CommandPreviewTextBlock.Text))
-			{
-				ServiceLocator.Clipboard.SetText(CommandPreviewTextBlock.Text);
-			}
-		}
-
-		private void RefreshCommandPreview()
-		{
-			if (CommandPreviewTextBlock != null)
-			{
-				string cmd = GitMmCommandPreviewHelper.Format(CreateArgs());
-				CommandPreviewTextBlock.Text = cmd;
-				// 鼠标悬停显示完整命令文本（预览区可能因 MaxHeight 截断）
-				global::Avalonia.Controls.ToolTip.SetTip(CommandPreviewTextBlock,cmd);
-			}
+			return GitMmCommandPreviewHelper.Format(CreateArgs());
 		}
 
 		private void SaveDialogOptions()

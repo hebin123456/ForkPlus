@@ -2,6 +2,7 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "Check force options before syncing. Local changes may be lost.": "Revisa las opciones de sincronización forzada. Podrías perder los cambios locales.",
     "Sparse checkout": "Checkout disperso",
     "Choose folders to keep. Root files and files in parent folders stay visible. Each list shows up to 100 examples.": "Elige carpetas. Se conservan los archivos de la raíz y de las carpetas superiores. Hasta 100 ejemplos por lista.",
     "Selected folders ({0})": "Carpetas elegidas ({0})",

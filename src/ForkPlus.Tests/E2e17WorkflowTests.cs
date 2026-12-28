@@ -534,12 +534,13 @@ namespace ForkPlus.Tests
 					CommandPreviewOf(dialog));
 
 				// 3b) 复制按钮（2026-09-07，"命令预览右侧没有复制按钮"）：预览右侧存在且可见，
-				//     点击后剪贴板内容与预览一致（Init 窗是 XAML 内联预览，不走基类 AddCommandPreview）
-				Assert.NotNull(dialog.CommandPreviewCopyButton);
-				Assert.True(dialog.CommandPreviewCopyButton.IsVisible, "命令预览右侧的复制按钮应可见");
-				Assert.True(dialog.CommandPreviewCopyButton.Bounds.Left >= dialog.CommandPreviewTextBlock.Bounds.Right - 1,
+				//     点击后剪贴板内容与预览一致
+				var copy = UiClick.Find<Button>(dialog, "CommandPreviewCopyButton");
+				var preview = UiClick.Find<TextBlock>(dialog, "CommandPreviewTextBlock");
+				Assert.True(copy.IsVisible, "命令预览右侧的复制按钮应可见");
+				Assert.True(copy.Bounds.Left >= preview.Bounds.Right - 1,
 					"复制按钮应位于命令预览文本右侧");
-				UiClick.Click(dialog.CommandPreviewCopyButton);
+				UiClick.Click(copy);
 				Dispatcher.UIThread.RunJobs();
 				Assert.Equal(CommandPreviewOf(dialog),
 					global::ForkPlus.Services.ServiceLocator.Clipboard.GetText());
@@ -590,10 +591,8 @@ namespace ForkPlus.Tests
 		}
 
 		// ============================ 6b) GitMm 四弹窗命令预览复制按钮（2026-09-07） ============================
-		// "命令预览右侧没有复制按钮"：Init/Start/Sync/Upload 的预览区都是 XAML 内联实现（不走基类
-		// AddCommandPreview，那条自带复制按钮），迁移时四个弹窗一并漏掉了。Start/Sync/Upload 依赖
-		// 真实 workspace 子仓扫描才有完整流程（见类头"环境不可测"），这里直接以哑参数构造做
-		// 构造级冒烟：按钮存在/可见/位于预览右侧，点击后剪贴板与预览一致。
+		// Init / Start / Sync / Upload 复用基类的命令预览。
+		// 三个操作窗口直接构造，验证右侧复制按钮复制完整的当前命令。
 
 		[Fact]
 		public void GitMmDialogs_CommandPreviewCopyButton_Works()

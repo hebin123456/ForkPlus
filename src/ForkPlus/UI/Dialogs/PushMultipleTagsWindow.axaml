@@ -1,29 +1,15 @@
-<dialogs:ForkPlusDialogWindow Width="520" MinWidth="520" MinHeight="170" Height="270" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.PushMultipleTagsWindow" xmlns="https://github.com/avaloniaui" CanResize="True">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid Grid.Row="1" Grid.Column="1" Margin="2,10,0,0">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition />
-      </Grid.ColumnDefinitions>
-      <Grid.RowDefinitions>
-        <RowDefinition />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <TextBlock Grid.Column="0" Grid.Row="0" Margin="0,8,0,0" VerticalAlignment="Top" HorizontalAlignment="Right" Text="Tags:" FontSize="13" />
-      <Border Grid.Row="0" Grid.Column="1" Margin="8,6,0,2" MinHeight="100" BorderThickness="1" BorderBrush="{DynamicResource TextBox.Static.Border}">
+<dialogs:ForkPlusDialogWindow Classes="gitOperation" Width="570" MinWidth="460" Height="425" MinHeight="350" CanResize="True"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.PushMultipleTagsWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,*">
+    <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="*,Auto" RowSpacing="8">
+      <TextBlock Classes="fieldLabel" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" Text="Tags:" />
+      <Border Grid.Row="0" Grid.Column="1" MinHeight="100" BorderThickness="1" BorderBrush="{DynamicResource TextBox.Static.Border}">
         <ScrollViewer ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto">
           <ItemsControl Background="{DynamicResource TextBox.Static.Background}" x:Name="TagsItemsControl">
-<!-- Migration note：WPF ItemsControl.FocusVisualStyle 块已删（Avalonia 无 FocusVisualStyle） -->
-
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <DockPanel Height="20">
@@ -39,8 +25,8 @@
           </ItemsControl>
         </ScrollViewer>
       </Border>
-      <TextBlock Grid.Row="1" Grid.Column="0" Text="Remote:" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      <ComboBox Grid.Row="1" Grid.Column="1" Margin="8,4,0,4" SelectionChanged="RemotesComboBox_SelectionChanged" x:Name="RemotesComboBox">
+      <TextBlock Classes="fieldLabel" Grid.Row="1" Grid.Column="0" Text="Remote:" />
+      <ComboBox Grid.Row="1" Grid.Column="1" SelectionChanged="RemotesComboBox_SelectionChanged" x:Name="RemotesComboBox">
         <ComboBox.ItemTemplate>
           <DataTemplate>
             <StackPanel Orientation="Horizontal">

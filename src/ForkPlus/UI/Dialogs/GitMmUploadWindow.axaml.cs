@@ -1,9 +1,6 @@
 using System.Collections.Generic;
 using ForkPlus.Settings;
-using ForkPlus.Services;
 using ForkPlus.UI.UserControls.Preferences;
-using Avalonia.Interactivity;
-using Avalonia.Threading;
 
 namespace ForkPlus.UI.Dialogs
 {
@@ -22,13 +19,10 @@ namespace ForkPlus.UI.Dialogs
 			global::Avalonia.Controls.ToolTip.SetTip(ForceUploadWarningImage,Translate("Force upload even if git mm reports safety checks."));
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			RestoreDialogOptions();
+			ForceWarning.IsVisible = ForceUploadCheckBox.IsChecked == true;
+			ForceUploadCheckBox.IsCheckedChanged += (_, _) => ForceWarning.IsVisible = ForceUploadCheckBox.IsChecked == true;
 			InitializeCommandPreviewHandlers();
 			UploadArgs = CreateArgs();
-			RefreshCommandPreview();
-			base.Loaded += delegate
-			{
-				Dispatcher.Post(new System.Action(RefreshCommandPreview), global::Avalonia.Threading.DispatcherPriority.Loaded);
-			};
 		}
 
 		protected override void OnSubmit()
@@ -129,25 +123,9 @@ namespace ForkPlus.UI.Dialogs
 			}
 		}
 
-		// Bug 修复（2026-09-07，"命令预览右侧没有复制按钮"）：同 InitGitMmRepositoryWindow——
-		// XAML 内联预览不走基类 AddCommandPreview（自带复制按钮），迁移漏掉了，点击复制到剪贴板。
-		private void CommandPreviewCopyButton_Click(object sender, RoutedEventArgs e)
+		protected override string GetCommandPreview()
 		{
-			if (!string.IsNullOrWhiteSpace(CommandPreviewTextBlock.Text))
-			{
-				ServiceLocator.Clipboard.SetText(CommandPreviewTextBlock.Text);
-			}
-		}
-
-		private void RefreshCommandPreview()
-		{
-			if (CommandPreviewTextBlock != null)
-			{
-				string cmd = GitMmCommandPreviewHelper.Format(CreateArgs());
-				CommandPreviewTextBlock.Text = cmd;
-				// 鼠标悬停显示完整命令文本（预览区可能因 MaxHeight 截断）
-				global::Avalonia.Controls.ToolTip.SetTip(CommandPreviewTextBlock,cmd);
-			}
+			return GitMmCommandPreviewHelper.Format(CreateArgs());
 		}
 
 		private void SaveDialogOptions()

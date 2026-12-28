@@ -91,6 +91,9 @@ namespace ForkPlus.UI.Dialogs
 
 		protected bool ShowLogo { get; set; } = true;
 
+		private bool IsGitOperation => Classes.Contains("gitOperation");
+		private Border _commandPanel;
+
 
 		protected bool ShowFooter { get; set; } = true;
 
@@ -540,7 +543,26 @@ namespace ForkPlus.UI.Dialogs
 			stackPanel.SetValue(Grid.ColumnProperty, 1);
 			stackPanel.Children.Add(textBlock);
 			stackPanel.Children.Add(textBlock2);
-			obj.Children.Add(stackPanel);
+			if (IsGitOperation)
+			{
+				textBlock.FontWeight = FontWeights.SemiBold;
+				textBlock.FontSize = 17;
+				textBlock2.Opacity = 0.8;
+				textBlock.TextWrapping = TextWrapping.Wrap;
+				stackPanel.VerticalAlignment = VerticalAlignment.Center;
+				var header = new Border
+				{
+					MinHeight = 64,
+					Margin = new Thickness(0, 0, 0, 12),
+					Child = stackPanel
+				};
+				Grid.SetColumn(header, 1);
+				obj.Children.Add(header);
+			}
+			else
+			{
+				obj.Children.Add(stackPanel);
+			}
 			TitleTextBlock = textBlock;
 		DescriptionTextBlock = textBlock2;
 		_pendingTitleCustomization?.Invoke(textBlock);
@@ -575,6 +597,8 @@ namespace ForkPlus.UI.Dialogs
 			return;
 		}
 		string text = GetCommandPreview();
+		if (_commandPanel != null)
+			_commandPanel.IsVisible = !string.IsNullOrWhiteSpace(text);
 		if (string.IsNullOrWhiteSpace(text))
 		{
 			_commandPreviewLabel.IsVisible = false;
@@ -700,9 +724,45 @@ namespace ForkPlus.UI.Dialogs
 			}
 		};
 		previewGrid.Children.Add(_commandPreviewCopyButton);
-		grid.Children.Add(previewGrid);
+		if (!IsGitOperation)
+			grid.Children.Add(previewGrid);
+		else
+			AddOperationCommandPanel(grid, previewGrid, previewRow);
 		// 初始刷新
 		RefreshCommandPreview();
+	}
+
+	private void AddOperationCommandPanel(Grid grid, Grid preview, int row)
+	{
+		preview.Margin = new Thickness(0);
+		preview.ColumnDefinitions = new ColumnDefinitions("*,Auto");
+		preview.RowDefinitions = new RowDefinitions("Auto,Auto");
+		preview.ColumnSpacing = 10;
+		preview.RowSpacing = 4;
+		_commandPreviewLabel.HorizontalAlignment = HorizontalAlignment.Left;
+		_commandPreviewLabel.Margin = new Thickness(0);
+		_commandPreviewLabel.FontSize = 12;
+		_commandPreviewLabel.FontWeight = FontWeights.SemiBold;
+		_commandPreviewLabel.SetResourceReference(TextBlock.ForegroundProperty, "ForkPlusDialogDescriptionForeground");
+		_commandPreviewTextBlock.Name = "CommandPreviewTextBlock";
+		_commandPreviewTextBlock.Margin = new Thickness(0);
+		_commandPreviewTextBlock.FontFamily = new FontFamily("Consolas, Menlo, DejaVu Sans Mono, $Default");
+		_commandPreviewScrollViewer.Background = Brushes.Transparent;
+		_commandPreviewTextBlock.SetResourceReference(TextBlock.ForegroundProperty, "ForegroundBrush");
+		Grid.SetColumn(_commandPreviewScrollViewer, 0);
+		Grid.SetRow(_commandPreviewScrollViewer, 1);
+		_commandPreviewScrollViewer.MaxHeight = 78;
+		_commandPreviewCopyButton.Name = "CommandPreviewCopyButton";
+		_commandPreviewCopyButton.Margin = new Thickness(0);
+		_commandPreviewCopyButton.VerticalAlignment = VerticalAlignment.Center;
+		_commandPreviewCopyButton.Width = _commandPreviewCopyButton.Height = 30;
+		global::Avalonia.Automation.AutomationProperties.SetName(_commandPreviewCopyButton, PreferencesLocalization.Current("Copy to clipboard"));
+		Grid.SetColumn(_commandPreviewCopyButton, 1);
+		Grid.SetRowSpan(_commandPreviewCopyButton, 2);
+		_commandPanel = new Border { Classes = { "operationCommand" }, Child = preview };
+		Grid.SetColumnSpan(_commandPanel, 2);
+		Grid.SetRow(_commandPanel, row);
+		grid.Children.Add(_commandPanel);
 	}
 
 	private void AddFooter()
@@ -747,6 +807,12 @@ namespace ForkPlus.UI.Dialogs
 				OnSubmit();
 			};
 			Footer = forkDialogFooter;
+			if (IsGitOperation)
+			{
+				forkDialogFooter.Margin = new Thickness(0, 4, 0, 0);
+				forkDialogFooter.SubmitButton.Classes.Add("operationSubmit");
+				forkDialogFooter.CancelButton.Classes.Add("operationCancel");
+			}
 			// Migration note（2026-09-03，"弹窗取消按钮固定是 Cancel 没有国际化"修复）：
 			// Footer XAML 的 Cancel 按钮文本硬编码 "Cancel"（WPF 原版同样如此），未显式设置
 			// CancelButtonTitle 的弹窗（CloneWindow/CreateBranchWindow/PullWindow 等）在任何语言
@@ -817,7 +883,7 @@ namespace ForkPlus.UI.Dialogs
 			{
 				MainWindow.Commands.OpenReleaseNotes.Execute();
 			};
-			_logoImage.SetValue(Grid.RowSpanProperty, 2);
+			_logoImage.SetValue(Grid.RowSpanProperty, IsGitOperation ? 1 : 2);
 			obj.Children.Add(_logoImage);
 		}
 

@@ -1,4 +1,6 @@
-<dialogs:ForkPlusDialogWindow Width="490" SizeToContent="Height" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.PushWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
+<dialogs:ForkPlusDialogWindow Classes="gitOperation" Width="570" MinWidth="460" SizeToContent="Height"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.PushWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
   <dialogs:ForkPlusDialogWindow.Resources>
     <ResourceDictionary>
       <ControlTheme x:Key="RemoteBranchesComboBoxItemStyle" TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
@@ -24,106 +26,86 @@
     --></ControlTheme>
     </ResourceDictionary>
   </dialogs:ForkPlusDialogWindow.Resources>
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid Grid.Row="1" Grid.Column="1" Margin="0,10,0,0">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition />
-      </Grid.ColumnDefinitions>
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <TextBlock Grid.Column="0" Grid.Row="0" Text="Branch:" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      <!-- 2026-09-28 残影修复：移除显式 VirtualizingStackPanel（WPF 迁移残留），回归主题默认
-           StackPanel。VSP 在 ComboBox 弹层里有容器回收缺陷（同 v3.13 主题修复，见
-           Theme/Styles/Combobox.axaml 注释）：搜索过滤每次击键换 ItemsSource 时，被过滤掉的
-           选中/聚焦容器可能不被正常回收（残影叠在搜索结果上）。分支列表量级（数百项内）
-           StackPanel 全量物化无性能问题。 -->
-      <ComboBox Grid.Row="0" Grid.Column="1" Margin="8,4,0,4" SelectionChanged="LocalBranchesComboBox_SelectionChanged" controls:ComboBoxSearch.IsEnabled="True" x:Name="LocalBranchesComboBox">
-        <ComboBox.ItemTemplate>
-          <DataTemplate>
-            <StackPanel Orientation="Horizontal">
-              <Image Source="{DynamicResource BranchIcon}" Height="16" Width="16" Margin="0,0,4,0" />
-              <TextBlock FontSize="13">
-                <TextBlock.Text>
-                  <Binding Path="Name" />
-                </TextBlock.Text>
-              </TextBlock>
-            </StackPanel>
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-      <TextBlock Grid.Column="0" Grid.Row="1" Text="Remote:" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" x:Name="RemotesLabel" />
-      <ComboBox Grid.Row="1" Grid.Column="1" Margin="8,4,0,4" SelectionChanged="RemotesComboBox_SelectionChanged" x:Name="RemotesComboBox" ItemContainerTheme="{DynamicResource ComboBoxItemContainerStyle}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate>
-            <StackPanel Orientation="Horizontal">
-              <Image Height="16" Width="16" Margin="0,0,4,0">
-                <Image.Source>
-                  <Binding Path="RemoteIcon" />
-                </Image.Source>
-                <Image.IsVisible>
-                  <Binding Path="IconVisibility" />
-                </Image.IsVisible>
-              </Image>
-              <TextBlock VerticalAlignment="Center" FontSize="13">
-                <TextBlock.Text>
-                  <Binding Path="Title" />
-                </TextBlock.Text>
-              </TextBlock>
-            </StackPanel>
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-      <TextBlock Grid.Column="0" Grid.Row="2" Text="To:" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      <ComboBox Grid.Row="2" Grid.Column="1" Margin="8,4,0,4" SelectionChanged="RemoteBranchesComboBox_SelectionChanged" controls:ComboBoxSearch.IsEnabled="True" x:Name="RemoteBranchesComboBox" ItemContainerTheme="{DynamicResource RemoteBranchesComboBoxItemStyle}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate>
-            <StackPanel Orientation="Horizontal">
-              <Image Source="{DynamicResource BranchIcon}" Height="16" Width="16" Margin="0">
-                <Image.IsVisible>
-                  <Binding Path="IconVisibility" />
-                </Image.IsVisible>
-              </Image>
-              <TextBlock Margin="4,0,0,0" VerticalAlignment="Center" FontSize="13">
-                <TextBlock.Text>
-                  <Binding Path="Title" />
-                </TextBlock.Text>
-              </TextBlock>
-            </StackPanel>
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-      <CheckBox Grid.Column="1" Grid.Row="3" Margin="8,4,0,4" HorizontalAlignment="Left" Content="Create tracking reference" IsChecked="True" ToolTip.Tip="-u" IsCheckedChanged="CheckBox_Changed" x:Name="CreateTrackingReferenceCheckBox" />
-      <CheckBox Grid.Column="1" Grid.Row="4" Margin="8,4,0,4" HorizontalAlignment="Left" Content="Push all tags" IsChecked="True" ToolTip.Tip="--tags" IsCheckedChanged="CheckBox_Changed" x:Name="AllTagsCheckBox" />
-      <Image Grid.Column="0" Grid.Row="5" Margin="0,4,0,0" Height="14" Width="14" VerticalAlignment="Center" HorizontalAlignment="Right" Source="avares://ForkPlus/Assets/Warning.png" x:Name="ForcePushWarningImage" IsVisible="False" />
-      <CheckBox Grid.Column="1" Grid.Row="5" Margin="8,4,0,0" HorizontalAlignment="Left" Content="_Force push" ToolTip.Tip="--force-with-lease" IsCheckedChanged="ForcePushCheckBox_Changed" x:Name="ForcePushCheckBox" />
-      <!-- v3.12.0：推送前把未推送提交 Squash 成一条。仅有上游且未推送提交数 >= 2 时可用。 -->
-      <CheckBox Grid.Column="1" Grid.Row="6" Margin="8,8,0,4" HorizontalAlignment="Left" IsEnabled="False" Content="Squash unpushed commits" ToolTip.Tip="Combine all unpushed commits into a single commit before pushing. Available when the branch has an upstream and 2 or more unpushed commits. You can edit the commit message below." IsCheckedChanged="SquashCheckBox_Changed" x:Name="SquashCheckBox" />
-      <TextBlock Grid.Column="1" Grid.Row="7" Margin="8,6,0,0" FontSize="13" Text="Squashed commit message:" x:Name="SquashMessageLabel" IsVisible="False" />
-      <TextBox Text="" Grid.Column="1" Grid.Row="8" Margin="8,4,0,4" Height="72" TextWrapping="Wrap" AcceptsReturn="True" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="SquashMessageTextBox" IsVisible="False" />
-      <!-- v3.13.0（WS2.2）：强推覆盖预览。force 打开且远程领先本地时显示
-           “将覆盖 N 个远程提交”+ 可展开的远程独有提交列表（&lt;本地&gt;..&lt;远程&gt;，
-           这些提交会被覆盖丢失；Expander 默认收起）。force 关闭或远程不领先时隐藏。 -->
-      <controls:CommitsPreviewSection Grid.Column="1" Grid.Row="9" Margin="8,8,0,4" x:Name="ForcePushPreviewSection" IsVisible="False" />
-    </Grid>
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,*">
+    <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" Classes="operationForm">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+        <TextBlock Classes="fieldLabel" Grid.Column="0" Grid.Row="0" Text="Branch:" />
+        <!-- 2026-09-28 残影修复：移除显式 VirtualizingStackPanel（WPF 迁移残留），回归主题默认
+             StackPanel。VSP 在 ComboBox 弹层里有容器回收缺陷（同 v3.13 主题修复，见
+             Theme/Styles/Combobox.axaml 注释）：搜索过滤每次击键换 ItemsSource 时，被过滤掉的
+             选中/聚焦容器可能不被正常回收（残影叠在搜索结果上）。分支列表量级（数百项内）
+             StackPanel 全量物化无性能问题。 -->
+        <ComboBox Grid.Row="0" Grid.Column="1" SelectionChanged="LocalBranchesComboBox_SelectionChanged" controls:ComboBoxSearch.IsEnabled="True" x:Name="LocalBranchesComboBox">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal">
+                <Image Source="{DynamicResource BranchIcon}" Height="16" Width="16" Margin="0,0,4,0" />
+                <TextBlock FontSize="13">
+                  <TextBlock.Text>
+                    <Binding Path="Name" />
+                  </TextBlock.Text>
+                </TextBlock>
+              </StackPanel>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Classes="fieldLabel" Grid.Column="0" Grid.Row="1" Margin="0,8,0,0" Text="Remote:" x:Name="RemotesLabel" />
+        <ComboBox Grid.Row="1" Margin="0,8,0,0" Grid.Column="1" SelectionChanged="RemotesComboBox_SelectionChanged" x:Name="RemotesComboBox" ItemContainerTheme="{DynamicResource ComboBoxItemContainerStyle}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal">
+                <Image Height="16" Width="16" Margin="0,0,4,0">
+                  <Image.Source>
+                    <Binding Path="RemoteIcon" />
+                  </Image.Source>
+                  <Image.IsVisible>
+                    <Binding Path="IconVisibility" />
+                  </Image.IsVisible>
+                </Image>
+                <TextBlock VerticalAlignment="Center" FontSize="13">
+                  <TextBlock.Text>
+                    <Binding Path="Title" />
+                  </TextBlock.Text>
+                </TextBlock>
+              </StackPanel>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Classes="fieldLabel" Grid.Column="0" Grid.Row="2" Margin="0,8,0,0" Text="To:" />
+        <ComboBox Grid.Row="2" Margin="0,8,0,0" Grid.Column="1" SelectionChanged="RemoteBranchesComboBox_SelectionChanged" controls:ComboBoxSearch.IsEnabled="True" x:Name="RemoteBranchesComboBox" ItemContainerTheme="{DynamicResource RemoteBranchesComboBoxItemStyle}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal">
+                <Image Source="{DynamicResource BranchIcon}" Height="16" Width="16" Margin="0">
+                  <Image.IsVisible>
+                    <Binding Path="IconVisibility" />
+                  </Image.IsVisible>
+                </Image>
+                <TextBlock Margin="4,0,0,0" VerticalAlignment="Center" FontSize="13">
+                  <TextBlock.Text>
+                    <Binding Path="Title" />
+                  </TextBlock.Text>
+                </TextBlock>
+              </StackPanel>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <CheckBox Grid.Column="1" Grid.Row="3" Margin="0,8,0,0" HorizontalAlignment="Left" Content="Create tracking reference" IsChecked="True" ToolTip.Tip="-u" IsCheckedChanged="CheckBox_Changed" x:Name="CreateTrackingReferenceCheckBox" />
+        <CheckBox Grid.Column="1" Grid.Row="4" Margin="0,4,0,0" HorizontalAlignment="Left" Content="Push all tags" IsChecked="True" ToolTip.Tip="--tags" IsCheckedChanged="CheckBox_Changed" x:Name="AllTagsCheckBox" />
+        <Image Grid.Column="0" Grid.Row="5" Margin="0,4,0,0" Height="14" Width="14" VerticalAlignment="Center" HorizontalAlignment="Right" Source="avares://ForkPlus/Assets/Warning.png" x:Name="ForcePushWarningImage" IsVisible="False" />
+        <CheckBox Grid.Column="1" Grid.Row="5" Margin="0,4,0,0" HorizontalAlignment="Left" Content="_Force push" ToolTip.Tip="--force-with-lease" IsCheckedChanged="ForcePushCheckBox_Changed" x:Name="ForcePushCheckBox" />
+        <!-- v3.12.0：推送前把未推送提交 Squash 成一条。仅有上游且未推送提交数 >= 2 时可用。 -->
+        <CheckBox Grid.Column="1" Grid.Row="6" Margin="0,4,0,0" HorizontalAlignment="Left" IsEnabled="False" Content="Squash unpushed commits" ToolTip.Tip="Combine all unpushed commits into a single commit before pushing. Available when the branch has an upstream and 2 or more unpushed commits. You can edit the commit message below." IsCheckedChanged="SquashCheckBox_Changed" x:Name="SquashCheckBox" />
+        <TextBlock Grid.Column="1" Grid.Row="7" Margin="0,8,0,0" FontSize="13" Text="Squashed commit message:" x:Name="SquashMessageLabel" IsVisible="False" />
+        <TextBox Classes="operationInput" VerticalContentAlignment="Top" Text="" Grid.Column="1" Grid.Row="8" Margin="0,8,0,0" Height="72" TextWrapping="Wrap" AcceptsReturn="True" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="SquashMessageTextBox" IsVisible="False" />
+        <!-- v3.13.0（WS2.2）：强推覆盖预览。force 打开且远程领先本地时显示
+             “将覆盖 N 个远程提交”+ 可展开的远程独有提交列表（&lt;本地&gt;..&lt;远程&gt;，
+             这些提交会被覆盖丢失；Expander 默认收起）。force 关闭或远程不领先时隐藏。 -->
+        <controls:CommitsPreviewSection Grid.ColumnSpan="2" Grid.Row="9" Margin="0,8,0,0" x:Name="ForcePushPreviewSection" IsVisible="False" />
+      </Grid>
+    </ScrollViewer>
   </Grid>
 </dialogs:ForkPlusDialogWindow>
