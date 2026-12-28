@@ -963,6 +963,48 @@ namespace ForkPlus.Tests
 			return crc ^ 0xFFFFFFFFu;
 		}
 
+		// A fixed history for testing the actual desktop templates. Every 12th
+		// commit is on the same branch. A single fast-import keeps setup cheap.
+		internal static string CreateGraphHistory()
+		{
+			string root = NewTempDir("history");
+			try
+			{
+				Init(root);
+				var start = GitPsi(root, "fast-import --quiet");
+				start.RedirectStandardInput = true;
+				start.StandardInputEncoding = new System.Text.UTF8Encoding(false);
+				using var process = Process.Start(start);
+				var output = process.StandardOutput.ReadToEndAsync();
+				var error = process.StandardError.ReadToEndAsync();
+				using (var writer = process.StandardInput)
+				{
+					writer.NewLine = "\n";
+					for (int index = 0; index < 5040; index++)
+					{
+						int lane = index % 12;
+						string branch = lane == 0 ? "main" : "feature/preview-" + lane;
+						writer.WriteLine("commit refs/heads/" + branch);
+						writer.WriteLine($"committer Developer <dev@example.test> {1700000000 + index * 60} +0000");
+						string subject = $"Update workspace navigation for module {index}";
+						writer.WriteLine($"data {subject.Length}");
+						writer.WriteLine(subject);
+						writer.WriteLine();
+					}
+					writer.WriteLine("done");
+				}
+				process.WaitForExit();
+				if (process.ExitCode != 0)
+					throw new InvalidOperationException(error.GetAwaiter().GetResult() + output.GetAwaiter().GetResult());
+				return root;
+			}
+			catch
+			{
+				Cleanup(root);
+				throw;
+			}
+		}
+
 		private static string NewTempDir(string kind)
 		{
 			string root = Path.Combine(Path.GetTempPath(), "fpe2e_" + kind + "_" + Guid.NewGuid().ToString("N").Substring(0, 8));

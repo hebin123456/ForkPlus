@@ -166,7 +166,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="ListBox">
           <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0" Background="{TemplateBinding Background}" Padding="0" x:Name="Bd">
-            <controls:TouchpadAwareScrollViewer Focusable="false"
+            <controls:TouchpadAwareScrollViewer Name="RowsViewport" Focusable="false"
                                                 Padding="{TemplateBinding Padding}"
                                                 Theme="{DynamicResource ListViewWithGridViewScrollViewerStyle}"
                                                 ScrollViewer.HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"

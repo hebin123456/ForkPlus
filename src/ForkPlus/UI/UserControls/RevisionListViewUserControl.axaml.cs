@@ -203,11 +203,13 @@ namespace ForkPlus.UI.UserControls
 			DragAndDropListView revisionListView = RevisionListView;
 			revisionListView.ItemDrag = (EventHandler<EventArgs>)Delegate.Combine(revisionListView.ItemDrag, new EventHandler<EventArgs>(ValidateDrag));
 			RevisionListView.AddHandler(DragDrop.DropEvent, RevisionListView_Drop);
-			RevisionListView.LayoutUpdated += delegate
+			RevisionListView.TemplateApplied += (_, args) =>
 			{
-				// 性能修复（大仓库滚动卡顿）：LayoutUpdated 在滚动实化新行时每个布局帧都会触发，
-				// 原实现每次都全量遍历可视树，开销巨大。此处合并到每个渲染帧最多执行一次。
-				RequestStretchRevisionListItems();
+				if (_historyViewport != null) _historyViewport.PropertyChanged -= HistoryViewportChanged;
+				_historyViewport = args.NameScope.Find<ScrollViewer>("RowsViewport");
+				if (_historyViewport == null) return;
+				_historyViewport.PropertyChanged += HistoryViewportChanged;
+				UpdateHistoryWidth(_historyViewport.Viewport.Width);
 			};
 			RevisionListView.AddHandler(
 				InputElement.PointerPressedEvent,
@@ -468,70 +470,29 @@ namespace ForkPlus.UI.UserControls
 		{
 			RefreshRevisionListViewTemplate();
 			RevisionListView.UpdateResizableColumnWidth(0);
-			StretchRevisionListItems();
 		}
 
-		private bool _stretchQueued;
+		private ScrollViewer _historyViewport;
+		private double _historyWidth;
 
-		private global::Avalonia.Controls.ScrollViewer _cachedScroller;
-
-		private void RequestStretchRevisionListItems()
+		private void HistoryViewportChanged(object sender, AvaloniaPropertyChangedEventArgs args)
 		{
-			if (_stretchQueued)
-			{
-				return;
-			}
-			_stretchQueued = true;
-			Dispatcher.UIThread.Post(delegate
-			{
-				_stretchQueued = false;
-				StretchRevisionListItems();
-			}, DispatcherPriority.Render);
+			if (args.Property == ScrollViewer.ViewportProperty)
+				UpdateHistoryWidth(_historyViewport.Viewport.Width);
 		}
 
-		private void StretchRevisionListItems()
+		// Measure the viewport without its scrollbar. Recycled and newly created
+		// rows inherit the two sizes without a visual-tree walk on every layout.
+		private void UpdateHistoryWidth(double width)
 		{
-			// Bug 修复（轨道图宽度 100%）：原取 Bounds.Width - 8（含竖向滚动条占位 ~13px，
-			// 且窗口拉伸/行实化时机不同步），行宽比视口大 → extent 超出 → "有点超出"的横向滚动条。
-			// 改为取内嵌 ScrollViewer 的 Viewport.Width（真实可视区域，无滚动条占位）。
-			// 性能：ScrollViewer 查找结果缓存，避免每次全量遍历可视树。
-			global::Avalonia.Controls.ScrollViewer scroller = _cachedScroller;
-			if (scroller == null || !global::Avalonia.VisualTree.VisualExtensions.GetVisualAncestors(scroller).Any((global::Avalonia.Visual x) => ReferenceEquals(x, RevisionListView)))
-			{
-				scroller = (_cachedScroller = global::Avalonia.VisualTree.VisualExtensions
-					.GetVisualDescendants(RevisionListView).OfType<global::Avalonia.Controls.ScrollViewer>().FirstOrDefault());
-			}
-			double width = scroller != null ? scroller.Viewport.Width : Math.Max(0.0, RevisionListView.Bounds.Width - 23.0);
-			if (width <= 0.0)
-			{
+			if (!double.IsFinite(width) || width <= 0 || Math.Abs(_historyWidth - width) < 0.01)
 				return;
-			}
-			// Bug1 修复：限制 refs 徽章 ItemsControl 的 MaxWidth（对齐原版 WPF GridView
-			// UpdateResizableColumnWidth(0) 语义：第 0 列(graph+refs+subject)总宽 =
-			// 列表可用宽 - 固定列(avatar 18 + author 120 + sha 70 + date 130) - 边距。
-			// Avalonia Grid 的 Auto 列空间不足时不裁剪（与 WPF 行为不同），超长分支名
-			// 徽章会把行撑爆、溢出盖住日期列；此处给徽章留足空间但封顶剩余宽度
-			// （subject 星号列至少保留 120，graph 按典型宽度预留 130）。
-			double refsMaxWidth = Math.Max(0.0, width - 18.0 - 120.0 - 70.0 - 130.0 - 120.0 - 130.0 - 40.0);
-			// 性能：用 GetRealizedContainers() 直接拿已实化容器（O(行数)），
-			// 替代原来的 GetVisualDescendants 全可视树遍历（含每个行内所有子元素，分配大）。
-			foreach (DragAndDropListViewItem item in RevisionListView.GetRealizedContainers().OfType<DragAndDropListViewItem>())
-			{
-				if (double.IsNaN(item.Width) || Math.Abs(item.Width - width) > 0.5)
-				{
-					item.Width = width;
-				}
-				if (Math.Abs(item.MinWidth - width) > 0.5)
-				{
-					item.MinWidth = width;
-				}
-				// 行内唯一的 ItemsControl 即 refs 徽章容器（GraphCellView 为纯 Control 无子树）。
-				global::Avalonia.Controls.ItemsControl refsItemsControl = global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(item).OfType<global::Avalonia.Controls.ItemsControl>().FirstOrDefault();
-				if (refsItemsControl != null && (double.IsNaN(refsItemsControl.MaxWidth) || Math.Abs(refsItemsControl.MaxWidth - refsMaxWidth) > 0.5))
-				{
-					refsItemsControl.MaxWidth = refsMaxWidth;
-				}
-			}
+
+			_historyWidth = width;
+			const double fixedColumns = 18 + 120 + 70 + 130; // avatar, author, SHA, timestamp
+			const double reserve = 120 + 130 + 40; // subject, graph and cell margins
+			RevisionListView.Resources["HistoryRowWidth"] = width;
+			RevisionListView.Resources["HistoryReferencesWidth"] = Math.Max(0, width - fixedColumns - reserve);
 		}
 
 		private void RevisionListView_SelectionChanged(object sender, SelectionChangedEventArgs e)

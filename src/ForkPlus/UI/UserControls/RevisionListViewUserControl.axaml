@@ -5,6 +5,8 @@
       <controls:BoolToFontWeightConverter x:Key="BoolToFontWeightConverter" />
       <ControlTheme x:Key="ItemContainerStyle" TargetType="controls:DragAndDropListViewItem" BasedOn="{StaticResource ListViewItemGridViewStyle}">
         
+        <Setter Property="Width" Value="{DynamicResource HistoryRowWidth}"/>
+        <Setter Property="MinWidth" Value="{DynamicResource HistoryRowWidth}"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
         <Setter Property="Padding" Value="0" />
@@ -62,7 +64,7 @@
                           <Binding Path="UpstreamStatus"><Binding.Converter><usercontrols:RevisionUpstreamStatusToVisibilityConverter xmlns:usercontrols="clr-namespace:ForkPlus.UI.UserControls" /></Binding.Converter></Binding>
                         </Ellipse.Visibility>
                       </Ellipse>
-                      <ItemsControl Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Center" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
+                      <ItemsControl Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="{DynamicResource HistoryReferencesWidth}" ClipToBounds="True" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
                         <ItemsControl.ItemsSource>
                           <Binding Path="References" />
                         </ItemsControl.ItemsSource>
@@ -283,7 +285,7 @@
                             <Binding Path="UpstreamStatus"><Binding.Converter><usercontrols:RevisionUpstreamStatusToVisibilityConverter xmlns:usercontrols="clr-namespace:ForkPlus.UI.UserControls" /></Binding.Converter></Binding>
                           </Ellipse.Visibility>
                         </Ellipse>
-                        <ItemsControl DockPanel.Dock="Left" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True" MaxWidth="600" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
+                        <ItemsControl DockPanel.Dock="Left" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True" MaxWidth="{DynamicResource HistoryReferencesWidth}" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
                           <ItemsControl.ItemsSource>
                             <Binding Path="References" />
                           </ItemsControl.ItemsSource>
@@ -427,7 +429,7 @@
                 <TextBlock VerticalAlignment="Center" Text="{Binding WorktreeLabel}" />
               </StackPanel>
             </Button>
-            <ItemsControl Grid.Column="3" HorizontalAlignment="Left" VerticalAlignment="Center" ClipToBounds="True" MaxWidth="600" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
+            <ItemsControl Grid.Column="3" HorizontalAlignment="Left" VerticalAlignment="Center" ClipToBounds="True" MaxWidth="{DynamicResource HistoryReferencesWidth}" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
               <ItemsControl.ItemsSource>
                 <Binding Path="References" />
               </ItemsControl.ItemsSource>
@@ -554,7 +556,7 @@
                 <TextBlock VerticalAlignment="Center" Text="{Binding WorktreeLabel}" />
               </StackPanel>
             </Button>
-            <ItemsControl DockPanel.Dock="Left" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True" MaxWidth="600" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
+            <ItemsControl DockPanel.Dock="Left" HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="True" MaxWidth="{DynamicResource HistoryReferencesWidth}" ItemTemplate="{DynamicResource ReferencesDataTemplates}">
               <ItemsControl.ItemsSource>
                 <Binding Path="References" />
               </ItemsControl.ItemsSource>
