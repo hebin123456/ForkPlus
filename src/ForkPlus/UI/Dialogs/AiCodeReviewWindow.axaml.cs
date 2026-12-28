@@ -63,6 +63,11 @@ namespace ForkPlus.UI.Dialogs
 		private Job _fileReviewDiffJob;
 
 		private bool _isClosed;
+		private bool _currentFileOnly;
+		private bool _stacked;
+		private double _resultWidth = 350;
+		private double _treeWidth = 244;
+		private double _resultFraction = 0.44;
 
 		private AiCodeReviewTarget.Files _fileReviewTarget;
 
@@ -93,6 +98,10 @@ namespace ForkPlus.UI.Dialogs
 			// 居中到主显示器而非主窗口所在屏（打开方改用 ShowAtOwnerScreen 定位）。
 			InitializeComponent();
 			TaskHeader.Configure(StopButton_Click, RetryButton_Click);
+			CopyButton.IsVisible = true;
+			ReviewScope.IsEnabled = false;
+			CopyButton.Click += async (_, _) => await CopyResultAsync(DisplayedMarkdown);
+			AiResultGrid.SizeChanged += (_, _) => ArrangeReview();
 			AiStreamingView.StreamingProgress += chars =>
 				StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Generating... ({0} chars)", chars);
 			FileReviewFileListUserControl.SelectionChanged += FileReviewFileListUserControl_SelectionChanged;
@@ -181,6 +190,10 @@ namespace ForkPlus.UI.Dialogs
 		{
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
 			TaskHeader.ApplyLocalization();
+			FilesTitle.Text = PreferencesLocalization.Current("Changed files");
+			AllResultsLabel.Text = PreferencesLocalization.Current("All review results");
+			CurrentFileLabel.Text = PreferencesLocalization.Current("Current file");
+			ScopeHeading.IsVisible = _target is AiCodeReviewTarget.Files;
 			ApplyTargetTitleLocalization();
 			RevisionDetails.ApplyLocalization();
 			if (FileReviewDiffControl is ILocalizableControl localizableDiffControl)
@@ -235,13 +248,6 @@ namespace ForkPlus.UI.Dialogs
 						{
 							PreviewSuggestion(index);
 						}));
-					}
-				}
-				else if (message.StartsWith("apply-suggestion:", StringComparison.Ordinal))
-				{
-					if (int.TryParse(message.Substring("apply-suggestion:".Length), out int index))
-					{
-						ApplySuggestion(index);
 					}
 				}
 			};
@@ -331,8 +337,8 @@ namespace ForkPlus.UI.Dialogs
 
 		private void FileReviewGrid_SizeChanged(object sender, SizeChangedEventArgs e)
 		{
-			double maxFileTreeWidth = Math.Max(160, FileReviewGrid.Bounds.Width - 205);
-			FileReviewGrid.ColumnDefinitions[0].MaxWidth = maxFileTreeWidth;
+			if (e.NewSize.Width > 0)
+				SizeFileTree(e.NewSize.Width);
 		}
 
 		private void Window_Activated(object sender, EventArgs e)
@@ -362,23 +368,60 @@ namespace ForkPlus.UI.Dialogs
 
 		private void RestoreAiResultColumnWidth()
 		{
-			double aiResultColumnWidth = ForkPlusSettings.Default.AiResultColumnWidth;
-			AiResultGrid.ColumnDefinitions[2].Width = new GridLength(aiResultColumnWidth, GridUnitType.Pixel);
-			double fileTreeColumnWidth = ForkPlusSettings.Default.AiReviewFileTreeColumnWidth;
-			FileReviewGrid.ColumnDefinitions[FileReviewTreeColumn].Width = new GridLength(fileTreeColumnWidth, GridUnitType.Pixel);
+			var settings = ForkPlusSettings.Default;
+			if (double.IsFinite(settings.AiResultColumnWidth) && settings.AiResultColumnWidth > 0)
+				_resultWidth = settings.AiResultColumnWidth;
+			if (double.IsFinite(settings.AiReviewFileTreeColumnWidth) && settings.AiReviewFileTreeColumnWidth > 0)
+				_treeWidth = settings.AiReviewFileTreeColumnWidth;
+			ArrangeReview();
+		}
+
+		private void ArrangeReview()
+		{
+			var size = AiResultGrid.Bounds.Size;
+			if (size.Width <= 0 || size.Height <= 0) return;
+			_stacked = size.Width < 944;
+			var columns = AiResultGrid.ColumnDefinitions;
+			var rows = AiResultGrid.RowDefinitions;
+			// Keep all panes alive. Reparenting the WebView loses scroll and the active review.
+			Grid.SetColumn(GridSplitter, _stacked ? 0 : 1);
+			Grid.SetRow(GridSplitter, _stacked ? 1 : 0);
+			Grid.SetColumn(ResultsPane, _stacked ? 0 : 2);
+			Grid.SetRow(ResultsPane, _stacked ? 2 : 0);
+			GridSplitter.ResizeDirection = _stacked ? GridResizeDirection.Rows : GridResizeDirection.Columns;
+			columns[0].MinWidth = _stacked ? 0 : 552;
+			columns[1].Width = new GridLength(_stacked ? 0 : 10);
+			columns[AiResultColumn].MinWidth = _stacked ? 0 : 300;
+			columns[AiResultColumn].Width = new GridLength(_stacked ? 0 : Math.Clamp(_resultWidth, 300, size.Width - 562));
+			rows[0].MinHeight = _stacked ? 130 : 0;
+			rows[1].Height = new GridLength(_stacked ? 10 : 0);
+			rows[2].MinHeight = _stacked ? 118 : 0;
+			rows[2].Height = new GridLength(_stacked ? Math.Clamp(size.Height * _resultFraction, 118, Math.Max(118, size.Height - 140)) : 0);
+		}
+
+		private void SizeFileTree(double width)
+		{
+			var tree = FileReviewGrid.ColumnDefinitions[FileReviewTreeColumn];
+			tree.MaxWidth = Math.Max(160, Math.Min(width - 318, width * 0.4));
+			tree.Width = new GridLength(Math.Clamp(_treeWidth, 160, tree.MaxWidth));
 		}
 
 		private void SaveAiResultColumnWidth()
 		{
-			double value = AiResultGrid.ColumnDefinitions[2].Width.Value;
-			ForkPlusSettings.Default.AiResultColumnWidth = value;
+			if (_stacked)
+			{
+				_resultFraction = ResultsPane.Bounds.Height / Math.Max(1, AiResultGrid.Bounds.Height);
+				return;
+			}
+			_resultWidth = AiResultGrid.ColumnDefinitions[AiResultColumn].ActualWidth;
+			ForkPlusSettings.Default.AiResultColumnWidth = _resultWidth;
 			ForkPlusSettings.Default.Save();
 		}
 
 		private void SaveFileReviewTreeColumnWidth()
 		{
-			double value = FileReviewGrid.ColumnDefinitions[FileReviewTreeColumn].Width.Value;
-			ForkPlusSettings.Default.AiReviewFileTreeColumnWidth = value;
+			_treeWidth = FileReviewGrid.ColumnDefinitions[FileReviewTreeColumn].ActualWidth;
+			ForkPlusSettings.Default.AiReviewFileTreeColumnWidth = _treeWidth;
 			ForkPlusSettings.Default.Save();
 		}
 
@@ -409,6 +452,7 @@ namespace ForkPlus.UI.Dialogs
 			// v3.9.0：流式渲染状态委托给 AiStreamingWebView
 			AiStreamingView.ShowBusy();
 			TaskHeader.SetBusy(true);
+			CopyButton.IsEnabled = ReviewScope.IsEnabled = false;
 			AiStreamingView.Fallback.Collapse();
 			if (replaceAll)
 			{
@@ -703,7 +747,7 @@ namespace ForkPlus.UI.Dialogs
 				return;
 			}
 			_selectedFileReviewPath = changedFile.Path;
-			if (!string.IsNullOrEmpty(_aiReviewHtml))
+			if (_currentFileOnly && ReviewScope.IsEnabled && !string.IsNullOrEmpty(_aiReviewHtml))
 			{
 				RenderAiReviewOutput();
 			}
@@ -866,7 +910,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void PreviewSuggestion(int index)
 		{
-			if (_suggestions == null || index < 0 || index >= _suggestions.Count)
+			if (_isClosed || _applyingSuggestion || _aiReviewJob != null || _suggestions == null || index < 0 || index >= _suggestions.Count)
 			{
 				return;
 			}
@@ -875,7 +919,7 @@ namespace ForkPlus.UI.Dialogs
 			{
 				AiSuggestionPreviewWindow window = new AiSuggestionPreviewWindow(_repositoryUserControl, suggestion.File, suggestion.Comment, suggestion.OldText, suggestion.NewText);
 				window.SetOwnerAndCenter(this); // Migration note：WPF { Owner=this } → SetOwnerAndCenter。
-				if (window.ShowDialog().GetValueOrDefault())
+				if (window.ShowDialog().GetValueOrDefault() && !_isClosed && index < _suggestions.Count && _suggestions[index] == suggestion)
 				{
 					ApplySuggestion(index);
 				}
@@ -1118,6 +1162,11 @@ namespace ForkPlus.UI.Dialogs
 			AiStreamingView.StopStreaming();
 			AiStreamingView.HideBusy();
 			TaskHeader.SetBusy(false);
+			if (status == "Stopped" && !string.IsNullOrEmpty(_aiReviewHtml))
+			{
+				_aiReviewStatusMessage = null;
+				RenderAiReviewOutput();
+			}
 			StatusTextBlock.Text = PreferencesLocalization.Current(status);
 		}
 
@@ -1139,17 +1188,42 @@ namespace ForkPlus.UI.Dialogs
 			RenderAiReviewOutput();
 		}
 
+		internal string DisplayedMarkdown => _currentFileOnly
+			? ExtractFileReviewMarkdown(_aiReviewMarkdown, SelectedFileReviewPath())
+			: _aiReviewMarkdown;
+
+		private void SelectScope(object sender, RoutedEventArgs args)
+		{
+			if (!ReviewScope.IsEnabled || _currentFileOnly == (sender == CurrentFileButton)) return;
+			_currentFileOnly = sender == CurrentFileButton;
+			RenderAiReviewOutput();
+		}
+
 		private void RenderAiReviewOutput()
 		{
 			AiStreamingView.HideBusy();
 			AiStreamingView.Fallback.Collapse();
 			AiStreamingView.WebView.Show();
-			string css = GetCss();
+			ReviewScope.IsEnabled = !TaskHeader.StatusProgressBar.IsVisible;
+			CurrentFileButton.IsEnabled = !string.IsNullOrEmpty(SelectedFileReviewPath());
+			CopyButton.IsEnabled = ReviewScope.IsEnabled && !string.IsNullOrWhiteSpace(DisplayedMarkdown);
+			AllResultsButton.Classes.Set("locate", !_currentFileOnly);
+			AllResultsButton.Classes.Set("quiet", _currentFileOnly);
+			CurrentFileButton.Classes.Set("locate", _currentFileOnly);
+			CurrentFileButton.Classes.Set("quiet", !_currentFileOnly);
 			try
 			{
-				string selectedFile = SelectedFileReviewPath();
-				string htmlContent = "<!DOCTYPE html>\n<html>\n    <head>\n        <meta charset='utf-8'>\n        <style>\n            " + css + "\n            .ai-current-file{border:1px solid #8883;border-radius:4px;padding:8px;margin:0 0 12px;background:#8881;font-size:12px;}\n            .ai-status{border:1px solid #2e7d3233;border-radius:4px;padding:8px;margin:0 0 12px;background:#2e7d3218;}\n            .ai-suggestion{border:1px solid #8883;border-radius:4px;padding:8px;margin:10px 0;background:#8881;}\n            .ai-suggestion button{margin-top:8px;margin-right:6px;}\n            .ai-empty{color:#888;margin:8px 0 14px;}\n            .ai-all-results{margin-top:18px;padding-top:10px;border-top:1px solid #8883;}\n        </style>\n    </head>\n    <body>\n        " + CreateStatusHtml() + "\n        " + CreateReviewBodyHtml(selectedFile) + "\n        " + CreateSuggestionsHtml(selectedFile) + "\n        " + CreateAllReviewResultsHtml(selectedFile) + "\n        <script>function previewSuggestion(i){window.chrome.webview.postMessage('preview-suggestion:' + i);}function applySuggestion(i){window.chrome.webview.postMessage('apply-suggestion:' + i);}</script>\n    </body>\n</html>";
-				AiStreamingView.WebView.NavigateToString(htmlContent);
+				string selectedFile = _currentFileOnly ? SelectedFileReviewPath() : null;
+				string body = CreateStatusHtml() + CreateReviewBodyHtml(selectedFile) + CreateSuggestionsHtml(selectedFile);
+				const string preview = """
+					<script>function previewSuggestion(i){
+					  const m='preview-suggestion:'+i;
+					  if(window.chrome?.webview) window.chrome.webview.postMessage(m);
+					  else if(typeof invokeCSharpAction==='function') invokeCSharpAction(m);
+					  else window.external?.invokeCSharpAction?.(m);
+					}</script>
+					""";
+				AiStreamingView.NavigateToHtml(Controls.AiStreamingWebView.BuildHtmlDocument(body + preview));
 			}
 			catch (Exception ex)
 			{
@@ -1182,7 +1256,7 @@ namespace ForkPlus.UI.Dialogs
 			if (string.IsNullOrWhiteSpace(fileHtml))
 			{
 				builder.Append("<p class='ai-empty'>")
-					.Append(WebUtility.HtmlEncode(PreferencesLocalization.Current("No findings were reported for this file.")))
+					.Append(WebUtility.HtmlEncode(PreferencesLocalization.Current("No separate section for this file. Check all review results for general feedback.")))
 					.Append("</p>");
 			}
 			else
@@ -1190,19 +1264,6 @@ namespace ForkPlus.UI.Dialogs
 				builder.Append(fileHtml);
 			}
 			return builder.ToString();
-		}
-
-		private string CreateAllReviewResultsHtml(string selectedFile)
-		{
-			if (string.IsNullOrWhiteSpace(_aiReviewHtml) || !(_target is AiCodeReviewTarget.Files) || string.IsNullOrWhiteSpace(selectedFile))
-			{
-				return "";
-			}
-			return "<details class='ai-all-results'><summary>"
-				+ WebUtility.HtmlEncode(PreferencesLocalization.Current("All review results"))
-				+ "</summary>"
-				+ _aiReviewHtml
-				+ "</details>";
 		}
 
 		private string CreateSelectedFileReviewHtml(string selectedFile)
@@ -1252,7 +1313,6 @@ namespace ForkPlus.UI.Dialogs
 					builder.Append("<p>").Append(WebUtility.HtmlEncode(suggestion.Comment)).Append("</p>");
 				}
 				builder.Append("<button onclick='previewSuggestion(").Append(i).Append(")'>").Append(WebUtility.HtmlEncode(PreferencesLocalization.Current("Preview replacement"))).Append("</button>");
-				builder.Append("<button onclick='applySuggestion(").Append(i).Append(")'>").Append(WebUtility.HtmlEncode(PreferencesLocalization.Current("Apply suggestion"))).Append("</button>");
 				builder.Append("</div>");
 			}
 			if (!hasSuggestion && !string.IsNullOrWhiteSpace(selectedFile))

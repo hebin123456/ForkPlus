@@ -217,6 +217,17 @@ namespace ForkPlus.Tests
 			Assert.Equal(Color.FromRgb(0xDD, 0x33, 0x33), fg.Color);
 		}
 
+		[Theory]
+		[InlineData("  The <code>App</code> class has no <strong>Main</strong> method.  ", "The App class has no Main method.")]
+		[InlineData("<em>a</em>  <strong>b </strong>  c", "a b c")]
+		[InlineData("解释<code>Run()</code>的用途", "解释Run()的用途")]
+		[InlineData("path&nbsp;with <a href='x'>a link</a>", "path\u00a0with a link")]
+		public void Render_PreservesSpacesBetweenInlineRuns(string input, string expected)
+		{
+			var view = MarkdownHtmlRenderer.Render("<p>" + input + "</p>", dark: false, null);
+			Assert.Equal(expected, CollectRunText(Find<TextBlock>(view)));
+		}
+
 		[Fact]
 		public void Render_HtmlEscapedEntities_Decoded()
 		{

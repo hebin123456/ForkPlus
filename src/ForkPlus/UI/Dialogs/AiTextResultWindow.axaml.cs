@@ -12,7 +12,6 @@ using ForkPlus.Utils.Http;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Interactivity;
-using Avalonia.Input.Platform; // Migration note：Avalonia 12 的 SetTextAsync 移到了 ClipboardExtensions 扩展方法。
 using Avalonia.Threading;
 
 namespace ForkPlus.UI.Dialogs
@@ -27,7 +26,6 @@ namespace ForkPlus.UI.Dialogs
 		private JobMonitor _currentMonitor;
 		private bool _ready;
 		private bool _closed;
-		internal Button CopyButton => TaskHeader.CopyButton;
 
 		internal override ForkPlus.UI.Controls.AiTaskHeader HeaderBar => TaskHeader;
 
@@ -182,25 +180,9 @@ namespace ForkPlus.UI.Dialogs
 			FinishRequest("Stopped");
 		}
 
-		// v4.0.6：原实现 Clipboard.SetTextAsync(md).GetAwaiter().GetResult() 在 UI 线程
-		// 同步阻塞异步任务——剪贴板写入需要 UI 线程派发时即死锁。事件处理器改 async/await
-		// （try/catch 全覆盖，异常语义与原先一致只记日志）。
 		private async void CopyButton_Click(object sender, RoutedEventArgs e)
 		{
-			string md = AiStreamingView.GetMarkdown();
-			if (string.IsNullOrEmpty(md))
-			{
-				return;
-			}
-			try
-			{
-				await Clipboard.SetTextAsync(md);
-				StatusTextBlock.Text = PreferencesLocalization.Current("Copied to clipboard");
-			}
-			catch (Exception ex)
-			{
-				Log.Warn("Copy to clipboard failed: " + ex.Message);
-			}
+			await CopyResultAsync(AiStreamingView.GetMarkdown());
 		}
 
 		public void ApplyLocalization()

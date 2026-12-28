@@ -1,57 +1,88 @@
-<!-- 尺寸与 AiWindowService 统一常量一致（1080×720，最小 720×480）；AiWindowService.Show 会再应用一次作为运行时纠偏 -->
-<fud:AiResultWindowBase Height="720" Width="1080" MinHeight="480" MinWidth="720" xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="clr-namespace:ForkPlus.UI" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:fud="clr-namespace:ForkPlus.UI.Dialogs" x:Class="ForkPlus.UI.Dialogs.AiCommitComposerWindow" CanResize="True">
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <controls:AiTaskHeader x:Name="TaskHeader" Grid.Row="0" Grid.RowSpan="2" />
-    <!-- Main content: 3 columns (groups / files / commit message) -->
-    <Grid x:Name="PlanEditor" Grid.Row="2" Margin="12,4,12,4">
+<fud:AiResultWindowBase Height="720" Width="1080" MinHeight="480" MinWidth="720"
+    xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:fud="clr-namespace:ForkPlus.UI.Dialogs"
+    x:Class="ForkPlus.UI.Dialogs.AiCommitComposerWindow" CanResize="True">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <controls:AiTaskHeader x:Name="TaskHeader"/>
+    <Grid x:Name="PlanEditor" Grid.Row="1" Margin="16,14,16,0">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="26*" MinWidth="180" />
-        <ColumnDefinition Width="6" />
-        <ColumnDefinition Width="38*" MinWidth="200" />
-        <ColumnDefinition Width="6" />
-        <ColumnDefinition Width="36*" MinWidth="240" />
+        <ColumnDefinition Width="36*" MinWidth="226"/>
+        <ColumnDefinition Width="12"/>
+        <ColumnDefinition Width="64*" MinWidth="322"/>
       </Grid.ColumnDefinitions>
-      <!-- Column 1: Commit groups -->
-      <DockPanel Grid.Column="0">
-        <TextBlock DockPanel.Dock="Top" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" x:Name="GroupsHeaderLabel" Text="Commit Groups" />
-        <ListBox x:Name="GroupsListBox" SelectionChanged="GroupsListBox_SelectionChanged" />
-      </DockPanel>
-      <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" />
-      <!-- Column 2: Files in selected group -->
-      <DockPanel Grid.Column="2">
-        <TextBlock DockPanel.Dock="Top" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" x:Name="FilesHeaderLabel" Text="Files in this group" />
-        <ListBox x:Name="FilesListBox" FontFamily="Consolas" FontSize="12" />
-      </DockPanel>
-      <GridSplitter Grid.Column="3" Width="6" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" />
-      <!-- Column 3: Commit message editor -->
-      <DockPanel Grid.Column="4">
-        <TextBlock DockPanel.Dock="Top" FontSize="12" FontWeight="Medium" Margin="0,0,0,4" x:Name="MessageHeaderLabel" Text="Commit Message" />
-        <Grid>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-          <controls:PlaceholderTextBox Grid.Row="0" x:Name="SubjectTextBox" Placeholder="Subject" Padding="6,4" FontSize="13" TextChanged="SubjectTextBox_TextChanged" />
-          <controls:PlaceholderTextBox Grid.Row="1" x:Name="BodyTextBox" Margin="0,4,0,0" Placeholder="Body (optional)" Padding="6,4" FontSize="13" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" TextChanged="BodyTextBox_TextChanged" />
-          <TextBlock Grid.Row="2" x:Name="ReasonTextBlock" FontSize="11" Foreground="{DynamicResource SecondaryLabelBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
-          <TextBlock Grid.Row="3" x:Name="RuleWarning" IsVisible="False" Foreground="{DynamicResource Diff.Removed.Foreground}" Margin="0,6,0,0" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="52*" MinHeight="92"/>
+          <RowDefinition Height="10"/>
+          <RowDefinition Height="48*" MinHeight="88"/>
+        </Grid.RowDefinitions>
+        <Border Classes="reportPanel">
+          <Grid RowDefinitions="Auto,*">
+            <Border Classes="aiPaneHeading">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBlock Classes="sectionHeading" x:Name="GroupsHeaderLabel" />
+                <Border Classes="numberChip" Grid.Column="1">
+                  <TextBlock Text="{Binding #GroupsListBox.ItemCount}" Foreground="{DynamicResource WorkspaceTintText}"/>
+                </Border>
+              </Grid>
+            </Border>
+            <ListBox x:Name="GroupsListBox" Grid.Row="1" Classes="aiList" SelectionChanged="GroupsListBox_SelectionChanged"/>
+          </Grid>
+        </Border>
+        <GridSplitter Grid.Row="1" Background="Transparent" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+        <Border Grid.Row="2" Classes="reportPanel">
+          <Grid RowDefinitions="Auto,*">
+            <Border Classes="aiPaneHeading">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBlock Classes="sectionHeading" x:Name="FilesHeaderLabel"/>
+                <Border Classes="numberChip" Grid.Column="1">
+                  <TextBlock Text="{Binding #FilesListBox.ItemCount}" Foreground="{DynamicResource WorkspaceTintText}"/>
+                </Border>
+              </Grid>
+            </Border>
+            <ListBox x:Name="FilesListBox" Grid.Row="1" Classes="aiList">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}"/>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </Grid>
+        </Border>
+      </Grid>
+      <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                    HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+      <Border Grid.Column="2" Classes="reportPanel">
+        <Grid RowDefinitions="Auto,*">
+          <Border Classes="aiPaneHeading">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="sectionHeading" x:Name="MessageHeaderLabel"/>
+              <TextBlock Grid.Column="1" Classes="reportContext" VerticalAlignment="Center" x:Name="SelectedGroupLabel"/>
+            </Grid>
+          </Border>
+          <Grid Grid.Row="1" RowDefinitions="Auto,*,Auto" Margin="14,12">
+            <controls:PlaceholderTextBox x:Name="SubjectTextBox" MinHeight="34" Padding="10,0" FontSize="14"
+                          FontWeight="SemiBold" TextChanged="SubjectTextBox_TextChanged"/>
+            <controls:PlaceholderTextBox Grid.Row="1" x:Name="BodyTextBox" Margin="0,10,0,0" Padding="10,8" FontSize="13"
+                          AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                          TextChanged="BodyTextBox_TextChanged"/>
+            <StackPanel Grid.Row="2">
+              <TextBlock x:Name="RuleWarning" IsVisible="False" Foreground="{DynamicResource Diff.Removed.Foreground}"
+                         Margin="0,8,0,0" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+              <ScrollViewer x:Name="ReasonPanel" Margin="0,8,0,0" MaxHeight="64" HorizontalScrollBarVisibility="Disabled">
+                <TextBlock x:Name="ReasonTextBlock" Classes="fieldNote"/>
+              </ScrollViewer>
+            </StackPanel>
+          </Grid>
         </Grid>
-      </DockPanel>
+      </Border>
     </Grid>
-    <!-- Bottom: hint + apply / cancel -->
-    <Grid Grid.Row="3" Margin="12,4,12,12" ColumnDefinitions="*,Auto,Auto">
-      <TextBlock Grid.Column="0" x:Name="UnassignedFilesHint" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource ForegroundBrush.WindowsInfo}" TextTrimming="CharacterEllipsis" />
-      <!-- 垂直 Padding=0：主题固定 Height=24，垂直 Padding ≥3 挤压内容槽裁切文字（2026-09-05 修复） -->
-      <Button Grid.Column="2" MinWidth="96" Padding="12,0" Margin="6,0,0,0" x:Name="ApplyAllButton" Content="Apply All" Click="ApplyAllButton_Click" />
-      <Button Grid.Column="1" MinWidth="96" Padding="12,0" Margin="6,0,0,0" x:Name="CancelButton" Content="Cancel" Click="CancelButton_Click" />
+    <Grid Grid.Row="2" Margin="16,12,16,14" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+      <TextBlock x:Name="UnassignedFilesHint" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                 Classes="reportContext" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" />
+      <Button Grid.Column="1" Classes="aiAction" x:Name="CancelButton" Click="CancelButton_Click"/>
+      <Button Grid.Column="2" Classes="aiAction primary" x:Name="ApplyAllButton" Click="ApplyAllButton_Click"/>
     </Grid>
   </Grid>
 </fud:AiResultWindowBase>

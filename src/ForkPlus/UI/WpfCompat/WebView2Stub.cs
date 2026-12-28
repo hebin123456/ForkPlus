@@ -159,6 +159,28 @@ namespace Microsoft.Web.WebView2.Wpf
         // ── 降级路径状态 ──
         private ScrollViewer _fallback;
 
+        public bool UseWorkspacePalette { get; set; }
+
+        // Only client colors are inserted, never model-supplied values or resource strings.
+        internal string ApplyWorkspaceColors(string html)
+        {
+            int end = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
+            if (end < 0) return html;
+            var css = new System.Text.StringBuilder("<style>");
+            void Rule(string selector, string property, string resource)
+            {
+                if (this.TryFindResource(resource) is not ISolidColorBrush { Color: var color }) return;
+                css.Append(selector).Append('{').Append(property).Append($":#{color.R:x2}{color.G:x2}{color.B:x2}").Append("}");
+            }
+            Rule("html,body,table tr", "background-color", "ListBox.Static.Background");
+            Rule("body", "color", "ForegroundBrush");
+            Rule("a", "color", "LinkTextBrush");
+            Rule(".ai-empty,h6", "color", "SecondaryLabelBrush");
+            Rule("pre,table tr:nth-child(2n)", "background-color", "PanelBackgroundBrush");
+            Rule("h1,pre,table td,table th", "border-color", "BorderBrush");
+            return html.Insert(end, css.Append("</style>").ToString());
+        }
+
         public WebView2()
         {
             Background = Brushes.Transparent;
@@ -184,6 +206,9 @@ namespace Microsoft.Web.WebView2.Wpf
                 : (CurrentDark()
                     ? Avalonia.Media.Color.FromRgb(0x28, 0x28, 0x28)
                     : Avalonia.Media.Color.FromRgb(0xFA, 0xFA, 0xFA));
+            if (UseWorkspacePalette && explicitColor.A == 0 &&
+                this.TryFindResource("ListBox.Static.Background") is ISolidColorBrush fill)
+                surface = fill.Color;
             var brush = new SolidColorBrush(surface);
             Background = brush;
             if (_native != null)
@@ -283,6 +308,7 @@ namespace Microsoft.Web.WebView2.Wpf
             string forced = ForcePreferredColorScheme(_lastHtml, dark);
             if (NativeAvailable())
             {
+                if (UseWorkspacePalette) forced = ApplyWorkspaceColors(forced);
                 EnsureNative();
                 if (_nativeAdapterReady)
                 {
@@ -498,7 +524,7 @@ namespace Microsoft.Web.WebView2.Wpf
             _fallback.Content = MarkdownHtmlRenderer.Render(body, dark, delegate (string message)
             {
                 CoreWebView2.RaiseWebMessageReceived(message);
-            });
+            }, UseWorkspacePalette ? this : null);
             Content = _fallback;
             // 兼容桥：内容布局完成后触发 NavigationCompleted（延迟到渲染帧之后），
             // AiDevelopmentWindow 依赖此事件 + ExecuteScriptAsync(scrollHeight) 做气泡自动高度。

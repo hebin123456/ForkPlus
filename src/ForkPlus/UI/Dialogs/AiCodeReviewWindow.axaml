@@ -1,40 +1,55 @@
-<!-- 尺寸与 AiWindowService 统一常量一致（1080×720，最小 720×480）；AiWindowService.Show 会再应用一次作为运行时纠偏 -->
-<fud:AiResultWindowBase Height="720" Width="1080" MinHeight="480" MinWidth="720" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:fud="clr-namespace:ForkPlus.UI.Dialogs" xmlns:ui="clr-namespace:ForkPlus.UI" xmlns:userControls="clr-namespace:ForkPlus.UI.UserControls" xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.AiCodeReviewWindow" xmlns:fuu="clr-namespace:ForkPlus.UI.UserControls" CanResize="True">
-  <Grid x:Name="AiResultGrid">
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="*" MinWidth="365" />
-      <ColumnDefinition Width="Auto" />
-      <ColumnDefinition MinWidth="120" Width="350" />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition />
-    </Grid.RowDefinitions>
-    <Grid.Children>
-      <controls:AiTaskHeader x:Name="TaskHeader" Grid.Row="0" Grid.RowSpan="2" Grid.ColumnSpan="3" />
-      <fuu:RevisionDetailsUserControl Grid.Row="2" Grid.Column="0" x:Name="RevisionDetails" />
-      <Grid Grid.Row="2" Grid.Column="0" x:Name="FileReviewGrid" IsVisible="False">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="320" MinWidth="160" />
-          <ColumnDefinition Width="5" />
-          <ColumnDefinition Width="*" MinWidth="200" />
-        </Grid.ColumnDefinitions>
-        <!-- 修复（2026-09-30，"右键 AI 评审文件列表弹空菜单"）：WPF ContextMenuOpening 接线迁移时丢失，补 ContextRequested -->
-        <fuu:FileListUserControl Grid.Column="0" EnableMultiSelection="True" x:Name="FileReviewFileListUserControl" ContextRequested="FileReviewFileListUserControl_ContextMenuOpening">
-          <fuu:FileListUserControl.ContextMenu>
-            <ContextMenu />
-          </fuu:FileListUserControl.ContextMenu>
-        </fuu:FileListUserControl>
-        <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" x:Name="FileReviewGridSplitter" Theme="{DynamicResource VerticalGridSplitter}" />
-        <controls:CommitFileDiffControl Grid.Column="2" x:Name="FileReviewDiffControl" />
-      </Grid>
-      <controls:AiStreamingWebView Grid.Row="2" Grid.Column="2" x:Name="AiStreamingView" />
-      <GridSplitter Grid.Row="2" Grid.Column="1" x:Name="GridSplitter">
-        <GridSplitter.Theme>
-          <DynamicResource ResourceKey="VerticalGridSplitter" />
-        </GridSplitter.Theme>
-      </GridSplitter>
-    </Grid.Children>
+<fud:AiResultWindowBase Height="720" Width="1080" MinHeight="480" MinWidth="720"
+    xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:fud="clr-namespace:ForkPlus.UI.Dialogs"
+    xmlns:fuu="clr-namespace:ForkPlus.UI.UserControls" x:Class="ForkPlus.UI.Dialogs.AiCodeReviewWindow" CanResize="True">
+  <Grid RowDefinitions="Auto,*">
+    <controls:AiTaskHeader x:Name="TaskHeader"/>
+    <Grid Grid.Row="1" x:Name="AiResultGrid" Margin="14,12,14,14" ColumnDefinitions="*,10,350" RowDefinitions="*,0,0">
+      <Border Classes="reportPanel" ClipToBounds="True">
+        <Grid>
+          <fuu:RevisionDetailsUserControl x:Name="RevisionDetails"/>
+          <Grid x:Name="FileReviewGrid" IsVisible="False">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="244" MinWidth="160"/>
+              <ColumnDefinition Width="6"/>
+              <ColumnDefinition Width="*" MinWidth="252"/>
+            </Grid.ColumnDefinitions>
+            <Grid RowDefinitions="Auto,*">
+              <Border Classes="aiPaneHeading">
+                <TextBlock x:Name="FilesTitle" Classes="sectionHeading"/>
+              </Border>
+              <fuu:FileListUserControl Grid.Row="1" EnableMultiSelection="True" x:Name="FileReviewFileListUserControl"
+                                       ContextRequested="FileReviewFileListUserControl_ContextMenuOpening">
+                <fuu:FileListUserControl.ContextMenu>
+                  <ContextMenu/>
+                </fuu:FileListUserControl.ContextMenu>
+              </fuu:FileListUserControl>
+            </Grid>
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext"
+                          x:Name="FileReviewGridSplitter" Theme="{DynamicResource VerticalGridSplitter}"/>
+            <controls:CommitFileDiffControl Grid.Column="2" x:Name="FileReviewDiffControl"/>
+          </Grid>
+        </Grid>
+      </Border>
+      <GridSplitter Grid.Column="1" x:Name="GridSplitter" Background="Transparent" ResizeBehavior="PreviousAndNext"
+                    ResizeDirection="Columns" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+      <Border Grid.Column="2" x:Name="ResultsPane" Classes="reportPanel" ClipToBounds="True">
+        <Grid RowDefinitions="Auto,*">
+          <Border x:Name="ScopeHeading" Classes="aiPaneHeading" Padding="8,4">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="4" x:Name="ReviewScope">
+              <Button x:Name="AllResultsButton" Classes="workspaceLink locate" HorizontalAlignment="Stretch"
+                      Click="SelectScope" ToolTip.Tip="{Binding #AllResultsLabel.Text}">
+                <TextBlock x:Name="AllResultsLabel" TextTrimming="CharacterEllipsis"/>
+              </Button>
+              <Button Grid.Column="1" x:Name="CurrentFileButton" Classes="workspaceLink quiet" HorizontalAlignment="Stretch"
+                      Click="SelectScope" ToolTip.Tip="{Binding #CurrentFileLabel.Text}">
+                <TextBlock x:Name="CurrentFileLabel" TextTrimming="CharacterEllipsis"/>
+              </Button>
+            </Grid>
+          </Border>
+          <controls:AiStreamingWebView Grid.Row="1" x:Name="AiStreamingView"/>
+        </Grid>
+      </Border>
+    </Grid>
   </Grid>
 </fud:AiResultWindowBase>

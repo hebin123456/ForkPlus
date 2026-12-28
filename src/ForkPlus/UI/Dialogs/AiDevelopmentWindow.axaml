@@ -1,49 +1,55 @@
-<!-- 尺寸与 AiWindowService 统一常量一致（1080×720，最小 720×480）；AiWindowService.Show 会再应用一次作为运行时纠偏 -->
-<ui:CustomWindow Height="720" Width="1080" MinHeight="480" MinWidth="720" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:ui="clr-namespace:ForkPlus.UI" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.AiDevelopmentWindow" CanResize="True">
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <controls:AiTaskHeader x:Name="TaskHeader" Grid.Row="0" Grid.RowSpan="2" />
-    <!-- Main content area: message list -->
-    <controls:TouchpadAwareScrollViewer Grid.Row="2" x:Name="MainScrollViewer" Margin="4,4,8,0" ScrollViewer.VerticalScrollBarVisibility="Auto">
-      <StackPanel x:Name="MessagePanel" Margin="8,4,8,8" />
-    </controls:TouchpadAwareScrollViewer>
-    <!-- Input -->
-    <Grid Grid.Row="3" Margin="8,4,12,10">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <!-- Input area -->
-      <Grid Grid.Row="1">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <controls:PlaceholderTextBox Grid.Column="0" x:Name="InputTextBox" FontSize="13" Padding="6,4" TextWrapping="Wrap" AcceptsReturn="True" MaxLines="4" ScrollViewer.VerticalScrollBarVisibility="Auto" VerticalAlignment="Stretch" MinHeight="28" MaxHeight="80" Placeholder="Enter your development requirement..." />
-        <!-- 垂直 Padding=0：MinHeight=28 下 (10,4) 内容槽仅 18px = 行高，零余量；
-             归零后槽 26px，文字居中不再贴边（2026-09-05 修复） -->
-        <Button Grid.Column="1" x:Name="ClearConversationButton" Content="Clear" FontSize="13" Padding="10,0" Margin="4,0,0,0" VerticalAlignment="Bottom" Click="ClearConversationButton_Click" MinHeight="28" ToolTip.Tip="Clear conversation history" />
-        <Button Grid.Column="2" x:Name="SendButton" Content="Send (Enter)" FontSize="13" Padding="10,0" Margin="4,0,0,0" VerticalAlignment="Bottom" IsEnabled="False" Click="SendButton_Click" MinHeight="28" />
-        <controls:DropDownButton Grid.Column="3" x:Name="SendModeButton" Padding="2,0" MinHeight="28" VerticalAlignment="Bottom" BorderThickness="1" Background="Transparent" FontSize="8">
-          <controls:DropDownButton.ContextMenu>
-            <ContextMenu x:Name="SendModeContextMenu">
-              <MenuItem x:Name="SendModeEnter" Header="Send on Enter" ToggleType="CheckBox" Click="SendModeMenuItem_Click" />
-              <MenuItem x:Name="SendModeCtrlEnter" Header="Send on Ctrl+Enter" ToggleType="CheckBox" Click="SendModeMenuItem_Click" />
-            </ContextMenu>
-          </controls:DropDownButton.ContextMenu>
-          <TextBlock Text="▼" FontSize="8" />
-        </controls:DropDownButton>
-      </Grid>
-      <!-- Hint text -->
-      <TextBlock Grid.Row="2" x:Name="HintTextBlock" FontSize="11" Foreground="{DynamicResource SecondaryLabelBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+<ui:CustomWindow Height="720" Width="1080" MinHeight="480" MinWidth="720"
+    xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:ui="clr-namespace:ForkPlus.UI"
+    x:Class="ForkPlus.UI.Dialogs.AiDevelopmentWindow" CanResize="True">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <controls:AiTaskHeader x:Name="TaskHeader"/>
+    <Grid Grid.Row="1">
+      <controls:TouchpadAwareScrollViewer x:Name="MainScrollViewer" Background="Transparent"
+          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="MessagePanel" Spacing="14" Margin="20,18" MaxWidth="944" HorizontalAlignment="Stretch"/>
+      </controls:TouchpadAwareScrollViewer>
+      <Button x:Name="LatestButton" Classes="aiAction" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+              Margin="0,0,0,10" Click="LatestButton_Click" IsVisible="False"/>
+    </Grid>
+    <Grid Grid.Row="2" RowDefinitions="Auto,Auto" Margin="20,6,20,12" MaxWidth="944" HorizontalAlignment="Stretch">
+      <Border Classes="reportPanel" CornerRadius="12" x:Name="Composer">
+        <Border.Styles>
+          <Style Selector="Border#Composer:focus-within">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+          </Style>
+        </Border.Styles>
+        <Grid RowDefinitions="Auto,Auto" Margin="10,6,10,10">
+          <controls:PlaceholderTextBox x:Name="InputTextBox" FontSize="14" Padding="5,6" TextWrapping="Wrap"
+                     AcceptsReturn="True" MaxLines="5" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     Background="Transparent" BorderThickness="0" MinHeight="52" MaxHeight="114"
+                     Placeholder="Enter your development requirement..."/>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10" Margin="4,4,0,0">
+            <CheckBox x:Name="AllowEdits" IsChecked="True" HorizontalAlignment="Left" VerticalAlignment="Center">
+              <TextBlock x:Name="EditLabel" TextTrimming="CharacterEllipsis"/>
+            </CheckBox>
+            <Button Grid.Column="1" Classes="workspaceLink quiet" x:Name="ClearConversationButton"
+                    Content="Clear" Click="ClearConversationButton_Click" ToolTip.Tip="Clear conversation history"/>
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+              <Button Classes="aiAction primary" CornerRadius="7,0,0,7" x:Name="SendButton" Content="Send (Enter)"
+                      IsEnabled="False" Click="SendButton_Click"/>
+              <controls:DropDownButton x:Name="SendModeButton" Width="32" Height="32" Padding="0"
+                        CornerRadius="0,7,7,0" Background="{DynamicResource WorkspaceTint}"
+                        BorderBrush="{DynamicResource WorkspaceStroke}" Foreground="{DynamicResource WorkspaceTintText}">
+                <controls:DropDownButton.ContextMenu>
+                  <ContextMenu x:Name="SendModeContextMenu">
+                    <MenuItem x:Name="SendModeEnter" Header="Send on Enter" ToggleType="CheckBox" Click="SendModeMenuItem_Click"/>
+                    <MenuItem x:Name="SendModeCtrlEnter" Header="Send on Ctrl+Enter" ToggleType="CheckBox" Click="SendModeMenuItem_Click"/>
+                  </ContextMenu>
+                </controls:DropDownButton.ContextMenu>
+                <TextBlock Text="▼" FontSize="9"/>
+              </controls:DropDownButton>
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+      <TextBlock Grid.Row="1" x:Name="HintTextBlock" Classes="reportContext" Margin="4,6,4,0" TextWrapping="Wrap"
+                 MaxLines="2" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
     </Grid>
   </Grid>
 </ui:CustomWindow>

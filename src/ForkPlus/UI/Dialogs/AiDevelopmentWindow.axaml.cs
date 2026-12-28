@@ -28,6 +28,7 @@ using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Interactivity;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 
 namespace ForkPlus.UI.Dialogs
 {
@@ -49,7 +50,10 @@ namespace ForkPlus.UI.Dialogs
 		private List<AiSkillEntry> _skillEntries;
 
 		// Queue for pending requests when one is in progress
-		private readonly Queue<string> _pendingRequests = new Queue<string>();
+		private readonly Queue<(string Message, bool AllowEdits)> _pendingRequests = new();
+		private Border _welcome;
+		private bool _followLatest = true;
+		private bool _scrollPending;
 
 		private bool _isProcessing;
 
@@ -76,61 +80,11 @@ namespace ForkPlus.UI.Dialogs
 
 		// 当前流式响应的 WebView2（onChunk 追加到 _streamingMarkdown 后节流渲染到这里）
 		private WebView2 _streamingWebView;
+		private Button _streamingCopy;
 
-		// ── 气泡主题感知（2026-09-07，"AI 辅助开发看不清结果"批量修复） ──
-		// 原先聊天气泡硬编码黑字/半黑底：暗色皮肤下黑字配深底几乎不可见。
-		// 这里集中提供按当前明暗取色的画刷，主题切换时由 RefreshMessagePanelTheme 重刷。
-
-		/// <summary>用户气泡标记（主题刷新时识别）。</summary>
-		private const string UserBubbleTag = "UserBubble";
-
-		private static bool IsDarkTheme()
-		{
-			try
-			{
-				return global::ForkPlus.App.DisplayTheme.IsDarkBase();
-			}
-			catch
-			{
-				return false;
-			}
-		}
-
-		/// <summary>气泡小标题（"🤖 AI Response"/"🧑 My Request"）文字色。</summary>
-		private static IBrush BubbleHeaderBrush()
-		{
-			return IsDarkTheme()
-				? new SolidColorBrush(Color.FromArgb(200, 0xEA, 0xE8, 0xE8))
-				: new SolidColorBrush(Color.FromArgb(180, 0, 0, 0));
-		}
-
-		/// <summary>用户气泡正文文字色（原先硬编码 Brushes.Black）。</summary>
-		private static IBrush UserBubbleTextBrush()
-		{
-			return IsDarkTheme() ? new SolidColorBrush(Color.FromRgb(0xEA, 0xE8, 0xE8)) : Brushes.Black;
-		}
-
-		/// <summary>AI 气泡底色（原先 FromArgb(15,0,0,0) 半黑，暗色皮肤下不可见）。</summary>
-		private static IBrush AiBubbleBackgroundBrush()
-		{
-			return IsDarkTheme()
-				? new SolidColorBrush(Color.FromArgb(22, 255, 255, 255))
-				: new SolidColorBrush(Color.FromArgb(15, 0, 0, 0));
-		}
-
-		/// <summary>用户气泡底色（亮色沿用蓝底，暗色改用主题强调蓝的半透明）。</summary>
-		private static IBrush UserBubbleBackgroundBrush()
-		{
-			return IsDarkTheme()
-				? new SolidColorBrush(Color.FromArgb(48, 0x3E, 0x9F, 0xF8))
-				: new SolidColorBrush(Color.FromArgb(25, 0, 120, 215));
-		}
-
-		/// <summary>成功状态文字色（Brushes.Green 暗色下对比不足）。</summary>
-		private static IBrush SuccessStatusBrush()
-		{
-			return IsDarkTheme() ? new SolidColorBrush(Color.FromRgb(0x4E, 0xCA, 0xA0)) : Brushes.Green;
-		}
+		private const string NeutralText = "SecondaryLabelBrush";
+		private const string ErrorText = "Diff.Removed.Foreground";
+		private const string SuccessText = "Diff.Added.Foreground";
 
 		internal ComboBox ModelComboBox => TaskHeader.ModelComboBox;
 		internal Button StopButton => TaskHeader.StopButton;
@@ -147,8 +101,13 @@ namespace ForkPlus.UI.Dialogs
 			InputTextBox.TextChanged += InputTextBox_TextChanged;
 			InputTextBox.AddHandler(global::Avalonia.Input.InputElement.KeyDownEvent,InputTextBox_PreviewKeyDown,global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
 			Loaded += AiDevelopmentWindow_Loaded;
-			// AI 气泡宽度随消息面板自适应（窗口缩放时同步更新）
-			MessagePanel.SizeChanged += MessagePanel_SizeChanged;
+			MainScrollViewer.ScrollChanged += ConversationScrolled;
+			LatestButton.Content = PreferencesLocalization.Current("Jump to latest");
+			EditLabel.Text = PreferencesLocalization.Current("Allow file changes");
+			ToolTip.SetTip(AllowEdits, PreferencesLocalization.Current("When enabled, AI changes are written directly to this working tree."));
+			var sendMode = PreferencesLocalization.Current("Send shortcut");
+			ToolTip.SetTip(SendModeButton, sendMode);
+			global::Avalonia.Automation.AutomationProperties.SetName(SendModeButton, sendMode);
 			_statusTimer = new DispatcherTimer
 			{
 				Interval = TimeSpan.FromMilliseconds(500)
@@ -162,9 +121,6 @@ namespace ForkPlus.UI.Dialogs
 				_activeJob = null;
 			};
 			_skillEntries = new List<AiSkillEntry>();
-			// 主题切换跟随（2026-09-07，AI 气泡"看不清"批量修复）：
-			// 刷新聊天气泡配色；气泡内 WebView 由兼容层自身的主题钩子重渲染。
-			WeakEventManager<NotificationCenter, EventArgs<ThemeType>>.AddHandler(NotificationCenter.Current, "ApplicationThemeChanged", OnApplicationThemeChanged);
 			LoadSkillList();
 			// 初始化模型下拉：先显示当前选中模型，再后台拉取完整模型列表
 			// v3.10.3：委托 AiModelComboBoxHelper，与 AiResultWindowBase 派生窗口共用同一份逻辑
@@ -189,7 +145,6 @@ namespace ForkPlus.UI.Dialogs
 		private void AiDevelopmentWindow_Loaded(object sender, RoutedEventArgs e)
 		{
 			ApplySendMode();
-			UpdateHintText();
 			InputTextBox.Focus();
 		}
 
@@ -205,24 +160,40 @@ namespace ForkPlus.UI.Dialogs
 		/// <summary>显示欢迎信息（空对话状态）。</summary>
 		private void ShowWelcomeMessage()
 		{
-			Border welcomeBorder = new Border
+			var intro = new StackPanel { Spacing = 10 };
+			var title = new TextBlock { Text = PreferencesLocalization.Current("What would you like to work on?") };
+			title.Classes.Add("reportTitle");
+			intro.Children.Add(title);
+			var description = new TextBlock
 			{
-				Background = new SolidColorBrush(Color.FromArgb(10, 0, 120, 215)),
-				CornerRadius = new CornerRadius(8),
-				Padding = new Thickness(16, 12, 16, 12),
-				Margin = new Thickness(0, 4, 0, 8),
-				HorizontalAlignment = HorizontalAlignment.Stretch
+				Text = PreferencesLocalization.Current("AI can read files from this repository. Select a starting point to draft a question without changing files."),
 			};
-			TextBlock desc = new TextBlock
+			description.Classes.Add("fieldNote");
+			intro.Children.Add(description);
+			var starters = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+			void AddStarter(string label, string prompt)
 			{
-				Text = PreferencesLocalization.Current("Describe your development requirement below. The AI will analyze your codebase and generate file changes. You can have a continuous conversation - the AI remembers previous context in this session."),
-				FontSize = 12,
-				TextWrapping = TextWrapping.Wrap,
-				Foreground = (Brush)this.TryFindResource("SecondaryLabelBrush"), // Migration note：WPF FindResource → TryFindResource 兼容扩展。
-				Margin = new Thickness(0, 0, 0, 4)
-			};
-			welcomeBorder.Child = desc;
-			MessagePanel.Children.Add(welcomeBorder);
+				var button = new Button { Content = PreferencesLocalization.Current(label) };
+				button.Classes.Add("workspaceMode");
+				ToolTip.SetTip(button, PreferencesLocalization.Current(prompt));
+				button.Click += (_, _) =>
+				{
+					// A starter prepares an editable question. It never sends or replaces a draft.
+					AllowEdits.IsChecked = false;
+					string prefix = string.IsNullOrWhiteSpace(InputTextBox.Text) ? "" : InputTextBox.Text + "\n";
+					InputTextBox.Text = prefix + PreferencesLocalization.Current(prompt);
+					InputTextBox.CaretIndex = InputTextBox.Text.Length;
+					InputTextBox.Focus();
+				};
+				starters.Children.Add(button);
+			}
+			AddStarter("Explore code", "Explain the main entry points and data flow in this repository.");
+			AddStarter("Plan tests", "Suggest test cases for the following feature and include edge cases.");
+			intro.Children.Add(starters);
+			_welcome = new Border { Padding = new Thickness(20, 16), Child = intro };
+			_welcome.Classes.Add("reportPanel");
+			MessagePanel.Children.Add(_welcome);
+			ClearConversationButton.IsEnabled = false;
 		}
 
 		private void InputTextBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -233,28 +204,11 @@ namespace ForkPlus.UI.Dialogs
 		private void InputTextBox_PreviewKeyDown(object sender, global::Avalonia.Input.KeyEventArgs e)
 		{
 			bool sendOnEnter = ForkPlusSettings.Default.AiDevSendMode == "Enter";
-			bool enterPressed = e.Key == global::Avalonia.Input.Key.Enter;
-			bool shiftPressed = global::ForkPlus.UI.WpfCompat.Keyboard.IsKeyDown(global::Avalonia.Input.Key.LeftShift) || global::ForkPlus.UI.WpfCompat.Keyboard.IsKeyDown(global::Avalonia.Input.Key.RightShift);
-			bool ctrlPressed = global::ForkPlus.UI.WpfCompat.Keyboard.IsKeyDown(global::Avalonia.Input.Key.LeftCtrl) || global::ForkPlus.UI.WpfCompat.Keyboard.IsKeyDown(global::Avalonia.Input.Key.RightCtrl);
-
-			if (sendOnEnter)
-			{
-				// Enter 发送，Shift+Enter 换行
-				if (enterPressed && !shiftPressed && !ctrlPressed)
-				{
-					e.Handled = true;
-					SendRequest();
-				}
-			}
-			else
-			{
-				// Ctrl+Enter 发送，Enter 换行
-				if (enterPressed && ctrlPressed)
-				{
-					e.Handled = true;
-					SendRequest();
-				}
-			}
+			var sendModifiers = sendOnEnter ? KeyModifiers.None : KeyModifiers.Control;
+			if (e.Key != Key.Enter || e.KeyModifiers != sendModifiers || e.Handled)
+				return;
+			e.Handled = true;
+			SendRequest();
 		}
 
 		private void UpdateSendButton()
@@ -283,8 +237,7 @@ namespace ForkPlus.UI.Dialogs
 			bool isEnter = ForkPlusSettings.Default.AiDevSendMode == "Enter";
 			SendModeEnter.IsChecked = isEnter;
 			SendModeCtrlEnter.IsChecked = !isEnter;
-			SendButton.Content = PreferencesLocalization.Current(isEnter ? "Send (Enter)" : "Send (Ctrl+Enter)");
-			UpdateHintText();
+			UpdateQueueIndicator();
 		}
 
 		private void StatusTimer_Tick(object sender, EventArgs e)
@@ -314,14 +267,15 @@ namespace ForkPlus.UI.Dialogs
 
 		private void SendRequest()
 		{
-			string requirement = InputTextBox.Text.Trim();
+			string requirement = InputTextBox.Text?.Trim();
 			if (string.IsNullOrWhiteSpace(requirement))
 			{
 				return;
 			}
 
-			// Add user's requirement as a message
-			AddUserMessage(requirement);
+			bool allowEdits = AllowEdits.IsChecked == true;
+			_welcome.IsVisible = false;
+			_followLatest = true;
 			InputTextBox.Text = "";
 			UpdateSendButton();
 
@@ -329,20 +283,19 @@ namespace ForkPlus.UI.Dialogs
 			{
 				// 任务2：当前有请求在处理——将新请求入队，用户可继续输入下一个需求，
 				// 无需等待 AI 回复。队列会在当前请求完成后自动按顺序处理。
-				_pendingRequests.Enqueue(requirement);
+				_pendingRequests.Enqueue((requirement, allowEdits));
 				UpdateQueueIndicator();
-				AddStatusMessage(
-					PreferencesLocalization.FormatCurrent("⏳ Queued ({0} pending request(s))", _pendingRequests.Count),
-					Brushes.Gray);
 				return;
 			}
 
-			ProcessRequest(requirement);
+			ProcessRequest(requirement, allowEdits);
 		}
 
-		private void ProcessRequest(string requirement)
+		private void ProcessRequest(string requirement, bool allowEdits)
 		{
 			string model = ModelComboBox.SelectedItem as string;
+			// Insert each request next to its own answer, including when a preview becomes a file diff.
+			AddUserMessage(requirement, allowEdits);
 			_isProcessing = true;
 			// 任务2：不再禁用输入框和发送按钮——用户可以在 AI 处理期间继续输入并排队新需求，
 			// 无需等待当前请求回复完成。SendButton 的启用状态仅由输入框文本决定（见 UpdateSendButton）。
@@ -364,7 +317,7 @@ namespace ForkPlus.UI.Dialogs
 					try
 				{
 					OpenAiService aiService = OpenAiService.CreateFromAiReviewSettings(model);
-					string systemPrompt = BuildSystemPrompt();
+					string systemPrompt = BuildSystemPrompt(allowEdits);
 					// 任务4：发送前若上下文超长，自动压缩早期对话为摘要，避免 token 超限。
 					CompressHistoryIfNeeded(monitor, aiService);
 					// 多轮对话：携带历史上下文 + 当前需求
@@ -453,7 +406,7 @@ namespace ForkPlus.UI.Dialogs
 							{
 								if (!monitor.IsCanceled)
 								{
-									AddStatusMessage(PreferencesLocalization.FormatCurrent("AI request failed: {0}", result.Error.FriendlyMessage), Brushes.Red);
+									AddStatusMessage(PreferencesLocalization.FormatCurrent("AI request failed: {0}", result.Error.FriendlyMessage), ErrorText);
 								}
 								FinishRequest(monitor, "Failed");
 							});
@@ -463,7 +416,7 @@ namespace ForkPlus.UI.Dialogs
 						string aiResponse = result.Result.Message;
 
 					// Parse AI response for file changes
-					ParsedAiChanges parsedChanges = ParseAiResponse(aiResponse);
+					ParsedAiChanges parsedChanges = allowEdits ? ParseAiResponse(aiResponse) : null;
 
 						base.Dispatcher.Post(async () =>
 						{
@@ -475,7 +428,7 @@ namespace ForkPlus.UI.Dialogs
 								{
 									return;
 								}
-								var pending = App.IsAiCheckpointReportingEnabled
+								var pending = allowEdits && parsedChanges.Files.Count > 0 && App.IsAiCheckpointReportingEnabled
 									? parsedChanges.Files.Select(file => ResolveChangePath(file.FilePath)).Where(path => path != null)
 										.Distinct().ToDictionary(path => path, path => File.GetLastWriteTimeUtc(path))
 									: null;
@@ -502,34 +455,30 @@ namespace ForkPlus.UI.Dialogs
 								}
 
 								// Apply file changes
-								List<AiFileChange> appliedChanges = ApplyFileChanges(parsedChanges);
+								List<AiFileChange> appliedChanges = allowEdits ? ApplyFileChanges(parsedChanges) : null;
 
-								if (appliedChanges.Count > 0)
+								if (appliedChanges is { Count: > 0 })
 								{
 									// 有文件变更：移除流式气泡，显示 diff 结果（含撤销按钮）
 									RemoveStreamingResponseBubble(streamingWebView);
 									_fileChanges.Clear();
 									_fileChanges.AddRange(appliedChanges);
 									ShowDiffResults(appliedChanges);
+									RefreshRepositoryStatus();
 									if (report != null && !await report(appliedChanges.Select(file => ResolveChangePath(file.FilePath))))
-										AddStatusMessage(PreferencesLocalization.Current("Changes saved. git-ai checkpoint failed."), Brushes.OrangeRed);
-									AddStatusMessage(
-										PreferencesLocalization.FormatCurrent("AI modified {0} files", appliedChanges.Count),
-										SuccessStatusBrush());
+										AddStatusMessage(PreferencesLocalization.Current("Changes saved. git-ai checkpoint failed."), ErrorText);
 								}
 								else
 								{
 									// 无文件变更：流式气泡即为最终响应，保留
-									FinalizeStreamingResponseBubble(streamingWebView);
+									FinalizeStreamingResponseBubble(streamingWebView, aiResponse);
 								}
 
-								// Refresh repository status to clear stale entries
-								RefreshRepositoryStatus();
 							}
 							catch (Exception ex)
 							{
 								status = "Failed";
-								AddStatusMessage(PreferencesLocalization.FormatCurrent("Error applying changes: {0}", ex.Message), Brushes.Red);
+								AddStatusMessage(PreferencesLocalization.FormatCurrent("Error applying changes: {0}", ex.Message), ErrorText);
 							}
 							finally
 							{
@@ -543,7 +492,7 @@ namespace ForkPlus.UI.Dialogs
 						{
 							if (!monitor.IsCanceled)
 							{
-								AddStatusMessage(PreferencesLocalization.FormatCurrent("AI request error: {0}", ex.Message), Brushes.Red);
+								AddStatusMessage(PreferencesLocalization.FormatCurrent("AI request error: {0}", ex.Message), ErrorText);
 							}
 							FinishRequest(monitor, "Failed");
 						});
@@ -570,15 +519,8 @@ namespace ForkPlus.UI.Dialogs
 			// Process next queued request
 			if (_pendingRequests.Count > 0)
 			{
-				string next = _pendingRequests.Dequeue();
-				UpdateQueueIndicator();
-				if (_pendingRequests.Count > 0)
-				{
-					AddStatusMessage(
-						PreferencesLocalization.FormatCurrent("🔄 Processing next request ({0} remaining)", _pendingRequests.Count),
-						Brushes.Gray);
-				}
-				ProcessRequest(next);
+				var next = _pendingRequests.Dequeue();
+				ProcessRequest(next.Message, next.AllowEdits);
 			}
 			else
 			{
@@ -601,14 +543,16 @@ namespace ForkPlus.UI.Dialogs
 		{
 			// 先清空待处理队列，避免取消当前后队列中的下一个又被自动启动
 			int cleared = _pendingRequests.Count;
-			_pendingRequests.Clear();
+			// Keep cancelled prompts visible and selectable so the user can recover the draft.
+			while (_pendingRequests.TryDequeue(out var queued))
+				AddUserMessage(queued.Message, queued.AllowEdits);
 
 			_activeJob?.Monitor.Cancel();
 			UpdateQueueIndicator();
 			if (cleared > 0)
 			{
 				string message = PreferencesLocalization.FormatCurrent("⏹ Stopped current task (also cleared {0} queued request(s))", cleared);
-				AddStatusMessage(message.TrimStart('⏹', ' '), BubbleHeaderBrush());
+				AddStatusMessage(message.TrimStart('⏹', ' '), NeutralText);
 			}
 		}
 
@@ -622,9 +566,11 @@ namespace ForkPlus.UI.Dialogs
 			if (_isProcessing && pending > 0)
 			{
 				SendButton.Content = PreferencesLocalization.FormatCurrent("Send (queued: {0})", pending);
+				HintTextBlock.Text = PreferencesLocalization.Current("Queued...") + "  " + _pendingRequests.Peek().Message;
 			}
 			else
 			{
+				UpdateHintText();
 				bool isEnter = ForkPlusSettings.Default.AiDevSendMode == "Enter";
 				SendButton.Content = PreferencesLocalization.Current(isEnter ? "Send (Enter)" : "Send (Ctrl+Enter)");
 			}
@@ -734,7 +680,7 @@ namespace ForkPlus.UI.Dialogs
 					try
 					{
 						string result = t.Result;
-						if (double.TryParse(result, out double h))
+						if (double.TryParse(result, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double h) && double.IsFinite(h))
 						{
 							base.Dispatcher.Post(delegate
 							{
@@ -750,6 +696,7 @@ namespace ForkPlus.UI.Dialogs
 					}
 				});
 			};
+				if (webView.Tag is string complete) RenderMarkdownToWebView(webView, complete);
 			}
 			catch (Exception ex)
 			{
@@ -757,110 +704,85 @@ namespace ForkPlus.UI.Dialogs
 			}
 		}
 
-		private void AddUserMessage(string message)
+		private void AddUserMessage(string message, bool allowEdits)
 		{
-			Border userBorder = new Border
+			var header = new TextBlock
 			{
-				Background = UserBubbleBackgroundBrush(),
-				CornerRadius = new CornerRadius(6),
-				Padding = new Thickness(10, 6, 10, 6),
-				Margin = new Thickness(0, 4, 0, 4),
-				MaxWidth = 600,
+				Text = PreferencesLocalization.Current(allowEdits ? "File changes allowed" : "Read-only question"),
+				FontSize = 12,
+				FontWeight = FontWeights.SemiBold
+			};
+			var content = new global::Avalonia.Controls.SelectableTextBlock
+			{
+				Text = message, TextWrapping = TextWrapping.Wrap, FontSize = 14
+			};
+			header.SetResourceReference(TextBlock.ForegroundProperty, "WorkspaceSelectionText");
+			content.SetResourceReference(TextBlock.ForegroundProperty, "WorkspaceSelectionText");
+			var user = new Border
+			{
+				CornerRadius = new CornerRadius(12, 12, 3, 12),
+				Padding = new Thickness(14, 9),
+				MaxWidth = 680,
 				HorizontalAlignment = HorizontalAlignment.Right,
-				// 主题切换刷新识别标记（原先无标记，暗色下黑字不可见也没法批量重刷）
-				Tag = UserBubbleTag
+				Child = new StackPanel { Spacing = 4, Children = { header, content } }
 			};
-
-			TextBlock header = new TextBlock
-			{
-				Text = PreferencesLocalization.Current("🧑 My Request").Replace("🧑", "").TrimStart(),
-				FontSize = 11,
-				FontWeight = FontWeights.SemiBold,
-				Foreground = BubbleHeaderBrush(),
-				Margin = new Thickness(0, 0, 0, 2)
-			};
-
-			TextBox content = new TextBox
-			{
-				Text = message,
-				FontSize = 13,
-				TextWrapping = TextWrapping.Wrap,
-				Foreground = UserBubbleTextBrush(),
-				IsReadOnly = true,
-				BorderThickness = new Thickness(0),
-				Background = Brushes.Transparent,
-				Padding = new Thickness(0),
-				IsTabStop = false
-			};
-
-			StackPanel innerPanel = new StackPanel();
-			innerPanel.Children.Add(header);
-			innerPanel.Children.Add(content);
-			userBorder.Child = innerPanel;
-
-			MessagePanel.Children.Add(userBorder);
+			user.SetResourceReference(Border.BackgroundProperty, "WorkspaceTint");
+			MessagePanel.Children.Add(user);
 			ScrollToEnd();
 		}
 
-		/// <summary>
-		/// 创建流式响应气泡，AI 生成内容逐 chunk 追加到 _streamingMarkdown，
-		/// 节流渲染到 WebView2（Markdown→HTML），支持代码块/列表/表格/emoji 彩色显示。
-		/// </summary>
 		private WebView2 CreateStreamingResponseBubble()
 		{
-			Border aiBorder = new Border
+			var webView = new WebView2
 			{
-				Background = AiBubbleBackgroundBrush(),
-				CornerRadius = new CornerRadius(6),
-				Padding = new Thickness(10, 6, 10, 6),
-				Margin = new Thickness(0, 4, 0, 4),
-				MaxWidth = 700,
-				// 显式靠左：Stretch 对齐被 MaxWidth 截断时 WPF 会居中放置，
-				// 导致 AI 气泡悬在中间不贴左（用户气泡同理需显式 Right）。
-				HorizontalAlignment = HorizontalAlignment.Left
-			};
-
-			TextBlock header = new TextBlock
-			{
-				Text = PreferencesLocalization.Current("🤖 AI Response").Replace("🤖", "").TrimStart(),
-				FontSize = 11,
-				FontWeight = FontWeights.SemiBold,
-				Foreground = BubbleHeaderBrush(),
-				Margin = new Thickness(0, 0, 0, 4)
-			};
-
-			WebView2 webView = new WebView2
-			{
-				MinHeight = 20,
+				MinHeight = 30, MaxHeight = 480, UseWorkspacePalette = true,
 				DefaultBackgroundColor = System.Drawing.Color.Transparent
 			};
-
-			StackPanel innerPanel = new StackPanel();
-			innerPanel.Children.Add(header);
-			innerPanel.Children.Add(webView);
-			aiBorder.Child = innerPanel;
-
-			// WebView2 期望宽度极小，靠左对齐后 Border 会收缩塌陷，需显式指定宽度
-			AttachAiBubbleSizing(aiBorder);
-
-			MessagePanel.Children.Add(aiBorder);
+			var heading = new TextBlock
+			{
+				Text = PreferencesLocalization.Current("🤖 AI Response").Replace("🤖", "").TrimStart(),
+				FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
+			};
+			var copy = new Button
+			{
+				Content = PreferencesLocalization.Current("Copy"),
+				IsEnabled = false
+			};
+			copy.Classes.Add("workspaceLink");
+			copy.Classes.Add("quiet");
+			ToolTip.SetTip(copy, PreferencesLocalization.Current("Copy result to clipboard"));
+			copy.Click += async (_, _) =>
+			{
+				if (webView.Tag is not string text || Clipboard == null) return;
+				try
+				{
+					await Clipboard.SetTextAsync(text);
+					if (!_isProcessing) TaskHeader.StatusTextBlock.Text = PreferencesLocalization.Current("Copied to clipboard");
+				}
+				catch (Exception ex)
+				{
+					Log.Warn("Copy to clipboard failed: " + ex.Message);
+					if (!_isProcessing) TaskHeader.StatusTextBlock.Text = PreferencesLocalization.Current("Could not copy the result.");
+				}
+			};
+			var toolbar = new DockPanel { Margin = new Thickness(14, 2, 6, 2) };
+			DockPanel.SetDock(copy, Dock.Right);
+			toolbar.Children.Add(copy);
+			toolbar.Children.Add(heading);
+			var panel = new StackPanel { Children = { toolbar, webView } };
+			var bubble = new Border { ClipToBounds = true, Child = panel };
+			bubble.Classes.Add("reportPanel");
+			MessagePanel.Children.Add(bubble);
 			ScrollToEnd();
 
-			// 重置流式状态
-			lock (_streamingLock)
-			{
-				_streamingMarkdown = null;
-			}
+			lock (_streamingLock) _streamingMarkdown = null;
 			_lastStreamingRenderUtc = DateTime.MinValue;
 			_streamingWebView = webView;
-
-			// 异步初始化 WebView2（环境/主题/右键菜单/自动高度），fire-and-forget
+			_streamingCopy = copy;
 			_ = InitializeAiMessageWebViewAsync(webView);
-
 			return webView;
 		}
 
-		/// <summary>有文件变更时移除流式气泡（改用 diff 展示）。</summary>
 		private void RemoveStreamingResponseBubble(WebView2 streamingWebView)
 		{
 			if (streamingWebView?.Parent is StackPanel panel && panel.Parent is Border border)
@@ -870,27 +792,29 @@ namespace ForkPlus.UI.Dialogs
 			if (_streamingWebView == streamingWebView)
 			{
 				_streamingWebView = null;
+				_streamingCopy = null;
 			}
 		}
 
 		/// <summary>无文件变更时保留流式气泡作为最终响应，做一次最终渲染确保完整内容显示。</summary>
-		private void FinalizeStreamingResponseBubble(WebView2 streamingWebView)
+		private void FinalizeStreamingResponseBubble(WebView2 webView, string finalResponse)
 		{
-			// 最终渲染（无节流），确保流式结束后完整 Markdown 已渲染
-			string md;
+			// The final message can arrive before the native viewer is ready, or without SSE deltas.
 			lock (_streamingLock)
 			{
-				md = _streamingMarkdown?.ToString() ?? "";
+				if (string.IsNullOrEmpty(finalResponse)) finalResponse = _streamingMarkdown?.ToString();
+				_streamingMarkdown = null;
 			}
-			if (!string.IsNullOrEmpty(md) && streamingWebView?.CoreWebView2 != null)
-			{
-				RenderMarkdownToWebView(streamingWebView, md);
-				ScrollToEnd();
-			}
-			if (_streamingWebView == streamingWebView)
+			webView.Tag = finalResponse;
+			if (_streamingWebView == webView && _streamingCopy != null)
+				_streamingCopy.IsEnabled = !string.IsNullOrWhiteSpace(finalResponse);
+			RenderMarkdownToWebView(webView, finalResponse);
+			if (_streamingWebView == webView)
 			{
 				_streamingWebView = null;
+				_streamingCopy = null;
 			}
+			ScrollToEnd();
 		}
 
 		/// <summary>
@@ -900,7 +824,7 @@ namespace ForkPlus.UI.Dialogs
 		{
 			if (_fileChanges == null || _fileChanges.Count == 0)
 			{
-				AddStatusMessage(PreferencesLocalization.Current("No AI changes to revert"), Brushes.Gray);
+				AddStatusMessage(PreferencesLocalization.Current("No AI changes to revert"), NeutralText);
 				return;
 			}
 			try
@@ -913,7 +837,7 @@ namespace ForkPlus.UI.Dialogs
 						? File.Exists(path)
 						: !File.Exists(path) || File.ReadAllText(path) != change.NewContent))
 					{
-						AddStatusMessage(PreferencesLocalization.FormatCurrent("Cannot undo AI changes because {0} has changed.", change.FilePath), Brushes.OrangeRed);
+						AddStatusMessage(PreferencesLocalization.FormatCurrent("Cannot undo AI changes because {0} has changed.", change.FilePath), ErrorText);
 						return;
 					}
 					paths.Add(path);
@@ -934,14 +858,14 @@ namespace ForkPlus.UI.Dialogs
 						File.WriteAllBytes(paths[i], change.OriginalBytes);
 					}
 				}
-				AddStatusMessage(PreferencesLocalization.Current("AI changes reverted"), SuccessStatusBrush());
+				AddStatusMessage(PreferencesLocalization.Current("AI changes reverted"), SuccessText);
 				_fileChanges.Clear();
 				_undoButton.IsEnabled = false;
 				RefreshRepositoryStatus();
 			}
 			catch (Exception ex)
 			{
-				AddStatusMessage(PreferencesLocalization.FormatCurrent("AI request error: {0}", ex.Message), Brushes.Red);
+				AddStatusMessage(PreferencesLocalization.FormatCurrent("AI request error: {0}", ex.Message), ErrorText);
 			}
 		}
 
@@ -956,6 +880,8 @@ namespace ForkPlus.UI.Dialogs
 		/// <summary>清空对话历史和界面消息，重新开始。</summary>
 		private void ClearConversation()
 		{
+			if (_isProcessing) return;
+			_followLatest = true;
 			TaskHeader.StatusTextBlock.Text = PreferencesLocalization.Current("Conversation cleared.");
 			_conversationHistory.Clear();
 			_fileChanges.Clear();
@@ -972,6 +898,7 @@ namespace ForkPlus.UI.Dialogs
 		private void ClearConversationButton_Click(object sender, RoutedEventArgs e)
 		{
 			ClearConversation();
+			InputTextBox.Focus();
 		}
 
 		/// <summary>
@@ -1052,7 +979,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					AddStatusMessage(
 						PreferencesLocalization.FormatCurrent("📦 Context is long ({0} tokens), compressing early conversation...", estimatedTokens),
-						Brushes.Gray);
+						NeutralText);
 				});
 
 				// 复用流式+重试请求：享受排队/重试机制；onChunk 不需要（我们只取最终结果）
@@ -1074,7 +1001,7 @@ namespace ForkPlus.UI.Dialogs
 					{
 						AddStatusMessage(
 							PreferencesLocalization.FormatCurrent("✅ Context compressed ({0} early messages → summary + recent {1})", toSummarize.Count, toKeep.Count),
-							Brushes.Gray);
+							NeutralText);
 					});
 				}
 				else
@@ -1088,7 +1015,7 @@ namespace ForkPlus.UI.Dialogs
 					{
 						AddStatusMessage(
 							PreferencesLocalization.Current("⚠️ Context too long, truncated early conversation (summary generation failed)"),
-							Brushes.OrangeRed);
+							ErrorText);
 					});
 				}
 			}
@@ -1102,149 +1029,49 @@ namespace ForkPlus.UI.Dialogs
 			}
 		}
 
-		private void AddAiResponseMessage(string response)
+		private void AddStatusMessage(string message, string colorKey)
 		{
-			Border aiBorder = new Border
-			{
-				Background = AiBubbleBackgroundBrush(),
-				CornerRadius = new CornerRadius(6),
-				Padding = new Thickness(10, 6, 10, 6),
-				Margin = new Thickness(0, 4, 0, 4),
-				MaxWidth = 700,
-				// 显式靠左：与流式气泡一致，避免 Stretch + MaxWidth 居中悬浮
-				HorizontalAlignment = HorizontalAlignment.Left
-			};
-
-			TextBlock header = new TextBlock
-			{
-				Text = PreferencesLocalization.Current("🤖 AI Response").Replace("🤖", "").TrimStart(),
-				FontSize = 11,
-				FontWeight = FontWeights.SemiBold,
-				Foreground = BubbleHeaderBrush(),
-				Margin = new Thickness(0, 0, 0, 4)
-			};
-
-			WebView2 webView = new WebView2
-			{
-				MinHeight = 20,
-				DefaultBackgroundColor = System.Drawing.Color.Transparent
-			};
-
-			StackPanel innerPanel = new StackPanel();
-			innerPanel.Children.Add(header);
-			innerPanel.Children.Add(webView);
-			aiBorder.Child = innerPanel;
-
-			// 与流式气泡一致：显式指定宽度，避免 Left 对齐后按内容收缩塌陷
-			AttachAiBubbleSizing(aiBorder);
-
-			MessagePanel.Children.Add(aiBorder);
-			ScrollToEnd();
-
-			// 初始化 WebView2 后渲染 Markdown（非流式一次性渲染）
-			base.Dispatcher.Post(async delegate
-			{
-				await InitializeAiMessageWebViewAsync(webView);
-				RenderMarkdownToWebView(webView, response);
-			});
-		}
-
-		private void AddStatusMessage(string message, IBrush foreground)
-		{
-			TextBlock statusBlock = new TextBlock
+			var statusBlock = new TextBlock
 			{
 				Text = message,
 				FontSize = 12,
-				FontFamily = new FontFamily("Segoe UI, Segoe UI Emoji"),
 				TextWrapping = TextWrapping.Wrap,
-				Foreground = foreground,
-				Margin = new Thickness(0, 2, 0, 2)
+				Margin = new Thickness(2, 0)
 			};
+			statusBlock.SetResourceReference(TextBlock.ForegroundProperty, colorKey);
 			MessagePanel.Children.Add(statusBlock);
 			ScrollToEnd();
 		}
 
-		/// <summary>AI 气泡标记，用于 SizeChanged 时识别需要同步宽度的气泡。</summary>
-		private const string AiBubbleTag = "AiBubble";
-
-		/// <summary>
-		/// AI 气泡宽度自适应：WebView2 是 HwndHost 系控件，期望宽度极小，
-		/// 气泡靠左对齐后无法再靠 Stretch 撑满，会收缩到仅剩内边距的窄条，
-		/// 因此按消息面板实际宽度显式指定气泡宽度（上限 MaxWidth=700），
-		/// 窗口缩放时由 MessagePanel_SizeChanged 同步更新。
-		/// </summary>
-		private void AttachAiBubbleSizing(Border aiBorder)
+		private void ConversationScrolled(object sender, ScrollChangedEventArgs e)
 		{
-			aiBorder.Tag = AiBubbleTag;
-			UpdateAiBubbleWidth(aiBorder);
+			if (e.OffsetDelta.Y != 0 && e.ExtentDelta.Y == 0 && e.ViewportDelta.Y == 0)
+				_followLatest = MainScrollViewer.Extent.Height - MainScrollViewer.Viewport.Height - MainScrollViewer.Offset.Y <= 16;
+			if (MainScrollViewer.Extent.Height <= MainScrollViewer.Viewport.Height + 1)
+				_followLatest = true;
+			LatestButton.IsVisible = !_followLatest;
+			if (e.ExtentDelta.Y != 0 || e.ViewportDelta.Y != 0)
+				ScrollToEnd();
 		}
 
-		private void MessagePanel_SizeChanged(object sender, SizeChangedEventArgs e)
+		private void LatestButton_Click(object sender, RoutedEventArgs e)
 		{
-			foreach (object child in MessagePanel.Children)
-			{
-				if (child is Border border && (border.Tag as string) == AiBubbleTag)
-				{
-					UpdateAiBubbleWidth(border);
-				}
-			}
-		}
-
-		private void UpdateAiBubbleWidth(Border aiBorder)
-		{
-			double panelWidth = MessagePanel.Bounds.Width;
-			if (double.IsNaN(panelWidth) || panelWidth <= 0.0)
-			{
-				// 面板尚未布局（如窗口未显示），首次布局触发 SizeChanged 时会补上
-				return;
-			}
-			aiBorder.Width = Math.Min(aiBorder.MaxWidth, Math.Max(panelWidth, 120.0));
-		}
-
-		/// <summary>应用主题切换：重刷聊天区已存在气泡的配色（2026-09-07，AI 气泡"看不清"修复）。
-		/// 气泡内 WebView 的 HTML 由 WebView2 兼容层自身的主题钩子重导航，无需这里处理。</summary>
-		private void OnApplicationThemeChanged(object sender, EventArgs<ThemeType> e)
-		{
-			base.Dispatcher.Post(delegate
-			{
-				RefreshMessagePanelTheme();
-			});
-		}
-
-		/// <summary>按当前明暗重刷用户/AI 气泡的底色、小标题与正文文字色。</summary>
-		private void RefreshMessagePanelTheme()
-		{
-			foreach (object child in MessagePanel.Children)
-			{
-				Border border = child as Border;
-				StackPanel panel = border?.Child as StackPanel;
-				if (border == null || panel == null || panel.Children.Count == 0)
-				{
-					continue;
-				}
-				string tag = border.Tag as string;
-				if (tag != AiBubbleTag && tag != UserBubbleTag)
-				{
-					continue;
-				}
-				border.Background = tag == AiBubbleTag ? AiBubbleBackgroundBrush() : UserBubbleBackgroundBrush();
-				if (panel.Children[0] is TextBlock header)
-				{
-					header.Foreground = BubbleHeaderBrush();
-				}
-				if (tag == UserBubbleTag && panel.Children.Count > 1 && panel.Children[1] is TextBox content)
-				{
-					content.Foreground = UserBubbleTextBrush();
-				}
-			}
+			_followLatest = true;
+			LatestButton.IsVisible = false;
+			ScrollToEnd();
+			InputTextBox.Focus();
 		}
 
 		private void ScrollToEnd()
 		{
-			base.Dispatcher.Post(new Action(() =>
+			if (!_followLatest || _scrollPending) return;
+			_scrollPending = true;
+			Dispatcher.Post(() =>
 			{
-				MainScrollViewer.ScrollToEnd();
-			}), DispatcherPriority.Background);
+				_scrollPending = false;
+				if (_followLatest && IsVisible)
+					MainScrollViewer.ScrollToEnd();
+			}, DispatcherPriority.Background);
 		}
 
 		private void SaveSkillList()
@@ -1357,7 +1184,7 @@ namespace ForkPlus.UI.Dialogs
 		{
 			AddStatusMessage(PreferencesLocalization.FormatCurrent(
 			request.Kind == FileToolKind.ReadFile ? "Reading file: {0}" : "Listing directory: {0}",
-			request.Path), Brushes.Gray);
+			request.Path), NeutralText);
 		});
 
 		try
@@ -1457,7 +1284,7 @@ namespace ForkPlus.UI.Dialogs
 	/// 构建系统提示（固定指令部分，不含用户需求）。
 	/// 多轮对话中 system 消息只发一次，用户需求作为独立的 user 消息发送。
 	/// </summary>
-	private string BuildSystemPrompt()
+	private string BuildSystemPrompt(bool allowEdits)
 	{
 		string repoPath = _gitModule?.Path ?? "";
 			string prompt = $@"You are an AI coding assistant integrated into ForkPlus, a Git client.
@@ -1479,7 +1306,8 @@ Rules:
 - After emitting a request tag, output nothing else in that turn. Wait for the result.
 - Do NOT claim you lack permission or cannot access the filesystem. If a path does not exist, ForkPlus will tell you.
 
-Analyze the user's requirement and generate necessary code changes.
+";
+			prompt += allowEdits ? @"Analyze the user's requirement and generate necessary code changes.
 Respond with structured file changes in the following format for each file you want to modify:
 
 ===FILE: relative/file/path===
@@ -1495,7 +1323,9 @@ DELETE
 
 Only include files that actually need to change. Do NOT include files that are not related to the requirement.
 Always provide complete file contents, never just diffs or partial snippets.
-Make sure the code compiles and follows the project's existing patterns and conventions.
+Make sure the code compiles and follows the project's existing patterns and conventions."
+				: "This request is read-only. Answer in Markdown. Do not emit file change directives.";
+			prompt += @"
 
 You have memory of the previous conversation in this session. When the user refers to previous changes or asks follow-up questions, use the conversation context to provide relevant responses.";
 
@@ -1673,7 +1503,7 @@ Additionally, the user has defined the following coding standards / skills that 
 					{
 						AddStatusMessage(
 							PreferencesLocalization.FormatCurrent("Security limit: refused to modify file outside directory: {0}", fileChange.FilePath),
-							Brushes.OrangeRed);
+							ErrorText);
 					});
 					continue;
 				}
@@ -1764,14 +1594,10 @@ Additionally, the user has defined the following coding standards / skills that 
 			// Create a container for diff results
 			Border diffContainer = new Border
 			{
-				Background = new SolidColorBrush(Color.FromArgb(10, 0, 0, 0)),
-				CornerRadius = new CornerRadius(6),
-				Padding = new Thickness(10, 8, 10, 8),
-				Margin = new Thickness(0, 4, 0, 4),
-				BorderBrush = new SolidColorBrush(Color.FromArgb(30, 0, 120, 215)),
-				BorderThickness = new Thickness(1)
+				Padding = new Thickness(14, 12)
 			};
 
+			diffContainer.Classes.Add("reportPanel");
 			StackPanel diffs = new StackPanel();
 
 			// Header row: title + undo button
@@ -1785,6 +1611,7 @@ Additionally, the user has defined the following coding standards / skills that 
 				Margin = new Thickness(8, 0, 0, 0),
 				VerticalAlignment = VerticalAlignment.Center
 			};
+			undoButton.Classes.Add("aiAction");
 			DockPanel.SetDock(undoButton, Dock.Right);
 			if (_undoButton != null)
 			{
@@ -1795,10 +1622,10 @@ Additionally, the user has defined the following coding standards / skills that 
 			headerRow.Children.Add(undoButton);
 			TextBlock diffHeader = new TextBlock
 			{
-				Text = PreferencesLocalization.FormatCurrent("📝 File Changes ({0} files)", changes.Count),
+				Text = PreferencesLocalization.FormatCurrent("AI modified {0} files", changes.Count),
 				FontSize = 13,
 				FontWeight = FontWeights.SemiBold,
-				FontFamily = new FontFamily("Segoe UI, Segoe UI Emoji"),
+				TextWrapping = TextWrapping.Wrap,
 				VerticalAlignment = VerticalAlignment.Center
 			};
 			headerRow.Children.Add(diffHeader);
@@ -1810,79 +1637,41 @@ Additionally, the user has defined the following coding standards / skills that 
 				TextBlock headerBlock = new TextBlock
 				{
 					Text = change.IsNewFile
-						? PreferencesLocalization.FormatCurrent("📄 New: {0}", change.FilePath)
+						? string.Format(PreferencesLocalization.Current("📄 New: {0}").Replace("📄", "").TrimStart(), change.FilePath)
 					: change.IsDelete
-						? PreferencesLocalization.FormatCurrent("🗑️ Delete: {0}", change.FilePath)
-						: PreferencesLocalization.FormatCurrent("✏️ Modify: {0}", change.FilePath),
+						? string.Format(PreferencesLocalization.Current("🗑️ Delete: {0}").Replace("🗑️", "").TrimStart(), change.FilePath)
+						: string.Format(PreferencesLocalization.Current("✏️ Modify: {0}").Replace("✏️", "").TrimStart(), change.FilePath),
 					FontSize = 13,
 					FontWeight = FontWeights.Medium,
-					FontFamily = new FontFamily("Segoe UI, Segoe UI Emoji"),
+					TextWrapping = TextWrapping.Wrap,
 					Margin = new Thickness(0, 6, 0, 2),
-					Foreground = change.IsNewFile ? SuccessStatusBrush() : change.IsDelete ? Brushes.Red : Brushes.DodgerBlue
 				};
+				headerBlock.SetResourceReference(TextBlock.ForegroundProperty,
+					change.IsNewFile ? SuccessText : change.IsDelete ? ErrorText : "ForegroundBrush");
 				diffs.Children.Add(headerBlock);
-
-				// Diff content
-				if (!change.IsDelete && change.OldContent != change.NewContent)
+				if (change.IsDelete || change.OldContent == change.NewContent) continue;
+				var preview = new global::Avalonia.Controls.SelectableTextBlock
 				{
-					Border diffBorder = new Border
-					{
-						Background = new SolidColorBrush(Color.FromArgb(15, 0, 0, 0)),
-						BorderBrush = new SolidColorBrush(Color.FromArgb(40, 0, 0, 0)),
-						BorderThickness = new Thickness(1),
-						Margin = new Thickness(0, 0, 0, 8),
-						MaxHeight = 300
-					};
-
-					ScrollViewer diffScroll = new ScrollViewer
+					FontFamily = new FontFamily("Consolas"),
+					FontSize = 12,
+					Padding = new Thickness(10, 8),
+					Text = change.IsNewFile ? change.NewContent : GenerateUnifiedDiffText(change),
+					TextWrapping = TextWrapping.NoWrap
+				};
+				var diff = new Border
+				{
+					CornerRadius = new CornerRadius(6),
+					Margin = new Thickness(0, 4, 0, 8),
+					MaxHeight = 300,
+					Child = new ScrollViewer
 					{
 						VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-						HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
-					};
-
-					TextBlock diffTextBlock = new TextBlock
-					{
-						FontFamily = new FontFamily("Consolas"),
-						FontSize = 12,
-						Padding = new Thickness(8, 4, 8, 4),
-						Text = GenerateUnifiedDiffText(change),
-						TextWrapping = TextWrapping.NoWrap
-					};
-
-					diffScroll.Content = diffTextBlock;
-					diffBorder.Child = diffScroll;
-					diffs.Children.Add(diffBorder);
-				}
-				else if (change.IsNewFile)
-				{
-					Border newFileBorder = new Border
-					{
-						Background = new SolidColorBrush(Color.FromArgb(15, 0, 128, 0)),
-						BorderBrush = new SolidColorBrush(Color.FromArgb(40, 0, 128, 0)),
-						BorderThickness = new Thickness(1),
-						Margin = new Thickness(0, 0, 0, 8),
-						MaxHeight = 300
-					};
-
-					ScrollViewer diffScroll = new ScrollViewer
-					{
-						VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-						HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
-					};
-
-					TextBlock diffTextBlock = new TextBlock
-					{
-						FontFamily = new FontFamily("Consolas"),
-						FontSize = 12,
-						Padding = new Thickness(8, 4, 8, 4),
-						Text = change.NewContent,
-						TextWrapping = TextWrapping.NoWrap
-					};
-
-					diffScroll.Content = diffTextBlock;
-					newFileBorder.Child = diffScroll;
-					diffs.Children.Add(newFileBorder);
-				}
+						HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+						Content = preview
+					}
+				};
+				diff.SetResourceReference(Border.BackgroundProperty, "PanelBackgroundBrush");
+				diffs.Children.Add(diff);
 			}
 
 			diffContainer.Child = diffs;

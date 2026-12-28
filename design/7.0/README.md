@@ -50,6 +50,27 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 - [本地变更](screens/workspace/commit.png) 显示文件总数和暂存状态。可直接对照[较窄的窗口](screens/workspace/commit-narrow.png)。
 - [快速启动](screens/workspace/quick-launch.png) 支持 Ctrl+P、方向键选择、回车确认和 Esc 关闭。搜索结果为空时不会执行之前选中的命令。
 
+### AI 工作区
+
+以下截图使用同一组示例文件和本地模拟服务。文字、控件和差异视图都来自桌面客户端。点击图片可以查看原尺寸。
+
+| 场景 | preview.5 | preview.6 |
+| --- | --- | --- |
+| 代码检视 | [![原检视](screens/ai/before-review.png)](screens/ai/before-review.png) | [![完整报告与差异](screens/ai/review.png)](screens/ai/review.png) |
+| 辅助开发 | [![原多轮对话](screens/ai/before-development.png)](screens/ai/before-development.png) | [![新多轮对话](screens/ai/development.png)](screens/ai/development.png) |
+| 提交编排 | [![原三栏编排](screens/ai/before-commits.png)](screens/ai/before-commits.png) | [![成组提交与消息](screens/ai/commits.png)](screens/ai/commits.png) |
+
+- [检视](screens/ai/ai-review-dark.png)默认打开全部结果。切到当前文件可以查看对应的意见和替换建议。先预览，再确认应用。仅切换文件或切换报告范围不会重新请求模型。
+- [解释提交](screens/ai/ai-explain.png)与生成 PR 描述共用阅读区。模型、进度和结果复制始终位于顶部。
+- [辅助开发](screens/ai/ai-conversation-dark.png)沿用直接编辑工作树的默认行为。希望只读取和讨论代码时，取消勾选「允许直接修改文件」。[起始示例](screens/ai/ai-starters.png)会切换为只读提问并填入草稿，按发送后才开始请求。只读请求仍可将读取到的仓库文件内容发给已配置的 AI 服务。
+- 编排窗口中的主按钮会在当前分支创建本地提交。请先核对分组、文件和提交消息。未分配或未暂存的文件会单独提示。
+
+在 720 × 480 的窗口中查看[检视](screens/ai/ai-review-small.png)、[对话](screens/ai/ai-conversation-small.png)与[提交编排](screens/ai/ai-commits-small.png)。
+
+### 仓库工具
+
+[Reflog 时间线](screens/tools/reflog-wide.png)可以查找操作、刷新记录和[预览恢复](screens/tools/reflog-preview.png)。窗口变窄时预览移到[当前记录下方](screens/tools/reflog-small.png)。确认前可以用 Esc 退出预览。
+
 ## 图标
 
 主工具栏、侧栏、Git MM、活动管理器和命令历史使用原版图标。[图标与按钮规范](icons/README.md)列出了每个入口的资源和尺寸。

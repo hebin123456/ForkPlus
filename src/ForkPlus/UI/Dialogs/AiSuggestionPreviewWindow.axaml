@@ -2,19 +2,14 @@
      此处不走 AiWindowService.ApplyWindowMetrics（该窗口是模态 ForkPlusDialogWindow 子窗口），
      声明在 XAML 以保留 ForkPlusDialogWindow.InitializeDialogChrome 的 LayoutScaling 缩放机制。 -->
 <dialogs:ForkPlusDialogWindow Height="720" Width="1080" MinHeight="480" MinWidth="720" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.AiSuggestionPreviewWindow" xmlns="https://github.com/avaloniaui" CanResize="True">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid Grid.Row="1" Grid.Column="1">
-      <controls:FileDiffControl Target="Popup" x:Name="PreviewDiffControl" />
-      <TextBox Text="" FontFamily="Consolas" FontSize="12" IsReadOnly="True" TextWrapping="NoWrap" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto" x:Name="FallbackTextBox" IsVisible="False" />
-    </Grid>
+  <Grid ColumnDefinitions="0,*" RowDefinitions="Auto,*,Auto">
+    <Border Classes="reportPanel" Grid.Row="1" Grid.Column="1" Margin="0,10" ClipToBounds="True">
+      <Grid>
+        <controls:FileDiffControl Target="Popup" x:Name="PreviewDiffControl"/>
+        <TextBox FontFamily="Consolas" FontSize="13" Padding="12" BorderThickness="0" IsReadOnly="True"
+                 TextWrapping="NoWrap" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto" x:Name="FallbackTextBox" IsVisible="False"/>
+      </Grid>
+    </Border>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

@@ -304,7 +304,7 @@ namespace ForkPlus.UI.Controls
 			}
 			if (!string.IsNullOrEmpty(md))
 			{
-				RenderMarkdown(md, scrollToEnd: true);
+				RenderMarkdown(md, scrollToEnd: _streamingUserAtBottom);
 			}
 		}
 
@@ -347,7 +347,7 @@ namespace ForkPlus.UI.Controls
 			_streamingActive = false;
 			_blankShown = false;
 			string escaped = WebUtility.HtmlEncode(message ?? "");
-			string html = "<!DOCTYPE html><html><head><meta charset='utf-8'><style>" + GetCss() + "</style></head><body><p style='color:#d33'>" + escaped + "</p></body></html>";
+			string html = BuildHtmlDocument("<p class='ai-error'>" + escaped + "</p>");
 			try
 			{
 				AiResponseWebView.NavigateToString(html);

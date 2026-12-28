@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using System.Threading.Tasks;
 using ForkPlus.Accounts.AiServices;
 using ForkPlus.Git.Commands;
 using ForkPlus.Settings;
@@ -23,6 +25,25 @@ namespace ForkPlus.UI.Dialogs
 	{
 		internal abstract AiTaskHeader HeaderBar { get; }
 		internal ComboBox ModelComboBox => HeaderBar.ModelComboBox;
+		internal Button CopyButton => HeaderBar.CopyButton;
+
+		protected async Task CopyResultAsync(string markdown)
+		{
+			if (string.IsNullOrWhiteSpace(markdown) || Clipboard == null) return;
+			try
+			{
+				await Clipboard.SetTextAsync(markdown);
+				if (IsVisible && !HeaderBar.StatusProgressBar.IsVisible)
+					StatusTextBlock.Text = PreferencesLocalization.Current("Copied to clipboard");
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("Copy to clipboard failed: " + ex.Message);
+				if (IsVisible && !HeaderBar.StatusProgressBar.IsVisible)
+					StatusTextBlock.Text = PreferencesLocalization.Current("Could not copy the result.");
+			}
+		}
+
 		internal Button StopButton => HeaderBar.StopButton;
 		internal Button RetryButton => HeaderBar.RetryButton;
 		internal TextBlock TitleTextBlock => HeaderBar.TitleTextBlock;

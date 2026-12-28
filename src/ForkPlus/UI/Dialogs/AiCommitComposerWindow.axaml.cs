@@ -25,7 +25,7 @@ namespace ForkPlus.UI.Dialogs
 	/// 调用方（CommitUserControl）传入 gitModule + 已暂存文件列表，本窗口：
 	/// 1. 调 OpenAiService.GenerateWipCommitSplits 流式获取 AI 拆分方案（JSON）。
 	/// 2. 用 OpenAiService.ParseWipCommitPlan 解析为 WipCommitPlan。
-	/// 3. 左侧 ListBox 展示分组、中间展示文件、右侧可编辑 subject/body。
+	/// 3. 左侧显示分组与文件，右侧保留所选分组的可编辑消息。
 	/// 4. 用户点 Apply All 后用 ComposeWipCommitsGitCommand 按顺序 stage + commit。
 	/// 5. 完成后关闭窗口，触发主界面 Refresh 让 commit 列表更新。
 	/// v3.9.0：继承 AiResultWindowBase，复用 ModelComboBox 初始化逻辑。</summary>
@@ -92,7 +92,7 @@ namespace ForkPlus.UI.Dialogs
 			SubjectTextBox.Placeholder = PreferencesLocalization.Current("Subject");
 			BodyTextBox.Placeholder = PreferencesLocalization.Current("Body (optional)");
 			TaskHeader.ApplyLocalization();
-			ApplyAllButton.Content = PreferencesLocalization.Current("Apply All");
+			UpdateCommitAction();
 			CancelButton.Content = PreferencesLocalization.Current("Cancel");
 		}
 
@@ -125,10 +125,12 @@ namespace ForkPlus.UI.Dialogs
 			PlanEditor.IsEnabled = false;
 			TaskHeader.SetBusy(true);
 			ApplyAllButton.IsEnabled = false;
+			UpdateCommitAction();
 			StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Composing with {0}...", model ?? "AI");
 			GroupsListBox.Items.Clear();
 			FilesListBox.Items.Clear();
-			ReasonTextBlock.Text = "";
+			ReasonPanel.IsVisible = false;
+			SelectedGroupLabel.Text = ReasonTextBlock.Text = "";
 			UpdateRuleWarning(null);
 			SubjectTextBox.Text = "";
 			BodyTextBox.Text = "";
@@ -224,7 +226,7 @@ namespace ForkPlus.UI.Dialogs
 							UnassignedFilesHint.Text = "";
 						}
 						StatusTextBlock.Text = PreferencesLocalization.FormatCurrent("Composed {0} groups", plan.Groups.Count);
-						ApplyAllButton.IsEnabled = plan.Groups.Count > 0;
+						UpdateCommitAction();
 					});
 				}
 				catch (Exception ex)
@@ -252,6 +254,29 @@ namespace ForkPlus.UI.Dialogs
 			}, JobFlags.SaveToLog).Monitor;
 		}
 
+		private void UpdateCommitAction()
+		{
+			int commits = _plan?.Groups.Count(group => group.MatchedFileCount > 0) ?? 0;
+			ApplyAllButton.IsEnabled = !_applying && commits > 0;
+			ApplyAllButton.Content = commits > 0
+				? PreferencesLocalization.FormatCurrent("Create commits ({0})", commits)
+				: PreferencesLocalization.Current("Apply All");
+		}
+
+		private static TextBlock GroupLabel(int index, WipCommitGroup group)
+		{
+			string description = PreferencesLocalization.FormatCurrent("{0}. {1}  ({2} files)", index + 1, group.Subject, group.MatchedFileCount);
+			var text = new TextBlock
+			{
+				Text = description,
+				MaxLines = 2,
+				TextWrapping = global::Avalonia.Media.TextWrapping.Wrap,
+				TextTrimming = global::Avalonia.Media.TextTrimming.CharacterEllipsis
+			};
+			ToolTip.SetTip(text, description);
+			return text;
+		}
+
 		private void ShowError(string message)
 		{
 			StatusTextBlock.Text = PreferencesLocalization.Current("Failed");
@@ -268,7 +293,7 @@ namespace ForkPlus.UI.Dialogs
 				ListBoxItem item = new ListBoxItem
 				{
 					Tag = group,
-					Content = PreferencesLocalization.FormatCurrent("{0}. {1}  ({2} files)", i + 1, group.Subject, group.MatchedFileCount)
+					Content = GroupLabel(i, group)
 				};
 				GroupsListBox.Items.Add(item);
 			}
@@ -287,7 +312,8 @@ namespace ForkPlus.UI.Dialogs
 			else
 			{
 				FilesListBox.Items.Clear();
-				ReasonTextBlock.Text = "";
+				ReasonPanel.IsVisible = false;
+				SelectedGroupLabel.Text = ReasonTextBlock.Text = "";
 				UpdateRuleWarning(null);
 				SubjectTextBox.Text = "";
 				BodyTextBox.Text = "";
@@ -315,6 +341,9 @@ namespace ForkPlus.UI.Dialogs
 					};
 					FilesListBox.Items.Add(warn);
 				}
+				SelectedGroupLabel.Text = $"{GroupsListBox.SelectedIndex + 1} / {GroupsListBox.ItemCount}";
+				ReasonPanel.IsVisible = !string.IsNullOrWhiteSpace(group.Reason);
+				ReasonPanel.Offset = default;
 				ReasonTextBlock.Text = string.IsNullOrEmpty(group.Reason) ? "" : PreferencesLocalization.FormatCurrent("Reason: {0}", group.Reason);
 				SubjectTextBox.Text = group.Subject ?? "";
 				BodyTextBox.Text = group.Body ?? "";
@@ -353,7 +382,7 @@ namespace ForkPlus.UI.Dialogs
 				int idx = GroupsListBox.SelectedIndex;
 				if (idx >= 0)
 				{
-					item.Content = PreferencesLocalization.FormatCurrent("{0}. {1}  ({2} files)", idx + 1, group.Subject, group.MatchedFileCount);
+					item.Content = GroupLabel(idx, group);
 				}
 			}
 		}
@@ -411,6 +440,8 @@ namespace ForkPlus.UI.Dialogs
 				}
 				if (string.IsNullOrWhiteSpace(g.Subject))
 				{
+					GroupsListBox.SelectedIndex = i;
+					SubjectTextBox.Focus();
 					new MessageBoxWindow(
 						PreferencesLocalization.Current("AI Commit Composer"),
 						PreferencesLocalization.FormatCurrent("Group {0} has an empty subject. Please fill in a commit subject or skip the group.", i + 1),

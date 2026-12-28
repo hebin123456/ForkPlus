@@ -29,6 +29,7 @@ using ForkPlus.Accounts.AiServices;
 using ForkPlus.Git;
 using ForkPlus.Settings;
 using ForkPlus.Jobs;
+using ForkPlus.UI;
 using ForkPlus.UI.Controls;
 using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
@@ -122,6 +123,24 @@ namespace ForkPlus.Tests
 			});
 		}
 
+		private static void CheckInDarkTheme(Window window, string name, Action verify)
+		{
+			var settings = ForkPlusSettings.Default;
+			var previous = (settings.Theme, settings.FollowSystemTheme);
+			try
+			{
+				MainWindow.Commands.SwitchApplicationTheme.Execute(ThemeType.Dark);
+				RunJobs();
+				verify();
+				WorkspaceNavigationTests.SaveWorkspace(window, name);
+			}
+			finally
+			{
+				MainWindow.Commands.SwitchApplicationTheme.Execute(previous.Theme, previous.FollowSystemTheme);
+				RunJobs();
+			}
+		}
+
 		[Fact]
 		public void AiTextResult_StopRetryIgnoresOldCallbacksAndCopiesFinalResponse()
 		{
@@ -172,6 +191,12 @@ namespace ForkPlus.Tests
 						Assert.True(window.RetryButton.IsVisible);
 						Assert.False(window.StopButton.IsVisible);
 						Assert.Empty(calls);
+						window.Width = 960;
+						window.Height = 612;
+						window.StartStreaming("AI · 87f20b1 · Refactor App entry point", (w, monitor, _) =>
+							w.OnSuccess(monitor, "# Refactor App entry point\n\nThis change separates startup from the user interface.\n\n## What changed\n\n- The `App` class now owns the entry point.\n- The `Main` method delegates initialization to a helper.\n\n## What to verify\n\nRun the startup tests on each platform.\n\n```sh\ndotnet test --filter StartupTests\n```"));
+						Assert.True(UiClick.WaitFor(() => window.CopyButton.IsEnabled));
+						WorkspaceNavigationTests.SaveWorkspace(window, "ai-explain");
 					}
 					finally
 					{
@@ -254,6 +279,83 @@ namespace ForkPlus.Tests
 					finally
 					{
 						dialog.Close();
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally
+			{
+				RestorePrefs(snap);
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
+		[Fact]
+		public void AiDevelopment_ReadOnlyIsBoundToEachQueuedRequest()
+		{
+			string repo = TestRepoFactory.CreateBasic();
+			var snap = SnapshotPrefs();
+			using var firstStarted = new ManualResetEventSlim();
+			using var resume = new ManualResetEventSlim();
+			int calls = 0;
+			using var server = OpenAiStubServer.Start(_ =>
+			{
+				if (Interlocked.Increment(ref calls) == 1)
+				{
+					firstStarted.Set();
+					resume.Wait(TimeSpan.FromSeconds(10));
+					return "===FILE: a.txt===\n```text\nallowed change\n```";
+				}
+				return "===FILE: b.txt===\nDELETE\n===FILE: should-not-exist.txt===\n```text\nforbidden\n```";
+			});
+			ConfigureAi(server);
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var repository = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var dev = new AiDevelopmentWindow(repository, repository.GitModule);
+					try
+					{
+						dev.Show();
+						Assert.True(WaitForModels(dev.ModelComboBox));
+						WorkspaceNavigationTests.SaveWorkspace(dev, "ai-starters");
+						var starter = dev.MessagePanel.GetVisualDescendants().OfType<Button>()
+							.Single(b => Equals(b.Content, Tr("Plan tests")));
+						dev.InputTextBox.Text = "draft";
+						UiClick.Click(starter);
+						RunJobs();
+						Assert.False(dev.AllowEdits.IsChecked);
+						Assert.StartsWith("draft", dev.InputTextBox.Text);
+						Assert.Empty(server.ChatRequestBodies);
+
+						byte[] before = File.ReadAllBytes(Path.Combine(repo, "b.txt"));
+						dev.AllowEdits.IsChecked = true;
+						dev.InputTextBox.Text = "change the first file";
+						RunJobs();
+						UiClick.Click(dev.SendButton);
+						Assert.True(UiClick.WaitFor(() => firstStarted.IsSet));
+						dev.AllowEdits.IsChecked = false;
+						dev.InputTextBox.Text = "explain the second file";
+						RunJobs();
+						UiClick.Click(dev.SendButton);
+						dev.AllowEdits.IsChecked = true;
+						Assert.Contains("explain the second file", dev.HintTextBlock.Text);
+						resume.Set();
+						Assert.True(UiClick.WaitFor(() => !dev.StopButton.IsVisible && calls == 2, 20000));
+						Assert.DoesNotContain("explain the second file", dev.HintTextBlock.Text);
+						Assert.Contains("allowed change", File.ReadAllText(Path.Combine(repo, "a.txt")));
+						Assert.Equal(before, File.ReadAllBytes(Path.Combine(repo, "b.txt")));
+						Assert.False(File.Exists(Path.Combine(repo, "should-not-exist.txt")));
+						Assert.Contains("This request is read-only", server.ChatRequestBodies[1]);
+						Assert.Single(dev.MessagePanel.GetVisualDescendants().OfType<Button>().Where(b =>
+							b.IsEnabled && Equals(b.Content, Tr("Undo AI Changes"))));
+						WorkspaceNavigationTests.SaveWorkspace(dev, "ai-changes");
+					}
+					finally
+					{
+						resume.Set();
+						dev.Close();
 						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
 					}
 				});
@@ -412,6 +514,20 @@ namespace ForkPlus.Tests
 						Assert.Contains("entry point", composer.ReasonTextBlock.Text);
 
 						ScreenshotHelper.Snap(composer, "01-composer-groups", ModuleDir);
+						Assert.Equal(TrFormat("Create commits ({0})", 2), composer.ApplyAllButton.Content);
+						string previousBody = composer.BodyTextBox.Text;
+						composer.BodyTextBox.Text = "draft text";
+						RunJobs();
+						composer.Width = 720;
+						composer.Height = 480;
+						RunJobs();
+						Assert.True(composer.BodyTextBox.Bounds.Height >= 56);
+						Assert.Equal("draft text", composer.BodyTextBox.Text);
+						WorkspaceNavigationTests.SaveWorkspace(composer, "ai-commits-small");
+						composer.Width = 1080;
+						composer.Height = 720;
+						composer.BodyTextBox.Text = previousBody;
+						RunJobs();
 
 						// ===== 3) 切到第二组（文档组 1 文件） =====
 						composer.GroupsListBox.SelectedIndex = 1;
@@ -638,6 +754,40 @@ namespace ForkPlus.Tests
 							+ review.StatusTextBlock.Text);
 
 						ScreenshotHelper.Snap(review, "03-codereview-files", ModuleDir);
+						CheckInDarkTheme(review, "ai-review-dark", () =>
+						{
+							Assert.Contains("Summary", review.DisplayedMarkdown);
+							var viewer = review.AiStreamingView.WebView;
+							Assert.True(viewer.IsVisible);
+							var background = Assert.IsAssignableFrom<global::Avalonia.Media.ISolidColorBrush>(viewer.Background);
+							var pane = Assert.IsAssignableFrom<global::Avalonia.Media.ISolidColorBrush>(review.ResultsPane.Background);
+							Assert.Equal(pane.Color, background.Color);
+							var document = viewer.ApplyWorkspaceColors("<html><head></head><body>text</body></html>");
+							Assert.Contains($"#{pane.Color.R:x2}{pane.Color.G:x2}{pane.Color.B:x2}", document);
+							Assert.EndsWith("</head><body>text</body></html>", document);
+						});
+						Assert.Contains("Summary", review.DisplayedMarkdown);
+						Assert.True(review.CopyButton.IsEnabled);
+						Assert.Equal(2, Grid.GetColumn(review.ResultsPane));
+						UiClick.Click(review.CurrentFileButton);
+						RunJobs();
+						Assert.True(string.IsNullOrEmpty(review.DisplayedMarkdown));
+						Assert.False(review.CopyButton.IsEnabled);
+						review.Width = 720;
+						review.Height = 480;
+						RunJobs();
+						Assert.Equal(2, Grid.GetRow(review.ResultsPane));
+						Assert.True(review.FileReviewDiffControl.Bounds.Width >= 282);
+						Assert.True(review.ResultsPane.Bounds.Height >= 117);
+						Assert.Contains("locate", review.CurrentFileButton.Classes);
+						UiClick.Click(review.AllResultsButton);
+						RunJobs();
+						Assert.Contains("Summary", review.DisplayedMarkdown);
+						WorkspaceNavigationTests.SaveWorkspace(review, "ai-review-small");
+						review.Width = 1080;
+						review.Height = 720;
+						RunJobs();
+						Assert.Equal(2, Grid.GetColumn(review.ResultsPane));
 
 						// ===== 3) stub 捕获验证 =====
 						Assert.NotEmpty(server.ChatRequestBodies);
@@ -784,6 +934,27 @@ namespace ForkPlus.Tests
 							"Dev 窗口模型下拉应从 stub 拉取");
 						Assert.Equal("stub-model-a", (string)dev.ModelComboBox.SelectedItem);
 
+						ForkPlusSettings.Default.AiDevSendMode = "Enter";
+						void PressEnter(KeyModifiers modifiers)
+						{
+							dev.InputTextBox.RaiseEvent(new KeyEventArgs
+							{
+								RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter, KeyModifiers = modifiers
+							});
+							dev.InputTextBox.RaiseEvent(new KeyEventArgs
+							{
+								RoutedEvent = InputElement.KeyUpEvent, Key = Key.Enter, KeyModifiers = modifiers
+							});
+							RunJobs();
+						}
+						dev.InputTextBox.Text = null;
+						PressEnter(KeyModifiers.None);
+						Assert.False(dev.StopButton.IsVisible);
+						dev.InputTextBox.Text = "draft";
+						PressEnter(KeyModifiers.Alt);
+						Assert.Contains("draft", dev.InputTextBox.Text);
+						Assert.Empty(server.ChatRequestBodies);
+
 						// ===== 2) 发送消息（SendButton_Click → SendRequest → ProcessRequest） =====
 						dev.InputTextBox.Text = "Add a Main method to App class";
 						RunJobs();
@@ -830,6 +1001,25 @@ namespace ForkPlus.Tests
 						Assert.Contains("Add a Main method", server.ChatRequestBodies[1]);
 
 						ScreenshotHelper.Snap(dev, "06-dev-multiturn", ModuleDir);
+						CheckInDarkTheme(dev, "ai-conversation-dark", () =>
+							Assert.Equal(2, dev.MessagePanel.GetVisualDescendants().OfType<Button>()
+								.Count(b => b.IsEnabled && Equals(b.Content, Tr("Copy")))));
+						dev.Width = 720;
+						dev.Height = 480;
+						RunJobs();
+						Assert.True(dev.MainScrollViewer.Extent.Height > dev.MainScrollViewer.Viewport.Height);
+						dev.MainScrollViewer.Offset = default;
+						RunJobs();
+						Assert.True(dev.LatestButton.IsVisible);
+						dev.MessagePanel.Children.Add(new Border { Height = 100 });
+						RunJobs();
+						Assert.Equal(0, dev.MainScrollViewer.Offset.Y);
+						dev.MessagePanel.Children.RemoveAt(dev.MessagePanel.Children.Count - 1);
+						UiClick.Click(dev.LatestButton);
+						RunJobs();
+						Assert.True(dev.MainScrollViewer.Offset.Y > 0);
+						Assert.False(dev.LatestButton.IsVisible);
+						WorkspaceNavigationTests.SaveWorkspace(dev, "ai-conversation-small");
 
 						dev.Close();
 					}

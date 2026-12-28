@@ -29,6 +29,7 @@ namespace ForkPlus.UI.Dialogs
 			_file = file;
 			_oldText = oldText;
 			_newText = newText;
+			ShowLogo = false;
 			InitializeComponent();
 			base.DialogTitle = Translate("Suggestion Preview");
 			base.DialogDescription = string.IsNullOrWhiteSpace(comment) ? file : file + "\n" + comment;
@@ -65,9 +66,9 @@ namespace ForkPlus.UI.Dialogs
 
 		private static string CreateFallbackText(string oldText, string newText)
 		{
-			return "Original:\n"
+			return Translate("Original") + "\n"
 				+ (oldText ?? "")
-				+ "\n\nSuggested:\n"
+				+ "\n\n" + Translate("Suggested") + "\n"
 				+ (newText ?? "");
 		}
 

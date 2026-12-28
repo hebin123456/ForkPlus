@@ -52,6 +52,7 @@ namespace ForkPlus.UI.WpfCompat
 			public Brush Text;
 			public Brush Link;
 			public Brush Muted;
+			public Brush Error;
 			public Brush PreBg;
 			public Brush PreBorder;
 			public Brush BlockBar;
@@ -68,6 +69,7 @@ namespace ForkPlus.UI.WpfCompat
 				? new Palette
 				{
 					Body = new SolidColorBrush(Color.FromRgb(0x28, 0x28, 0x28)),
+					Error = new SolidColorBrush(Color.FromRgb(0xFF, 0xAA, 0xAA)),
 					Text = new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD)),
 					Link = new SolidColorBrush(Color.FromRgb(0x42, 0x9C, 0xFF)),
 					Muted = new SolidColorBrush(Color.FromRgb(0x8B, 0x94, 0x9E)),
@@ -83,6 +85,7 @@ namespace ForkPlus.UI.WpfCompat
 				: new Palette
 				{
 					Body = new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xFA)),
+					Error = new SolidColorBrush(Color.FromRgb(0xAF, 0x20, 0x31)),
 					Text = new SolidColorBrush(Color.FromRgb(0x00, 0x00, 0x00)),
 					Link = new SolidColorBrush(Color.FromRgb(0x03, 0x66, 0xD6)),
 					Muted = new SolidColorBrush(Color.FromRgb(0x6A, 0x73, 0x7D)),
@@ -110,9 +113,20 @@ namespace ForkPlus.UI.WpfCompat
 		// ── 入口 ──
 
 		/// <summary>把 HTML body 内容渲染成带 md-ai-output.css 排版的 Avalonia 控件树。</summary>
-		public static Control Render(string bodyHtml, bool dark, Action<string> onWebMessage)
+		public static Control Render(string bodyHtml, bool dark, Action<string> onWebMessage, StyledElement workspace = null)
 		{
 			Palette pal = CreatePalette(dark);
+			if (workspace != null)
+			{
+				Brush Use(string key, Brush fallback) => workspace.TryFindResource(key) as Brush ?? fallback;
+				pal.Body = Use("ListBox.Static.Background", pal.Body);
+				pal.Text = Use("ForegroundBrush", pal.Text);
+				pal.Link = Use("LinkTextBrush", pal.Link);
+				pal.Muted = Use("SecondaryLabelBrush", pal.Muted);
+				pal.PreBg = pal.TableStripe = Use("PanelBackgroundBrush", pal.PreBg);
+				pal.TableHeaderBg = Use("WorkspaceTint", pal.TableHeaderBg);
+				pal.H1Border = pal.PreBorder = pal.Hr = pal.TableBorder = Use("BorderBrush", pal.Hr);
+			}
 			var ctx = new RenderContext { Pal = pal, OnWebMessage = onWebMessage };
 			StackPanel blocks = new StackPanel();
 			foreach (Node node in Parse(bodyHtml))
@@ -352,10 +366,10 @@ namespace ForkPlus.UI.WpfCompat
 
 		private static Control RenderHeading(Node node, RenderContext ctx)
 		{
-			// CSS：h* { margin 6/6; font-weight 浏览器默认 bold }；h1 1em+下边框；h2 1.3em…
+			// Keep heading levels in sync with md-ai-output.css.
 			double size = node.Tag switch
 			{
-				"h1" => BaseFontSize,
+				"h1" => BaseFontSize * 1.55,
 				"h2" => BaseFontSize * 1.3,
 				"h3" => BaseFontSize * 1.1,
 				"h4" => BaseFontSize,
@@ -388,7 +402,12 @@ namespace ForkPlus.UI.WpfCompat
 		{
 			TextBlock text = MakeTextBlock(BuildInlines(node, ctx), ctx);
 			string cls = node.Attrs.TryGetValue("class", out string c) ? c : "";
-			if (cls.Contains("ai-empty"))
+			if (cls.Contains("ai-error"))
+			{
+				text.Foreground = ctx.Pal.Error;
+				text.TextWrapping = TextWrapping.Wrap;
+			}
+			else if (cls.Contains("ai-empty"))
 			{
 				text.Foreground = ctx.Pal.Muted;
 				text.Margin = new Thickness(0, 8, 0, 14);
@@ -397,7 +416,7 @@ namespace ForkPlus.UI.WpfCompat
 			{
 				text.Margin = new Thickness(0, 0, 0, 5);
 			}
-			// style='color:#d33'（ShowError 的红色错误文本）
+			// Preserve explicit inline text colors from the document.
 			Brush inline = ParseStyleColor(node);
 			if (inline != null)
 			{
@@ -422,8 +441,8 @@ namespace ForkPlus.UI.WpfCompat
 						? new SolidColorBrush(Color.FromArgb(0x18, 0x2E, 0x7D, 0x32))
 						: new SolidColorBrush(Color.FromArgb(0x11, 0x88, 0x88, 0x88)),
 					BorderThickness = new Thickness(1),
-					CornerRadius = new CornerRadius(4),
-					Padding = new Thickness(8),
+					CornerRadius = new CornerRadius(8),
+					Padding = new Thickness(12),
 					Margin = status ? new Thickness(0, 0, 0, 12) : new Thickness(0, 10, 0, 10)
 				};
 				StackPanel inner = new StackPanel();
@@ -698,8 +717,8 @@ namespace ForkPlus.UI.WpfCompat
 		{
 			Text = code,
 			FontFamily = MonoFont,
-			FontSize = 11,       // 85% of 13
-			LineHeight = 16,     // 1.45
+			FontSize = 12,
+			LineHeight = 18,
 			TextWrapping = TextWrapping.NoWrap,
 			Foreground = ctx.Pal.Text
 		};
@@ -713,6 +732,7 @@ namespace ForkPlus.UI.WpfCompat
 				Margin = new Thickness(0, 8, 0, 8),
 				Child = new ScrollViewer
 				{
+					Background = Brushes.Transparent,
 					Content = text,
 					HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
 					VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
@@ -732,6 +752,21 @@ namespace ForkPlus.UI.WpfCompat
 		{
 			var inlines = new InlineCollection();
 			AppendInlines(inlines, node, ctx, null, null, colorOverride);
+			// HTML collapses spaces across style boundaries, not within each Run.
+			Run previous = null;
+			foreach (var inline in inlines)
+			{
+				if (inline is not Run run)
+				{
+					if (previous != null) previous.Text = previous.Text.TrimEnd(' ');
+					previous = null;
+					continue;
+				}
+				if (previous == null || previous.Text.EndsWith(' '))
+					run.Text = run.Text?.TrimStart(' ');
+				if (!string.IsNullOrEmpty(run.Text)) previous = run;
+			}
+			if (previous != null) previous.Text = previous.Text.TrimEnd(' ');
 			return inlines;
 		}
 
@@ -749,7 +784,7 @@ namespace ForkPlus.UI.WpfCompat
 			{
 				case "":
 				{
-					string text = CollapseWhitespace(node.Text);
+					string text = CollapseWhitespace(node.Text, trim: false);
 					if (text.Length == 0)
 					{
 						return;
@@ -782,12 +817,12 @@ namespace ForkPlus.UI.WpfCompat
 					return;
 				case "code":
 				{
-					string text = CollapseWhitespace(node.Text);
+					string text = CollapseWhitespace(node.Text, trim: false);
 					if (node.Children.Count > 0)
 					{
 						var sb = new StringBuilder();
 						CollectRawTextInto(node, sb);
-						text = CollapseWhitespace(sb.ToString());
+						text = CollapseWhitespace(sb.ToString(), trim: false);
 					}
 					if (text.Length == 0)
 					{
@@ -797,7 +832,7 @@ namespace ForkPlus.UI.WpfCompat
 					{
 						Text = text,
 						FontFamily = MonoFont,
-						FontSize = 11,  // 85%
+						FontSize = 12,
 					};
 					if (weight.HasValue)
 					{
@@ -832,7 +867,7 @@ namespace ForkPlus.UI.WpfCompat
 						{
 							var uRun = new Run
 							{
-								Text = CollapseWhitespace(child.Text),
+								Text = CollapseWhitespace(child.Text, trim: false),
 								TextDecorations = TextDecorations.Underline
 							};
 							if (weight.HasValue)
@@ -866,7 +901,7 @@ namespace ForkPlus.UI.WpfCompat
 						{
 							var delRun = new Run
 							{
-								Text = CollapseWhitespace(child.Text),
+								Text = CollapseWhitespace(child.Text, trim: false),
 								TextDecorations = TextDecorations.Strikethrough
 							};
 							if (weight.HasValue)
@@ -949,7 +984,7 @@ namespace ForkPlus.UI.WpfCompat
 			return false;
 		}
 
-		private static string CollapseWhitespace(string text)
+		private static string CollapseWhitespace(string text, bool trim = true)
 		{
 			if (string.IsNullOrEmpty(text))
 			{
@@ -959,7 +994,7 @@ namespace ForkPlus.UI.WpfCompat
 			bool inSpace = false;
 			foreach (char ch in text)
 			{
-				if (char.IsWhiteSpace(ch))
+				if (ch is ' ' or '\r' or '\n' or '\t' or '\f')
 				{
 					if (!inSpace)
 					{
@@ -973,7 +1008,7 @@ namespace ForkPlus.UI.WpfCompat
 					inSpace = false;
 				}
 			}
-			return sb.ToString().Trim();
+			return trim ? sb.ToString().Trim(' ') : sb.ToString();
 		}
 
 		private static string CollectText(Node node)
