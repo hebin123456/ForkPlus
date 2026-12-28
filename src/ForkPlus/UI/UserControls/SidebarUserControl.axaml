@@ -80,8 +80,13 @@
     </StackPanel>
     <controls:GuardedTabControl Grid.Row="1" Background="{DynamicResource Sidebar.Static.Background}" Padding="0" SelectionChanged="TabControl_SelectionChanged">
       <controls:GuardedTabControl.Styles>
-        <Style Selector="controls|GuardedTabControl /template/ ItemsPresenter#PART_ItemsPresenter">
-          <Setter Property="IsVisible" Value="False"/>
+        <!-- GuardedTabControl uses TabControl's style key. The branch/search buttons already select the page. -->
+        <Style Selector="TabControl /template/ ItemsPresenter#headerPanel, TabControl /template/ ItemsPresenter#PART_ItemsPresenter">
+          <!-- The presenter must stay attached to realize the selected tab's content. -->
+          <Setter Property="Height" Value="0"/>
+          <Setter Property="ClipToBounds" Value="True"/>
+          <Setter Property="IsHitTestVisible" Value="False"/>
+          <Setter Property="KeyboardNavigation.TabNavigation" Value="None"/>
         </Style>
       </controls:GuardedTabControl.Styles>
       <TabItem x:Name="BranchesTabItem">
@@ -92,7 +97,7 @@
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
           <TextBlock Margin="8,2,0,2" FontSize="15" FontWeight="Medium" Text="Branches" IsVisible="False" />
-          <controls:FilterTextBox Grid.Row="1" Margin="12,8,12,10" Height="34" CornerRadius="8" Padding="6,2" UseSecondaryTextBoxBackground="False" x:Name="FilterTextBox" />
+          <controls:FilterTextBox Grid.Row="1" Margin="12,5,12,6" Height="30" CornerRadius="7" Padding="6,2" UseSecondaryTextBoxBackground="False" x:Name="FilterTextBox" />
           <Grid Grid.Row="2">
             <controls:MultiselectionTreeView Grid.Row="1" SelectionMode="Toggle" x:Name="SidebarTreeView" Theme="{DynamicResource SideBarMultiselectionTreeViewStyle}">
               <controls:MultiselectionTreeView.ItemTemplate>

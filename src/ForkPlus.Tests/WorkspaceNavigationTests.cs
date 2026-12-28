@@ -177,6 +177,58 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void NewTabButton_OpensOneManagerForEveryTabLayout()
+		{
+			string repo = TestRepoFactory.CreateBranches();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var tab = window.TabManager.ActiveTab;
+					try
+					{
+						window.Width = 1280;
+						window.Height = 780;
+						RepositoryManagerUserControl manager = null;
+						foreach (var layout in new[] { TabBarLayout.Top, TabBarLayout.Left, TabBarLayout.Right })
+						{
+							window.TabControl.ApplyTabBarLayout(layout);
+							Dispatcher.UIThread.RunJobs();
+							var add = UiClick.Find<Button>(window.TabControl, "PART_Add");
+							Assert.True(add.IsEffectivelyVisible);
+							UiClick.Click(add);
+							var current = window.TabManager.ActiveRepositoryManager;
+							Assert.NotNull(current);
+							manager ??= current;
+							Assert.Same(manager, current);
+							Assert.True(manager.RepositoryFilter.IsEffectivelyVisible);
+							foreach (var action in new[] { manager.OpenAction, manager.CloneAction, manager.CreateAction })
+							{
+								Assert.False(string.IsNullOrWhiteSpace(Avalonia.Automation.AutomationProperties.GetName(action)));
+								if (manager.RepositoriesTreeView.IsVisible)
+								{
+									Assert.True(action.IsEffectivelyVisible);
+									Assert.True(action.Bounds.Height >= 28 && action.Bounds.Width >= 30);
+								}
+							}
+							SaveWorkspace(window, "new-tab-" + layout.ToString().ToLowerInvariant());
+							window.TabControl.SelectTab(tab);
+							Dispatcher.UIThread.RunJobs();
+							Assert.Same(tab, window.TabManager.ActiveTab);
+						}
+					}
+					finally
+					{
+						window.TabControl.ApplyTabBarLayout(ForkPlusSettings.Default.TabBarLayout);
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
 		public void WorkspaceSample_ThemesAndNavigationPreserveRevisionAndDraft()
 		{
 			string repo = TestRepoFactory.CreateWorkspaceSample();
@@ -223,7 +275,9 @@ namespace ForkPlus.Tests
 							Assert.True(control.Content.InspectorPanel.Bounds.Width >= 390);
 							Assert.True(control.Content.HistoryPanel.Bounds.Right <= control.Content.InspectorPanel.Bounds.Left);
 							Assert.False(graph.ColumnHeader.IsVisible);
-							Assert.Same(graph.Resources["DoubleRowRevisionTemplate"], graph.RevisionListView.ItemTemplate);
+							Assert.Same(graph.Resources["SingleRowRevisionTemplate"], graph.RevisionListView.ItemTemplate);
+							Assert.True((bool)graph.RevisionListView.Resources["HistoryShortDate"]);
+							Assert.False((bool)graph.RevisionListView.Resources["HistoryFullDate"]);
 							Assert.Contains(graph.RevisionListView.GetVisualDescendants().OfType<ItemsControl>(),
 								row => row.DataContext is DecoratedRevision { HasReferences: true } && row.IsEffectivelyVisible && row.Bounds.Width > 20);
 							Assert.Contains("最近访问", summary.SubjectTextBlock.Text);
@@ -234,6 +288,26 @@ namespace ForkPlus.Tests
 							Assert.Equal("main", activity.DescriptionTextBlock.Text);
 							Assert.Equal("2", summary.FilesTotal.Text);
 							SaveWorkspace(window, "atlas-history-" + mode);
+							var sidebar = control.Sidebar;
+							var choices = sidebar.BranchesRadioButton;
+							var gap = sidebar.FilterTextBox.TranslatePoint(default, window).Value.Y
+								- choices.TranslatePoint(new Point(0, choices.Bounds.Height), window).Value.Y;
+							_output.WriteLine($"UI7 Sidebar gap={gap}, graph={graph.Bounds}, file row={summary.DiffList.Bounds.Height / 2}");
+							Assert.InRange(gap, 2, 13);
+							Assert.InRange(summary.DiffList.Bounds.Height / 2, 23, 26);
+							if (mode == "light" && settings.CompactMenu)
+							{
+								var trigger = UiClick.Find<Avalonia.Controls.Primitives.ToggleButton>(window, "PART_MenuToggle");
+								UiClick.Click(trigger);
+								var strip = UiClick.Find<StackPanel>(window, "PART_MenuStrip");
+								Assert.True(UiClick.WaitFor(() =>
+								{
+									using var frame = window.CaptureRenderedFrame();
+									return strip.Opacity > .99 && strip.Bounds.Width > 125;
+								}));
+								SaveWorkspace(window, "atlas-menu-open");
+								UiClick.Click(trigger);
+							}
 							var details = control.Content.RevisionDetails;
 							var changes = details.ChangesUserControl;
 							details.ChangesRadioButton.IsChecked = true;
@@ -537,6 +611,19 @@ namespace ForkPlus.Tests
 							Assert.Equal(sha, graph.SelectedRevision.Sha);
 							Assert.Equal(anchor, TopRow());
 						}
+						window.Width = 1440;
+						window.Height = 900;
+						Dispatcher.UIThread.RunJobs();
+						scroll.Offset = default;
+						Dispatcher.UIThread.RunJobs();
+						using var denseFrame = window.CaptureRenderedFrame();
+						var visibleRows = list.GetRealizedContainers().Where(item =>
+							item.TranslatePoint(default, scroll) is Point p && p.Y >= -0.1 &&
+							p.Y + item.Bounds.Height <= scroll.Viewport.Height + 0.1).ToList();
+						_output.WriteLine($"UI7 Density viewport={scroll.Viewport}, fully visible={visibleRows.Count}, heights={string.Join(",", visibleRows.Select(x=>x.Bounds.Height).Distinct())}");
+						Assert.NotEmpty(visibleRows);
+						Assert.True(visibleRows.Count >= 24, $"Only {visibleRows.Count} commits visible");
+						SaveWorkspace(window, "atlas-density");
 
 					}
 					finally

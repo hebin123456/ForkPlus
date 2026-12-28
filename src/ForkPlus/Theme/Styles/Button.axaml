@@ -193,14 +193,10 @@
       <Setter.Value>
         <ControlTemplate TargetType="controls:ToolbarButton">
           <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" x:Name="Border">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
               <ContentPresenter Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="ContentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
               <TextBlock x:Name="Caption" Text="{TemplateBinding controls:ToolbarButton.Title}" MaxWidth="88"
                          TextTrimming="CharacterEllipsis" Theme="{DynamicResource ToolbarButtonTitle}" />
-              <Border x:Name="KeyCap" CornerRadius="4" BorderThickness="1" Padding="5,1" Margin="6,0,1,0"
-                      BorderBrush="{DynamicResource WorkspaceStroke}">
-                <TextBlock Text="Ctrl P" FontSize="11" Foreground="{DynamicResource WorkspaceTintText}" />
-              </Border>
             </StackPanel>
           </Border>
           
@@ -213,11 +209,10 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
 
-    <Style Selector="^ /template/ Border#KeyCap">
-      <Setter Property="IsVisible" Value="False" />
-    </Style>
-    <Style Selector="^.shortcut /template/ Border#KeyCap">
-      <Setter Property="IsVisible" Value="True" />
+    <Style Selector="^.network">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="4,0" />
     </Style>
     <Style Selector="^.launcher">
       <Setter Property="Background" Value="{DynamicResource WorkspaceTint}" />

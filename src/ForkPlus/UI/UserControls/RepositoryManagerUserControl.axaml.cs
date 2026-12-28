@@ -82,6 +82,7 @@ namespace ForkPlus.UI.UserControls
 				ScheduleStretchRepositoryTreeItems();
 			};
 			RepositoriesTreeView.RememberExpandedItems = true;
+			RepositoryActions.SizeChanged += (_, _) => UpdateActionLabels();
 			SizeChanged += (_, e) => RepositoryManagerGrid.ColumnDefinitions[0].MaxWidth = Math.Max(200, e.NewSize.Width - 338);
 			RepositoryFilter.GotFocus += (_, _) => _restoreSearchFocus = true;
 			RepositoriesTreeView.GotFocus += (_, _) => _restoreSearchFocus = false;
@@ -137,6 +138,20 @@ namespace ForkPlus.UI.UserControls
 		public void ApplyLocalization()
 		{
 			RepositoryManagerTitleTextBlock.Text = T("Repository Manager");
+			static double Label(Button action, TextBlock text, string caption, string description)
+			{
+				text.Text = T(caption);
+				string title = T(description).TrimEnd('.');
+				AutomationProperties.SetName(action, title);
+				ToolTip.SetTip(action, title);
+				return new global::Avalonia.Media.FormattedText(text.Text, System.Globalization.CultureInfo.CurrentUICulture,
+					global::Avalonia.Media.FlowDirection.LeftToRight, new global::Avalonia.Media.Typeface(text.FontFamily), 12, global::Avalonia.Media.Brushes.Black).Width;
+			}
+			var open = Label(OpenAction, OpenLabel, "Open", "Open Repository...");
+			var clone = Label(CloneAction, CloneLabel, "Clone", "Clone...");
+			var create = Label(CreateAction, CreateLabel, "Create", "Init New Repository...");
+			_minActionWidth = 34 + Math.Max(open, Math.Max(clone, create));
+			UpdateActionLabels();
 			RepositoryFilter.Placeholder = T("Search by repository name or path");
 			AutomationProperties.SetName(RepositoryFilter, RepositoryFilter.Placeholder);
 			AutomationProperties.SetName(ClearFilterButton, T("Clear repository filter"));
@@ -148,6 +163,19 @@ namespace ForkPlus.UI.UserControls
 		}
 
 		private static string T(string text) => PreferencesLocalization.Current(text);
+
+		private double _minActionWidth;
+
+		private void UpdateActionLabels()
+		{
+			double width = (RepositoryActions.Bounds.Width - 10) / 3;
+			bool show = width <= 0 || width >= _minActionWidth;
+			OpenLabel.IsVisible = CloneLabel.IsVisible = CreateLabel.IsVisible = show;
+		}
+
+		private void OpenRepository_Click(object sender, RoutedEventArgs e) => MainWindow.Commands.OpenRepository.Execute();
+		private void CloneRepository_Click(object sender, RoutedEventArgs e) => MainWindow.Commands.ShowCloneWindow.Execute();
+		private void CreateRepository_Click(object sender, RoutedEventArgs e) => MainWindow.Commands.ShowCreateRepositoryWindow.Execute();
 
 		public void Refresh(bool restoreSelection = true)
 		{

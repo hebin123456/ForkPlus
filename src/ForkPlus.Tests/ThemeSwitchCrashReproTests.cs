@@ -107,17 +107,20 @@ namespace ForkPlus.Tests
 						settings.CompactMenu = compact;
 						window.UpdateMenuLayout();
 						Dispatcher.UIThread.RunJobs();
-						Assert.Equal(compact ? 1 : 5, menu.Items.Count);
-						var root = Assert.IsType<MenuItem>(menu.Items[0]);
-						var sections = compact ? root.Items : menu.Items;
-						Assert.Equal(5, sections.Count);
-						Assert.Equal(5, sections.OfType<MenuItem>().Distinct().Count());
-						var file = Assert.IsType<MenuItem>(sections[0]);
+						var toggle = UiClick.Find<Avalonia.Controls.Primitives.ToggleButton>(window, "PART_MenuToggle");
+						var strip = UiClick.Find<StackPanel>(window, "PART_MenuStrip");
+						Assert.Equal(compact, toggle.IsVisible);
+						Assert.Equal(!compact, strip.IsHitTestVisible);
+						Assert.Equal(5, menu.Items.Count);
+						Assert.Equal(5, menu.Items.OfType<MenuItem>().Distinct().Count());
+						var file = Assert.IsType<MenuItem>(menu.Items[0]);
 						if (compact)
 						{
+							Assert.Equal(0, strip.Bounds.Width);
 							settings.UiLanguage = "zh-Hans";
 							window.ApplyLocalization();
-							Assert.Equal("菜单", root.Header);
+							Assert.Equal("菜单", Avalonia.Automation.AutomationProperties.GetName(toggle));
+							Assert.Contains("F10", ToolTip.GetTip(toggle)?.ToString());
 							var key = new Avalonia.Input.KeyEventArgs
 							{
 								RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Source = window,
@@ -125,7 +128,9 @@ namespace ForkPlus.Tests
 							};
 							window.RaiseEvent(key);
 							Assert.True(key.Handled);
-							Assert.True(root.IsSubMenuOpen);
+							Assert.True(toggle.IsChecked);
+							Assert.True(strip.IsHitTestVisible);
+							Assert.True(strip.Bounds.Width >= menu.Bounds.Width);
 						}
 						else
 						{
@@ -164,13 +169,8 @@ namespace ForkPlus.Tests
 					// ("_Window", UiLanguage)）——经 Tr 对齐当前语言后匹配。
 					string windowMenuHeader = E2eMainWindowHarness.Tr("_Window");
 					var sections = mainMenu.Items;
-					if (sections.Count == 1)
-					{
-						var compact = Assert.IsType<MenuItem>(sections[0]);
-						compact.IsSubMenuOpen = true;
-						Dispatcher.UIThread.RunJobs();
-						sections = compact.Items;
-					}
+					var trigger = UiClick.Find<Avalonia.Controls.Primitives.ToggleButton>(window, "PART_MenuToggle");
+					if (trigger.IsVisible) UiClick.Click(trigger);
 					var windowMenuItem = sections.OfType<MenuItem>()
 						.FirstOrDefault(m => string.Equals(m.Header?.ToString(), windowMenuHeader, StringComparison.Ordinal));
 					Assert.NotNull(windowMenuItem);

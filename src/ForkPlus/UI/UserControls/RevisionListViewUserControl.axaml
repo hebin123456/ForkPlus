@@ -471,11 +471,11 @@
               </controls:AvatarImage.UserIdentity>
             </controls:AvatarImage>
           </Border>
-          <Border Grid.Column="2" Margin="0,2,0,2" Width="120" BorderThickness="1" CornerRadius="0,3,3,0">
+          <Border Grid.Column="2" Margin="0,2,0,2" Width="{DynamicResource HistoryAuthorWidth}" BorderThickness="1" CornerRadius="0,3,3,0">
             <Border.BorderBrush>
               <Binding Path="UserBackgroundBrush" />
             </Border.BorderBrush>
-            <controls:HighlightableTextBlock VerticalAlignment="Center" Margin="4,0,2,0" TextTrimming="CharacterEllipsis">
+            <controls:HighlightableTextBlock VerticalAlignment="Center" Margin="4,0,2,0" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AuthorName}">
               <controls:HighlightableTextBlock.Text>
                 <Binding Path="AuthorName" />
               </controls:HighlightableTextBlock.Text>
@@ -492,7 +492,10 @@
               <Binding Path="SearchString" />
             </controls:HighlightableTextBlock.HighlightString>
           </controls:HighlightableTextBlock>
-          <TextBlock Grid.Column="4" VerticalAlignment="Center" Margin="5,0,5,0" Width="130" FontSize="11.5" Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis">
+          <TextBlock Grid.Column="4" IsVisible="{DynamicResource HistoryShortDate}" VerticalAlignment="Center" Margin="5,0" Width="84"
+                     Text="{Binding AuthorDateShortString}" ToolTip.Tip="{Binding AuthorDateLongString}" FontSize="11.5"
+                     Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Column="4" IsVisible="{DynamicResource HistoryFullDate}" VerticalAlignment="Center" Margin="5,0,5,0" Width="130" FontSize="11.5" Foreground="{DynamicResource SecondaryLabelBrush}" TextTrimming="CharacterEllipsis">
             <TextBlock.Text>
               <Binding Path="AuthorDateLongString" />
             </TextBlock.Text>
@@ -503,7 +506,7 @@
         <Grid Height="{DynamicResource DoubleRevisionHeight}" ClipToBounds="True" ColumnDefinitions="Auto,*" RowDefinitions="*,*">
           <controls:GraphCellView Grid.RowSpan="2" CellHeight="{DynamicResource DoubleRevisionHeight}"
                                   Margin="9,0,0,0" ExpandToggle="GraphCellView_ExpandToggle"/>
-          <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto,Auto,*" ClipToBounds="True" Margin="2,3,8,0">
+          <Grid Grid.Column="1" ColumnDefinitions="Auto,Auto,Auto,*" ClipToBounds="True" Margin="2,1,8,0">
             <Ellipse Grid.Column="0" Margin="4,0,4,0" Width="5" Height="5" HorizontalAlignment="Center" VerticalAlignment="Center">
               <Ellipse.Fill>
                 <Binding Path="UpstreamStatus"><Binding.Converter><usercontrols:RevisionUpstreamStatusToBrushConverter /></Binding.Converter></Binding>
@@ -544,7 +547,7 @@
               </controls:RevisionSubjectTextField.HighlightString>
             </controls:RevisionSubjectTextField>
           </Grid>
-          <Grid Grid.Column="1" Grid.Row="1" Margin="8,0,12,3" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7" ClipToBounds="True">
+          <Grid Grid.Column="1" Grid.Row="1" Margin="8,0,12,1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="7" ClipToBounds="True">
             <controls:AvatarImage Width="16" Height="16" Clip="M8 0 A8 8 0 1 1 7.99 0 Z" UserIdentity="{Binding Author}"/>
             <controls:HighlightableTextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11.5" FontWeight="Normal"
                 Text="{Binding AuthorName}" HighlightString="{Binding SearchString}" Foreground="{DynamicResource SecondaryLabelBrush}"

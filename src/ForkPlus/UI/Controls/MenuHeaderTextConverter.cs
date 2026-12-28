@@ -21,7 +21,7 @@ namespace ForkPlus.UI.Controls
 			throw new NotSupportedException();
 		}
 
-		private static string StripAccessKeyMarkers(string text)
+		internal static string StripAccessKeyMarkers(string text)
 		{
 			if (string.IsNullOrEmpty(text))
 			{

@@ -4,6 +4,10 @@ using System.Collections.Generic;
 using System.IO;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Input;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
@@ -23,7 +27,13 @@ namespace ForkPlus.UI
 	public class MainWindowMenuManager
 	{
 		private readonly Menu _mainMenu;
-		private MenuItem _compactMenu;
+		private readonly ToggleButton _toggle;
+		private readonly StackPanel _strip;
+		private readonly Grid _area;
+		private ContextMenu _overflow;
+		private bool _compact;
+		private bool _tooNarrow;
+		private bool _expanded;
 
 		private MenuItem _fileMenuItem;
 
@@ -35,34 +45,160 @@ namespace ForkPlus.UI
 
 		private MenuItem _aboutMenuItem;
 
-		public MainWindowMenuManager(Menu mainMenu)
+		public MainWindowMenuManager(Menu mainMenu, ToggleButton toggle = null, StackPanel strip = null, Grid area = null)
 		{
 			_mainMenu = mainMenu;
-			ApplyMenuLayout();
-		}
-
-		internal void ApplyMenuLayout()
-		{
-			var compact = ForkPlusSettings.Default.CompactMenu;
-			if (_mainMenu.Items.Count != 0 && compact == (_compactMenu != null)) return;
-			// Top-level headers and nested menu items have different popup presenters.
-			// Only replace these five lazy headers on a layout change. Moving a live
-			// submenu between templates can leave its old presenter observing Items.
-			_mainMenu.Close();
-			_mainMenu.Items.Clear();
-			_compactMenu = compact ? new MenuItem { Header = PreferencesLocalization.Current("_Menu") } : null;
-			if (compact) _mainMenu.Items.Add(_compactMenu);
+			_toggle = toggle;
+			_strip = strip;
+			_area = area;
 			_fileMenuItem = AddRootMenuItem("_File");
 			_viewMenuItem = AddRootMenuItem("_View");
 			_repositoryMenuItem = AddRootMenuItem("_Repository");
 			_windowMenuItem = AddRootMenuItem("_Window");
 			_aboutMenuItem = AddRootMenuItem("_Help");
 			RefreshRepositoryItemState();
+			if (_toggle == null) return;
+
+			_toggle.Click += (_, _) =>
+			{
+				if (_expanded) Dismiss();
+				else ShowSections(null, keyboard: false);
+			};
+			_mainMenu.Closed += (_, _) =>
+			{
+				// Clicking the toggle while a submenu is open closes the popup
+				// before the button gets Click. Let that click finish the collapse.
+				if (_expanded && !_toggle.IsPointerOver) SetExpanded(false);
+			};
+			_mainMenu.SizeChanged += (_, _) => UpdateAvailableSpace();
+			_area.SizeChanged += (_, _) => UpdateAvailableSpace();
+			LocalizeToggle();
+			ApplyMenuLayout();
+		}
+
+		private void LocalizeToggle()
+		{
+			if (_toggle == null) return;
+			string label = MenuHeaderTextConverter.StripAccessKeyMarkers(PreferencesLocalization.Current("_Menu"));
+			ToolTip.SetTip(_toggle, label + "  (F10)");
+			global::Avalonia.Automation.AutomationProperties.SetName(_toggle, label);
+		}
+
+		internal void ApplyMenuLayout()
+		{
+			if (_toggle == null) return;
+			Dismiss();
+			_compact = ForkPlusSettings.Default.CompactMenu;
+			UpdateAvailableSpace(force: true);
+		}
+
+		private void UpdateAvailableSpace(bool force = false)
+		{
+			// A horizontal StackPanel measures the menu at its natural width even
+			// while closed. Always leave a drag target next to the window buttons.
+			var width = _area.Bounds.Width;
+			var required = _mainMenu.DesiredSize.Width + 48 + (_compact ? _toggle.Width + _toggle.Margin.Left + _toggle.Margin.Right : 0);
+			bool narrow = width > 0 && width < required;
+			if (!force && narrow == _tooNarrow && (!_expanded || _tooNarrow)) return;
+			if (narrow != _tooNarrow) Dismiss();
+			_tooNarrow = narrow;
+			_toggle.IsVisible = _compact || narrow;
+			SetExpanded(_expanded, animate: false);
+		}
+
+		private void SetExpanded(bool expanded, bool animate = true)
+		{
+			if (_toggle == null) return;
+			_expanded = expanded && _toggle.IsVisible;
+			_toggle.IsChecked = _expanded;
+			bool visible = !_toggle.IsVisible || (_expanded && !_tooNarrow);
+			_strip.IsHitTestVisible = visible;
+			_strip.IsEnabled = visible;
+			if (!animate || !_compact || _tooNarrow || !AllowMenuAnimation())
+			{
+				_strip.Transitions = null;
+			}
+			else
+			{
+				_strip.Transitions ??= new Transitions
+				{
+					new DoubleTransition { Property = Control.WidthProperty, Duration = TimeSpan.FromMilliseconds(140), Easing = new CubicEaseOut() },
+					new DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(110) }
+				};
+			}
+			_strip.Width = !visible ? 0 : _compact ? _mainMenu.DesiredSize.Width : double.NaN;
+			_strip.Opacity = visible ? 1 : 0;
+		}
+
+		[System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+		private static extern bool SystemParametersInfo(uint action, uint parameter, out int value, uint flags);
+
+		private static bool AllowMenuAnimation()
+		{
+			const uint getClientAreaAnimation = 0x1042;
+			return !OperatingSystem.IsWindows() || !SystemParametersInfo(getClientAreaAnimation, 0, out var enabled, 0) || enabled != 0;
+		}
+
+		internal void DismissIfOutside(Visual source)
+		{
+			if (!_expanded || source == null || source == _toggle || _toggle.IsVisualAncestorOf(source) ||
+				source == _mainMenu || _mainMenu.IsVisualAncestorOf(source)) return;
+			Dismiss();
+		}
+
+		internal void Dismiss()
+		{
+			if (!_expanded) return;
+			_overflow?.Close();
+			_mainMenu.Close();
+			SetExpanded(false);
+		}
+
+		private void ShowSections(MenuItem section, bool keyboard)
+		{
+			// Keyboard commands need the final popup anchor immediately.
+			SetExpanded(true, animate: !keyboard);
+			if (_tooNarrow)
+			{
+				// Give very large fonts and narrow windows a vertical fallback.
+				// Never move a live header between top-level and submenu templates.
+				_overflow?.Close();
+				var popup = new ContextMenu { Placement = PlacementMode.RightEdgeAlignedTop };
+				_overflow = popup;
+				MenuItem target = null;
+				foreach (MenuItem root in _mainMenu.Items)
+				{
+					if (!root.IsVisible) continue;
+					var item = new MenuItem { Header = root.Header, Tag = root };
+					item.Items.Add(new MenuItem());
+					item.SubmenuOpened += RootMenuItem_SubmenuOpened;
+					popup.Items.Add(item);
+					if (root == section) target = item;
+				}
+				popup.Closed += (_, _) =>
+				{
+					if (_overflow != popup) return;
+					_overflow = null;
+					SetExpanded(false, animate: false);
+				};
+				popup.Open(_toggle);
+				if (target != null)
+				{
+					target.Focus();
+					target.IsSubMenuOpen = true;
+				}
+				return;
+			}
+			if (!keyboard) return;
+			_area.UpdateLayout();
+			_mainMenu.Open();
+			(section ?? _fileMenuItem).Focus();
+			if (section != null) section.IsSubMenuOpen = true;
 		}
 
 		internal bool OpenCompactMenu(KeyEventArgs e)
 		{
-			if (_compactMenu == null || e.Handled) return false;
+			if (_toggle?.IsVisible != true || e.Handled) return false;
 			MenuItem section = null;
 			if (e.KeyModifiers == KeyModifiers.Alt)
 			{
@@ -78,16 +214,13 @@ namespace ForkPlus.UI
 				if (section == null && e.Key != Key.M) return false;
 				if (section?.IsVisible == false) return false;
 			}
-			else if (e.KeyModifiers != KeyModifiers.None || e.Key != Key.F10) return false;
-
-			_mainMenu.Open();
-			_compactMenu.Focus();
-			_compactMenu.IsSubMenuOpen = true;
-			if (section != null)
+			else if (e.KeyModifiers != KeyModifiers.None || (e.Key != Key.F10 && !(e.Key == Key.Escape && _expanded))) return false;
+			if (section == null && _expanded)
 			{
-				section.Focus();
-				section.IsSubMenuOpen = true;
+				Dismiss();
+				_toggle.Focus();
 			}
+			else ShowSections(section, keyboard: true);
 			return true;
 		}
 
@@ -99,7 +232,8 @@ namespace ForkPlus.UI
 
 		public void ApplyLocalization()
 		{
-			if (_compactMenu != null) _compactMenu.Header = PreferencesLocalization.Current("_Menu");
+			Dismiss();
+			LocalizeToggle();
 			_fileMenuItem.Header = PreferencesLocalization.Translate("_File", ForkPlusSettings.Default.UiLanguage);
 			_viewMenuItem.Header = PreferencesLocalization.Translate("_View", ForkPlusSettings.Default.UiLanguage);
 			_repositoryMenuItem.Header = PreferencesLocalization.Translate("_Repository", ForkPlusSettings.Default.UiLanguage);
@@ -128,7 +262,7 @@ namespace ForkPlus.UI
 			};
 			menuItem.Items.Add(new MenuItem());
 			menuItem.SubmenuOpened += RootMenuItem_SubmenuOpened;
-			(_compactMenu?.Items ?? _mainMenu.Items).Add(menuItem);
+			_mainMenu.Items.Add(menuItem);
 			return menuItem;
 		}
 
@@ -138,36 +272,37 @@ namespace ForkPlus.UI
 			{
 				return;
 			}
-			if (menuItem == _fileMenuItem)
+			var root = menuItem.Tag as MenuItem ?? menuItem;
+			if (root == _fileMenuItem)
 			{
-				_fileMenuItem.SetItems(CreateFileMenuItems());
+				menuItem.SetItems(CreateFileMenuItems());
 			}
-			else if (menuItem == _viewMenuItem)
+			else if (root == _viewMenuItem)
 			{
 				RepositoryUserControl activeRepositoryUserControl = MainWindow.ActiveRepositoryUserControl;
 				GitModule gitModule = activeRepositoryUserControl?.GitModule;
 				if (gitModule != null)
 				{
-					_viewMenuItem.SetItems(CreateViewMenuItems(activeRepositoryUserControl, gitModule));
+					menuItem.SetItems(CreateViewMenuItems(activeRepositoryUserControl, gitModule));
 				}
 			}
-			else if (menuItem == _repositoryMenuItem)
+			else if (root == _repositoryMenuItem)
 			{
 				RepositoryUserControl activeRepositoryUserControl = MainWindow.ActiveRepositoryUserControl;
 				GitModule gitModule = activeRepositoryUserControl?.GitModule;
 				RepositoryData repositoryData = activeRepositoryUserControl?.RepositoryData;
 				if (gitModule != null && repositoryData != null)
 				{
-					_repositoryMenuItem.SetItems(CreateRepositoryMenuItems(activeRepositoryUserControl, gitModule, repositoryData));
+					menuItem.SetItems(CreateRepositoryMenuItems(activeRepositoryUserControl, gitModule, repositoryData));
 				}
 			}
-			else if (menuItem == _windowMenuItem)
+			else if (root == _windowMenuItem)
 			{
-				_windowMenuItem.SetItems(CreateWindowMenuItems());
+				menuItem.SetItems(CreateWindowMenuItems());
 			}
-			else if (menuItem == _aboutMenuItem)
+			else if (root == _aboutMenuItem)
 			{
-				_aboutMenuItem.SetItems(CreateAboutMenuItems());
+				menuItem.SetItems(CreateAboutMenuItems());
 			}
 		}
 

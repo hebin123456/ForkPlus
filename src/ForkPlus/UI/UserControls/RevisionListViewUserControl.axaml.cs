@@ -474,7 +474,7 @@ namespace ForkPlus.UI.UserControls
 		private void UpdateColumnHeader()
 		{
 			// Measure the containing pane, never the list that the header resizes.
-			ColumnHeader.IsVisible = Bounds.Width >= SingleRowMinWidth && Bounds.Height >= 250;
+			ColumnHeader.IsVisible = Bounds.Width >= FullColumnsMinWidth && Bounds.Height >= 250;
 		}
 
 		private void RevisionListView_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -485,7 +485,9 @@ namespace ForkPlus.UI.UserControls
 
 		private ScrollViewer _historyViewport;
 		private double _historyWidth;
-		private const double SingleRowMinWidth = 820;
+		private const double SingleRowMinWidth = 580;
+		private const double FullColumnsMinWidth = 820;
+		private bool? _useShortColumns;
 
 		private void HistoryViewportChanged(object sender, AvaloniaPropertyChangedEventArgs args)
 		{
@@ -501,13 +503,22 @@ namespace ForkPlus.UI.UserControls
 				return;
 
 			_historyWidth = width;
-			const double fixedColumns = 18 + 120 + 70 + 130; // avatar, author, SHA, timestamp
-			const double reserve = 120 + 130 + 40; // subject, graph and cell margins
-			RevisionListView.Resources["HistoryRowWidth"] = width;
-			// In the two-line layout, author, SHA and date have their own row.
-			// Charging their width to the subject made references disappear below 628 DIP.
-			RevisionListView.Resources["HistoryReferencesWidth"] = RevisionListView.Bounds.Width >= SingleRowMinWidth
-				? Math.Max(0, width - fixedColumns - reserve)
+			bool single = RevisionListView.Bounds.Width >= SingleRowMinWidth;
+			bool compact = single && RevisionListView.Bounds.Width < FullColumnsMinWidth;
+			var values = RevisionListView.Resources;
+			if (_useShortColumns != compact)
+			{
+				_useShortColumns = compact;
+				values["HistoryAuthorWidth"] = compact ? 82.0 : 120.0;
+				values["HistoryShortDate"] = compact;
+				values["HistoryFullDate"] = !compact;
+			}
+			values["HistoryRowWidth"] = width;
+			// In narrow single rows keep the SHA, author and day. Put the full
+			// timestamp in the tooltip and reserve room for the subject and graph.
+			double fixedColumns = 22 + (compact ? 82 : 120) + 75 + (compact ? 94 : 140);
+			values["HistoryReferencesWidth"] = single
+				? Math.Clamp(width - fixedColumns - (compact ? 230 : 290), 72, 330)
 				: Math.Clamp(width * 0.36, 64, 275);
 		}
 

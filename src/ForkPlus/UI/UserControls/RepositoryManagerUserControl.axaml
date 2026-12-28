@@ -98,12 +98,38 @@
         <TextBlock x:Name="RepositoryCount" Foreground="{DynamicResource WorkspaceTintText}" FontWeight="SemiBold"/>
       </Border>
     </Grid>
-    <Grid Grid.Row="1" Margin="14,0,14,10">
-      <controls:PlaceholderTextBox x:Name="RepositoryFilter" Icon="{DynamicResource SearchIcon}" Height="32"
-          Padding="6,3,28,3" TextChanged="FilterChanged" KeyDown="FilterKeyDown"/>
-      <Button x:Name="ClearFilterButton" Click="ClearFilter" IsVisible="False" Background="Transparent" BorderThickness="0"
-          Content="×" Width="24" Height="24" FontSize="16" Padding="0" HorizontalAlignment="Right" Margin="0,0,4,0" VerticalAlignment="Center"/>
-    </Grid>
+    <StackPanel Grid.Row="1" Margin="14,0,14,9" Spacing="8">
+      <Grid Margin="0">
+        <controls:PlaceholderTextBox x:Name="RepositoryFilter" Icon="{DynamicResource SearchIcon}" Height="32"
+            Padding="6,3,28,3" TextChanged="FilterChanged" KeyDown="FilterKeyDown"/>
+        <Button x:Name="ClearFilterButton" Click="ClearFilter" IsVisible="False" Background="Transparent" BorderThickness="0"
+            Content="×" Width="24" Height="24" FontSize="16" Padding="0" HorizontalAlignment="Right" Margin="0,0,4,0" VerticalAlignment="Center"/>
+      </Grid>
+      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="5" x:Name="RepositoryActions"
+            IsVisible="{Binding IsVisible, ElementName=RepositoriesTreeView}">
+        <Button Grid.Column="0" x:Name="OpenAction" Classes="workspaceLink locate" Padding="4,1"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OpenRepository_Click">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" IsHitTestVisible="False">
+            <Image Source="{DynamicResource OpenedFolderIcon}" Width="16" Height="16" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" x:Name="OpenLabel"/>
+          </Grid>
+        </Button>
+        <Button Grid.Column="1" x:Name="CloneAction" Classes="workspaceLink" Padding="4,1"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="CloneRepository_Click">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" IsHitTestVisible="False">
+            <Image Source="{DynamicResource DownloadIcon}" Width="16" Height="16" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" x:Name="CloneLabel"/>
+          </Grid>
+        </Button>
+        <Button Grid.Column="2" x:Name="CreateAction" Classes="workspaceLink" Padding="4,1"
+                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="CreateRepository_Click">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="5" IsHitTestVisible="False">
+            <Image Source="{DynamicResource AddIcon}" Width="16" Height="16" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" x:Name="CreateLabel"/>
+          </Grid>
+        </Button>
+      </Grid>
+    </StackPanel>
     <Grid Grid.Row="2" x:Name="FallbackView">
       <StackPanel VerticalAlignment="Center" Margin="16" Spacing="12">
         <TextBlock x:Name="FallbackMessage" TextAlignment="Center" TextWrapping="Wrap" Classes="sectionHeading"/>

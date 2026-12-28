@@ -14,9 +14,9 @@
   <ControlTheme x:Key="ToolbarButtonTitle" TargetType="TextBlock">
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Margin" Value="5,0,2,0" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Margin" Value="3,0,1,0" />
     <Setter Property="Foreground" Value="{DynamicResource ToolbarForeground}" />
     
   </ControlTheme>

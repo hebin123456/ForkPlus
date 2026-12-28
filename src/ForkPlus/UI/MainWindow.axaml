@@ -1,6 +1,36 @@
 <ui:CustomWindow Loaded="ForkWindow_Loaded" Closing="Window_Closing" Activated="Window_Activated" Height="600" Width="1000" MinWidth="650" MinHeight="400" xmlns="https://github.com/avaloniaui" xmlns:ui="clr-namespace:ForkPlus.UI" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.MainWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:userControls="clr-namespace:ForkPlus.UI.UserControls" Theme="{DynamicResource MainWindowStyle}">
   <ui:CustomWindow.Resources>
     <ResourceDictionary>
+      <ControlTheme x:Key="MenuToggle" TargetType="ToggleButton">
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Width" Value="44"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Template">
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Plate" Background="{DynamicResource WorkspaceSurface}" CornerRadius="7"
+                    BorderBrush="{DynamicResource WorkspaceStroke}" BorderThickness="1">
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="5" Orientation="Horizontal" IsHitTestVisible="False">
+                <Image Source="{DynamicResource ListIcon}" Height="17" Width="17" VerticalAlignment="Center"/>
+                <Path x:Name="Arrow" Data="{DynamicResource MenuArrowGeometry}" Fill="{DynamicResource SecondaryLabelBrush}"
+                      Stretch="Uniform" Width="6" Height="9" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#Plate">
+          <Setter Property="Background" Value="{DynamicResource WorkspaceHover}"/>
+        </Style>
+        <Style Selector="^:checked /template/ Border#Plate">
+          <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+        </Style>
+        <Style Selector="^:checked /template/ Path#Arrow">
+          <Setter Property="RenderTransform" Value="rotate(180deg)"/>
+          <Setter Property="Fill" Value="{DynamicResource WorkspaceTintText}"/>
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#Plate">
+          <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceAccent}"/>
+        </Style>
+      </ControlTheme>
       <ControlTheme x:Key="MainWindowStyle" TargetType="ui:CustomWindow" BasedOn="{StaticResource {x:Type ui:CustomWindow}}">
         <Setter Property="Template">
           <Setter.Value>
@@ -21,9 +51,11 @@
                     </Grid.RowDefinitions>
                     <Border Grid.Row="0" Background="{DynamicResource Window.TitleBar.Background}" BorderThickness="0" Padding="0" MinHeight="36" x:Name="PART_WindowHeader">
                       <DockPanel>
-                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="14,0,7,0" Spacing="12" IsHitTestVisible="False">
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="10,0,6,0" Spacing="6" IsHitTestVisible="False">
+                          <Image x:Name="PART_AppIcon" Source="avares://ForkPlus/Assets/ForkPlusIcon.png" Width="22" Height="22"
+                                 VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality" IsHitTestVisible="False"/>
                           <TextBlock Text="ForkPlus" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ForegroundBrush}" VerticalAlignment="Center"/>
-                          <Border Width="1" Height="16" Background="{DynamicResource BorderBrush}" VerticalAlignment="Center"/>
+                          <Border Width="1" Height="16" Margin="5,0,0,0" Background="{DynamicResource BorderBrush}" VerticalAlignment="Center"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
                           <ToggleButton ToolTip.Tip="Notifications" x:Name="Part_NotificationManagerToggleButton" Theme="{DynamicResource WindowRoundedToggleButton}">
@@ -49,18 +81,16 @@
                           </Button>
                         </StackPanel>
                         <Border>
-                          <Grid>
-                            <Grid.ColumnDefinitions>
-                              <ColumnDefinition Width="Auto" />
-                              <ColumnDefinition />
-                            </Grid.ColumnDefinitions>
-                            <Menu Grid.Column="0" Margin="6,0,0,0" HorizontalAlignment="Left" Background="{DynamicResource Window.TitleBar.Background}" x:Name="PART_MainMenu" />
-                            <Border Grid.Column="1" x:Name="PART_TitleDragArea" Background="Transparent" Margin="0,6,0,0" />
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                        Margin="0,0,80,0" IsVisible="{TemplateBinding IsTitleVisible}" IsHitTestVisible="False" ClipToBounds="True">
-                              <Image Source="{TemplateBinding Icon}" />
-                              <ContentControl Content="{TemplateBinding Title}" Foreground="{DynamicResource SecondaryLabelBrush}" FontSize="12"/>
+                          <Grid x:Name="PART_MenuArea" ColumnDefinitions="Auto,Auto,*">
+                            <ToggleButton x:Name="PART_MenuToggle" Margin="3,0,2,0" Theme="{StaticResource MenuToggle}"/>
+                            <!-- The menu keeps its natural width while the strip reveals the headers from left to right. -->
+                            <StackPanel Grid.Column="1" x:Name="PART_MenuStrip" ClipToBounds="True" Orientation="Horizontal">
+                              <Menu x:Name="PART_MainMenu" Margin="4,0" Background="{DynamicResource Window.TitleBar.Background}" />
                             </StackPanel>
+                            <Border Grid.Column="2" x:Name="PART_TitleDragArea" Background="Transparent" Margin="0,6,0,0" />
+                            <TextBlock Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,80,0"
+                                       IsVisible="{TemplateBinding IsTitleVisible}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"
+                                       Text="{TemplateBinding Title}" Foreground="{DynamicResource SecondaryLabelBrush}" FontSize="12"/>
                           </Grid>
                         </Border>
                       </DockPanel>
@@ -93,7 +123,7 @@
       <Grid RowDefinitions="Auto,*,Auto" Margin="0,9">
         <StackPanel Spacing="5">
           <Button Classes="rail" x:Name="RailRepositories" Click="RailRepositories_Click">
-            <Image Source="avares://ForkPlus/Assets/ForkPlusIcon.png" Width="32" Height="32" IsHitTestVisible="False"/>
+            <Image Source="{DynamicResource RepositoryIcon}" Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False"/>
           </Button>
           <Border Classes="railRule"/>
           <Button Classes="rail" x:Name="RailOverview" Click="RailOverview_Click">

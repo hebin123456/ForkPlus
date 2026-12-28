@@ -34,8 +34,8 @@ namespace ForkPlus.UI
 			resources["RevisionTitleFontSize"] = settings.RevisionListFontSize + 1.5;
 			// The graph and its containing row must always have the same height.
 			int extra = System.Math.Max(0, settings.RevisionListFontSize - 12);
-			resources["SingleRevisionHeight"] = 28.0 + 2 * extra;
-			resources["DoubleRevisionHeight"] = 48.0 + 4 * extra;
+			resources["SingleRevisionHeight"] = 24.0 + 2 * extra;
+			resources["DoubleRevisionHeight"] = 42.0 + 4 * extra;
 		}
 
 		public static void RefreshLayoutScaling(this Application application)

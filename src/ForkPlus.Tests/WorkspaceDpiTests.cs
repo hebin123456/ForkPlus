@@ -81,6 +81,134 @@ namespace ForkPlus.Tests
 			});
 		}
 
+		[Fact]
+		public void MainWindow_BrandStaysVisibleBesideTheMenuWhenWorkspaceTitleIsHidden()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var window = E2eMainWindowHarness.CreateWindow();
+				var settings = ForkPlusSettings.Default;
+				var previous = (settings.CompactMenu, settings.ShowNavigationRail, settings.UiLanguage);
+				try
+				{
+					var header = window.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "PART_WindowHeader");
+					var icon = Assert.Single(header.GetVisualDescendants().OfType<Image>(), x => x.Name == "PART_AppIcon");
+					Assert.NotNull(icon.Source);
+					Assert.False(icon.IsHitTestVisible);
+					var menu = header.GetVisualDescendants().OfType<Menu>().Single(x => x.Name == "PART_MainMenu");
+					var toggle = UiClick.Find<Avalonia.Controls.Primitives.ToggleButton>(header, "PART_MenuToggle");
+					var drag = header.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "PART_TitleDragArea");
+					foreach (var (width, compact, showTitle, scale, language) in new[]
+					{
+						(1440, true, false, 1.0, "zh-Hans"), (650, true, true, 1.25, "ja-JP"),
+						(650, false, false, 1.5, "de-DE"), (1200, false, true, 2.0, "en")
+					})
+					{
+						settings.CompactMenu = compact;
+						settings.ShowNavigationRail = showTitle;
+						settings.UiLanguage = language;
+						window.UpdateMenuLayout();
+						window.ApplyLocalization();
+						window.Width = width;
+						window.IsTitleVisible = showTitle;
+						AtScale(window, scale, toggle.IsVisible ? toggle : menu, drag);
+						window.UpdateRailVisibility();
+						Assert.True(icon.IsEffectivelyVisible);
+						Assert.InRange(icon.Bounds.Width, 20, 25);
+						Assert.InRange(icon.Bounds.Height, 20, 25);
+						var origin = icon.TranslatePoint(default, header).Value;
+						Assert.InRange(origin.X, 5, 18);
+						Assert.InRange(Math.Abs(origin.Y + icon.Bounds.Height / 2 - header.Bounds.Height / 2), 0, 1);
+						Assert.True(origin.X + icon.Bounds.Width < menu.TranslatePoint(default, header).Value.X);
+						Assert.Equal(5, menu.Items.Count);
+					}
+				}
+				finally
+				{
+					(settings.CompactMenu, settings.ShowNavigationRail, settings.UiLanguage) = previous;
+					E2eMainWindowHarness.DetachWindow(window);
+				}
+			});
+		}
+
+		[Fact]
+		public void TitleMenu_OpensRightAndClosesOnSecondClickEscapeOrOutsidePointer()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var settings = ForkPlusSettings.Default;
+				var previous = settings.CompactMenu;
+				var window = E2eMainWindowHarness.CreateWindow();
+				try
+				{
+					settings.CompactMenu = true;
+					window.UpdateMenuLayout();
+					window.Width = 1200;
+					Dispatcher.UIThread.RunJobs();
+					var toggle = UiClick.Find<Avalonia.Controls.Primitives.ToggleButton>(window, "PART_MenuToggle");
+					var strip = UiClick.Find<StackPanel>(window, "PART_MenuStrip");
+					var menu = UiClick.Find<Menu>(window, "PART_MainMenu");
+					var drag = UiClick.Find<Border>(window, "PART_TitleDragArea");
+					var origin = toggle.TranslatePoint(default, window).Value;
+					var height = window.Toolbar.TranslatePoint(default, window).Value.Y;
+					void Press(Control button)
+					{
+						var click = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window).Value;
+						window.MouseMove(click);
+						window.MouseDown(click, Avalonia.Input.MouseButton.Left);
+						window.MouseUp(click, Avalonia.Input.MouseButton.Left);
+						Dispatcher.UIThread.RunJobs();
+					}
+					void WaitForPosition(bool open)
+					{
+						Assert.True(UiClick.WaitFor(() =>
+						{
+							using var frame = window.CaptureRenderedFrame();
+							return open ? strip.Bounds.Width >= menu.Bounds.Width && strip.Opacity >= 0.99 :
+								strip.Bounds.Width < 1 && strip.Opacity <= 0.01;
+						}, 3000), $"open {open}, width {strip.Bounds.Width}/{menu.Bounds.Width}, opacity {strip.Opacity}");
+						Assert.Equal(open, toggle.IsChecked);
+						Assert.Equal(open, strip.IsHitTestVisible);
+						Assert.Equal(origin, toggle.TranslatePoint(default, window).Value);
+						Assert.Equal(height, window.Toolbar.TranslatePoint(default, window).Value.Y);
+						Assert.True(drag.Bounds.Width >= 40);
+					}
+					WaitForPosition(false);
+					Press(toggle);
+					WaitForPosition(true);
+					Assert.True(menu.TranslatePoint(default, window).Value.X >= origin.X + toggle.Bounds.Width);
+					Press(toggle);
+					WaitForPosition(false);
+					Press(toggle);
+					Press(toggle);
+					WaitForPosition(false);
+					Press(toggle);
+					WaitForPosition(true);
+					Press(window.TabControl);
+					WaitForPosition(false);
+					foreach (var key in new[] { Avalonia.Input.Key.F10, Avalonia.Input.Key.M })
+					{
+						window.RaiseEvent(new Avalonia.Input.KeyEventArgs
+						{
+							RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Source = window, Key = key,
+							KeyModifiers = key == Avalonia.Input.Key.M ? Avalonia.Input.KeyModifiers.Alt : Avalonia.Input.KeyModifiers.None
+						});
+						WaitForPosition(true);
+						window.RaiseEvent(new Avalonia.Input.KeyEventArgs
+						{
+							RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Source = window, Key = Avalonia.Input.Key.Escape
+						});
+						WaitForPosition(false);
+					}
+				}
+				finally
+				{
+					settings.CompactMenu = previous;
+					E2eMainWindowHarness.DetachWindow(window);
+				}
+			});
+		}
+
 		private static void CheckManual()
 		{
 			var window = new GitMmReferenceWindow { Width = 560, Height = 420 };

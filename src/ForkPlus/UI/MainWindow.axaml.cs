@@ -144,6 +144,9 @@ namespace ForkPlus.UI
 			}
 			InitializeComponent();
 			Opened += RestoreWorkspaceImage;
+			Deactivated += (_, _) => _menuManager?.Dismiss();
+			AddHandler(PointerPressedEvent, (_, e) => _menuManager?.DismissIfOutside(e.Source as Visual),
+				RoutingStrategies.Tunnel, handledEventsToo: true);
 			Closed += (_, _) =>
 			{
 				_workspaceImageGeneration++;
@@ -319,7 +322,10 @@ namespace ForkPlus.UI
 		if (base.Template.TryFindName<Menu>("PART_MainMenu", this, out _templatePartMainMenu))
 		{
 			_templatePartMainMenu.SetValue(WindowChrome.IsHitTestVisibleInChromeProperty, true);
-			_menuManager = new MainWindowMenuManager(_templatePartMainMenu);
+			_menuManager = new MainWindowMenuManager(_templatePartMainMenu,
+				e.NameScope.Find("PART_MenuToggle") as ToggleButton,
+				e.NameScope.Find("PART_MenuStrip") as StackPanel,
+				e.NameScope.Find("PART_MenuArea") as Grid);
 		}
 			if (base.Template.TryFindName<ToggleButton>("Part_NotificationManagerToggleButton", this, out _templatePartNotificationManagerToggleButton))
 		{

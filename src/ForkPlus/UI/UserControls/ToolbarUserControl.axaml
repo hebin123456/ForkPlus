@@ -29,26 +29,31 @@
             </fuc:ToolbarButton.Theme>
             <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource OpenQuicklyIcon}"/>
           </fuc:ToolbarButton>
-          <p:Border Height="20" VerticalAlignment="Center" Width="1" Background="{DynamicResource BorderBrush}" Margin="7,0" />
-          <fuc:ToolbarButton Margin="0,3,0,3" Title="Fetch" x:Name="FetchToolbarButton">
-            <fuc:ToolbarButton.Theme>
-              <p:DynamicResource ResourceKey="ToolbarButton" />
-            </fuc:ToolbarButton.Theme>
-            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource FetchIcon}"/>
-          </fuc:ToolbarButton>
-          <fuc:ToolbarButton Margin="0,3,0,3" Title="Pull" x:Name="PullToolbarButton">
-            <fuc:ToolbarButton.Theme>
-              <p:DynamicResource ResourceKey="ToolbarButton" />
-            </fuc:ToolbarButton.Theme>
-            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource PullIcon}"/>
-          </fuc:ToolbarButton>
-          <fuc:ToolbarButton Margin="0,3,0,3" Title="Push" x:Name="PushToolbarButton">
-            <fuc:ToolbarButton.Theme>
-              <p:DynamicResource ResourceKey="ToolbarButton" />
-            </fuc:ToolbarButton.Theme>
-            <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource PushIcon}"/>
-          </fuc:ToolbarButton>
-          <p:Border Height="20" VerticalAlignment="Center" Width="1" Background="{DynamicResource BorderBrush}" Margin="7,0" />
+          <Border BorderBrush="{DynamicResource WorkspaceStroke}" BorderThickness="1" CornerRadius="8"
+                  Background="{DynamicResource WorkspaceSurface}" Margin="8,3" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <fuc:ToolbarButton Height="34" Classes="network" Title="Fetch" x:Name="FetchToolbarButton">
+                <fuc:ToolbarButton.Theme>
+                  <p:DynamicResource ResourceKey="ToolbarButton" />
+                </fuc:ToolbarButton.Theme>
+                <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource FetchIcon}"/>
+              </fuc:ToolbarButton>
+              <Border Width="1" Height="14" Background="{DynamicResource WorkspaceStroke}" VerticalAlignment="Center"/>
+              <fuc:ToolbarButton Height="34" Classes="network" Title="Pull" x:Name="PullToolbarButton">
+                <fuc:ToolbarButton.Theme>
+                  <p:DynamicResource ResourceKey="ToolbarButton" />
+                </fuc:ToolbarButton.Theme>
+                <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource PullIcon}"/>
+              </fuc:ToolbarButton>
+              <Border Width="1" Height="14" Background="{DynamicResource WorkspaceStroke}" VerticalAlignment="Center"/>
+              <fuc:ToolbarButton Height="34" Classes="network" Title="Push" x:Name="PushToolbarButton">
+                <fuc:ToolbarButton.Theme>
+                  <p:DynamicResource ResourceKey="ToolbarButton" />
+                </fuc:ToolbarButton.Theme>
+                <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource PushIcon}"/>
+              </fuc:ToolbarButton>
+            </StackPanel>
+          </Border>
           <p:StackPanel Orientation="Horizontal" Margin="0,3,0,3">
             <p:StackPanel.Children>
               <fuc:ToolbarButton Title="Stash" Padding="4,0,4,0" x:Name="StashToolbarButton">
@@ -127,7 +132,7 @@
               </fuc:DropDownButton>
             </p:StackPanel.Children>
           </p:StackPanel>
-          <fuc:ToolbarButton Margin="2,3,0,3" Title="View Reflog..." x:Name="ReflogToolbarButton">
+          <fuc:ToolbarButton Margin="2,3,0,3" Title="Reflog" x:Name="ReflogToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>

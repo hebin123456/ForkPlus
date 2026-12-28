@@ -49,6 +49,11 @@ on:
         required: false
         default: false
         type: boolean
+      macos_ui_only:
+        description: '仅运行 macOS 界面专项检查，独立排队，跳过打包和常规测试'
+        required: false
+        default: false
+        type: boolean
       # 常规 CI(push tag / 默认手动)只跑核心 + E2E 门禁(约 2 分钟)。
       # 仅在显式勾选此开关时,才额外运行 42 个 Manual 截图测试(较耗时,单次 ~30-60min),
       # 用于 UI 变更后重新产生 docs/manual/screenshots/ 插图。
@@ -67,12 +72,12 @@ on:
         type: string
 
 concurrency:
-  group: build-${{ github.ref }}-${{ inputs.tests_only && 'tests' || 'full' }}
+  group: build-${{ github.ref }}-${{ inputs.macos_ui_only && 'macos-ui' || inputs.tests_only && 'tests' || 'full' }}
   cancel-in-progress: true
 
 jobs:
   build:
-    if: github.event_name != 'workflow_dispatch' || !inputs.tests_only
+    if: github.event_name != 'workflow_dispatch' || (!inputs.tests_only && !inputs.macos_ui_only)
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -350,9 +355,10 @@ jobs:
   # Run only the UI subset against the macOS runtime. Packaging for both
   # architectures stays on Ubuntu and never depends on this preview-only job.
   desktop-macos:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/7.0-ui'
-    runs-on: macos-latest
-    timeout-minutes: 15
+    if: github.event_name == 'workflow_dispatch' && inputs.macos_ui_only
+    # Reserve time for the hosted runner queue as well as device-specific tests.
+    runs-on: macos-15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v6
@@ -363,6 +369,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Check preview languages and display scaling on macOS
+        timeout-minutes: 15
         shell: bash
         run: |
           set -euo pipefail
@@ -446,6 +453,7 @@ jobs:
   # gate 并集 != 全量时会红灯），不会静默丢覆盖。否则 e2e-1 里的守卫会红灯（分片并集
   # != 全量唯一集合，并打印缺失/重叠明细），不会静默丢覆盖。
   test:
+    if: github.event_name != 'workflow_dispatch' || !inputs.macos_ui_only
     name: test (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -560,7 +568,7 @@ jobs:
   # 即截图重跑慢/失败都不会阻塞发布。
   manual-screenshots:
     name: manual-screenshots (on-demand)
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.regenerate_screenshots == 'true'
+    if: github.event_name == 'workflow_dispatch' && !inputs.macos_ui_only && github.event.inputs.regenerate_screenshots == 'true'
     runs-on: ubuntu-latest
     # 全量 42 个重型截图用例实测 >90min（2026-09-28 首跑在 90min 处被取消）；放宽到 180min，
     # 并在下方用 if: always() 上传，即便个别用例挂起导致超时也能拿到已生成的插图。

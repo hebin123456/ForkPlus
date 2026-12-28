@@ -1,7 +1,7 @@
 <UserControl xmlns:UserControls="clr-namespace:ForkPlus.UI.UserControls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.RevisionSummaryUserControl" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls">
   <controls:TouchpadAwareScrollViewer ScrollViewer.VerticalScrollBarVisibility="Auto"
                                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-    <Grid Margin="18,14,18,16" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+    <Grid Margin="14,11,14,12" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
       <Grid x:Name="CommitSummaryGrid" RowDefinitions="Auto,Auto" ColumnDefinitions="*,0.93*" SizeChanged="SummarySizeChanged">
         <StackPanel x:Name="MessageAndAuthor" Margin="0,0,12,0" VerticalAlignment="Center">
           <controls:SelectableTextBlock Margin="0,0,0,3" FontWeight="SemiBold" FontSize="17" TextWrapping="Wrap" x:Name="SubjectTextBlock" />
@@ -77,17 +77,17 @@
           </Grid>
         </Border>
       </Grid>
-      <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8" MinHeight="34" Margin="0,10,0,4">
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6" MinHeight="28" Margin="0,5,0,3">
         <TextBlock FontWeight="SemiBold" FontSize="13" Text="Changed files" x:Name="FilesTitle" VerticalAlignment="Center" />
         <Border Grid.Column="1" Classes="numberChip">
           <TextBlock FontWeight="SemiBold" FontSize="11" Foreground="{DynamicResource WorkspaceTintText}" x:Name="FilesTotal"/>
         </Border>
-        <Button Grid.Column="3" Classes="workspaceLink" Content="Expand All" HorizontalAlignment="Right"
+        <Button Grid.Column="3" Classes="workspaceLink" Content="Expand All" MinHeight="24" Padding="7,2" HorizontalAlignment="Right"
                 Click="ExpandAllButton_Click" x:Name="ExpandAllButton" />
       </Grid>
-      <controls:PlaceholderTextBox Grid.Row="2" x:Name="FilesFilter" IsVisible="False" Margin="0,0,0,8" Height="32"
+      <controls:PlaceholderTextBox Grid.Row="2" x:Name="FilesFilter" IsVisible="False" Margin="0,0,0,5" Height="28"
           Padding="8,2" Icon="{DynamicResource SearchIcon}" TextChanged="FilterTextChanged" KeyDown="FilterKeyDown"/>
-      <Border Grid.Row="3" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="9" Padding="4,3"
+      <Border Grid.Row="3" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" CornerRadius="7" Padding="2"
               Background="{DynamicResource ListBox.Static.Background}" x:Name="FilesFrame">
         <ItemsControl HorizontalAlignment="Stretch" x:Name="DiffList">
             <ItemsControl.ItemTemplate>
@@ -110,7 +110,7 @@
                     </Expander.IsExpanded>
                     <Expander.HeaderTemplate>
                       <DataTemplate>
-                        <Grid MinHeight="27">
+                        <Grid MinHeight="21">
                           <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="18" />
                             <ColumnDefinition Width="18" />
@@ -118,7 +118,7 @@
                           </Grid.ColumnDefinitions>
                           <Image Grid.Column="0" Height="14" Width="14" VerticalAlignment="Center" Margin="2,0,2,0" Source="{Binding ChangeTypeIcon}" />
                           <Image Grid.Column="1" Height="14" Width="14" VerticalAlignment="Center" Margin="2,0,2,0" Source="{Binding FileTypeIcon}" />
-                          <TextBlock Grid.Column="2" TextTrimming="CharacterEllipsis" Margin="11,0,0,0" VerticalAlignment="Center" Text="{Binding FilePath}" ToolTip.Tip="{Binding ToolTip}" />
+                          <TextBlock Grid.Column="2" TextTrimming="CharacterEllipsis" Margin="5,0,0,0" VerticalAlignment="Center" Text="{Binding FilePath}" ToolTip.Tip="{Binding ToolTip}" />
                         </Grid>
                       </DataTemplate>
                     </Expander.HeaderTemplate>

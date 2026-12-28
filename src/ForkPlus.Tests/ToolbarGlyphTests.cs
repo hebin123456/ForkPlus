@@ -42,6 +42,27 @@ namespace ForkPlus.Tests
 							var actions = toolbar.GetVisualDescendants().OfType<ContentControl>()
 								.Where(btn => btn is ToolbarButton or ToolbarDropDownButton).ToList();
 							Assert.Equal(14, actions.Count);
+							var ai = toolbar.AiDevelopmentToolbarButton;
+							Assert.Equal(toolbar.OpenInDropDownButton.Classes.Contains("compact"), ai.Classes.Contains("compact"));
+							Assert.Equal(toolbar.OpenInConsoleToolbarButton.Classes.Contains("compact"), ai.Classes.Contains("compact"));
+							Assert.Equal(ai.Title, ToolTip.GetTip(ai));
+							Assert.Equal(ai.Title, Avalonia.Automation.AutomationProperties.GetName(ai));
+							var network = new[] { toolbar.FetchToolbarButton, toolbar.PullToolbarButton, toolbar.PushToolbarButton };
+							var history = new[] { toolbar.StashToolbarButton, toolbar.UndoToolbarButton, toolbar.RedoToolbarButton, toolbar.ReflogToolbarButton };
+							foreach (var group in new[] { network, history })
+							{
+								foreach (var action in group)
+								{
+									var caption = UiClick.Find<TextBlock>(action, "Caption");
+									Assert.Equal(!group[0].Classes.Contains("compact"), caption.IsVisible);
+									Assert.Equal(11, caption.FontSize);
+									Assert.Equal(FontWeight.Normal, caption.FontWeight);
+									Assert.Equal(action.Title, Avalonia.Automation.AutomationProperties.GetName(action));
+									if (width >= 1240) Assert.True(caption.IsVisible, $"{option.Code} {action.Title} at {width}");
+								}
+							}
+							Assert.Contains("Ctrl+P", ToolTip.GetTip(toolbar.OpenQuicklyToolbarButton)?.ToString());
+							Assert.Equal(PreferencesLocalization.Current("Reflog"), toolbar.ReflogToolbarButton.Title);
 							foreach (var btn in actions)
 							{
 								var origin = btn.TranslatePoint(default, window)!.Value;

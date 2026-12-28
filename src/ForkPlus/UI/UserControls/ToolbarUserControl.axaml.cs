@@ -50,19 +50,18 @@ namespace ForkPlus.UI.UserControls
 
 		// Reserve the icon buttons, dropdown arrows and a useful status field.
 		// Measure localized captions only when their text changes, never on resize.
-		private double _primaryThreshold = 1060, _secondaryThreshold = 1340, _fullThreshold = 1720;
+		private double _networkThreshold = 890, _historyThreshold = 1040, _launcherThreshold = 1160, _fullThreshold = 1540;
 
 		private void MeasureCaptions()
 		{
-			var typeface = new Typeface(FontFamily, global::Avalonia.Media.FontStyle.Normal, global::Avalonia.Media.FontWeight.Medium);
-			double Label(string text) => 9 + Math.Min(88, Math.Ceiling(new FormattedText(text ?? string.Empty,
-				System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface, 12, Brushes.Black).Width));
-			_primaryThreshold = 828 + Label(OpenQuicklyToolbarButton.Title) + Label(FetchToolbarButton.Title)
-				+ Label(PullToolbarButton.Title) + Label(PushToolbarButton.Title);
-			_secondaryThreshold = _primaryThreshold + 58 + Label(StashToolbarButton.Title)
-				+ Label(BranchToolbarButton.Title) + Label(AiDevelopmentToolbarButton.Title);
-			_fullThreshold = _secondaryThreshold + Label(UndoToolbarButton.Title) + Label(RedoToolbarButton.Title)
-				+ Label(ReflogToolbarButton.Title) + Label(OpenInDropDownButton.Title)
+			var typeface = new Typeface(FontFamily, global::Avalonia.Media.FontStyle.Normal, global::Avalonia.Media.FontWeight.Normal);
+			double Label(string text) => 6 + Math.Min(88, Math.Ceiling(new FormattedText(text ?? string.Empty,
+				System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface, 11, Brushes.Black).Width));
+			_networkThreshold = 790 + Label(FetchToolbarButton.Title) + Label(PullToolbarButton.Title) + Label(PushToolbarButton.Title);
+			_historyThreshold = _networkThreshold + Label(StashToolbarButton.Title) + Label(UndoToolbarButton.Title)
+				+ Label(RedoToolbarButton.Title) + Label(ReflogToolbarButton.Title);
+			_launcherThreshold = _historyThreshold + Label(OpenQuicklyToolbarButton.Title) + Label(BranchToolbarButton.Title);
+			_fullThreshold = _launcherThreshold + Label(OpenInDropDownButton.Title) + Label(AiDevelopmentToolbarButton.Title)
 				+ Label(OpenInConsoleToolbarButton.Title) + Label(AppearanceToolbarDropdownButton.Title)
 				+ Label(WorkspacesToolbarDropdownButton.Title);
 			AdaptToolbar(Bounds.Width > 0 ? Bounds.Width : 1000);
@@ -70,22 +69,23 @@ namespace ForkPlus.UI.UserControls
 
 		private void AdaptToolbar(double width)
 		{
-			bool small = width < _primaryThreshold;
 			bool narrow = width < 810;
-			bool medium = width < _secondaryThreshold;
-			bool large = width >= _fullThreshold;
-			OpenQuicklyToolbarButton.Classes.Set("compact", small);
-			OpenQuicklyToolbarButton.Classes.Set("shortcut", !medium);
-			FetchToolbarButton.Classes.Set("compact", small);
-			PullToolbarButton.Classes.Set("compact", small);
-			PushToolbarButton.Classes.Set("compact", small);
-			StashToolbarButton.Classes.Set("compact", medium);
-			UndoToolbarButton.Classes.Set("compact", !large);
-			RedoToolbarButton.Classes.Set("compact", !large);
-			ReflogToolbarButton.Classes.Set("compact", !large);
-			BranchToolbarButton.Classes.Set("compact", medium);
+			// With the status field on its own row the command groups can use the extra space.
+			double available = narrow ? width + 180 : width;
+			bool networkIcons = available < _networkThreshold;
+			bool historyIcons = available < _historyThreshold;
+			bool large = available >= Math.Max(1600, _fullThreshold);
+			OpenQuicklyToolbarButton.Classes.Set("compact", available < _launcherThreshold);
+			FetchToolbarButton.Classes.Set("compact", networkIcons);
+			PullToolbarButton.Classes.Set("compact", networkIcons);
+			PushToolbarButton.Classes.Set("compact", networkIcons);
+			StashToolbarButton.Classes.Set("compact", historyIcons);
+			UndoToolbarButton.Classes.Set("compact", historyIcons);
+			RedoToolbarButton.Classes.Set("compact", historyIcons);
+			ReflogToolbarButton.Classes.Set("compact", historyIcons);
+			BranchToolbarButton.Classes.Set("compact", available < _launcherThreshold);
 			OpenInDropDownButton.Classes.Set("compact", !large);
-			AiDevelopmentToolbarButton.Classes.Set("compact", medium);
+			AiDevelopmentToolbarButton.Classes.Set("compact", !large);
 			OpenInConsoleToolbarButton.Classes.Set("compact", !large);
 			AppearanceToolbarDropdownButton.Classes.Set("compact", !large);
 			WorkspacesToolbarDropdownButton.Classes.Set("compact", !large);
@@ -285,10 +285,10 @@ namespace ForkPlus.UI.UserControls
 			PullToolbarButton.Title = Preferences.PreferencesLocalization.Translate("Pull", language);
 			PushToolbarButton.Title = Preferences.PreferencesLocalization.Translate("Push", language);
 			StashToolbarButton.Title = Preferences.PreferencesLocalization.Translate("Stash", language);
-		UndoToolbarButton.Title = Preferences.PreferencesLocalization.Translate("Undo", language);
-		RedoToolbarButton.Title = Preferences.PreferencesLocalization.Translate("Redo", language);
-		ReflogToolbarButton.Title = Preferences.PreferencesLocalization.Translate("View Reflog...", language);
-		BranchToolbarButton.Title = Preferences.PreferencesLocalization.Translate("Branch", language);
+			UndoToolbarButton.Title = Preferences.PreferencesLocalization.Translate("Undo", language);
+			RedoToolbarButton.Title = Preferences.PreferencesLocalization.Translate("Redo", language);
+			ReflogToolbarButton.Title = Preferences.PreferencesLocalization.Translate("Reflog", language);
+			BranchToolbarButton.Title = Preferences.PreferencesLocalization.Translate("Branch", language);
 			AppearanceToolbarDropdownButton.Title = Preferences.PreferencesLocalization.Translate("Appearance", language);
 			OpenInDropDownButton.Title = Preferences.PreferencesLocalization.Translate("Open in", language);
 			OpenInConsoleToolbarButton.Title = Preferences.PreferencesLocalization.Translate("Console", language);
@@ -300,7 +300,10 @@ namespace ForkPlus.UI.UserControls
 			global::Avalonia.Controls.ToolTip.SetTip(OpenQuicklyToolbarButton, OpenQuicklyToolbarButton.Title + "  (Ctrl+P)");
 			global::Avalonia.Controls.ToolTip.SetTip(BranchToolbarButton, BranchToolbarButton.Title);
 			global::Avalonia.Controls.ToolTip.SetTip(AiDevelopmentToolbarButton, AiDevelopmentToolbarButton.Title);
-			global::Avalonia.Controls.ToolTip.SetTip(ReflogToolbarButton, ReflogToolbarButton.Title);
+			foreach (var action in new[] { OpenQuicklyToolbarButton, FetchToolbarButton, PullToolbarButton, PushToolbarButton,
+				StashToolbarButton, UndoToolbarButton, RedoToolbarButton, ReflogToolbarButton, AiDevelopmentToolbarButton, OpenInConsoleToolbarButton })
+				global::Avalonia.Automation.AutomationProperties.SetName(action, action.Title);
+			global::Avalonia.Controls.ToolTip.SetTip(ReflogToolbarButton, Preferences.PreferencesLocalization.Translate("View Reflog...", language));
 			global::Avalonia.Controls.ToolTip.SetTip(OpenInConsoleToolbarButton, OpenInConsoleToolbarButton.Title);
 			global::Avalonia.Controls.ToolTip.SetTip(OpenInDropDownButton, OpenInDropDownButton.Title);
 			global::Avalonia.Controls.ToolTip.SetTip(AppearanceToolbarDropdownButton, AppearanceToolbarDropdownButton.Title);
