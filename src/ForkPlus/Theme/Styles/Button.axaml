@@ -721,10 +721,10 @@
         <Setter Value="{DynamicResource Button.Disabled.Background}" Property="Background" />
     </Style></ControlTheme>
   <ControlTheme x:Key="CommitButtonVisibleDropdownStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-    <Setter Property="CornerRadius" Value="3,0,0,3" />
+    <Setter Property="CornerRadius" Value="6,0,0,6" />
   </ControlTheme>
   <ControlTheme x:Key="CommitButtonHiddenDropdownStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-    <Setter Property="CornerRadius" Value="3,3,3,3" />
+    <Setter Property="CornerRadius" Value="6" />
   </ControlTheme>
   <ControlTheme x:Key="ArrowDropDownButtonStyle" TargetType="ToggleButton">
     
@@ -826,7 +826,7 @@
           <Border HorizontalAlignment="Right" Margin="0" CornerRadius="{TemplateBinding CornerRadius}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" Width="{TemplateBinding Width}" x:Name="Border">
             <DockPanel>
               <Border DockPanel.Dock="Bottom" Height="1" Margin="0,0,0,-1" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" CornerRadius="0,0,4,4" Background="{DynamicResource Button.Static.Shadow}" x:Name="ShadowBorder" IsVisible="True" />
-              <StackPanel Orientation="Horizontal">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Focusable="False" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="contentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
                 <Path HorizontalAlignment="Center" Margin="5,2,5,0" VerticalAlignment="Center" Data="{DynamicResource ArrowGeometry}" Fill="{DynamicResource ComboBox.Static.Glyph}" x:Name="Arrow" />
               </StackPanel>

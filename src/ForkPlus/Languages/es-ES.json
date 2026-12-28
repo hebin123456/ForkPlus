@@ -2,6 +2,10 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "{0} and Push": "{0} y enviar",
+    "Viewing {0}": "Viendo {0}",
+    "Staged {0}  ·  Unstaged {1}": "Preparados {0}  ·  Sin preparar {1}",
+    "Locate the checked-out commit in history": "Localizar el commit actual en el historial",
     "{0} enabled": "{0} activas",
     "Credentials hidden": "Credenciales ocultas",
     "Force push can replace remote commits. Check the remote branch before pushing.": "Un envío forzado puede sobrescribir commits remotos. Comprueba la rama remota antes de continuar.",

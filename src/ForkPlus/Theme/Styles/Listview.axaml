@@ -152,7 +152,7 @@
 <!-- Migration note：Border/Grid 上 Foreground Setter 已删（Avalonia 无此属性） -->
     </Style>
     <Style Selector="^:selected">
-        <Setter Value="{DynamicResource ForegroundBrush.Light}" Property="Foreground" />
+        <Setter Value="{DynamicResource Item.SelectedActive.Foreground}" Property="Foreground" />
     </Style></ControlTheme>
   <ControlTheme x:Key="ListViewWithGridViewStyle" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
 <!-- Migration note：WPF Style.Resources 块（Avalonia Style 无 Resources 属性）。原始片段：

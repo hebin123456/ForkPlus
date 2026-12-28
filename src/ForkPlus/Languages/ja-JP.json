@@ -2,6 +2,10 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "{0} and Push": "{0}してプッシュ",
+    "Viewing {0}": "{0} を表示中",
+    "Staged {0}  ·  Unstaged {1}": "ステージ済み {0}  ·  未ステージ {1}",
+    "Locate the checked-out commit in history": "現在チェックアウト中のコミットを履歴で表示",
     "{0} enabled": "{0} 件有効",
     "Credentials hidden": "認証情報を非表示",
     "Force push can replace remote commits. Check the remote branch before pushing.": "強制プッシュはリモートのコミットを上書きする場合があります。先に対象ブランチを確認してください。",

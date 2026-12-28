@@ -13,6 +13,22 @@
     <Grid.Children>
       <local:NotificationBarUserControl Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="3" x:Name="NotificationBar" />
       <ContentControl Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" x:Name="RepositorySidebarContainer" />
+      <Border Grid.Row="1" Grid.Column="2" x:Name="HistoryContext" SizeChanged="HistoryContext_SizeChanged" IsVisible="False" Classes="workspaceBar">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="7">
+            <Image Source="{DynamicResource BranchIcon}" Width="16" Height="16" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Classes="workspaceHint" x:Name="BranchKind"/>
+            <TextBlock Grid.Column="2" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" x:Name="CheckedOutBranch"/>
+            <TextBlock Grid.Column="3" Classes="workspaceHint" x:Name="UpstreamSummary"/>
+          </Grid>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10">
+            <TextBlock Classes="workspaceHint" TextTrimming="CharacterEllipsis"
+                       x:Name="WorkspaceSelection" MaxWidth="280"/>
+            <Button Classes="workspaceLink" x:Name="LocateHead" Click="LocateHead_Click"/>
+          </StackPanel>
+        </Grid>
+      </Border>
       <ContentControl Grid.Row="2" Grid.Column="2" x:Name="RepositoryContentContainer" />
       <GridSplitter Grid.Row="2" Grid.Column="1" x:Name="SidebarGridSplitter">
         <GridSplitter.Theme>

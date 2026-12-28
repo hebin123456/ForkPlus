@@ -2,6 +2,10 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "{0} and Push": "{0} und pushen",
+    "Viewing {0}": "Ansicht von {0}",
+    "Staged {0}  ·  Unstaged {1}": "Vorgemerkt {0}  ·  Nicht vorgemerkt {1}",
+    "Locate the checked-out commit in history": "Ausgecheckten Commit im Verlauf anzeigen",
     "{0} enabled": "{0} aktiv",
     "Credentials hidden": "Anmeldedaten ausgeblendet",
     "Force push can replace remote commits. Check the remote branch before pushing.": "Ein erzwungener Push kann Remote-Commits überschreiben. Prüfen Sie zuerst den Remote-Branch.",

@@ -19,7 +19,7 @@
           <Setter Value="{DynamicResource Item.SelectedActive.Border}" Property="BorderBrush" />
         </Style>
         <Style Selector="^:selected">
-          <Setter Value="{DynamicResource ForegroundBrush.Light}" Property="Foreground" />
+          <Setter Value="{DynamicResource Item.SelectedActive.Foreground}" Property="Foreground" />
         </Style>
     <!--
       WPF migration note: Style 内 DataTrigger（DataContext 属性条件）无选择器等价物：建议 VM 计算布尔属性 + Classes，或属性匹配器 [Prop=值]。
@@ -375,9 +375,9 @@
                             </Condition.Binding>
                           </Condition>
                         </MultiDataTrigger.Conditions>
-                        <Setter TargetName="AuthorTextBlock" Value="{DynamicResource ForegroundBrush.Light}" Property="TextElement.Foreground" />
-                        <Setter TargetName="AuthorDateTextBlock" Value="{DynamicResource ForegroundBrush.Light}" Property="TextElement.Foreground" />
-                        <Setter TargetName="ShaTextBlock" Value="{DynamicResource ForegroundBrush.Light}" Property="TextElement.Foreground" />
+                        <Setter TargetName="AuthorTextBlock" Value="{DynamicResource Item.SelectedActive.Foreground}" Property="TextElement.Foreground" />
+                        <Setter TargetName="AuthorDateTextBlock" Value="{DynamicResource Item.SelectedActive.Foreground}" Property="TextElement.Foreground" />
+                        <Setter TargetName="ShaTextBlock" Value="{DynamicResource Item.SelectedActive.Foreground}" Property="TextElement.Foreground" />
                         <Setter TargetName="RevisionSubjectTextField" Property="controls:RevisionSubjectTextField.IsParentSelected" Value="True" />
                       </MultiDataTrigger>
                     </DataTemplate.Triggers>

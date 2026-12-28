@@ -97,6 +97,8 @@ namespace ForkPlus.UI
 			Add("ForegroundBrush.Gray", "ForegroundColor.Gray", common);
 			Add("ForegroundBrush.DimGray", "ForegroundColor.DimGray", common);
 			Add("LinkTextBrush", "AccentColor", common);
+			Add("Item.SelectedActive.Foreground", "ForegroundColor.Light", Surface("Item.SelectedActive.BackgroundColor"));
+			Add("TreeViewItem.SelectedActive.Foreground", "ForegroundColor.Light", Surface("TreeViewItem.SelectedActive.BackgroundColor"));
 			Add("ReferenceBrush", "ReferenceColor", common);
 			Add("TabItem.Static.Foreground", "TabItem.Static.ForegroundColor", Surface("ClosableTabItem.Static.BackgroundColor"),
 				Surface("ClosableTabItem.MouseOver.BackgroundColor"), Surface("TabItem.Static.BackgroundColor"));

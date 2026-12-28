@@ -1,4 +1,12 @@
 <UserControl xmlns:userControls="clr-namespace:ForkPlus.UI.UserControls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.FileListUserControl" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls">
+  <UserControl.Styles>
+    <Style Selector="controls|AutoTooltipTextBlock.fileLocation">
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}" />
+    </Style>
+    <Style Selector="controls|TreeViewControlItem:selected controls|AutoTooltipTextBlock.fileLocation">
+      <Setter Property="Foreground" Value="{DynamicResource TreeViewItem.SelectedActive.Foreground}" />
+    </Style>
+  </UserControl.Styles>
   <UserControl.Resources>
     <ResourceDictionary>
       <controls:NullToVisibilityConverter x:Key="NullToVisibility" />
@@ -77,7 +85,7 @@
               <Binding Path="ToolTip" />
             </controls:AutoTooltipTextBlock.CustomToolTip>
           </controls:AutoTooltipTextBlock>
-          <controls:AutoTooltipTextBlock Grid.Column="3" FontSize="13" HorizontalAlignment="Stretch" TextAlignment="Left" Foreground="{DynamicResource SecondaryLabelBrush}" Margin="10,0,0,0">
+          <controls:AutoTooltipTextBlock Grid.Column="3" FontSize="13" HorizontalAlignment="Stretch" TextAlignment="Left" Classes="fileLocation" Margin="10,0,0,0">
             <controls:AutoTooltipTextBlock.Text>
               <Binding Path="FolderPath" />
             </controls:AutoTooltipTextBlock.Text>

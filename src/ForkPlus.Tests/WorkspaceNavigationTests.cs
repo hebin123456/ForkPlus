@@ -1,11 +1,16 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ForkPlus.Git;
+using ForkPlus.UI;
+using ForkPlus.UI.Controls;
 using ForkPlus.UI.UserControls;
 using Xunit;
 using Xunit.Abstractions;
@@ -17,6 +22,180 @@ namespace ForkPlus.Tests
 	{
 		private readonly ITestOutputHelper _output;
 		public WorkspaceNavigationTests(ITestOutputHelper output) => _output = output;
+
+		private static void SaveWorkspace(Window window, string name, bool wide = false)
+		{
+			if (Environment.GetEnvironmentVariable("FORKPLUS_UI_SCREENSHOTS") is not { Length: > 0 } dir) return;
+			Directory.CreateDirectory(dir);
+			var original = window.ClientSize;
+			try
+			{
+				if (wide)
+				{
+					window.Width = 1280;
+					window.Height = 800;
+					Dispatcher.UIThread.RunJobs();
+				}
+				using var frame = window.CaptureRenderedFrame();
+				Assert.NotNull(frame);
+				frame.Save(Path.Combine(dir, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+			}
+			finally
+			{
+				if (wide)
+				{
+					window.Width = original.Width;
+					window.Height = original.Height;
+					Dispatcher.UIThread.RunJobs();
+				}
+			}
+		}
+
+		[Fact]
+		public void DiffHeader_ModesAndLongPathsSurviveNarrowSplitPaneAndResize()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var header = new FileControlHeaderUserControl { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+				var window = new Window { Width = 640, Height = 120, Content = header };
+				try
+				{
+					window.Show();
+					string file = new string('x', 150) + ".txt";
+					header.Show(file, "previous.txt", FileControlHeaderMode.Text);
+					foreach (int width in new[] { 640, 320, 200, 510 })
+					{
+						window.Width = width;
+						Dispatcher.UIThread.RunJobs();
+						using var frame = window.CaptureRenderedFrame();
+						Assert.Equal(file, header.FilePathTextBlock.FilePath);
+						Assert.Equal("previous.txt", header.FilePathTextBlock.OldFilePath);
+						Assert.True(header.FilePathTextBlock.Bounds.Width > 0);
+						Assert.InRange(header.Bounds.Height, 32, width < 380 ? 68 : 40);
+						var modes = header.TextModeButtonsContainer;
+						Assert.True(modes.IsVisible);
+						var next = header.NextButton;
+						var left = modes.TranslatePoint(default, header).Value.X;
+						Assert.True(next.TranslatePoint(default, header).Value.X + next.Bounds.Width <= left, $"{width} px");
+						Assert.InRange(left + modes.Bounds.Width, 0, width);
+					}
+				}
+				finally { window.Close(); }
+			});
+		}
+
+		[Theory]
+		[InlineData(false)]
+		[InlineData(true)]
+		public void BrowsingDoesNotChangeCheckout_AndShowHeadOnlyNavigates(bool detached)
+		{
+			string repo = TestRepoFactory.CreateBranches();
+			try
+			{
+				if (detached) TestRepoFactory.GitOutput(repo, "checkout -q --detach HEAD");
+				string head = TestRepoFactory.GitOutput(repo, "rev-parse HEAD").Trim();
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						var graph = control.Content.RevisionListViewUserControl;
+						Assert.True(UiClick.WaitFor(() => control.HistoryContext.IsVisible &&
+							control.LocateHead.IsVisible && graph.RevisionsDataSource.Count >= 5));
+						string branch = control.CheckedOutBranch.Text;
+						if (detached) Assert.StartsWith(branch, head);
+						else Assert.Equal("main", branch);
+						var target = control.RepositoryData.References.LocalBranches.Single(b => b.Name == "feature/two");
+						graph.Select(new[] { graph.RevisionsDataSource.FindRowBySha(target.Sha).Value });
+						Assert.True(UiClick.WaitFor(() => graph.SelectedRevision?.Sha == target.Sha &&
+							control.WorkspaceSelection.Text.Contains(graph.SelectedRevision.AbbreviatedSha)));
+						Assert.DoesNotContain("HEAD", control.WorkspaceSelection.Text);
+						Assert.Equal(branch, control.CheckedOutBranch.Text);
+						Assert.Equal(head, TestRepoFactory.GitOutput(repo, "rev-parse HEAD").Trim());
+						if (!detached) SaveWorkspace(window, "history", wide: true);
+						UiClick.Click(control.LocateHead);
+						Assert.True(UiClick.WaitFor(() => control.WorkspaceSelection.Text.StartsWith("HEAD") &&
+							graph.SelectedRevision?.Sha.ToString() == head));
+						Assert.Equal(branch, control.CheckedOutBranch.Text);
+						Assert.Equal(detached ? "HEAD" : "main", TestRepoFactory.GitOutput(repo, "rev-parse --abbrev-ref HEAD").Trim());
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
+		public void CommitWorkspace_SelectedPathIsReadable_AndToolbarAndActionsFit()
+		{
+			string repo = TestRepoFactory.CreateWorkingDir();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						window.Width = 1000;
+						window.Height = 600;
+						control.ActivateCommitView();
+						var commit = control.Content.CommitUserControl;
+						var stage = commit.StageFileUserControl;
+						Assert.True(UiClick.WaitFor(() => stage.AllStagedFiles.Length == 1 && stage.AllUnstagedFiles.Length == 3 &&
+							commit.FileDiffControl.Content?.Succeeded == true));
+						commit.FullCommitMessage = "Refresh the workspace layout\n\nKeep the selected file visible when switching tabs.";
+						Assert.True(UiClick.WaitFor(() => commit.CommitButton.IsEnabled && !control.LocateHead.IsVisible));
+						Assert.Contains("3", control.WorkspaceSelection.Text);
+						Assert.Contains("1", control.WorkspaceSelection.Text);
+						var tree = stage.UnstagedFilesFileListUserControl.TreeView;
+						var selected = tree.GetVisualDescendants().OfType<TreeViewControlItem>().First(row => row.IsSelected);
+						var bg = Assert.IsAssignableFrom<ISolidColorBrush>(UiClick.Find<Border>(selected, "Bd").Background);
+						var paths = selected.GetVisualDescendants().OfType<AutoTooltipTextBlock>().ToArray();
+						Assert.NotEmpty(paths);
+						foreach (var path in paths)
+						{
+							var text = Assert.IsAssignableFrom<ISolidColorBrush>(path.Foreground);
+							Assert.True(ThemeContrast.Ratio(text.Color, bg.Color) >= 4.5, $"{text.Color} on {bg.Color}");
+						}
+						var header = UiClick.Find<FileControlHeaderUserControl>(commit.FileDiffControl);
+						Assert.InRange(header.Bounds.Height, 32, 40);
+						Assert.Equal(16, header.FileTypeImage.Bounds.Height);
+						Assert.True(commit.FileDiffControl.Bounds.Height - header.Bounds.Height >= 120);
+						Assert.True(header.NextButton.Bounds.Width >= 24);
+						Assert.True(commit.CommitButton.Bounds.Height >= 32);
+						SaveWorkspace(window, "commit-narrow");
+						SaveWorkspace(window, "commit", wide: true);
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
+		public void FileSnapshot_SeparatesNamesFromStatusAndReusesUnchangedStorage()
+		{
+			(string, ChangeType)[] snapshot = null;
+			static ChangedFile File(string path) => new ChangedFile(path, StatusType.Modified, StatusType.None);
+			var pair = new[] { File("file-a"), File("file-b") };
+			Assert.True(StageFileUserControl.UpdateSnapshot(ref snapshot, pair));
+			Assert.False(StageFileUserControl.UpdateSnapshot(ref snapshot, pair));
+			// The old joined signature was identical for these two different lists.
+			Assert.True(StageFileUserControl.UpdateSnapshot(ref snapshot, new[] { File("file-a|Modified;file-b") }));
+			var many = Enumerable.Range(0, 25000).Select(i => File($"src/{i}/path.cs")).ToArray();
+			Assert.True(StageFileUserControl.UpdateSnapshot(ref snapshot, many));
+			var storage = snapshot;
+			long before = GC.GetAllocatedBytesForCurrentThread();
+			for (int i = 0; i < 10; i++)
+				if (StageFileUserControl.UpdateSnapshot(ref snapshot, many)) throw new InvalidOperationException();
+			long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+			_output.WriteLine($"UI7 file list, 10 x 25000 unchanged entries: {bytes} B");
+			Assert.True(bytes < 4096);
+			Assert.Same(storage, snapshot);
+			many[^1] = new ChangedFile(many[^1].Path, StatusType.Deleted, StatusType.None);
+			Assert.True(StageFileUserControl.UpdateSnapshot(ref snapshot, many));
+			Assert.False(StageFileUserControl.UpdateSnapshot(ref snapshot, many));
+		}
 
 		[Fact]
 		public void DesktopHistory_RealRepositoryScrollAndTabReturn()
@@ -31,6 +210,12 @@ namespace ForkPlus.Tests
 					try
 					{
 						var graph = control.Content.RevisionListViewUserControl;
+						// The main window restores its previous dimensions on Opened.
+						// Pin the viewport after startup to compare like-for-like frames.
+						window.Width = 1000;
+						window.Height = 600;
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal(new Size(1000, 600), window.ClientSize);
 						var list = graph.RevisionListView;
 						Assert.True(UiClick.WaitFor(() => graph.RevisionsDataSource.Count >= 1000), graph.RevisionsDataSource.Count.ToString());
 						var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
@@ -49,7 +234,7 @@ namespace ForkPlus.Tests
 							containers = Math.Max(containers, list.GetRealizedContainers().Count());
 						}
 						Array.Sort(times);
-						_output.WriteLine($"UI7 Desktop rows={graph.RevisionsDataSource.Count} max={containers} mean={times.Average():F1} median={times[16]:F1} p95={times[30]:F1} ms");
+						_output.WriteLine($"UI7 Desktop size={window.ClientSize} rows={graph.RevisionsDataSource.Count} max={containers} mean={times.Average():F1} median={times[16]:F1} p95={times[30]:F1} ms");
 						Assert.InRange(containers, 1, 80);
 						Assert.True(scroll.Offset.Y >= 30 * page);
 						Assert.All(list.GetRealizedContainers(), row =>
@@ -73,7 +258,9 @@ namespace ForkPlus.Tests
 							Assert.Same(control, window.TabManager.ActiveRepositoryUserControl);
 							Assert.Equal(sha, graph.SelectedRevision.Sha);
 							Assert.Equal(offset, scroll.Offset.Y, 1);
-							control.ActivateCommitView();
+							window.Width = 1000;
+						window.Height = 600;
+						control.ActivateCommitView();
 							if (i == 0) control.Content.CommitUserControl.FullCommitMessage = "First repository\n\nDraft A";
 							Assert.Contains("Draft A", control.Content.CommitUserControl.FullCommitMessage);
 							control.ActivateRevisionView();

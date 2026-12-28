@@ -2,6 +2,10 @@
   "code": "fr-FR",
   "name": "Français",
   "translations": {
+    "{0} and Push": "{0} et pousser",
+    "Viewing {0}": "Affichage de {0}",
+    "Staged {0}  ·  Unstaged {1}": "Indexés {0}  ·  Non indexés {1}",
+    "Locate the checked-out commit in history": "Afficher le commit extrait dans l’historique",
     "{0} enabled": "{0} activés",
     "Credentials hidden": "Identifiants masqués",
     "Force push can replace remote commits. Check the remote branch before pushing.": "Un envoi forcé peut écraser des commits distants. Vérifiez la branche distante avant de continuer.",

@@ -73,12 +73,12 @@
       </Setter.Value>
     </Setter>
   
-    <Style Selector="^:selected /template/ Border#Bd">
-        <Setter Value="{DynamicResource TreeViewItem.SelectedInactive.Background}" Property="Background" />
+    <Style Selector="^:selected">
+        <Setter Property="Foreground" Value="{DynamicResource TreeViewItem.SelectedActive.Foreground}" />
     </Style>
     <Style Selector="^:selected /template/ Border#Bd">
-        <Setter Value="{DynamicResource TreeViewItem.SelectedActive.Background}" Property="Background" />
-<!-- Migration note：Border/Grid 上 Foreground Setter 已删（Avalonia 无此属性） -->
+        <Setter Property="Background" Value="{DynamicResource TreeViewItem.SelectedActive.Background}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TreeViewItem.SelectedActive.Border}" />
     </Style>
     <Style Selector="^:selected /template/ ToggleButton#ExpandCollapseToggleButton">
         <Setter Value="{DynamicResource TreeViewItem.TreeArrow.Selected.Fill}" Property="Background" />
@@ -167,13 +167,12 @@
       </Setter.Value>
     </Setter>
   
-    <Style Selector="^:selected /template/ Border#Bd">
-        <Setter Value="{DynamicResource TreeViewItem.SelectedInactive.Background}" Property="Background" />
+    <Style Selector="^:selected">
+        <Setter Property="Foreground" Value="{DynamicResource TreeViewItem.SelectedActive.Foreground}" />
     </Style>
     <Style Selector="^:selected /template/ Border#Bd">
-        <Setter Value="{DynamicResource TreeViewItem.SelectedActive.Background}" Property="BorderBrush" />
-        <Setter Value="{DynamicResource TreeViewItem.SelectedActive.Background}" Property="Background" />
-<!-- Migration note：Border/Grid 上 Foreground Setter 已删（Avalonia 无此属性） -->
+        <Setter Property="Background" Value="{DynamicResource TreeViewItem.SelectedActive.Background}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TreeViewItem.SelectedActive.Border}" />
     </Style>
     <Style Selector="^:selected /template/ ToggleButton#ExpandCollapseToggleButton">
         <Setter Value="{DynamicResource TreeViewItem.TreeArrow.Selected.Fill}" Property="Background" />
@@ -263,12 +262,12 @@
       </Setter.Value>
     </Setter>
   
-    <Style Selector="^:selected /template/ Border#Bd">
-        <Setter Value="{DynamicResource TreeViewItem.SelectedInactive.Background}" Property="Background" />
+    <Style Selector="^:selected">
+        <Setter Property="Foreground" Value="{DynamicResource TreeViewItem.SelectedActive.Foreground}" />
     </Style>
     <Style Selector="^:selected /template/ Border#Bd">
-        <Setter Value="{DynamicResource TreeViewItem.SelectedActive.Background}" Property="Background" />
-<!-- Migration note：Border/Grid 上 Foreground Setter 已删（Avalonia 无此属性） -->
+        <Setter Property="Background" Value="{DynamicResource TreeViewItem.SelectedActive.Background}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TreeViewItem.SelectedActive.Border}" />
     </Style>
 <!-- Migration note：WPF 在 Border#Bd 上设 Foreground 的样式已删（Avalonia 该控件无 Foreground） --></ControlTheme>
   <ControlTheme x:Key="FileListMultiselectionTreeViewWithGridViewStyle" TargetType="controls:MultiselectionTreeView" BasedOn="{StaticResource {x:Type controls:MultiselectionTreeView}}">

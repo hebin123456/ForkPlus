@@ -2116,7 +2116,7 @@ namespace ForkPlus.UI.UserControls
 			}
 			if (CommitAndPush)
 			{
-				CommitButton.Content = CommitButton.Content?.ToString() + " and Push";
+				CommitButton.Content = PreferencesLocalization.FormatCurrent("{0} and Push", CommitButton.Content);
 				ShowCommitDropdown();
 			}
 		}
@@ -2190,7 +2190,7 @@ namespace ForkPlus.UI.UserControls
 					}
 				}
 			}
-			WarningMessageContainer.Hide();
+			WarningMessageContainer.Collapse();
 		}
 
 		private void ShowCommitWarning(string message, bool isError = false)

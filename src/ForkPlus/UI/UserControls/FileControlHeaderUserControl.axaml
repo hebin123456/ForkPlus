@@ -1,16 +1,32 @@
-<UserControl BorderThickness="0,0,0,1" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:fuu="clr-namespace:ForkPlus.UI.UserControls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.FileControlHeaderUserControl" xmlns:fuc="clr-namespace:ForkPlus.UI.Controls">
+<UserControl MinHeight="32" BorderThickness="0,0,0,1" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:fuu="clr-namespace:ForkPlus.UI.UserControls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.FileControlHeaderUserControl" xmlns:fuc="clr-namespace:ForkPlus.UI.Controls">
   <UserControl.BorderBrush>
     <DynamicResource ResourceKey="BorderBrush" />
   </UserControl.BorderBrush>
-  <Grid>
+  <UserControl.Styles>
+    <Style Selector="StackPanel.diffTools :is(Button)">
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Width" Value="24" />
+      <Setter Property="Padding" Value="5" />
+      <Setter Property="Margin" Value="1,0" />
+    </Style>
+    <Style Selector="StackPanel.diffTools.compact :is(Button)">
+      <Setter Property="Width" Value="20" />
+      <Setter Property="Padding" Value="3,5" />
+      <Setter Property="Margin" Value="0" />
+    </Style>
+    <Style Selector="StackPanel.diffTools :is(Button) /template/ Border#border">
+      <Setter Property="CornerRadius" Value="4" />
+    </Style>
+  </UserControl.Styles>
+  <Grid Margin="6,3" RowDefinitions="Auto,Auto" SizeChanged="HeaderGrid_SizeChanged">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="Auto" />
-      <ColumnDefinition Width="100" />
+      <ColumnDefinition Width="Auto" />
       <ColumnDefinition Width="*" />
-      <ColumnDefinition Width="140" />
+      <ColumnDefinition Width="Auto" />
     </Grid.ColumnDefinitions>
     <Grid.Children>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" x:Name="TextModeNavigationButtonsContainer" IsVisible="False">
+      <StackPanel Classes="diffTools" VerticalAlignment="Center" Grid.Column="1" Orientation="Horizontal" x:Name="TextModeNavigationButtonsContainer" IsVisible="False">
         <StackPanel.Children>
           <Button IsTabStop="False" Click="PreviousButton_Click" x:Name="PreviousButton">
             <Button.Theme>
@@ -38,18 +54,18 @@
           </Button>
         </StackPanel.Children>
       </StackPanel>
-      <DockPanel Grid.Column="2" HorizontalAlignment="Center">
+      <DockPanel Grid.Column="2" x:Name="PathContainer" Margin="6,0" HorizontalAlignment="Center" VerticalAlignment="Center">
         <DockPanel.Children>
-          <Image DockPanel.Dock="Left" Margin="2,1,2,1" VerticalAlignment="Center" HorizontalAlignment="Right" x:Name="FileTypeImage" />
-          <fuc:FilePathTextBlock x:Name="FilePathTextBlock">
+          <Image DockPanel.Dock="Left" Width="16" Height="16" Margin="0,0,4,0" VerticalAlignment="Center" HorizontalAlignment="Right" x:Name="FileTypeImage" />
+          <fuc:FilePathTextBlock x:Name="FilePathTextBlock" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
             <fuc:FilePathTextBlock.Foreground>
-              <DynamicResource ResourceKey="ForegroundBrush.Gray" />
+              <DynamicResource ResourceKey="SecondaryLabelBrush" />
             </fuc:FilePathTextBlock.Foreground>
             <fuc:FilePathTextBlock.Margin>0</fuc:FilePathTextBlock.Margin>
           </fuc:FilePathTextBlock>
         </DockPanel.Children>
       </DockPanel>
-      <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" x:Name="TextModeButtonsContainer" IsVisible="False">
+      <StackPanel Classes="diffTools" VerticalAlignment="Center" Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" x:Name="TextModeButtonsContainer" IsVisible="False">
         <StackPanel.Children>
           <ToggleButton IsTabStop="False" Click="IgnoreWhitespacesToggleButton_Click" x:Name="IgnoreWhitespacesToggleButton">
             <ToggleButton.Theme>
@@ -141,7 +157,7 @@
           </ToggleButton>
         </StackPanel.Children>
       </StackPanel>
-      <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" x:Name="ImageModeButtonsContainer" IsVisible="False">
+      <StackPanel Classes="diffTools" VerticalAlignment="Center" Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" x:Name="ImageModeButtonsContainer" IsVisible="False">
         <StackPanel.Children>
           <ToggleButton IsTabStop="False" Click="HighlightPixelsToggleButton_Click" x:Name="HighlightPixelsToggleButton">
             <ToggleButton.Theme>

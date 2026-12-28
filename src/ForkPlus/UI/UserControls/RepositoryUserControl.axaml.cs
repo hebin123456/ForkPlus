@@ -101,6 +101,7 @@ namespace ForkPlus.UI.UserControls
 					_viewMode = value;
 					Content.SetRepositoryViewMode(_viewMode);
 					Sidebar.SetRepositoryViewMode(_viewMode);
+					RefreshWorkspaceSelection();
 					NotificationBar.Refresh();
 				}
 			}
@@ -228,6 +229,7 @@ namespace ForkPlus.UI.UserControls
 			RepositoryData = repositoryData;
 			Content.RefreshRevisionItems(repositoryData2, repositoryData, contextSearch, select);
 			Content.RevisionListViewUserControl.RefreshWorktreeBadges();
+			RefreshWorkspaceHeader();
 			RefreshToolbarBadges();
 			NotificationCenter.Current.RaiseRepositoryDataUpdated(this, this, repositoryData2, RepositoryData);
 		}
@@ -293,6 +295,69 @@ namespace ForkPlus.UI.UserControls
 				paths.Add(changedFile.Path);
 			}
 			return paths.Count;
+		}
+
+		private void RefreshWorkspaceHeader()
+		{
+			if (HistoryContext == null) return;
+			var references = RepositoryData?.References;
+			HistoryContext.IsVisible = references != null;
+			if (references == null) return;
+			var active = references.ActiveBranch;
+			var head = references.HeadSha;
+			string branch = active?.Name ?? head?.ToAbbreviatedString() ?? PreferencesLocalization.Current("No commits yet");
+			BranchKind.Text = PreferencesLocalization.Current(active != null ? "Current Branch"
+				: head.HasValue ? "Detached HEAD" : "History");
+			CheckedOutBranch.Text = branch;
+			ToolTip.SetTip(CheckedOutBranch, branch + Environment.NewLine + GitModule?.Path);
+
+			UpstreamStatus? tracking = active == null ? null : RepositoryData.UpstreamStatus?.GetUpstreamStatus(active);
+			UpstreamSummary.Text = tracking is { IsValid: true } status
+				? $"↑ {status.Ahead}   ↓ {status.Behind}" : "";
+			ToolTip.SetTip(UpstreamSummary, active?.UpstreamFullReference);
+			LocateHead.Content = PreferencesLocalization.Current("Show HEAD");
+			ToolTip.SetTip(LocateHead, PreferencesLocalization.Current("Locate the checked-out commit in history"));
+			RefreshWorkspaceSelection();
+		}
+
+		private void RefreshWorkspaceSelection()
+		{
+			if (Content == null || !HistoryContext.IsVisible) return;
+			var graph = Content.RevisionListViewUserControl;
+			bool history = ViewMode == RepositoryViewMode.RevisionViewMode;
+			LocateHead.IsVisible = history && graph.RevisionsDataSource.HeadRow.HasValue;
+			if (history)
+			{
+				int count = graph.RevisionListView.SelectedItems.Count;
+				var current = graph.SelectedRevision;
+				WorkspaceSelection.Text = count > 1
+					? PreferencesLocalization.FormatCurrent("{0} commits selected", count)
+					: current == null ? "" : current.Sha == RepositoryData.References.HeadSha
+						? "HEAD  ·  " + current.AbbreviatedSha
+						: PreferencesLocalization.FormatCurrent("Viewing {0}", current.AbbreviatedSha);
+				ToolTip.SetTip(WorkspaceSelection, count == 1 ? current?.Sha.ToString() : WorkspaceSelection.Text);
+			}
+			else
+			{
+				var files = Content.CommitUserControl.StageFileUserControl;
+				WorkspaceSelection.Text = PreferencesLocalization.FormatCurrent("Staged {0}  ·  Unstaged {1}",
+					files.StagedItemsCount, files.UnstagedItemsCount);
+				ToolTip.SetTip(WorkspaceSelection, WorkspaceSelection.Text);
+			}
+		}
+
+		private void HistoryContext_SizeChanged(object sender, SizeChangedEventArgs e)
+		{
+			double width = e.NewSize.Width;
+			BranchKind.IsVisible = width >= 520;
+			UpstreamSummary.IsVisible = width >= 420;
+			WorkspaceSelection.MaxWidth = Math.Clamp(width * 0.35, 50, 300);
+		}
+
+		private void LocateHead_Click(object sender, global::Avalonia.Interactivity.RoutedEventArgs e)
+		{
+			if (SelectAndScrollIntoView(new RevisionSelector.Head()))
+				Content.RevisionListViewUserControl.FocusSelectedItem();
 		}
 
 		public void RefreshToolbarBadges()
@@ -371,6 +436,7 @@ namespace ForkPlus.UI.UserControls
 			Sidebar?.ApplyLocalization();
 			Sidebar?.RefreshTitle();
 			Content?.ApplyLocalization();
+			RefreshWorkspaceHeader();
 		}
 
 		public void SidebarRevealActiveBranch()
@@ -788,6 +854,8 @@ namespace ForkPlus.UI.UserControls
 				VisualTreeAttachmentHelper.TrySetContent(RepositorySidebarContainer, Sidebar, GetType().Name + ".RepositorySidebarContainer");
 				Sidebar.Initialize(this);
 				Content.Initialize(this, Sidebar.SearchTabItem);
+				Content.RevisionListViewUserControl.SelectionChanged += (_, _) => RefreshWorkspaceSelection();
+				Content.CommitUserControl.StageFileUserControl.StagedFilesItemSourceChanged += (_, _) => RefreshWorkspaceSelection();
 				Content.RevisionListViewUserControl.RevisionsDataSource.OnFetchRevisionsNeeded = FetchNextRevisionPage;
 				NotificationBar.Initialize(this);
 				RestoreSidebarColumnWidth();

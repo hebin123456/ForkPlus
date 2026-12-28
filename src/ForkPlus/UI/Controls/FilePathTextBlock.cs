@@ -123,20 +123,10 @@ namespace ForkPlus.UI.Controls
 
 		private bool TextIsTrimmed()
 		{
-			if (!(base.Parent is Panel panel))
-			{
-				return false;
-			}
-			double num = panel.Bounds.Width; // Migration note：WPF Panel.ActualWidth → Avalonia Panel.Bounds.Width
-			foreach (global::Avalonia.Controls.Control child in panel.Children)
-			{
-				if (child != this)
-				{
-					num -= child.Bounds.Width + child.Margin.Left + child.Margin.Right;
-				}
-			}
-			Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-			return num < base.DesiredSize.Width;
+			// DesiredSize is already constrained after ellipsis has been applied.
+			foreach (var line in TextLayout.TextLines)
+				if (line.HasCollapsed || line.HasOverflowed) return true;
+			return false;
 		}
 
 		[Null]
@@ -148,7 +138,7 @@ namespace ForkPlus.UI.Controls
 				string oldFilePath = OldFilePath;
 				if (oldFilePath != null)
 				{
-					return "Old:\t" + oldFilePath + Environment.NewLine + "New:\t" + filePath;
+					return oldFilePath + Environment.NewLine + "→ " + filePath;
 				}
 				return filePath;
 			}

@@ -19,16 +19,10 @@ namespace ForkPlus.UI.UserControls
 
 		public RepositoryUserControl RepositoryUserControl { get; set; }
 
-		private double StatusBarTextBlockMaxWidth => Container.Bounds.Width - 145.0;
-
 		public RevisionListStatusBarUserControl()
 		{
 			InitializeComponent();
 			WeakEventManager<NotificationCenter, RepositoryDataUpdatedEventArgs>.AddHandler(NotificationCenter.Current, "RepositoryDataUpdated", RepositoryDataUpdated);
-			base.SizeChanged += delegate
-			{
-				InvalidateStatusBarTextBlockMeasurement();
-			};
 		}
 
 		private void RepositoryDataUpdated(object sender, RepositoryDataUpdatedEventArgs args)
@@ -37,7 +31,12 @@ namespace ForkPlus.UI.UserControls
 			{
 				return;
 			}
-			RepositoryData repositoryData = RepositoryUserControl.RepositoryData;
+			Refresh();
+		}
+
+		internal void Refresh()
+		{
+			RepositoryData repositoryData = RepositoryUserControl?.RepositoryData;
 			if (repositoryData != null)
 			{
 				if (repositoryData.Reflog)
@@ -45,7 +44,6 @@ namespace ForkPlus.UI.UserControls
 					HeaderTextBlock.Text = Translate("Reflog mode enabled");
 					StatusBarButton.Content = Translate("Exit");
 					ReferencesTextBlock.Text = "";
-					InvalidateStatusBarTextBlockMeasurement();
 					this.Show();
 				}
 				else if (repositoryData.References.FilterReferences.Length != 0)
@@ -53,22 +51,12 @@ namespace ForkPlus.UI.UserControls
 					HeaderTextBlock.Text = Translate("Filtered by:");
 					ReferencesTextBlock.Text = string.Join(", ", repositoryData.References.FilterReferences.Select(ToFriendlyName));
 					StatusBarButton.Content = Translate("Clear filter");
-					InvalidateStatusBarTextBlockMeasurement();
 					this.Show();
 				}
 				else
 				{
 					this.Collapse();
 				}
-			}
-		}
-
-		private void InvalidateStatusBarTextBlockMeasurement()
-		{
-			if (ReferencesTextBlock.Bounds.Width > 0.0 && ReferencesTextBlock.Bounds.Width > StatusBarTextBlockMaxWidth)
-			{
-				ReferencesTextBlock.MaxWidth = StatusBarTextBlockMaxWidth;
-				ReferencesTextBlock.InvalidateMeasure();
 			}
 		}
 

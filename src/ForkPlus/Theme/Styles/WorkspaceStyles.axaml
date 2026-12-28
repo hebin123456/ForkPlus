@@ -31,4 +31,30 @@
   <Style Selector="StackPanel.formPage ComboBox">
     <Setter Property="MinHeight" Value="30"/>
   </Style>
+  <Style Selector="Border.workspaceBar">
+    <Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    <Setter Property="Padding" Value="12,4,10,4"/>
+    <Setter Property="MinHeight" Value="36"/>
+  </Style>
+  <Style Selector="TextBlock.workspaceHint">
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+  </Style>
+  <Style Selector="Button.workspaceLink">
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="Padding" Value="9,2"/>
+    <Setter Property="CornerRadius" Value="5"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Border.stageHeading">
+    <Setter Property="Background" Value="{DynamicResource PanelBackgroundBrush}"/>
+  </Style>
+  <Style Selector="Border.stageHeading.current Border.stageMark">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+  </Style>
 </Styles>

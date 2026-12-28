@@ -60,6 +60,7 @@
   <SolidColorBrush x:Key="Item.MouseOver.Border" Color="{DynamicResource Item.MouseOver.BorderColor}" />
   <SolidColorBrush x:Key="Item.SelectedInactive.Background" Color="{DynamicResource Item.SelectedInactive.BackgroundColor}" />
   <SolidColorBrush x:Key="Item.SelectedInactive.Border" Color="{DynamicResource Item.SelectedInactive.BorderColor}" />
+  <SolidColorBrush x:Key="Item.SelectedActive.Foreground" Color="{DynamicResource ForegroundColor.Light}" />
   <SolidColorBrush x:Key="Item.SelectedActive.Background" Color="{DynamicResource Item.SelectedActive.BackgroundColor}" />
   <SolidColorBrush x:Key="Item.SelectedActive.Border" Color="{DynamicResource Item.SelectedActive.BorderColor}" />
   <SolidColorBrush x:Key="GridViewColumnHeaderBackground" Color="{DynamicResource GridViewColumnHeaderBackgroundColor}" />
@@ -77,6 +78,7 @@
   <SolidColorBrush x:Key="TreeViewItem.MouseOver.Border" Color="{DynamicResource TreeViewItem.MouseOver.BorderColor}" />
   <SolidColorBrush x:Key="TreeViewItem.SelectedInactive.Background" Color="{DynamicResource TreeViewItem.SelectedInactive.BackgroundColor}" />
   <SolidColorBrush x:Key="TreeViewItem.SelectedInactive.Border" Color="{DynamicResource TreeViewItem.SelectedInactive.BorderColor}" />
+  <SolidColorBrush x:Key="TreeViewItem.SelectedActive.Foreground" Color="{DynamicResource ForegroundColor.Light}" />
   <SolidColorBrush x:Key="TreeViewItem.SelectedActive.Background" Color="{DynamicResource TreeViewItem.SelectedActive.BackgroundColor}" />
   <SolidColorBrush x:Key="TreeViewItem.SelectedActive.Border" Color="{DynamicResource TreeViewItem.SelectedActive.BorderColor}" />
   <SolidColorBrush x:Key="Sidebar.SelectionActive.Background" Color="{DynamicResource Sidebar.SelectionActive.BackgroundColor}" />

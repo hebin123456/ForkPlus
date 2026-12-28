@@ -452,6 +452,26 @@ namespace ForkPlus.UI.UserControls
 			});
 		}
 
+		// Long file names may shrink, but the diff modes must remain reachable
+		// even when a split pane leaves less room than the two tool groups.
+		private void HeaderGrid_SizeChanged(object sender, global::Avalonia.Controls.SizeChangedEventArgs e)
+		{
+			if (Math.Abs(e.PreviousSize.Width - e.NewSize.Width) < 0.01) return;
+			bool narrow = e.NewSize.Width < 380;
+			TextModeButtonsContainer.Classes.Set("compact", e.NewSize.Width < 240);
+			TextModeNavigationButtonsContainer.Classes.Set("compact", e.NewSize.Width < 240);
+			Grid.SetColumn(PathContainer, narrow ? 1 : 2);
+			Grid.SetColumnSpan(PathContainer, narrow ? 3 : 1);
+			Grid.SetRow(TextModeNavigationButtonsContainer, narrow ? 1 : 0);
+			Grid.SetColumn(TextModeNavigationButtonsContainer, narrow ? 0 : 1);
+			Grid.SetRow(TextModeButtonsContainer, narrow ? 1 : 0);
+			Grid.SetColumn(TextModeButtonsContainer, narrow ? 1 : 3);
+			Grid.SetColumnSpan(TextModeButtonsContainer, narrow ? 3 : 1);
+			Grid.SetRow(ImageModeButtonsContainer, narrow ? 1 : 0);
+			Grid.SetColumn(ImageModeButtonsContainer, narrow ? 1 : 3);
+			Grid.SetColumnSpan(ImageModeButtonsContainer, narrow ? 3 : 1);
+		}
+
 		private void RefreshToolbarLayout(FileControlHeaderMode mode)
 		{
 			// v5.6.0：默认隐藏，由宿主 ShowClaimedViewToggle 按文件是否被插件认领再打开。

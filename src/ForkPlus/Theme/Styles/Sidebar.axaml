@@ -18,17 +18,18 @@
     
     <Setter Property="Background" Value="{DynamicResource Sidebar.Static.Background}" />
     <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
-    <Setter Property="Padding" Value="20 2 20 2" />
-    <Setter Property="Margin" Value="2,0,2,0" />
+    <Setter Property="Padding" Value="12 4 10 4" />
+    <Setter Property="Margin" Value="3,0,3,1" />
     <Setter Property="MinHeight" Value="{DynamicResource SidebarRowHeight}" />
-    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BorderThickness" Value="3,0,0,0" />
+    <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
-          <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" Margin="{TemplateBinding Margin}" CornerRadius="4" x:Name="border">
+          <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" Margin="{TemplateBinding Margin}" CornerRadius="5" x:Name="border">
             <ContentPresenter Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="contentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
           </Border>
           
@@ -38,6 +39,7 @@
   
     <Style Selector="^:checked /template/ Border#border">
         <Setter Value="{DynamicResource Sidebar.SelectionActive.Background}" Property="Background" />
+        <Setter Value="{DynamicResource AccentBrush}" Property="BorderBrush" />
     </Style>
     <Style Selector="^:unchecked /template/ Border#border">
         <Setter Value="{DynamicResource Sidebar.Static.Background}" Property="Background" />

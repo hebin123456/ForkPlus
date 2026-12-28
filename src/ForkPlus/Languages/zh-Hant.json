@@ -2,6 +2,10 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "{0} and Push": "{0}並推送",
+    "Viewing {0}": "正在檢視 {0}",
+    "Staged {0}  ·  Unstaged {1}": "已暫存 {0}  ·  未暫存 {1}",
+    "Locate the checked-out commit in history": "在歷史中定位目前簽出的提交",
     "{0} enabled": "已啟用 {0} 項",
     "Credentials hidden": "已隱藏認證資料",
     "Force push can replace remote commits. Check the remote branch before pushing.": "強制推送可能覆蓋遠端提交。推送前請核對遠端分支。",
