@@ -7,6 +7,8 @@
 
 | 使用位置 | 主题资源 | 图像尺寸 |
 | --- | --- | --- |
+| 标题栏品牌 | [ForkPlusIcon.png](../../../src/ForkPlus/Assets/ForkPlusIcon.png) | 22 |
+| 紧凑菜单 | ListIcon | 17 |
 | 快速启动、获取、拉取、推送 | OpenQuicklyIcon、FetchIcon、PullIcon、PushIcon | 20 |
 | 贮藏、撤销、重做、Reflog | StashIcon、UndoIcon、RedoIcon、RevisionListIcon | 20 |
 | 分支、工作区、外观 | CreateBranchIcon、WorkspaceIcon、LayoutVerticalIcon | 20 |

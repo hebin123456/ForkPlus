@@ -55,7 +55,7 @@
   <p><strong>多选两条提交</strong>（按住 <kbd>Ctrl</kbd>/<kbd>Cmd</kbd> 加选）后右键：顶部会提供「比较完整文件树」入口——用配置的外部工具（Beyond Compare、WinMerge 等）对这两条提交（通常是两个分支的最新提交）的<strong>全量文件树</strong>做整树比对，详见<a href="ch-04-revision-details.html#filetree">第 4 章·导出文件树与跨版本比对</a>。</p>
 
   <h2>选中修订行与变更文件列表</h2>
-  <p>单击任意提交行即可选中。选中后，底部修订详情面板立即加载该提交的作者、日期、引用（分支/标签）、SHA、父提交与提交说明；在「提交」标签页内还会列出该提交涉及的变更文件，可点击「全部展开」查看详情。</p>
+  <p>单击任意提交行即可选中。选中后，修订详情面板立即加载该提交的作者、日期、引用（分支/标签）、SHA、父提交与提交说明；在「提交」标签页内还会列出该提交涉及的变更文件，可点击「全部展开」查看详情。</p>
 
   <figure>
     <img src="screenshots/03-history/02-revision-row-selected.png" alt="选中修订行" loading="lazy">
@@ -72,12 +72,13 @@
 
   <div class="tip"><strong>小贴士：</strong>清空搜索框即可清除匹配标记，列表恢复原样。按 <kbd>Enter</kbd> / <kbd>F3</kbd> 可跳转到下一个搜索结果，<kbd>Shift</kbd> + <kbd>Enter</kbd> / <kbd>Shift</kbd> + <kbd>F3</kbd> 跳转到上一个。</div>
 
-  <h2>列表方向切换（横向布局）</h2>
-  <p>修订列表默认采用「纵向布局」：列表在上、详情在下。通过工具栏/视图菜单可以切换为「横向布局」——列表收窄至中部、修订详情面板移动到右侧，更适合宽屏显示完整提交信息。</p>
+  <h2 id="details-layout">调整提交详情的位置</h2>
+  <p>打开仓库，在右上角的「外观 → 提交列表布局」中选择布局。要给轨道图和代码差异留出整行宽度，选择「详情在下方」。要同时看到更多条提交，选择「详情在右侧」。</p>
+  <p>「跟随窗口宽度」会根据可用空间自动切换布局。从旧版升级时，原先的右侧布局会保留，原先的上下布局会切换为自动。需要固定上下排列时，重新选择「详情在下方」即可。</p>
 
   <figure>
-    <img src="screenshots/03-history/04-revision-orientation-switched.png" alt="修订列表横向布局" loading="lazy">
-    <figcaption>图 3-4　切换为横向布局：修订详情面板移至右侧，列表与详情并排展示</figcaption>
+    <img src="screenshots/03-history/04-revision-orientation-switched.png" alt="提交历史在上，所选提交的详情在下" loading="lazy">
+    <figcaption>图 3-4　选择「详情在下方」后，轨道图可以使用整个历史区域的宽度</figcaption>
   </figure>
 
   <h2 id="order">提交排序与轨道图加载</h2>

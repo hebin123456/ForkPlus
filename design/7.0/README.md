@@ -2,7 +2,7 @@
 
 7.0 保留紧凑的桌面工作区。用户可以在同一屏看清仓库、分支和本次操作的影响范围。颜色用于突出选中项、同步状态、冲突和风险。普通操作以文字和单色图标为主，避免和轨道图的分支色竞争。
 
-[实施路线图](roadmap.md) · [图标使用规范](icons/README.md) · [验收记录](validation.md) · [GitHub 里程碑](https://github.com/hebin123456/ForkPlus/milestone/1)
+[实施路线图](roadmap.md) · [126 个窗口的适配清单](windows.md) · [图标使用规范](icons/README.md) · [验收记录](validation.md) · [GitHub 里程碑](https://github.com/hebin123456/ForkPlus/milestone/1)
 
 ## 在客户端里试用
 
@@ -22,7 +22,7 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 
 同一个 Atlas 示例仓库有两条并行分支、一次合并、两个标签和三位作者。下面是两次预览版在 1440 × 900 窗口中的实际截图。
 
-| preview.4 | preview.5 |
+| preview.4 | preview.12 |
 | --- | --- |
 | [![原有上下布局](https://raw.githubusercontent.com/hebin123456/ForkPlus/540f52f026bebe8dfeebfa43941922afcef64b82/design/7.0/screens/workspace/atlas-history-light.png)](https://github.com/hebin123456/ForkPlus/blob/540f52f/design/7.0/screens/workspace/atlas-history-light.png) | [![自适应提交历史](screens/workspace/atlas-history-light.png)](screens/workspace/atlas-history-light.png) |
 | [![原有本地变更](https://raw.githubusercontent.com/hebin123456/ForkPlus/540f52f026bebe8dfeebfa43941922afcef64b82/design/7.0/screens/workspace/atlas-changes-light.png)](https://github.com/hebin123456/ForkPlus/blob/540f52f/design/7.0/screens/workspace/atlas-changes-light.png) | [![自适应本地变更](screens/workspace/atlas-changes-light.png)](screens/workspace/atlas-changes-light.png) |
@@ -42,6 +42,12 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 [浅色本地变更](screens/workspace/atlas-changes-light.png) · [切换分支与布局](screens/workspace/history.png)
 
 ### 工作区操作
+
+[紧凑菜单向右展开](screens/workspace/atlas-menu-open.png) · [5,040 条提交中的可见行](screens/workspace/atlas-density.png)
+
+- 左上角保留原应用图标和名称。点展开按钮显示菜单，再点一次收起。窄窗口使用下拉菜单。键盘直接打开，Windows 关闭系统动画时跳过动画。
+- 「获取、拉取、推送」与「撤销、重做、Reflog」各自成组。文字和图标紧凑横排，窗口变窄时分组收起文字。右侧 AI 入口和相邻工具保持相同显示方式。
+- 打开仓库后，在「外观 → 提交列表布局」中选择「详情在下方」「详情在右侧」或「跟随窗口宽度」。提交、变更、文件树一起移动。窄详情栏内的文件列表和代码差异也会[上下排列](screens/workspace/atlas-review-stacked-dark.png)。
 
 - [可选导航栏](screens/workspace/atlas-opt-in.png)默认收起。可以从「外观」开启。宽度不足 930 时自动隐藏，隐藏后整列宽度为零。
 - 在「外观」切换紧凑菜单栏。Windows 和 Linux 默认收起，macOS 默认展开。F10 或 Alt+M 打开紧凑菜单，Alt+F、V、R、W、H 可分别打开可用的五组命令。
@@ -88,7 +94,17 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 
 两条路线各四步。在同一步切换路线会保留选择。全部练习都在内存中进行。按左右方向键翻页，按 Esc 跳过，随时可在「帮助」中重看。[操作说明](../../docs/manual/ch-01-welcome.html)
 
+### 文件历史与追溯
+
+| [文件历史](screens/tools/file-history.png) | [追溯](screens/tools/blame.png) | [独立修订详情](screens/tools/revision-details.png) |
+| --- | --- | --- |
+| ![历史的时间线与差异](screens/tools/file-history.png) | ![追溯的版本选择框与行作者](screens/tools/blame.png) | ![单独打开提交](screens/tools/revision-details.png) |
+
+文件路径、版本选择和时间线分层排列。追溯的版本选择框随窗口伸缩。使用重命名文件检查历史导航，切换版本后仍可定位原路径的行作者。
+
 ### 仓库管理器
+
+在[顶部](screens/manager/new-tab-top.png)、[左侧](screens/manager/new-tab-left.png)或[右侧](screens/manager/new-tab-right.png)点击「＋」，都进入同一个仓库管理器。搜索框下的三个按钮可以打开、克隆或创建仓库。
 
 | 最近打开与同名项目 | 按路径筛选 |
 | --- | --- |

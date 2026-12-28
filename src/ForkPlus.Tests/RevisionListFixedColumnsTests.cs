@@ -24,8 +24,10 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class RevisionListFixedColumnsTests
 	{
-		[Fact]
-		public void WideGraphManyLanes_FixedColumnsStayInViewport()
+		[Theory]
+		[InlineData(900, 130)]
+		[InlineData(660, 84)]
+		public void WideGraphManyLanes_FixedColumnsStayInViewport(int width, int dateWidth)
 		{
 			HeadlessAppBootstrap.EnsureStarted();
 			var task = Dispatcher.UIThread.InvokeAsync(delegate
@@ -60,7 +62,7 @@ namespace ForkPlus.Tests
 					CollapseState.Empty, UserColors.Empty,
 					gitModule: null);
 
-				var window = new Window { Width = 900, Height = 400, Content = control };
+				var window = new Window { Width = width, Height = 400, Content = control };
 				window.Show();
 				Dispatcher.UIThread.RunJobs();
 				HeadlessWindowExtensions.CaptureRenderedFrame(window);
@@ -73,7 +75,7 @@ namespace ForkPlus.Tests
 					Dispatcher.UIThread.RunJobs();
 					HeadlessWindowExtensions.CaptureRenderedFrame(window);
 				}
-				double viewportWidth = scroller != null ? scroller.Viewport.Width : 900.0;
+				double viewportWidth = scroller != null ? scroller.Viewport.Width : width;
 
 				var results = new System.Collections.Generic.List<string>();
 				double widestGraph = 0.0;
@@ -100,13 +102,19 @@ namespace ForkPlus.Tests
 					}
 					var graphs = rowGrid.GetVisualDescendants().OfType<GraphCellView>().ToList();
 					widestGraph = System.Math.Max(widestGraph, graphs.Count > 0 ? graphs[0].Bounds.Width : 0.0);
-					// 末三个固定列（author Border 之后）都必须完整落在视口内
+					// 短日期和完整时间戳共用第 4 列。每列必须恰好有一个可见控件。
 					for (int c = 1; c < 5; c++)
 					{
-						var child = rowGrid.Children.FirstOrDefault(x => Grid.GetColumn(x) == c);
-						if (child == null)
+						var visible = rowGrid.Children.Where(x => Grid.GetColumn(x) == c && x.IsEffectivelyVisible).ToArray();
+						if (visible.Length != 1)
 						{
+							results.Add("unexpected-template-col" + c + "-visible=" + visible.Length);
 							continue;
+						}
+						var child = visible[0];
+						if (c == 4 && System.Math.Abs(child.Bounds.Width - dateWidth) > 0.5)
+						{
+							results.Add("unexpected-template-date-width=" + child.Bounds.Width);
 						}
 						if (child.Bounds.Right > viewportWidth + 0.5)
 						{
