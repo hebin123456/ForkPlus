@@ -43,14 +43,22 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 		{
 			_parentWindow = parentWindow;
 			_gitModule = gitModule;
-			if (!ForkPlusSettings.Default.ShowBugtrackerLinks)
+			ItemFallbackUserControl.FallbackTitle = Translate("No issue tracker rules");
+			ItemFallbackUserControl.FallbackMessage = Translate("Link issue numbers in commit messages to your issue tracker.");
+			ItemFallbackUserControl.FallbackMessageFontSize = 13;
+			ItemFallbackUserControl.Button1Title = Translate("Add New Rule");
+			IsEnabledCheckbox.IsEnabled = ForkPlusSettings.Default.ShowBugtrackerLinks;
+			if (!IsEnabledCheckbox.IsEnabled)
 			{
+				RuleBody.IsVisible = false;
 				string title = Translate("Issue Tracker Integration is disabled");
 				string message = Translate("Enable Issue Tracker Integration in Fork preferences");
 				ContentContainer.ShowFallback(title, message);
 				return;
 			}
+			_updateInProgress = true;
 			IsEnabledCheckbox.IsChecked = gitModule.Settings.ShowBugtrackerLinks;
+			_updateInProgress = false;
 			RefreshContentFallback();
 			_bugtrackers = LoadBugtrackers(gitModule);
 			BugTrackerRulesListBox.ItemsSource = _bugtrackers;
@@ -70,6 +78,7 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 
 		private void IsEnabledCheckbox_Changed(object sender, RoutedEventArgs e)
 		{
+			if (_updateInProgress || _gitModule == null || !IsEnabledCheckbox.IsEnabled) return;
 			_gitModule.Settings.ShowBugtrackerLinks = IsEnabledCheckbox.IsChecked.GetValueOrDefault();
 			_gitModule.Settings.Save();
 			RefreshContentFallback();
@@ -101,6 +110,7 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 		{
 			if (!_updateInProgress && SelectedBugtrackerRule != null)
 			{
+				if (SelectedBugtrackerRule.Name == NameTextBox.Text) return;
 				_saveRequired = true;
 				SelectedBugtrackerRule.Name = NameTextBox.Text;
 			}
@@ -110,6 +120,7 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 		{
 			if (!_updateInProgress && SelectedBugtrackerRule != null)
 			{
+				if (SelectedBugtrackerRule.RegexString == RegexTextBox.Text) return;
 				_saveRequired = true;
 				SelectedBugtrackerRule.RegexString = RegexTextBox.Text;
 				RefreshRegexStatus();
@@ -132,6 +143,7 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 		{
 			if (!_updateInProgress && SelectedBugtrackerRule != null)
 			{
+				if (SelectedBugtrackerRule.UrlString == UrlTextBox.Text) return;
 				_saveRequired = true;
 				SelectedBugtrackerRule.UrlString = UrlTextBox.Text;
 				RefreshSamplePreviewTextBlock();
@@ -201,12 +213,12 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 			if (IsRegexStringValid(RegexTextBox.Text))
 			{
 				RegexStatusTextBlock.Text = Translate("valid");
-				RegexStatusTextBlock.Foreground = Brushes.Green;
+				RegexStatusTextBlock.Foreground = global::ForkPlus.UI.Theme.FindBrush("WorkspacePositive");
 			}
 			else
 			{
 				RegexStatusTextBlock.Text = Translate("invalid");
-				RegexStatusTextBlock.Foreground = Brushes.Red;
+				RegexStatusTextBlock.Foreground = global::ForkPlus.UI.Theme.FindBrush("WorkspaceNegative");
 			}
 		}
 
@@ -216,7 +228,8 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 			if (IsRegexStringValid(SelectedBugtrackerRule.RegexString))
 			{
 				BugtrackerLinkDefinition bugtrackerLinkDefinition = BugtrackerLinkDefinition.Create(SelectedBugtrackerRule.Name, SelectedBugtrackerRule.Level, SelectedBugtrackerRule.RegexString, SelectedBugtrackerRule.UrlString);
-				SamplePreviewTextBlock.ApplySearchAndButrackerHighlighting(null, new BugtrackerLinkDefinition[1] { bugtrackerLinkDefinition });
+				if (bugtrackerLinkDefinition != null)
+					SamplePreviewTextBlock.ApplySearchAndButrackerHighlighting(null, new[] { bugtrackerLinkDefinition });
 			}
 		}
 
@@ -239,7 +252,8 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 
 		private void RefreshContentFallback()
 		{
-			if (IsEnabledCheckbox.IsChecked.Value)
+			RuleBody.IsVisible = IsEnabledCheckbox.IsChecked == true;
+			if (RuleBody.IsVisible)
 			{
 				ContentContainer.ShowContent();
 				return;

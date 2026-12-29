@@ -1,4 +1,4 @@
-// E2E 模块22（2026-09-06）：仓库设置窗口（RepositorySettingsWindow，4 tab，5 用例）。
+// E2E 模块22（2026-09-06）：仓库设置窗口（RepositorySettingsWindow，4 tab）。
 // 覆盖：General（本地身份默认态（TestRepoFactory.Init 恒写 user.name=Test → 不勾全局
 // + 启用 + 预填 Test/test@example.com）→ 勾选全局 → SetRepositoryLocalUserIdentity(null)
 // → --unset 本地身份 → Refresh 全局模式（勾选+禁用）→ 取消勾选 → 空串身份写本地 →
@@ -18,15 +18,11 @@
 // CustomCommands 本地模式（Location 容器显示（对比全局模式折叠）+ 本地命令 →
 // .git/fork/custom-commands.json + Shared 切换 → .fork/custom-commands.json + OS 下拉联动）。
 //
-// 模式：RepositorySettingsWindow 直构（生产入口即 new RepositorySettingsWindow(module,
-// repositoryData).ShowDialog()，构造器内 Initialize() 全量初始化 4 个 tab）。但
-// GeneralUserControl.Refresh 读 MainWindow.ActiveRepositoryUserControl.RepositoryData
-// （静态）——必须先经 E2eMainWindowHarness.OpenRepository 真实开仓（模块 5 起的标准路径）。
-// 保存路径两条：footer SubmitButton（Close 按钮）→ OnSubmit → 四控件 Save()；window.Close()
-// → OnClosing → 同样 Save()。本模块用 Submit 按钮走 OnSubmit 管线。
+// 用真实仓库和它自己的 RepositoryData 构造四页设置窗。页脚按钮和标题栏关闭
+// 都经过 OnClosing，取消关闭不应提交编辑中的身份和自定义命令。
 //
 // 探针研读要点（全部实证后落断言）：
-//   - Tab 容器是 ModernTabControl 且无 x:Name（唯一命名 TabItem 是 CustomCommandsTab）→
+//   - Tab 容器是 ModernTabControl（唯一命名 TabItem 是 CustomCommandsTab）→
 //     经 GetVisualDescendants().OfType<ModernTabControl>() 定位；TabItem.Header 是
 //     HeaderedContentControl.Header → ForkPlusDialogWindow_Loaded 的自动本地化
 //     （PreferencesLocalization.Apply 递归覆盖 Header/Content/Title）会翻译，按 Tr 断言；
@@ -62,6 +58,7 @@ using System.Linq;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -107,7 +104,7 @@ namespace ForkPlus.Tests
 			return E2eMainWindowHarness.TrFormat(text, args);
 		}
 
-		/// <summary>Tab 容器（ModernTabControl 无 x:Name，经视觉树定位；TabItem.Header 本地化后
+		/// <summary>Tab 容器（ModernTabControl，经视觉树定位；TabItem.Header 本地化后
 		/// 是 string，未经本地化也是 string——HeaderText 兼容 TextBlock 形态）。</summary>
 		private static ModernTabControl TabsOf(ForkPlusDialogWindow dialog)
 		{
@@ -167,8 +164,7 @@ namespace ForkPlus.Tests
 			}), "引用/工作区状态未装配（15s 超时）");
 		}
 
-		/// <summary>构造仓库设置窗（先真实开仓满足 GeneralUserControl.Refresh 的
-		/// MainWindow.ActiveRepositoryUserControl 依赖）。</summary>
+		/// <summary>构造仓库设置窗（使用已打开仓库的模块与数据）。</summary>
 		private static RepositorySettingsWindow NewSettingsWindow(RepositoryUserControl repoControl)
 		{
 			var window = new RepositorySettingsWindow(repoControl.GitModule, repoControl.RepositoryData);
@@ -177,7 +173,7 @@ namespace ForkPlus.Tests
 			return window;
 		}
 
-		/// <summary>点 Close（footer Submit）→ OnSubmit → 四控件 Save（本模块保存管线）。</summary>
+		/// <summary>点 Close（footer Submit）→ OnClosing → 四控件 Save（本模块保存管线）。</summary>
 		private static void CloseAndSave(RepositorySettingsWindow window)
 		{
 			UiClick.Click(FooterOf(window).SubmitButton);
@@ -296,7 +292,7 @@ namespace ForkPlus.Tests
 							Assert.True(general.UserNameTextBox.IsEnabled, "本地身份模式输入框应启用");
 							Assert.True(general.EmailTextBox.IsEnabled);
 
-							// —— 输入身份（TextChanged 异步 → _saveLocalIdentityRequired）→ Submit 关窗保存 ——
+							// —— 输入身份→ Submit 关窗保存 ——
 							SetText(general.UserNameTextBox, "Local Repo User");
 							SetText(general.EmailTextBox, "local-repo@example.com");
 							CloseAndSave(dialog);
@@ -832,6 +828,143 @@ namespace ForkPlus.Tests
 		}
 
 		/// <summary>从命令 JSON 文件解出命令名列表（按名排序后落盘——SetLocal/Global 的排序语义）。</summary>
+		[Fact]
+		public void CompactSettings_CommandsStayReachableAndEditsStayWithSelection()
+		{
+			string repo = TestRepoFactory.CreateHistoryRewrite();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						WaitForLoaded(control, 2);
+						var dialog = NewSettingsWindow(control);
+						try
+						{
+							dialog.Width = dialog.MinWidth;
+							dialog.Height = dialog.MinHeight;
+							Dispatcher.UIThread.RunJobs();
+							var size = dialog.ClientSize;
+							Assert.Equal(control.GitModule.Path, dialog.RepositoryPathText.Text);
+							foreach (string title in new[] { "General", "Commit", "Issue Tracker", "Custom Commands" })
+							{
+								SelectTab(dialog, title);
+								Assert.Equal(size, dialog.ClientSize);
+								Inside(FooterOf(dialog).SubmitButton);
+								foreach (var tab in TabsOf(dialog).Items.OfType<TabItem>()) Inside(tab);
+							}
+
+							void Inside(Control element)
+							{
+								var rect = TransformedBoundsOf(dialog, element);
+								Assert.True(element.IsEffectivelyVisible && rect.Width > 0 && rect.Height > 0 &&
+									rect.Left >= -1 && rect.Top >= -1 && rect.Right <= size.Width + 1 && rect.Bottom <= size.Height + 1,
+									$"{element.Name} at {rect} outside {size}");
+							}
+
+							var commands = dialog.CustomCommandsUserControl;
+							Inside(commands.CustomCommandsListBox);
+							Inside(commands.AddCustomCommandDropDownButton);
+							Inside(commands.RemoveCustomCommandButton);
+							Assert.False(commands.RemoveCustomCommandButton.IsEnabled);
+							var add = commands.FallbackUserControl.Button1;
+							Inside(add);
+							UiClick.Click(add);
+							Dispatcher.UIThread.RunJobs();
+							var menu = commands.AddCustomCommandDropDownButton.ContextMenu;
+							Assert.True(menu.IsOpen);
+							Assert.Same(add, menu.PlacementTarget);
+							Assert.Equal(5, menu.Items.OfType<MenuItem>().Count());
+							menu.Close();
+							ClickMenuItem(commands.RevisionCustomCommandMenuItem);
+							var first = Assert.IsType<CustomCommandViewModel>(commands.CustomCommandsListBox.SelectedItem);
+							Assert.Equal(first.Name, commands.CommandNameTextBox.Text);
+							Assert.True(commands.RemoveCustomCommandButton.IsEnabled);
+							Inside(commands.CommandNameTextBox);
+							void Type(TextBox field, string value)
+							{
+								Assert.True(field.Focus());
+								field.SelectAll();
+								dialog.KeyTextInput(value);
+								Dispatcher.UIThread.RunJobs();
+								Assert.Equal(value, field.Text);
+							}
+							Type(commands.CommandNameTextBox, "Inspect diff");
+							Assert.Equal("Inspect diff", first.Name);
+							ClickMenuItem(commands.RepositoryCustomCommandMenuItem);
+							var second = Assert.IsType<CustomCommandViewModel>(commands.CustomCommandsListBox.SelectedItem);
+							Type(commands.CommandNameTextBox, "Open project");
+							ToggleRadio(commands.UiRadioButton, true);
+							Type(commands.DialogTitleTextBox, "Choose project");
+							Assert.Equal("Choose project", second.UIViewModel.DialogTitle);
+							UiClick.Toggle(commands.UiActionButton2CheckBox, false);
+							Assert.False(commands.UiActionButton2.IsEnabled);
+							Assert.False(commands.UiActionButton2TitleTextBox.IsEnabled);
+							Assert.False(second.UIViewModel.Button2Enabled);
+							commands.CustomCommandsListBox.SelectedItem = first;
+							Dispatcher.UIThread.RunJobs();
+							Assert.Equal("Inspect diff", commands.CommandNameTextBox.Text);
+							Assert.Equal("Open project", second.Name);
+							SelectTab(dialog, "General");
+							dialog.GeneralUserControl.UserNameTextBox.Text = "Updated author";
+							void Cancel(object sender, WindowClosingEventArgs args) => args.Cancel = true;
+							dialog.Closing += Cancel;
+							dialog.Close();
+							dialog.Closing -= Cancel;
+							Assert.True(dialog.IsVisible);
+							Assert.Equal("Test", LocalConfig(repo, "user.name"));
+							var external = Path.Combine(repo, ".fork", "custom-commands.json");
+							Directory.CreateDirectory(Path.GetDirectoryName(external));
+							File.WriteAllText(external, "[{\"version\": 3}]");
+							dialog.Close();
+							Assert.Equal("[{\"version\": 3}]", File.ReadAllText(external));
+							Assert.Equal("Updated author", LocalConfig(repo, "user.name"));
+							var file = Path.Combine(repo, ".git", "fork", "custom-commands.json");
+							Assert.Equal(new[] { "Inspect diff", "Open project" }, ReadCommandNames(file));
+							Assert.Contains("Choose project", File.ReadAllText(file));
+						}
+						finally { if (dialog.IsVisible) dialog.Close(); }
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Fact]
+		public void LocalTemplate_TakesACopyAndNeverWritesThroughTheDisplayedGlobalPath()
+		{
+			string repo = TestRepoFactory.CreateBasic();
+			try
+			{
+				var externalPath = Path.Combine(repo, "example.txt");
+				File.WriteAllText(externalPath, "Original\n");
+				File.SetLastWriteTimeUtc(externalPath, DateTime.UtcNow.AddDays(-2));
+				var stamp = File.GetLastWriteTimeUtc(externalPath);
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var panel = new CommitTemplateUserControl();
+					panel.Initialize(new GitModule(repo, Path.Combine(repo, ".git"), null, null));
+					Assert.True(panel.UseGlobalCommitTemplateCheckBox.IsChecked);
+					// Provide the displayed global template without changing the machine's Git config.
+					panel.CommitTemplatePathTextBlock.Text = externalPath;
+					panel.CommitTemplateTextBox.Text = "Original\n";
+					UiClick.Toggle(panel.UseGlobalCommitTemplateCheckBox, false);
+					Assert.True(panel.CommitTemplateTextBox.IsEnabled);
+					var local = Path.Combine(repo, ".git", "commit_msg_template.txt");
+					Assert.Equal("Original\n", File.ReadAllText(local));
+					panel.CommitTemplateTextBox.Text = "Local only\n";
+					panel.Save();
+					Assert.Equal("Local only\n", File.ReadAllText(local));
+					Assert.Equal("Original\n", File.ReadAllText(externalPath));
+					Assert.Equal(stamp, File.GetLastWriteTimeUtc(externalPath));
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
 		private static List<string> ReadCommandNames(string path)
 		{
 			JArray array = JsonConvert.DeserializeObject(File.ReadAllText(path)) as JArray;

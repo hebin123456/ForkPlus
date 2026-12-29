@@ -228,7 +228,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		public string Details => ActionType switch
 		{
-			ActionType.UI => "ui: " + UIViewModel.DialogTitle, 
+			ActionType.UI => PreferencesLocalization.Current("UI") + " · " + UIViewModel.DialogTitle,
 			ActionType.Action => ActionViewModel.Details, 
 			_ => throw new CannotReachHereException(), 
 		};
@@ -270,10 +270,10 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		private static CustomCommandUI CreateDefaultCustomCommandUI()
 		{
-			string description = "Are you sure you want to execute custom command?";
-			CustomCommandUI.Button button = new CustomCommandUI.Button("OK", new UrlCustomCommandAction(UrlCommandDefaultUrl));
-			CustomCommandUI.Button button2 = new CustomCommandUI.Button("Cancel", new CancelCustomCommandAction());
-			return new CustomCommandUI("Execute custom command", description, new CustomCommandUI.Control[0], new CustomCommandUI.Button[2] { button, button2 });
+			string description = PreferencesLocalization.Current("Do you want to run this custom command?");
+			CustomCommandUI.Button button = new CustomCommandUI.Button(PreferencesLocalization.Current("OK"), new UrlCustomCommandAction(UrlCommandDefaultUrl));
+			CustomCommandUI.Button button2 = new CustomCommandUI.Button(PreferencesLocalization.Current("Cancel"), new CancelCustomCommandAction());
+			return new CustomCommandUI(PreferencesLocalization.Current("Run custom command"), description, new CustomCommandUI.Control[0], new CustomCommandUI.Button[2] { button, button2 });
 		}
 
 		private void NotifyPropertyChanged([CallerMemberName] string propertyName = "")

@@ -1,10 +1,6 @@
 <UserControl xmlns:local="clr-namespace:ForkPlus.UI.UserControls.Preferences" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.Preferences.CustomCommandsUserControl" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:uc="clr-namespace:ForkPlus.UI.UserControls">
   <UserControl.Resources>
     <ResourceDictionary>
-      <!-- Migration note：WPF 内置 BooleanToVisibilityConverter 需本地注册（Avalonia 无内置且
-           StaticResource 顶层 UserControl 实例化时只查本地资源链；缺失会在本控件构造时崩溃） -->
-      <controls:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-      
       <!-- Migration note：WPF 原版 Setter.Value 里放 ToolTip 控件（"Available variables:" + PlacementTarget.Tag），
            Avalonia 禁止 Setter 值为控件。改为 StringFormat 拼接标题行 + Tag（&#10; 换行），
            Tag 为 null 时 StringFormat 不生效 → 无 tooltip，行为与 WPF 空值时一致。 -->
@@ -17,61 +13,62 @@
     </ResourceDictionary>
   </UserControl.Resources>
   <UserControl.Styles>
-    <Style Selector="ListBox#CustomCommandsListBox ListBoxItem">
-      <Setter Property="Padding" Value="5,6"/>
+    <StyleInclude Source="avares://ForkPlus/UI/UserControls/RepositorySettings/SettingsListStyles.axaml"/>
+    <Style Selector="Border.commandSection">
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}"/>
+      <Setter Property="Background" Value="{DynamicResource WorkspaceSurface}"/>
     </Style>
-    <Style Selector="ListBox#CustomCommandsListBox TextBlock.detail">
-      <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+    <Style Selector="ScrollViewer.commandEditor:disabled">
+      <Setter Property="Opacity" Value="0"/>
     </Style>
-    <Style Selector="ListBox#CustomCommandsListBox ListBoxItem:selected TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush.Light}"/>
+    <Style Selector="ScrollViewer.commandEditor :is(TextBox), ScrollViewer.commandEditor Button">
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="CornerRadius" Value="7"/>
+    </Style>
+    <Style Selector="ScrollViewer.commandEditor Button">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="MaxWidth" Value="Infinity"/>
+      <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+    </Style>
+    <Style Selector="ScrollViewer.commandEditor :is(TextBox)">
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ScrollViewer.commandEditor RadioButton">
+      <Setter Property="Padding" Value="6,0,0,0"/>
+      <Setter Property="MinHeight" Value="24"/>
     </Style>
   </UserControl.Styles>
-  <ScrollViewer Background="Transparent" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-  <Grid Width="900" Height="360" x:Name="CommandBody">
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="200" />
-      <ColumnDefinition Width="*" />
-    </Grid.ColumnDefinitions>
-    <Grid Grid.Column="0">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="*" />
-        <RowDefinition Height="23" />
-      </Grid.RowDefinitions>
-      <ListBox VerticalAlignment="Stretch" MinHeight="250" BorderBrush="{DynamicResource BorderBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="CustomCommandsListBox_SelectionChanged" x:Name="CustomCommandsListBox" ItemContainerTheme="{DynamicResource ListBoxItemWithBorderStyle}">
-        <ListBox.ItemTemplate>
-          <DataTemplate>
-            <StackPanel>
-              <DockPanel>
-                <Image DockPanel.Dock="Right" Width="16" Height="16" Margin="4,0,0,0" VerticalAlignment="Center" Source="{DynamicResource ShareIcon}">
-                  <Image.IsVisible>
-                    <Binding Path="Shared" Converter="{StaticResource BooleanToVisibilityConverter}" />
-                  </Image.IsVisible>
-                </Image>
-                <TextBlock FontSize="13" Margin="4,0,4,0" TextTrimming="CharacterEllipsis">
+  <Grid x:Name="CommandBody" ColumnDefinitions="190,*" ColumnSpacing="12">
+    <Border Classes="commandSection" Padding="7">
+      <Grid RowDefinitions="*,Auto" RowSpacing="8">
+        <ListBox x:Name="CustomCommandsListBox" Classes="settingsList" Background="Transparent" BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="CustomCommandsListBox_SelectionChanged">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Spacing="3">
+                <DockPanel>
+                  <Image DockPanel.Dock="Right" Width="16" Height="16" Margin="4,0,0,0"
+                         Source="{DynamicResource ShareIcon}" IsVisible="{Binding Shared}"/>
+                  <TextBlock Classes="itemName" Text="{Binding Name}" ToolTip.Tip="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <TextBlock Text="{Binding Details}" FontSize="12" Opacity="0.85" TextTrimming="CharacterEllipsis" x:Name="DetailsTextBlock"/>
+                <TextBlock FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" x:Name="TargetTextBlock">
                   <TextBlock.Text>
-                    <Binding Path="Name" />
+                    <Binding Path="Target"><Binding.Converter><local:CustomCommandTargetToDescriptionConverter/></Binding.Converter></Binding>
                   </TextBlock.Text>
                 </TextBlock>
-              </DockPanel>
-              <TextBlock FontSize="13" Margin="4,0,4,0" Classes="detail" TextTrimming="CharacterEllipsis" x:Name="DetailsTextBlock">
-                <TextBlock.Text>
-                  <Binding Path="Details" />
-                </TextBlock.Text>
-              </TextBlock>
-              <TextBlock FontSize="13" Margin="4,0,4,0" Classes="detail" x:Name="TargetTextBlock">
-                <TextBlock.Text>
-                  <Binding Path="Target"><Binding.Converter><local:CustomCommandTargetToDescriptionConverter /></Binding.Converter></Binding>
-                </TextBlock.Text>
-              </TextBlock>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <controls:DropDownButton x:Name="AddCustomCommandDropDownButton" Classes="settingsAdd" ToolTip.Tip="Add custom command">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Image Source="{DynamicResource AddIcon}" Width="16" Height="16"/>
+              <TextBlock Text="Add" VerticalAlignment="Center"/>
             </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-      <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource BackgroundBrush}" BorderThickness="1,0,1,1">
-        <StackPanel Orientation="Horizontal">
-          <controls:DropDownButton Margin="-1,-1,0,-1" x:Name="AddCustomCommandDropDownButton" Theme="{DynamicResource InlineToggleButton}">
-            <Image Source="{DynamicResource AddIcon}" Width="16" Height="16" VerticalAlignment="Center" />
             <controls:DropDownButton.ContextMenu>
               <ContextMenu>
                 <MenuItem Header="Add Commit Custom Command" Click="RevisionCustomCommandMenuItem_Click" x:Name="RevisionCustomCommandMenuItem" />
@@ -82,270 +79,262 @@
               </ContextMenu>
             </controls:DropDownButton.ContextMenu>
           </controls:DropDownButton>
-          <Button Margin="0,-1,0,-1" Click="RemoveCustomCommandButton_Click" x:Name="RemoveCustomCommandButton" Theme="{DynamicResource InlineButton}">
-            <Image Source="{DynamicResource RemoveIcon}" Width="16" Height="16" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="settingsRemove" x:Name="RemoveCustomCommandButton" ToolTip.Tip="Remove"
+                  Click="RemoveCustomCommandButton_Click" IsEnabled="{Binding !!#CustomCommandsListBox.SelectedItem}">
+            <Image Source="{DynamicResource RemoveIcon}" Width="16" Height="16"/>
           </Button>
-        </StackPanel>
-      </Border>
-    </Grid>
-    <Border Grid.Column="1" CornerRadius="4" Margin="10,0,2,0" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource GroupBoxBackgroundBrush}">
-      <Grid RowDefinitions="*,Auto">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <Grid Margin="0,16,0,16">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="80" />
-            <ColumnDefinition Width="*" />
-          </Grid.ColumnDefinitions>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-          </Grid.RowDefinitions>
-          <Grid Grid.Row="0" Grid.Column="1" x:Name="LocationRadioButtonContainer">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition />
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="90" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal">
-              <RadioButton Margin="10,0,0,0" Content="Local" IsCheckedChanged="LocationRadioButton_Changed" x:Name="LocalRadioButton" />
-              <RadioButton Margin="15,0,0,0" Content="Shared" IsCheckedChanged="LocationRadioButton_Changed" x:Name="SharedRadioButton" />
-            </StackPanel>
-            <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal">
-              <Image Source="{DynamicResource ShareIcon}" Width="16" Height="16" Margin="-10,0,0,0" VerticalAlignment="Center" x:Name="ShareIcon" />
-              <TextBlock Margin="4,0,0,10" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="LocationTextBlock" />
-            </StackPanel>
-            <TextBlock Grid.Row="0" Grid.Column="1" Text="OS:" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" x:Name="OSTextBlock" />
-            <ComboBox Grid.Row="0" Grid.Column="2" Margin="10,0,0,0" Width="80" HorizontalAlignment="Right" SelectionChanged="OSComboBox_SelectionChanged" x:Name="OSComboBox">
-              <ComboBoxItem Content="Any" x:Name="AnyComboBoxItem" />
-              <ComboBoxItem Content="Windows" x:Name="WindowsComboBoxItem" />
-              <ComboBoxItem Content="MacOS" x:Name="MacComboBoxItem" />
-            </ComboBox>
-          </Grid>
-          <TextBlock Grid.Row="1" Grid.Column="0" Text="Target:" FontSize="13" Margin="10,4,0,4" VerticalAlignment="Center" HorizontalAlignment="Right" />
-          <Grid Grid.Row="1" Grid.Column="1" Margin="10,4,12,4" ColumnDefinitions="Auto,*" ColumnSpacing="10">
-            <ComboBox MinWidth="128" MinHeight="30" SelectionChanged="TargetsComboBox_SelectionChanged" x:Name="TargetsComboBox">
-              <ComboBoxItem x:Name="CommitComboBoxItem" Content="Commit" ToolTip.Tip="visible in commit context menu"/>
-              <ComboBoxItem x:Name="RepositoryComboBoxItem" Content="Repository" ToolTip.Tip="visible in 'Open In' dropdown"/>
-              <ComboBoxItem x:Name="FileComboBoxItem" Content="File" ToolTip.Tip="visible in file context menu"/>
-              <ComboBoxItem x:Name="BranchComboBoxItem" Content="Branch" ToolTip.Tip="visible in branch context menu"/>
-              <ComboBoxItem x:Name="SubmoduleComboBoxItem" Content="Submodule" ToolTip.Tip="visible in submodule context menu"/>
-            </ComboBox>
-            <TextBlock Grid.Column="1" Text="{Binding #TargetsComboBox.SelectedItem.(ToolTip.Tip)}"
-                       TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}"/>
-          </Grid>
-          <WrapPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="6,2,0,4" x:Name="ReferenceTargetsContainer">
-            <CheckBox Margin="4,2,2,2" Content="Local Branch">
-              <CheckBox.IsChecked>
-                <Binding Path="SelectedItem.LocalBranchReferenceTarget" />
-              </CheckBox.IsChecked>
-            </CheckBox>
-            <CheckBox Margin="4,2,2,2" Content="Remote Branch">
-              <CheckBox.IsChecked>
-                <Binding Path="SelectedItem.RemoteBranchReferenceTarget" />
-              </CheckBox.IsChecked>
-            </CheckBox>
-            <CheckBox Margin="4,2,2,2" Content="Tag">
-              <CheckBox.IsChecked>
-                <Binding Path="SelectedItem.TagReferenceTarget" />
-              </CheckBox.IsChecked>
-            </CheckBox>
-          </WrapPanel>
-          <TextBlock Grid.Row="3" Grid.Column="0" Text="Name:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
-          <Grid Grid.Row="3" Grid.Column="1" Margin="10,4,0,4">
-            <controls:PlaceholderTextBox Padding="4,2,14,2" Placeholder="e.g. '${repo:name}' status" FontSize="13">
-              <controls:PlaceholderTextBox.Text>
-                <Binding Path="SelectedItem.Name" />
-              </controls:PlaceholderTextBox.Text>
-            </controls:PlaceholderTextBox>
-            <TextBlock Theme="{DynamicResource NameQuestionmarkTextBlock}">
-              <TextBlock.Tag>
-                <Binding Path="SelectedItem.VariablesString" />
-              </TextBlock.Tag>
-            </TextBlock>
-          </Grid>
-          <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="6,4,0,4">
-            <RadioButton Margin="4,0,0,0" Content="UI" IsCheckedChanged="UIMode_Changed" x:Name="UiRadioButton" />
-            <RadioButton Margin="15,0,0,0" Content="Action" IsCheckedChanged="UIMode_Changed" x:Name="ProcessRadioButton" />
-          </StackPanel>
-          <TextBlock Grid.Row="5" Grid.Column="0" Text="Action:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" x:Name="ProcessActionTypeTextBlock" />
-          <Button Grid.Row="5" Grid.Column="1" Margin="10,4,0,4" Padding="4,0,4,0" HorizontalContentAlignment="Stretch" Click="ProcessActionButton_Click" x:Name="ProcessActionButton">
-            <ToolTip.Tip>
-              <Binding Path="SelectedItem.ActionViewModel.ToolTip" />
-            </ToolTip.Tip>
-            <DockPanel>
-              <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="Medium" Text="..." Margin="4,0,4,0" VerticalAlignment="Bottom" />
-              <TextBlock DockPanel.Dock="Left" Margin="4,0,4,0" FontSize="13" FontWeight="Medium" x:Name="ProcessActionButtonTitleTextBlock">
-                <TextBlock.Text>
-                  <Binding Path="SelectedItem.ActionViewModel.Title" />
-                </TextBlock.Text>
-              </TextBlock>
-              <TextBlock Margin="4,0,4,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="ProcessActionButtonDetailsTextBlock">
-                <TextBlock.Text>
-                  <Binding Path="SelectedItem.ActionViewModel.Details" />
-                </TextBlock.Text>
-              </TextBlock>
-            </DockPanel>
-          </Button>
-          <Grid Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" x:Name="UiActionDetailsContainer">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="80" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="Auto" />
-              <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <TextBlock Grid.Row="0" Grid.Column="0" Text=" Title:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
-            <Grid Grid.Row="0" Grid.Column="1" Margin="10,4,0,4">
-              <controls:PlaceholderTextBox Padding="4,2,14,2" FontSize="13" Placeholder="Dialog title" x:Name="DialogTitleTextBox">
-                <controls:PlaceholderTextBox.Text>
-                  <Binding Path="SelectedItem.UIViewModel.DialogTitle" />
-                </controls:PlaceholderTextBox.Text>
-              </controls:PlaceholderTextBox>
-              <TextBlock Theme="{DynamicResource QuestionmarkTextBlock}">
-                <TextBlock.Tag>
-                  <Binding Path="SelectedItem.VariablesString" />
-                </TextBlock.Tag>
-              </TextBlock>
-            </Grid>
-            <TextBlock Grid.Row="1" Grid.Column="0" Text="Description:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
-            <Grid Grid.Row="1" Grid.Column="1" Margin="10,4,0,4">
-              <controls:PlaceholderTextBox Padding="4,2,14,2" FontSize="13" Placeholder="Dialog description">
-                <controls:PlaceholderTextBox.Text>
-                  <Binding Path="SelectedItem.UIViewModel.DialogDescription" />
-                </controls:PlaceholderTextBox.Text>
-              </controls:PlaceholderTextBox>
-              <TextBlock Theme="{DynamicResource QuestionmarkTextBlock}">
-                <TextBlock.Tag>
-                  <Binding Path="SelectedItem.VariablesString" />
-                </TextBlock.Tag>
-              </TextBlock>
-            </Grid>
-            <TextBlock Grid.Row="2" Grid.Column="0" Text="Controls:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right" />
-            <Button Grid.Row="2" Grid.Column="1" HorizontalContentAlignment="Stretch" Margin="10,4,0,4" Padding="4,0,4,0" Click="UiControlsButton_Click" x:Name="UiControlsButton">
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="Medium" Text="..." Margin="4,0,4,0" VerticalAlignment="Bottom" />
-                <controls:AutoTooltipTextBlock DockPanel.Dock="Left" Margin="4,0,4,0" FontSize="13" FontWeight="Medium">
-                  <controls:AutoTooltipTextBlock.Text>
-                    <Binding Path="SelectedItem.UIViewModel.ControlsButtonTitle" />
-                  </controls:AutoTooltipTextBlock.Text>
-                </controls:AutoTooltipTextBlock>
-              </DockPanel>
-            </Button>
-            <TextBlock Grid.Row="3" Grid.Column="0" Text="Buttons:" FontSize="13" Margin="0,4,0,4" VerticalAlignment="Center" HorizontalAlignment="Right" />
-            <DockPanel Grid.Row="3" Grid.Column="1" Margin="10,0,0,0">
-              <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,4,0" x:Name="UiActionButton1CheckBox">
-                <CheckBox.IsChecked>
-                  <Binding Path="SelectedItem.UIViewModel.Button1Enabled" />
-                </CheckBox.IsChecked>
-              </CheckBox>
-              <Grid DockPanel.Dock="Left" Margin="0,4,0,4">
-                <controls:PlaceholderTextBox Padding="4,2,14,2" Width="100" FontSize="13" Placeholder="Button Title">
-                  <controls:PlaceholderTextBox.IsEnabled>
-                    <Binding Path="IsChecked" />
-                  </controls:PlaceholderTextBox.IsEnabled>
-                  <controls:PlaceholderTextBox.Text>
-                    <Binding Path="SelectedItem.UIViewModel.Button1Title" />
-                  </controls:PlaceholderTextBox.Text>
-                </controls:PlaceholderTextBox>
-                <TextBlock Theme="{DynamicResource QuestionmarkTextBlock}">
-                  <TextBlock.Tag>
-                    <Binding Path="SelectedItem.VariablesString" />
-                  </TextBlock.Tag>
-                </TextBlock>
-              </Grid>
-              <Button HorizontalContentAlignment="Stretch" Margin="4,0,0,0" Padding="4,0,4,0" Click="UiActionButton1_Click" x:Name="UiActionButton1">
-                <Button.IsEnabled>
-                  <Binding Path="IsChecked" />
-                </Button.IsEnabled>
-                <ToolTip.Tip>
-                  <Binding Path="SelectedItem.UIViewModel.Button1ActionViewModel.ToolTip" />
-                </ToolTip.Tip>
-                <DockPanel>
-                  <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="Medium" Text="..." Margin="4,0,4,0" VerticalAlignment="Bottom" />
-                  <TextBlock DockPanel.Dock="Left" Margin="4,0,4,0" FontSize="13" FontWeight="Medium">
-                    <TextBlock.Text>
-                      <Binding Path="SelectedItem.UIViewModel.Button1ActionViewModel.Title" />
-                    </TextBlock.Text>
-                  </TextBlock>
-                  <TextBlock Margin="4,0,4,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}">
-                    <TextBlock.Text>
-                      <Binding Path="SelectedItem.UIViewModel.Button1ActionViewModel.Details" />
-                    </TextBlock.Text>
-                  </TextBlock>
-                </DockPanel>
-              </Button>
-            </DockPanel>
-            <DockPanel Grid.Row="4" Grid.Column="1" Margin="10,0,0,0">
-              <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,4,0" x:Name="UiActionButton2CheckBox">
-                <CheckBox.IsChecked>
-                  <Binding Path="SelectedItem.UIViewModel.Button2Enabled" />
-                </CheckBox.IsChecked>
-              </CheckBox>
-              <Grid DockPanel.Dock="Left" Margin="0,4,0,4">
-                <controls:PlaceholderTextBox Padding="4,2,14,2" Width="100" FontSize="13" Placeholder="Button Title" x:Name="UiActionButton2TitleTextBox">
-                  <controls:PlaceholderTextBox.IsEnabled>
-                    <Binding Path="IsChecked" />
-                  </controls:PlaceholderTextBox.IsEnabled>
-                  <controls:PlaceholderTextBox.Text>
-                    <Binding Path="SelectedItem.UIViewModel.Button2Title" />
-                  </controls:PlaceholderTextBox.Text>
-                </controls:PlaceholderTextBox>
-                <TextBlock Theme="{DynamicResource QuestionmarkTextBlock}">
-                  <TextBlock.Tag>
-                    <Binding Path="SelectedItem.VariablesString" />
-                  </TextBlock.Tag>
-                </TextBlock>
-              </Grid>
-              <Button HorizontalContentAlignment="Stretch" Margin="4,0,0,0" Padding="4,0,4,0" Click="UiActionButton2_Click" x:Name="UiActionButton2">
-                <Button.IsEnabled>
-                  <Binding Path="IsChecked" />
-                </Button.IsEnabled>
-                <ToolTip.Tip>
-                  <Binding Path="SelectedItem.UIViewModel.Button2ActionViewModel.ToolTip" />
-                </ToolTip.Tip>
-                <DockPanel>
-                  <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="Medium" Text="..." Margin="4,0,4,0" VerticalAlignment="Bottom" />
-                  <TextBlock DockPanel.Dock="Left" Margin="4,0,4,0" FontSize="13" FontWeight="Medium">
-                    <TextBlock.Text>
-                      <Binding Path="SelectedItem.UIViewModel.Button2ActionViewModel.Title" />
-                    </TextBlock.Text>
-                  </TextBlock>
-                  <TextBlock Margin="4,0,4,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}">
-                    <TextBlock.Text>
-                      <Binding Path="SelectedItem.UIViewModel.Button2ActionViewModel.Details" />
-                    </TextBlock.Text>
-                  </TextBlock>
-                </DockPanel>
-              </Button>
-            </DockPanel>
-          </Grid>
         </Grid>
-        <Border Grid.Column="1" x:Name="VariableHelp" Width="260" Margin="16,0,0,0" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderBrush}">
-          <ScrollViewer Padding="6,6,2,0" Background="#00FFFFFF" ScrollViewer.VerticalScrollBarVisibility="Auto">
-            <controls:SelectableTextBlock VerticalAlignment="Stretch" FontSize="12" TextWrapping="Wrap" x:Name="DescriptionTextBlock" />
-          </ScrollViewer>
-        </Border>
       </Grid>
     </Border>
-    <uc:FallbackUserControl Margin="10,0,2,0" Grid.Column="1" x:Name="FallbackUserControl" IsVisible="False" />
+    <Border Grid.Column="1" Classes="commandSection" Padding="12">
+      <Grid>
+        <ScrollViewer Classes="commandEditor" IsEnabled="{Binding !#FallbackUserControl.IsVisible}"
+                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
+          <Grid RowDefinitions="Auto,Auto" RowSpacing="12">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="76" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <Grid Grid.ColumnSpan="2" RowDefinitions="Auto,Auto" RowSpacing="4" Margin="0,0,0,7" x:Name="LocationRadioButtonContainer">
+                <WrapPanel>
+                  <RadioButton Content="Local" IsCheckedChanged="LocationRadioButton_Changed" x:Name="LocalRadioButton" Margin="0,0,14,0"/>
+                  <RadioButton Content="Shared" IsCheckedChanged="LocationRadioButton_Changed" x:Name="SharedRadioButton" Margin="0,0,14,0"/>
+                  <TextBlock Text="OS:" Margin="0,0,7,0" VerticalAlignment="Center" x:Name="OSTextBlock"/>
+                  <ComboBox MinWidth="112" SelectionChanged="OSComboBox_SelectionChanged" x:Name="OSComboBox">
+                    <ComboBoxItem Content="Any" x:Name="AnyComboBoxItem"/>
+                    <ComboBoxItem Content="Windows" x:Name="WindowsComboBoxItem"/>
+                    <ComboBoxItem Content="MacOS" x:Name="MacComboBoxItem"/>
+                  </ComboBox>
+                </WrapPanel>
+                <DockPanel Grid.Row="1">
+                  <Image Source="{DynamicResource ShareIcon}" Width="16" Height="16" Margin="0,0,4,0" x:Name="ShareIcon"/>
+                  <TextBlock VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource SecondaryLabelBrush}"
+                             TextWrapping="Wrap" x:Name="LocationTextBlock"/>
+                </DockPanel>
+              </Grid>
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="Target:" FontSize="13" Margin="0,4" VerticalAlignment="Center" HorizontalAlignment="Left" TextWrapping="Wrap" />
+              <Grid Grid.Row="1" Grid.Column="1" Margin="10,4,0,4" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                <ComboBox MinWidth="112" MinHeight="30" SelectionChanged="TargetsComboBox_SelectionChanged" x:Name="TargetsComboBox">
+                  <ComboBoxItem x:Name="CommitComboBoxItem" Content="Commit" ToolTip.Tip="visible in commit context menu"/>
+                  <ComboBoxItem x:Name="RepositoryComboBoxItem" Content="Repository" ToolTip.Tip="visible in 'Open In' dropdown"/>
+                  <ComboBoxItem x:Name="FileComboBoxItem" Content="File" ToolTip.Tip="visible in file context menu"/>
+                  <ComboBoxItem x:Name="BranchComboBoxItem" Content="Branch" ToolTip.Tip="visible in branch context menu"/>
+                  <ComboBoxItem x:Name="SubmoduleComboBoxItem" Content="Submodule" ToolTip.Tip="visible in submodule context menu"/>
+                </ComboBox>
+                <TextBlock Grid.Column="1" Text="{Binding #TargetsComboBox.SelectedItem.(ToolTip.Tip)}"
+                           TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+              </Grid>
+              <WrapPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="6,2,0,4" x:Name="ReferenceTargetsContainer">
+                <CheckBox Margin="4,2,2,2" Content="Local Branch">
+                  <CheckBox.IsChecked>
+                    <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.LocalBranchReferenceTarget" />
+                  </CheckBox.IsChecked>
+                </CheckBox>
+                <CheckBox Margin="4,2,2,2" Content="Remote Branch">
+                  <CheckBox.IsChecked>
+                    <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.RemoteBranchReferenceTarget" />
+                  </CheckBox.IsChecked>
+                </CheckBox>
+                <CheckBox Margin="4,2,2,2" Content="Tag">
+                  <CheckBox.IsChecked>
+                    <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.TagReferenceTarget" />
+                  </CheckBox.IsChecked>
+                </CheckBox>
+              </WrapPanel>
+              <TextBlock Grid.Row="3" Grid.Column="0" Text="Name:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" TextWrapping="Wrap" />
+              <Grid Grid.Row="3" Grid.Column="1" Margin="10,4,0,4">
+                <controls:PlaceholderTextBox x:Name="CommandNameTextBox" Padding="8,3,18,3" Placeholder="e.g. '${repo:name}' status" FontSize="13">
+                  <controls:PlaceholderTextBox.Text>
+                    <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.Name" />
+                  </controls:PlaceholderTextBox.Text>
+                </controls:PlaceholderTextBox>
+                <TextBlock Theme="{DynamicResource NameQuestionmarkTextBlock}">
+                  <TextBlock.Tag>
+                    <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.VariablesString" />
+                  </TextBlock.Tag>
+                </TextBlock>
+              </Grid>
+              <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="6,4,0,4">
+                <RadioButton Margin="4,0,0,0" Content="UI" IsCheckedChanged="UIMode_Changed" x:Name="UiRadioButton" />
+                <RadioButton Margin="15,0,0,0" Content="Action" IsCheckedChanged="UIMode_Changed" x:Name="ProcessRadioButton" />
+              </StackPanel>
+              <TextBlock Grid.Row="5" Grid.Column="0" Text="Action:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" TextWrapping="Wrap" x:Name="ProcessActionTypeTextBlock" />
+              <Button Grid.Row="5" Grid.Column="1" Margin="10,4,0,4" Padding="4,0,4,0" HorizontalContentAlignment="Stretch" Click="ProcessActionButton_Click" x:Name="ProcessActionButton">
+                <ToolTip.Tip>
+                  <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.ActionViewModel.ToolTip" />
+                </ToolTip.Tip>
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="Medium" Text="…" Margin="4,0" VerticalAlignment="Center" />
+                  <TextBlock DockPanel.Dock="Left" Margin="4,0,4,0" FontSize="13" FontWeight="Medium" x:Name="ProcessActionButtonTitleTextBlock">
+                    <TextBlock.Text>
+                      <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.ActionViewModel.Title" />
+                    </TextBlock.Text>
+                  </TextBlock>
+                  <TextBlock Margin="4,0,4,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="ProcessActionButtonDetailsTextBlock">
+                    <TextBlock.Text>
+                      <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.ActionViewModel.Details" />
+                    </TextBlock.Text>
+                  </TextBlock>
+                </DockPanel>
+              </Button>
+              <Grid Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" x:Name="UiActionDetailsContainer">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="76" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0" Grid.Column="0" Text=" Title:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" TextWrapping="Wrap" />
+                <Grid Grid.Row="0" Grid.Column="1" Margin="10,4,0,4">
+                  <controls:PlaceholderTextBox Padding="8,3,18,3" FontSize="13" Placeholder="Dialog title" x:Name="DialogTitleTextBox">
+                    <controls:PlaceholderTextBox.Text>
+                      <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.DialogTitle" />
+                    </controls:PlaceholderTextBox.Text>
+                  </controls:PlaceholderTextBox>
+                  <TextBlock Theme="{DynamicResource QuestionmarkTextBlock}">
+                    <TextBlock.Tag>
+                      <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.VariablesString" />
+                    </TextBlock.Tag>
+                  </TextBlock>
+                </Grid>
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Description:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" TextWrapping="Wrap" />
+                <Grid Grid.Row="1" Grid.Column="1" Margin="10,4,0,4">
+                  <controls:PlaceholderTextBox Padding="8,3,18,3" FontSize="13" Placeholder="Dialog description">
+                    <controls:PlaceholderTextBox.Text>
+                      <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.DialogDescription" />
+                    </controls:PlaceholderTextBox.Text>
+                  </controls:PlaceholderTextBox>
+                  <TextBlock Theme="{DynamicResource QuestionmarkTextBlock}">
+                    <TextBlock.Tag>
+                      <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.VariablesString" />
+                    </TextBlock.Tag>
+                  </TextBlock>
+                </Grid>
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Controls:" FontSize="13" Margin="0,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left" TextWrapping="Wrap" />
+                <Button Grid.Row="2" Grid.Column="1" HorizontalContentAlignment="Stretch" Margin="10,4,0,4" Padding="4,0,4,0" Click="UiControlsButton_Click" x:Name="UiControlsButton">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="Medium" Text="…" Margin="4,0" VerticalAlignment="Center" />
+                    <controls:AutoTooltipTextBlock DockPanel.Dock="Left" Margin="4,0,4,0" FontSize="13" FontWeight="Medium">
+                      <controls:AutoTooltipTextBlock.Text>
+                        <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.ControlsButtonTitle" />
+                      </controls:AutoTooltipTextBlock.Text>
+                    </controls:AutoTooltipTextBlock>
+                  </DockPanel>
+                </Button>
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Buttons:" FontSize="13" Margin="0,4,0,4" VerticalAlignment="Center" HorizontalAlignment="Left" TextWrapping="Wrap" />
+                <DockPanel Grid.Row="3" Grid.Column="1" Margin="10,0,0,0">
+                  <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,4,0" x:Name="UiActionButton1CheckBox">
+                    <CheckBox.IsChecked>
+                      <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.Button1Enabled" />
+                    </CheckBox.IsChecked>
+                  </CheckBox>
+                  <Grid DockPanel.Dock="Left" Margin="0,4,0,4">
+                    <controls:PlaceholderTextBox Padding="8,3,18,3" Width="100" FontSize="13" Placeholder="Button Title" x:Name="UiActionButton1TitleTextBox">
+                      <controls:PlaceholderTextBox.IsEnabled>
+                        <Binding ElementName="UiActionButton1CheckBox" Path="IsChecked" />
+                      </controls:PlaceholderTextBox.IsEnabled>
+                      <controls:PlaceholderTextBox.Text>
+                        <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.Button1Title" />
+                      </controls:PlaceholderTextBox.Text>
+                    </controls:PlaceholderTextBox>
+                    <TextBlock Theme="{DynamicResource QuestionmarkTextBlock}">
+                      <TextBlock.Tag>
+                        <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.VariablesString" />
+                      </TextBlock.Tag>
+                    </TextBlock>
+                  </Grid>
+                  <Button HorizontalContentAlignment="Stretch" Margin="4,0,0,0" Padding="4,0,4,0" Click="UiActionButton1_Click" x:Name="UiActionButton1">
+                    <Button.IsEnabled>
+                      <Binding ElementName="UiActionButton1CheckBox" Path="IsChecked" />
+                    </Button.IsEnabled>
+                    <ToolTip.Tip>
+                      <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.Button1ActionViewModel.ToolTip" />
+                    </ToolTip.Tip>
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="Medium" Text="…" Margin="4,0" VerticalAlignment="Center" />
+                      <TextBlock DockPanel.Dock="Left" Margin="4,0,4,0" FontSize="13" FontWeight="Medium">
+                        <TextBlock.Text>
+                          <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.Button1ActionViewModel.Title" />
+                        </TextBlock.Text>
+                      </TextBlock>
+                      <TextBlock Margin="4,0,4,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}">
+                        <TextBlock.Text>
+                          <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.Button1ActionViewModel.Details" />
+                        </TextBlock.Text>
+                      </TextBlock>
+                    </DockPanel>
+                  </Button>
+                </DockPanel>
+                <DockPanel Grid.Row="4" Grid.Column="1" Margin="10,0,0,0">
+                  <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,4,0" x:Name="UiActionButton2CheckBox">
+                    <CheckBox.IsChecked>
+                      <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.Button2Enabled" />
+                    </CheckBox.IsChecked>
+                  </CheckBox>
+                  <Grid DockPanel.Dock="Left" Margin="0,4,0,4">
+                    <controls:PlaceholderTextBox Padding="8,3,18,3" Width="100" FontSize="13" Placeholder="Button Title" x:Name="UiActionButton2TitleTextBox">
+                      <controls:PlaceholderTextBox.IsEnabled>
+                        <Binding ElementName="UiActionButton2CheckBox" Path="IsChecked" />
+                      </controls:PlaceholderTextBox.IsEnabled>
+                      <controls:PlaceholderTextBox.Text>
+                        <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.Button2Title" />
+                      </controls:PlaceholderTextBox.Text>
+                    </controls:PlaceholderTextBox>
+                    <TextBlock Theme="{DynamicResource QuestionmarkTextBlock}">
+                      <TextBlock.Tag>
+                        <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.VariablesString" />
+                      </TextBlock.Tag>
+                    </TextBlock>
+                  </Grid>
+                  <Button HorizontalContentAlignment="Stretch" Margin="4,0,0,0" Padding="4,0,4,0" Click="UiActionButton2_Click" x:Name="UiActionButton2">
+                    <Button.IsEnabled>
+                      <Binding ElementName="UiActionButton2CheckBox" Path="IsChecked" />
+                    </Button.IsEnabled>
+                    <ToolTip.Tip>
+                      <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.Button2ActionViewModel.ToolTip" />
+                    </ToolTip.Tip>
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Right" FontSize="12" FontWeight="Medium" Text="…" Margin="4,0" VerticalAlignment="Center" />
+                      <TextBlock DockPanel.Dock="Left" Margin="4,0,4,0" FontSize="13" FontWeight="Medium">
+                        <TextBlock.Text>
+                          <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.Button2ActionViewModel.Title" />
+                        </TextBlock.Text>
+                      </TextBlock>
+                      <TextBlock Margin="4,0,4,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}">
+                        <TextBlock.Text>
+                          <Binding ElementName="CustomCommandsListBox" Path="SelectedItem.UIViewModel.Button2ActionViewModel.Details" />
+                        </TextBlock.Text>
+                      </TextBlock>
+                    </DockPanel>
+                  </Button>
+                </DockPanel>
+              </Grid>
+            </Grid>
+            <Border Grid.Row="1" x:Name="VariableHelp" Padding="12,10" Background="{DynamicResource WorkspaceTint}" CornerRadius="8">
+              <controls:SelectableTextBlock Foreground="{DynamicResource WorkspaceSelectionText}" FontSize="12" TextWrapping="Wrap" x:Name="DescriptionTextBlock"/>
+            </Border>
+          </Grid>
+        </ScrollViewer>
+        <uc:FallbackUserControl x:Name="FallbackUserControl" IsVisible="False" HideFallbackImage="True"
+                                Background="Transparent" Button1Click="AddFromEmptyState_Click"/>
+      </Grid>
+    </Border>
   </Grid>
-  </ScrollViewer>
 </UserControl>

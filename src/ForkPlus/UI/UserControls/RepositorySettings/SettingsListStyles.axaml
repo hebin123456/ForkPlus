@@ -1,0 +1,60 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:ForkPlus.UI.Controls">
+  <Style Selector="ListBox.settingsList ListBoxItem">
+    <Setter Property="Padding" Value="8,7"/>
+    <Setter Property="Margin" Value="0,1"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="6">
+          <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ListBox.settingsList ListBoxItem:pointerover">
+    <Setter Property="Background" Value="{DynamicResource WorkspaceHover}"/>
+  </Style>
+  <Style Selector="ListBox.settingsList ListBoxItem:selected">
+    <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+  </Style>
+  <Style Selector="ListBox.settingsList ListBoxItem:selected TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource WorkspaceSelectionText}"/>
+  </Style>
+  <Style Selector="ListBox.settingsList ListBoxItem:selected TextBlock.itemName">
+    <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="controls|DropDownButton.settingsAdd, Button.settingsRemove">
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="Background" Value="{DynamicResource WorkspaceSurface}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}"/>
+  </Style>
+  <Style Selector="controls|DropDownButton.settingsAdd">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+  </Style>
+  <Style Selector="Button.settingsRemove">
+    <Setter Property="Width" Value="34"/>
+    <Setter Property="MinWidth" Value="34"/>
+    <Setter Property="Padding" Value="4"/>
+  </Style>
+  <Style Selector="Button#Button1">
+    <Setter Property="Margin" Value="0,14,0,0"/>
+    <Setter Property="MinHeight" Value="34"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Padding" Value="14,5"/>
+    <Setter Property="Background" Value="{DynamicResource WorkspaceAccent}"/>
+    <Setter Property="Foreground" Value="{DynamicResource WorkspaceOnAccent}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceAccent}"/>
+  </Style>
+  <Style Selector="Button#Button1:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource WorkspaceAccent}"/>
+    <Setter Property="Opacity" Value="0.9"/>
+  </Style>
+</Styles>

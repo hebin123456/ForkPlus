@@ -18,7 +18,9 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 	{
 		private GitModule _gitModule;
 
-		private bool _saveCommitTemplateRequired;
+		private string _loadedTemplate;
+
+		private string _localTemplatePath;
 
 		private bool _updateInProgress;
 
@@ -36,27 +38,33 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 
 		public void Save()
 		{
-			if (_saveCommitTemplateRequired)
-			{
-				SaveCommitTemplate();
-			}
+			// TextChanged can arrive after Refresh, or after a fast click on Close.
+			// Compare the editor with the loaded value at the point of saving.
+			string text = CommitTemplateTextBox.Text ?? string.Empty;
+			if (UseGlobalCommitTemplateCheckBox.IsChecked == true || text == _loadedTemplate)
+				return;
+
+			var result = new SetLocalCommitTemplateGitCommand().Execute(_gitModule, _localTemplatePath, Normalize(text));
+			if (result.Succeeded)
+				_loadedTemplate = text;
 		}
 
-		private void CommitTemplateTextBox_TextChanged(object sender, TextChangedEventArgs e)
-		{
-			if (!_updateInProgress)
-			{
-				_saveCommitTemplateRequired = true;
-			}
-		}
+		private static string Normalize(string text) => (text ?? string.Empty).Replace("\r\n", "\n");
 
 		private void UseGlobalCommitTemplateCheckbox_Changed(object sender, RoutedEventArgs e)
 		{
-			if (!_updateInProgress)
+			if (_updateInProgress || _gitModule == null) return;
+			if (UseGlobalCommitTemplateCheckBox.IsChecked == true)
 			{
-				SaveCommitTemplate();
-				Refresh();
+				new UnsetLocalCommitTemplateGitCommand().Execute(_gitModule);
 			}
+			else
+			{
+				// The path currently shown belongs to the global template. Copy just
+				// its contents into this repository's own file and configure --local.
+				new SetLocalCommitTemplateGitCommand().Execute(_gitModule, null, Normalize(CommitTemplateTextBox.Text));
+			}
+			Refresh();
 		}
 
 		private void AddSignedOffMessageCheckBox_Changed(object sender, RoutedEventArgs e)
@@ -87,7 +95,9 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 		{
 			if (!_updateInProgress && _gitModule != null)
 			{
-				_gitModule.Settings.CommitMessageRegex = CommitMessageRegexTextBox.Text ?? "";
+				string pattern = CommitMessageRegexTextBox.Text ?? "";
+				if (pattern == (_gitModule.Settings.CommitMessageRegex ?? "")) return;
+				_gitModule.Settings.CommitMessageRegex = pattern;
 				NotificationCenter.Current.RaiseCommitMessageRuleChanged(this, _gitModule);
 				CommitPreferencesUserControl.UpdateRegexHint(_commitRule, CommitMessageRegexTextBox, CommitRegexHint);
 				_gitModule.Settings.Save();
@@ -103,43 +113,19 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 			CommitMessageRegexTextBox.Text = _gitModule.Settings.CommitMessageRegex ?? "";
 			CommitMessageRegexTextBox.IsEnabled = !skip;
 			CommitPreferencesUserControl.UpdateRegexHint(_commitRule, CommitMessageRegexTextBox, CommitRegexHint);
-			GitCommandResult<CommitTemplate> gitCommandResult = _gitModule == null ? GitCommandResult<CommitTemplate>.Failure(new GitCommandError.GenericError("Module is null")) : new GetCommitTemplateGitCommand().Execute(_gitModule, GitConfigLocation.Local);
-			if (gitCommandResult.Succeeded)
-			{
-				UseGlobalCommitTemplateCheckBox.IsChecked = false;
-				CommitTemplatePathTextBlock.Text = PathHelper.NormalizeUnix(gitCommandResult.Result.Path);
-				CommitTemplateTextBox.Text = gitCommandResult.Result.StringValue;
-				CommitTemplateTextBox.IsEnabled = true;
-				_updateInProgress = false;
-				return;
-			}
-			UseGlobalCommitTemplateCheckBox.IsChecked = true;
-			CommitTemplateTextBox.IsEnabled = false;
-			GitCommandResult<CommitTemplate> gitCommandResult2 = new GetCommitTemplateGitCommand().Execute(_gitModule, GitConfigLocation.Global);
-			if (gitCommandResult2.Succeeded)
-			{
-				CommitTemplatePathTextBlock.Text = PathHelper.NormalizeUnix(gitCommandResult2.Result.Path);
-				CommitTemplateTextBox.Text = gitCommandResult2.Result.StringValue;
-			}
-			else
-			{
-				CommitTemplatePathTextBlock.Text = "";
-				CommitTemplateTextBox.Text = "";
-			}
+			var reader = new GetCommitTemplateGitCommand();
+			var local = reader.Execute(_gitModule, GitConfigLocation.Local);
+			var template = local.Succeeded ? local : reader.Execute(_gitModule, GitConfigLocation.Global);
+			_localTemplatePath = local.Succeeded ? local.Result.Path : null;
+			UseGlobalCommitTemplateCheckBox.IsChecked = !local.Succeeded;
+			CommitTemplateTextBox.IsEnabled = local.Succeeded;
+			CommitTemplateTextBox.IsVisible = template.Succeeded;
+			EmptyTemplateHint.IsVisible = !template.Succeeded;
+			CommitTemplatePathTextBlock.Text = template.Succeeded ? PathHelper.NormalizeUnix(template.Result.Path) : string.Empty;
+			CommitTemplatePathTextBlock.IsVisible = template.Succeeded;
+			CommitTemplateTextBox.Text = template.Succeeded ? template.Result.StringValue : string.Empty;
+			_loadedTemplate = CommitTemplateTextBox.Text ?? string.Empty;
 			_updateInProgress = false;
 		}
-
-		private void SaveCommitTemplate()
-		{
-			if (UseGlobalCommitTemplateCheckBox.IsChecked.GetValueOrDefault())
-			{
-				new UnsetLocalCommitTemplateGitCommand().Execute(_gitModule);
-				return;
-			}
-			string text = CommitTemplatePathTextBlock.Text;
-			string commitTemplate = CommitTemplateTextBox.Text.Replace(Environment.NewLine, "\n");
-			new SetLocalCommitTemplateGitCommand().Execute(_gitModule, text, commitTemplate);
-		}
-
 	}
 }

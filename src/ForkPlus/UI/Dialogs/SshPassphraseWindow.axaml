@@ -9,7 +9,7 @@
       <ScrollViewer Classes="operationForm" Margin="0">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" RowDefinitions="Auto">
           <TextBlock Classes="fieldLabel" Text="Passphrase:" />
-          <TextBox Grid.Column="1" Classes="operationInput" x:Name="PasswordBox" PasswordChar="●" />
+          <TextBox Text="" Grid.Column="1" Classes="operationInput" x:Name="PasswordBox" PasswordChar="●" />
         </Grid>
       </ScrollViewer>
     </Border>

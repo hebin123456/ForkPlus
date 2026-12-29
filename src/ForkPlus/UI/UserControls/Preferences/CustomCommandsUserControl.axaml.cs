@@ -29,6 +29,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		private bool _localMode;
 
+		private CustomCommand[] _initialLocalCommands;
+
 		private ObservableCollection<CustomCommandViewModel> _customCommandViewModels;
 
 		public CustomCommandsUserControl()
@@ -47,6 +49,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			_gitModule = gitModule;
 			_parentWindow = parentWindow;
 			_customCommandViewModels = LoadLocalCustomCommands(repositoryData);
+			_initialLocalCommands = _customCommandViewModels.Map(x => x.CustomCommand);
 			CustomCommandsListBox.ItemsSource = _customCommandViewModels;
 			CustomCommandViewModel customCommandViewModel = _customCommandViewModels.FirstOrDefault();
 			if (customCommandViewModel != null)
@@ -55,7 +58,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			}
 			else
 			{
-				FallbackUserControl.Show();
+				ShowEmptyState();
 			}
 			LocationRadioButtonContainer.Show();
 			ApplyLocalization();
@@ -63,18 +66,9 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		public void InitializeGlobal(Window parentWindow)
 		{
-			// The global preferences sidebar takes the space previously reserved
-			// for the variable reference. Keep the editor and list side by side.
-			CommandBody.Width = CommandBody.Height = double.NaN;
-			CommandBody.MinHeight = 490;
-			CommandBody.ColumnDefinitions[0].Width = new GridLength(166);
+			CommandBody.MinHeight = 420;
+			CommandBody.ColumnDefinitions[0].Width = new GridLength(174);
 			CommandBody.Margin = new Thickness(0, 0, 10, 0);
-			Grid.SetColumn(VariableHelp, 0);
-			Grid.SetRow(VariableHelp, 1);
-			VariableHelp.Width = double.NaN;
-			VariableHelp.Height = 144;
-			VariableHelp.BorderThickness = new Thickness(0, 1, 0, 0);
-			VariableHelp.Margin = new Thickness(12, 0);
 			_localMode = false;
 			_parentWindow = parentWindow;
 			_customCommandViewModels = LoadGlobalCustomCommands();
@@ -86,7 +80,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			}
 			else
 			{
-				FallbackUserControl.Show();
+				ShowEmptyState();
 			}
 			LocationRadioButtonContainer.Collapse();
 			ApplyLocalization();
@@ -99,6 +93,28 @@ namespace ForkPlus.UI.UserControls.Preferences
 			FileCustomCommandMenuItem.Header = PreferencesLocalization.Translate("Add File Custom Command", ForkPlusSettings.Default.UiLanguage);
 			ReferenceCustomCommandMenuItem.Header = PreferencesLocalization.Translate("Add Branch Custom Command", ForkPlusSettings.Default.UiLanguage);
 			SubmoduleCustomCommandMenuItem.Header = PreferencesLocalization.Translate("Add Submodule Custom Command", ForkPlusSettings.Default.UiLanguage);
+			if (_customCommandViewModels != null && CustomCommandsListBox.SelectedItem == null) ShowEmptyState();
+		}
+
+		private void ShowEmptyState()
+		{
+			FallbackUserControl.FallbackTitle = PreferencesLocalization.Current(_localMode ? "No repository commands" : "Custom Commands");
+			FallbackUserControl.FallbackMessage = _localMode
+				? PreferencesLocalization.Current("Add a command for this repository or share it with your team.") : null;
+			FallbackUserControl.FallbackMessageFontSize = 13;
+			FallbackUserControl.Button1Title = PreferencesLocalization.Current("Add custom command");
+			FallbackUserControl.Show();
+		}
+
+		private void AddFromEmptyState_Click(object sender, RoutedEventArgs e)
+		{
+			// Keep the same five targets as the list toolbar, anchored to the button that was clicked.
+			var menu = AddCustomCommandDropDownButton.ContextMenu;
+			if (sender is not Control source || menu == null || menu.IsOpen) return;
+			menu.PlacementTarget = source;
+			menu.Placement = global::Avalonia.Controls.PlacementMode.Bottom;
+			global::ForkPlus.UI.WpfCompat.ContextMenuCompat.AttachAutoDismiss(menu, source);
+			menu.Open();
 		}
 
 		public void Save()
@@ -106,7 +122,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 			CustomCommand[] array = _customCommandViewModels.Map((CustomCommandViewModel x) => x.CustomCommand);
 			if (_localMode)
 			{
-				CustomCommandManager.Current.SetLocalCustomCommands(_gitModule, array);
+				CustomCommandManager.Current.SetLocalCustomCommands(_gitModule, array, _initialLocalCommands);
+				_initialLocalCommands = array;
 			}
 			else
 			{
@@ -118,11 +135,12 @@ namespace ForkPlus.UI.UserControls.Preferences
 		{
 			if (!(CustomCommandsListBox.SelectedItem is CustomCommandViewModel customCommandViewModel))
 			{
-				FallbackUserControl.FallbackMessage = null;
-				FallbackUserControl.Show();
+				ShowEmptyState();
 			}
-			else if (customCommandViewModel.Version > 2)
+			else if (customCommandViewModel.Version > CustomCommand.SupportedSchemaVersion)
 			{
+				FallbackUserControl.Button1Title = null;
+				FallbackUserControl.FallbackTitle = null;
 				FallbackUserControl.FallbackMessage = PreferencesLocalization.Current("This custom  command was created in a newer version of Fork.\n Please check for updates in order to use it.");
 				FallbackUserControl.Show();
 			}
@@ -305,7 +323,8 @@ namespace ForkPlus.UI.UserControls.Preferences
 			if (_localMode)
 			{
 				CustomCommandViewModel customCommandViewModel = CustomCommandsListBox.SelectedItem as CustomCommandViewModel;
-				customCommandViewModel.Shared = SharedRadioButton.IsChecked.GetValueOrDefault();
+				if (customCommandViewModel == null || sender is not RadioButton { IsChecked: true }) return;
+				customCommandViewModel.Shared = sender == SharedRadioButton;
 				RefreshLocationControls(customCommandViewModel);
 			}
 		}
@@ -375,6 +394,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 			RefreshReferenceTargetsContainer(customCommand.Target);
 			UiRadioButton.IsChecked = customCommand.ActionType == ActionType.UI;
 			ProcessRadioButton.IsChecked = customCommand.ActionType == ActionType.Action;
+			UpdateDescription(customCommand);
 		}
 
 		private void RefreshTargetCombobox(CustomCommandTarget target)
@@ -425,10 +445,10 @@ namespace ForkPlus.UI.UserControls.Preferences
 			}
 			else
 			{
-				ShareIcon.Hide();
+				ShareIcon.Collapse();
 				LocationTextBlock.Text = ".git/fork/custom-commands.json";
-				OSTextBlock.Hide();
-				OSComboBox.Hide();
+				OSTextBlock.Collapse();
+				OSComboBox.Collapse();
 				RefreshOSComboBox(CustomCommandOS.Any);
 			}
 		}

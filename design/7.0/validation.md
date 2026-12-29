@@ -230,3 +230,10 @@ URL 中的用户信息、常见令牌参数和授权头在命令预览、提示�
 - [删除分支](screens/dialogs/local-light.png)保留安全检查和实际命令预览。删除与丢弃由调用方明确标记，普通提醒继续使用主题色。[Git MM 推送引导](screens/dialogs/mmpush-dark.png)仍默认选择工作区操作。
 - [交互回归](../../src/ForkPlus.Tests/MessageDialogTests.cs)覆盖末行可见、错误复制、长仓库名与信任选项、Git MM 工作区选项以及删除确认中的命令预览。另在临时仓库实际执行分支、标签、远端、工作树和子模块操作。
 - [取消下载](../../src/ForkPlus.Tests/UpdateAvailableWindowTests.cs)在本地延迟响应的下载服务上验证。更新进度管道先断开时，仍须等待更新进程退出再恢复重试入口。
+
+### preview.24 · 单仓设置
+
+- [通用](screens/settings/general-light.png)、[提交](screens/settings/template-dark.png)、[问题跟踪](screens/settings/rules-dark.png)和[自定义命令](screens/settings/ui-command-light.png)使用同一个可调整大小的窗口。切页不缩放，底部关闭按钮保持位置。另检查了[德语 640 × 460](screens/settings/de-general-light.png)下的导航和滚动。
+- [单仓交互测试](../../src/ForkPlus.Tests/E2e22RepositorySettingsTests.cs)用键盘修改两条命令，检查选择切换、按钮开关及最终 JSON。取消关闭后不写身份。只改本地命令时保留外部更新的共享文件。从全局模板切到本地会在仓库内创建副本。
+- [问题链接测试](../../src/ForkPlus.Tests/BugtrackerLinkVisualTreeProbeTests.cs)检查真正显示的编号、链接位置与高亮还原。修复了把 Avalonia 文本对象的类型名当成问题编号显示的情况。
+- 用户名、密码及 SSH 口令初始值统一为空字符串。右键回归测试在列表首帧布局稳定后只发送一次鼠标单击，继续检查菜单只打开一次。

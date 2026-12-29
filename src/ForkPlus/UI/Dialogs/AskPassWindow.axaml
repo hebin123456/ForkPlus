@@ -9,8 +9,8 @@
       <ScrollViewer Classes="operationForm" Margin="0">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" RowDefinitions="Auto,Auto,Auto,Auto">
           <TextBlock Grid.Row="0" Classes="fieldLabel" Text="Password:" x:Name="InputTextBlock" />
-          <TextBox Grid.Column="1" Classes="operationInput" x:Name="InputTextBox" />
-          <TextBox Grid.Column="1" Classes="operationInput" PasswordChar="●" x:Name="InputPasswordBox" />
+          <TextBox Text="" Grid.Column="1" Classes="operationInput" x:Name="InputTextBox" />
+          <TextBox Text="" Grid.Column="1" Classes="operationInput" PasswordChar="●" x:Name="InputPasswordBox" />
           <CheckBox Grid.Column="1" Grid.Row="1" HorizontalAlignment="Left" Content="Remember in Credential Manager" ToolTip.Tip="Remember in Windows Credential Manager" x:Name="RememberCheckBox" />
           <CheckBox Grid.Column="1" Grid.Row="2" HorizontalAlignment="Left" Content="Remember password" ToolTip.Tip="Use the remembered password silently without this dialog (re-enable prompting in Preferences &gt; Credentials)" x:Name="RememberPasswordCheckBox" />
           <CheckBox Grid.Column="1" Grid.Row="3" HorizontalAlignment="Left" Content="Remember password and never ask again" ToolTip.Tip="Use the remembered password silently without this dialog (re-enable prompting in Preferences &gt; Credentials)" x:Name="NeverAskCheckBox" IsVisible="False" />

@@ -728,14 +728,27 @@ namespace ForkPlus.UI.CustomCommands
 		}
 
 		public void SetLocalCustomCommands(GitModule gitModule, CustomCommand[] customCommands)
+			=> SetLocalCustomCommands(gitModule, customCommands, null);
+
+		internal void SetLocalCustomCommands(GitModule gitModule, CustomCommand[] customCommands, CustomCommand[] initial)
 		{
-			Array.Sort(customCommands, (CustomCommand x, CustomCommand y) => x.Name.CompareTo(y.Name));
-			List<CustomCommand> customCommands2 = customCommands.Filter((CustomCommand x) => !x.Shared);
-			List<CustomCommand> list = customCommands.Filter((CustomCommand x) => x.Shared);
-			Save(customCommands2, LocalPath(gitModule), removeIfEmpty: true);
-			if (!list.AnyItem((CustomCommand x) => !x.IsVersionSupported()))
+			// A settings window holds a snapshot. Closing it must not overwrite an
+			// untouched file that changed on disk (e.g. a shared file after a pull).
+			SaveScope(false, LocalPath(gitModule));
+			SaveScope(true, SharedLocalPath(gitModule));
+
+			void SaveScope(bool shared, string path)
 			{
-				Save(list, SharedLocalPath(gitModule), removeIfEmpty: true);
+				var current = customCommands.Filter(x => x.Shared == shared);
+				if (current.AnyItem(x => !x.IsVersionSupported())) return;
+				if (initial != null)
+				{
+					var original = initial.Filter(x => x.Shared == shared);
+					if (current.Count == original.Count && (current.Count == 0 ||
+						JToken.DeepEquals(Coders.Encode(current), Coders.Encode(original)))) return;
+				}
+				current.Sort((x, y) => string.Compare(x.Name, y.Name, StringComparison.CurrentCulture));
+				Save(current, path, removeIfEmpty: true);
 			}
 		}
 

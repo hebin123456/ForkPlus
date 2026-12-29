@@ -63,7 +63,9 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 
 		private bool _updateInProgress;
 
-		private bool _saveLocalIdentityReqired;
+		private LocalBranch[] _localBranches;
+		private string _loadedName;
+		private string _loadedEmail;
 
 		private DelayedAction<UserIdentity> _updateAvatarAction;
 
@@ -74,18 +76,18 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 			_updateAvatarAction = new DelayedAction<UserIdentity>(UpdateAvatar, 0.3);
 		}
 
-		public void Initialize(GitModule gitModule)
+		public void Initialize(GitModule gitModule, RepositoryData repositoryData)
 		{
 			_gitModule = gitModule;
+			_localBranches = repositoryData?.References?.LocalBranches ?? Array.Empty<LocalBranch>();
 			Refresh();
 		}
 
 		public void Save()
 		{
-			if (_saveLocalIdentityReqired)
-			{
+			if (UseGlobalGitCredentialsCheckBox.IsChecked != true &&
+				(UserNameTextBox.Text != _loadedName || EmailTextBox.Text != _loadedEmail))
 				SaveLocalIdentity();
-			}
 			_gitModule.Settings.Save();
 		}
 
@@ -115,16 +117,16 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 
 		private void SaveLocalIdentity()
 		{
-			UserIdentity identity = (UseGlobalGitCredentialsCheckBox.IsChecked.GetValueOrDefault() ? null : new UserIdentity(UserNameTextBox.Text.Trim(), EmailTextBox.Text.Trim()));
+			UserIdentity identity = (UseGlobalGitCredentialsCheckBox.IsChecked.GetValueOrDefault() ? null : new UserIdentity(UserNameTextBox.Text?.Trim() ?? "", EmailTextBox.Text?.Trim() ?? ""));
 			new SetRepositoryLocalUserIdentityGitCommand().Execute(_gitModule, identity);
-			_saveLocalIdentityReqired = false;
+			_loadedName = UserNameTextBox.Text;
+			_loadedEmail = EmailTextBox.Text;
 		}
 
 		private void UserNameTextBox_TextChanged(object sender, TextChangedEventArgs e)
 		{
 			if (!_updateInProgress)
 			{
-				_saveLocalIdentityReqired = true;
 				_updateAvatarAction.InvokeWithDelay(new UserIdentity(UserNameTextBox.Text, EmailTextBox.Text));
 			}
 		}
@@ -133,7 +135,6 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 		{
 			if (!_updateInProgress)
 			{
-				_saveLocalIdentityReqired = true;
 				_updateAvatarAction.InvokeWithDelay(new UserIdentity(UserNameTextBox.Text, EmailTextBox.Text));
 			}
 		}
@@ -147,7 +148,7 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 		{
 			if (!_updateInProgress)
 			{
-				LocalBranchItem localBranchItem = MainBranchComboBox.SelectedItem as LocalBranchItem;
+				if (MainBranchComboBox.SelectedItem is not LocalBranchItem localBranchItem) return;
 				_gitModule.Settings.LeanBranchingMainBranch = localBranchItem.LocalBranch?.Name;
 				_gitModule.Settings.Save();
 			}
@@ -157,13 +158,16 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 		{
 			if (!_updateInProgress)
 			{
-				if (!int.TryParse(TabWidthTextBox.Text, out var result))
-				{
-					result = _gitModule.Settings.TabWidth;
-				}
+				if (_gitModule == null || !int.TryParse(TabWidthTextBox.Text, out var result)
+					|| result <= 0 || result == _gitModule.Settings.TabWidth) return;
 				_gitModule.Settings.TabWidth = result;
 				_gitModule.Settings.Save();
 			}
+		}
+
+		private void TabWidthTextBox_LostFocus(object sender, RoutedEventArgs e)
+		{
+			if (_gitModule != null) TabWidthTextBox.Text = _gitModule.Settings.TabWidth.ToString();
 		}
 
 		// WS2.4：受保护分支编辑。每行一个分支名：去空白、去空行、忽略大小写去重后
@@ -172,7 +176,9 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 		{
 			if (!_updateInProgress && _gitModule != null)
 			{
-				_gitModule.Settings.ProtectedBranches = ParseProtectedBranches(ProtectedBranchesTextBox.Text);
+				var branches = ParseProtectedBranches(ProtectedBranchesTextBox.Text);
+				if (System.Linq.Enumerable.SequenceEqual(branches, _gitModule.Settings.ProtectedBranches ?? Array.Empty<string>())) return;
+				_gitModule.Settings.ProtectedBranches = branches;
 				_gitModule.Settings.Save();
 			}
 		}
@@ -201,11 +207,6 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 
 		private void Refresh()
 		{
-			RepositoryData repositoryData = MainWindow.ActiveRepositoryUserControl.RepositoryData;
-			if (repositoryData == null)
-			{
-				return;
-			}
 			_updateInProgress = true;
 			GitCommandResult<UserIdentity> gitCommandResult = new GetRepositoryIdentityGitCommand().Execute(_gitModule, GitConfigFileOption.Local);
 			if (gitCommandResult.Succeeded)
@@ -227,7 +228,9 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 				EmailTextBox.IsEnabled = false;
 				_updateAvatarAction.InvokeNow(new UserIdentity(UserNameTextBox.Text, EmailTextBox.Text));
 			}
-			LocalBranch[] localBranches = repositoryData.References.LocalBranches;
+			_loadedName = UserNameTextBox.Text;
+			_loadedEmail = EmailTextBox.Text;
+			LocalBranch[] localBranches = _localBranches;
 			LocalBranch localBranch = IReadOnlyListExtensions.FirstItem(localBranches, (LocalBranch x) => x.Name == "develop") ?? IReadOnlyListExtensions.FirstItem(localBranches, (LocalBranch x) => x.Name == "main") ?? IReadOnlyListExtensions.FirstItem(localBranches, (LocalBranch x) => x.Name == "master");
 			string title = Translate("default (develop, main or master)");
 			if (localBranch != null)

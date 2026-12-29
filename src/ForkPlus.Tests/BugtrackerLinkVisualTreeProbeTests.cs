@@ -85,8 +85,8 @@ namespace ForkPlus.Tests
 				Assert.True(pos!.Value.X < 1.0, $"链接按钮起点 X={pos.Value.X}（应为 0，无缩进）");
 
 				// 3) 链接内容是分段文本（"#123"），不是全文
-				Assert.IsType<Run>(hb.Content);
-				Assert.Equal("#123", ((Run)hb.Content).Text);
+				Assert.Equal("#123", hb.Content);
+				Assert.Contains(hb.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "#123");
 
 				window.Close();
 			});

@@ -96,7 +96,8 @@ namespace ForkPlus.UI.Dialogs
 		private bool IsGitOperation => Classes.Contains("gitOperation");
 		private bool IsMessageDialog => Classes.Contains("messageDialog");
 		private bool HasMessageText => IsMessageDialog || Classes.Contains("destructive");
-		private bool UsesCompactLayout => IsGitOperation || IsMessageDialog;
+		private bool UsesSimpleFooter => IsMessageDialog || Classes.Contains("repositorySettings");
+		private bool UsesCompactLayout => IsGitOperation || UsesSimpleFooter;
 		private bool IsWorkspaceDialog => Classes.Contains("workspaceDialog");
 		private bool HasFullWidthBody => UsesCompactLayout || IsWorkspaceDialog || Classes.Contains("fullWidthBody");
 		private Border _commandPanel;
@@ -509,8 +510,8 @@ namespace ForkPlus.UI.Dialogs
 			}
 			if (ShowFooter)
 			{
-				// Messages have no command. Avoid constructing a hidden preview and copy button.
-				if (!IsMessageDialog)
+				// Messages and repository settings have no command. Avoid constructing a hidden preview and copy button.
+				if (!UsesSimpleFooter)
 					AddCommandPreview();
 				AddFooter();
 				UpdateSubmitButton();

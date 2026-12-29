@@ -246,6 +246,8 @@ namespace ForkPlus.Tests
 						// Send a single real right click only once hit testing resolves to the selected file.
 						Point position = default;
 						string target = null;
+						TreeViewControlItem settledRow = null;
+						Point lastPosition = default;
 						Assert.True(UiClick.WaitFor(() =>
 						{
 							window.UpdateLayout();
@@ -259,12 +261,19 @@ namespace ForkPlus.Tests
 							window.MouseMove(position);
 							var hit = window.InputHitTest(position) as Visual;
 							target = hit?.GetType().Name;
-							return row.IsPointerOver && hit?.FindAncestorOfType<TreeViewControlItem>(includeSelf: true) == row;
+							// Opening a repository and loading its first diff can move the
+							// splitter on the next input frame. Wait for the same realized
+							// row and hit point on two frames before the single real click.
+							bool ready = row.IsPointerOver && hit?.FindAncestorOfType<TreeViewControlItem>(includeSelf: true) == row;
+							bool settled = ready && row == settledRow && position == lastPosition;
+							settledRow = ready ? row : null;
+							lastPosition = position;
+							return settled;
 						}), $"File {path} is not reachable at {position}, {target}");
 						window.MouseDown(position, MouseButton.Right);
 						window.MouseUp(position, MouseButton.Right);
 						Assert.True(UiClick.WaitFor(() => files.ContextMenu.IsOpen),
-							$"Right click at {position} hit {target}, menu has {files.ContextMenu.Items.Count} entries");
+							$"Right click at {position} over {target}, built {builds}, opened {opened}, closed {closed}, menu has {files.ContextMenu.Items.Count} entries");
 						RunJobs();
 						Assert.True(files.ContextMenu.IsKeyboardFocusWithin);
 						Assert.Single(staged ? stage.SelectedStagedFiles : stage.SelectedUnstagedFiles);

@@ -77,17 +77,14 @@ namespace ForkPlus.UI.Controls
 						textBlock.Inlines.Add(new Run());
 					}
 					Uri uri = issueTrackerUrls[issueIndex.Value];
-					// Migration note：WPF Hyperlink(Run) 内联超链接 → Avalonia HyperlinkButton（Content 承载 Run，
-					// InlineCollection.Add(Control) 支持 Control 作为内联元素）。
-					global::Avalonia.Controls.HyperlinkButton hyperlink = new global::Avalonia.Controls.HyperlinkButton
-					{
-						Content = run,
-						NavigateUri = uri
-					};
-					global::Avalonia.Controls.ToolTip.SetTip(hyperlink,uri);
-					global::Avalonia.Controls.ToolTip.SetTip(hyperlink,uri);
-{					global::ForkPlus.UI.WpfCompat.StyleCompat.SetStyle(hyperlink, global::ForkPlus.UI.Theme.FindStyle("BugtrackerHyperlinkStyle"));
-}					hyperlink.ContextMenu = CreateBugtrackerHyperlinkContextMenu(text2, uri.AbsoluteUri);
+					// Run is an Inline, not a Control. A bare Run used as button content
+					// renders its CLR type name in Avalonia's default presenter.
+					var hyperlink = new HyperlinkButton { Content = text2, NavigateUri = uri };
+					if (searchIndex.HasValue)
+						hyperlink.Background = matchBrush;
+					ToolTip.SetTip(hyperlink, uri);
+					StyleCompat.SetStyle(hyperlink, global::ForkPlus.UI.Theme.FindStyle("BugtrackerHyperlinkStyle"));
+					hyperlink.ContextMenu = CreateBugtrackerHyperlinkContextMenu(text2, uri.AbsoluteUri);
 					textBlock.Inlines.Add(hyperlink);
 					if (range.End == text.Length)
 					{
@@ -327,7 +324,7 @@ namespace ForkPlus.UI.Controls
 		private static void RestoreText(TextBlock textBlock)
 		{
 			InlineCollection inlines = textBlock.Inlines;
-			if (inlines.Count > 1)
+			if (inlines.Count > 0 && OriginalTexts.TryGetValue(textBlock, out _))
 			{
 				// Avalonia 语义：分段模式下 Text 已被清空，原文在弱表里；
 				// Inlines.Clear() 后用 Text 赋值恢复纯文本渲染模式。

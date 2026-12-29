@@ -1,22 +1,132 @@
-<dialogs:ForkPlusDialogWindow Title="Repository Settings" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.RepositorySettingsWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:repositorySettings="clr-namespace:ForkPlus.UI.UserControls.RepositorySettings" xmlns:preferences="clr-namespace:ForkPlus.UI.UserControls.Preferences" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="0" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <controls:ModernTabControl Grid.Row="1" Background="#00FFFFFF">
-      <TabItem Header="General" IsSelected="True">
-        <repositorySettings:GeneralUserControl Margin="0,10,0,0" x:Name="GeneralUserControl" />
+<dialogs:ForkPlusDialogWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:controls="clr-namespace:ForkPlus.UI.Controls"
+    xmlns:repositorySettings="clr-namespace:ForkPlus.UI.UserControls.RepositorySettings"
+    xmlns:preferences="clr-namespace:ForkPlus.UI.UserControls.Preferences"
+    x:Class="ForkPlus.UI.Dialogs.RepositorySettingsWindow" Classes="repositorySettings"
+    Title="Repository Settings" Width="840" Height="656" MinWidth="640" MinHeight="460" CanResize="True">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+    <Style Selector="Border.settingsSection">
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="16,13"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Background" Value="{DynamicResource WorkspaceSurface}"/>
+    </Style>
+    <Style Selector="TextBlock.sectionTitle">
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector=":is(TextBlock).settingsHint">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="ScrollViewer.settingsPage">
+      <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+      <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector=":is(TextBox).multiline">
+      <Setter Property="VerticalContentAlignment" Value="Top"/>
+      <Setter Property="Padding" Value="9,7"/>
+      <Setter Property="FontFamily" Value="Consolas, Menlo, DejaVu Sans Mono, $Default"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="Padding" Value="7,0,0,0"/>
+      <Setter Property="ContentTemplate">
+        <DataTemplate>
+          <AccessText Text="{Binding}" TextWrapping="Wrap"/>
+        </DataTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="CheckBox /template/ Grid#TemplateRoot">
+      <Setter Property="Height" Value="NaN"/>
+    </Style>
+    <Style Selector="RadioButton">
+      <Setter Property="Padding" Value="6,0,0,0"/>
+      <Setter Property="MinHeight" Value="24"/>
+    </Style>
+    <Style Selector="Button#SubmitButton">
+      <Setter Property="Margin" Value="0"/>
+    </Style>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <dialogs:ForkPlusDialogWindow.Resources>
+    <ControlTheme x:Key="RepositoryCategory" TargetType="TabItem">
+      <Setter Property="Margin" Value="2,0"/>
+      <Setter Property="MinHeight" Value="34"/>
+      <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="7" Padding="8,5">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="7" HorizontalAlignment="Center">
+              <Image Source="{TemplateBinding Tag}" Width="16" Height="16" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Text="{TemplateBinding Header}" TextWrapping="Wrap" TextAlignment="Center"
+                         VerticalAlignment="Center" FontWeight="{TemplateBinding FontWeight}" FontSize="13"/>
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover">
+        <Setter Property="Background" Value="{DynamicResource WorkspaceHover}"/>
+      </Style>
+      <Style Selector="^:selected">
+        <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+        <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+      </Style>
+    </ControlTheme>
+  </dialogs:ForkPlusDialogWindow.Resources>
+
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="0,2,0,12">
+      <Border Width="42" Height="42" CornerRadius="11" Background="{DynamicResource WorkspaceTint}">
+        <Image Source="{DynamicResource RepositoryIcon}" Width="22" Height="22"/>
+      </Border>
+      <Grid Grid.Column="1" RowDefinitions="Auto,Auto" RowSpacing="3">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+          <TextBlock FontWeight="SemiBold" FontSize="19" Text="Repository Settings" VerticalAlignment="Center"/>
+          <Border Grid.Column="1" Background="{DynamicResource WorkspaceTint}" CornerRadius="6"
+                  HorizontalAlignment="Left" VerticalAlignment="Center" Padding="8,3">
+            <TextBlock x:Name="RepositoryNameText" FontWeight="SemiBold" Foreground="{DynamicResource WorkspaceTintText}"
+                       TextTrimming="CharacterEllipsis"/>
+          </Border>
+        </Grid>
+        <SelectableTextBlock Grid.Row="1" x:Name="RepositoryPathText" FontSize="12" TextTrimming="CharacterEllipsis"
+                             IsTabStop="False" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+      </Grid>
+    </Grid>
+    <controls:ModernTabControl x:Name="SettingsTabs" Grid.Row="1" ItemContainerTheme="{StaticResource RepositoryCategory}">
+      <controls:ModernTabControl.ItemsPanel>
+        <ItemsPanelTemplate><Grid ColumnDefinitions="*,*,1.2*,1.7*"/></ItemsPanelTemplate>
+      </controls:ModernTabControl.ItemsPanel>
+      <controls:ModernTabControl.Template>
+        <ControlTemplate>
+          <Grid RowDefinitions="Auto,*" RowSpacing="12">
+            <Border Background="{DynamicResource WorkspaceSurface}" Padding="3,4" CornerRadius="10"
+                    BorderBrush="{DynamicResource WorkspaceStroke}" BorderThickness="1">
+              <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
+            </Border>
+            <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost"
+                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+          </Grid>
+        </ControlTemplate>
+      </controls:ModernTabControl.Template>
+      <TabItem Header="General" Tag="{DynamicResource SettingsIcon}" IsSelected="True">
+        <repositorySettings:GeneralUserControl x:Name="GeneralUserControl"/>
       </TabItem>
-      <TabItem Header="Commit">
-        <repositorySettings:CommitTemplateUserControl Margin="0,10,0,0" x:Name="CommitTemplateUserControl" />
+      <TabItem Grid.Column="1" Header="Commit" Tag="{DynamicResource CommitIcon}">
+        <repositorySettings:CommitTemplateUserControl x:Name="CommitTemplateUserControl"/>
       </TabItem>
-      <TabItem Header="Issue Tracker">
-        <repositorySettings:IssueTrackerUserControl Margin="0,10,0,0" x:Name="IssueTrackerUserControl" />
+      <TabItem Grid.Column="2" Header="Issue Tracker" Tag="{DynamicResource IssueIcon}">
+        <repositorySettings:IssueTrackerUserControl x:Name="IssueTrackerUserControl"/>
       </TabItem>
-      <TabItem Header="Custom Commands" x:Name="CustomCommandsTab">
-        <preferences:CustomCommandsUserControl Margin="0,10,0,0" x:Name="CustomCommandsUserControl" />
+      <TabItem Grid.Column="3" Header="Custom Commands" Tag="{DynamicResource ConsoleIcon}" x:Name="CustomCommandsTab">
+        <preferences:CustomCommandsUserControl x:Name="CustomCommandsUserControl"/>
       </TabItem>
     </controls:ModernTabControl>
   </Grid>

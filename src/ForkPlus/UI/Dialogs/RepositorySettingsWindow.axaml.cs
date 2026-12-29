@@ -1,14 +1,6 @@
-using System;
-using System.ComponentModel;
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup;
 using ForkPlus.Git;
 using ForkPlus.UI.UserControls.Preferences;
-using ForkPlus.UI.UserControls.RepositorySettings;
-using Avalonia.Layout;
-using Avalonia.Styling;
-using ForkPlus.Settings;
 
 namespace ForkPlus.UI.Dialogs
 {
@@ -23,35 +15,30 @@ namespace ForkPlus.UI.Dialogs
 			_gitModule = gitModule;
 			_repositoryData = repositoryData;
 			base.ShowLogo = false;
-			// 仓库设置窗口不需要顶部标题区域；该标题会覆盖通用按钮/内容区域。
 			base.ShowHeader = false;
 			InitializeComponent();
 			base.ShowCancelButton = false;
 			base.SubmitButtonTitle = PreferencesLocalization.Current("Close");
-			base.SizeToContent = global::Avalonia.Controls.SizeToContent.WidthAndHeight;
+			RepositoryNameText.Text = gitModule.RepositoryName;
+			RepositoryPathText.Text = gitModule.Path;
+			ToolTip.SetTip(RepositoryNameText, gitModule.RepositoryName);
+			ToolTip.SetTip(RepositoryPathText, gitModule.Path);
 			Initialize();
 		}
 
 		public void Initialize()
 		{
-			GeneralUserControl.Initialize(_gitModule);
+			GeneralUserControl.Initialize(_gitModule, _repositoryData);
 			IssueTrackerUserControl.Initialize(this, _gitModule);
 			CommitTemplateUserControl.Initialize(_gitModule);
 			CustomCommandsUserControl.InitializeLocal(this, _gitModule, _repositoryData);
 		}
 
-		protected override void OnSubmit()
-		{
-			base.OnSubmit();
-			GeneralUserControl.Save();
-			IssueTrackerUserControl.Save();
-			CommitTemplateUserControl.Save();
-			CustomCommandsUserControl.Save();
-		}
-
 		protected override void OnClosing(global::Avalonia.Controls.WindowClosingEventArgs e)
 		{
 			base.OnClosing(e);
+			// Both the footer and the title-bar close button arrive here.
+			if (e.Cancel) return;
 			GeneralUserControl.Save();
 			IssueTrackerUserControl.Save();
 			CommitTemplateUserControl.Save();

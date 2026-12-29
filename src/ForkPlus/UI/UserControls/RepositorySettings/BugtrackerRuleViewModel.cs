@@ -35,10 +35,13 @@ namespace ForkPlus.UI.UserControls.RepositorySettings
 				if (_level != value)
 				{
 					_level = value;
-					this.PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Level"));
+					this.PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Level)));
+					this.PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(LevelLabel)));
 				}
 			}
 		}
+
+		public string LevelLabel => Preferences.PreferencesLocalization.Current(Level.ToString());
 
 		public string RegexString { get; set; }
 
