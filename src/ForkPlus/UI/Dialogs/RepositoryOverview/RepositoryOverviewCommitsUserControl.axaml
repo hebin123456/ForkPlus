@@ -1,6 +1,6 @@
 <UserControl xmlns:RepositoryOverview="clr-namespace:ForkPlus.UI.Dialogs.RepositoryOverview" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.RepositoryOverview.RepositoryOverviewCommitsUserControl" xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls">
   <Grid>
-    <ListBox BorderThickness="1" ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="RevisionsListBox" ContextRequested="RevisionsListBox_ContextMenuOpening" DoubleTapped="RevisionsListBoxItem_MouseDoubleClick">
+    <ListBox BorderThickness="1" ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="RevisionsListBox" DoubleTapped="RevisionsListBoxItem_MouseDoubleClick">
       <ListBox.ContextMenu>
         <ContextMenu />
       </ListBox.ContextMenu>

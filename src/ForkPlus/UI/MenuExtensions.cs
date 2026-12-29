@@ -14,6 +14,7 @@ using Avalonia.Styling;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace ForkPlus.UI
 {
@@ -34,6 +35,65 @@ namespace ForkPlus.UI
 			{
 				ApplicationCommands.Paste.Execute(parameter ?? Keyboard.FocusedElement);
 			}
+		}
+
+		// The tree controls select on press. Handle it once, before the list can
+		// discard a multi-selection. A subsequent ContextRequested on release must
+		// not recreate the items, reopen an empty menu or move keyboard focus.
+		internal static void BindRowContextMenu(this ListBox list, Func<ListBoxItem, object, bool> populate,
+			ContextMenu menu = null)
+		{
+			menu ??= list.ContextMenu;
+
+			// Embedded rename editors own their text editing shortcuts and menu.
+			static bool InEditor(object source) =>
+				source is Visual visual && visual.FindAncestorOfType<TextBox>(includeSelf: true) != null;
+
+			void Show(object source, Point? point)
+			{
+				var row = source is Visual visual ? list.ContainerFromElement(visual) as ListBoxItem : null;
+				row ??= point.HasValue
+					? list.GetContainerAtPoint<ListBoxItem>(point.Value)
+					: list.SelectedIndex >= 0 ? list.ContainerFromIndex(list.SelectedIndex) as ListBoxItem : null;
+
+				if (row == null || !populate(row, source) || menu.Items.Count == 0)
+				{
+					menu.Items.Clear();
+					return;
+				}
+				menu.PlacementTarget = point.HasValue ? list : row;
+				menu.Placement = point.HasValue ? PlacementMode.Pointer : PlacementMode.BottomEdgeAlignedLeft;
+				ContextMenuCompat.AttachAutoDismiss(menu, list);
+				menu.Open();
+			}
+
+			list.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
+			{
+				var properties = e.GetCurrentPoint(list).Properties;
+				if (properties.PointerUpdateKind != PointerUpdateKind.RightButtonPressed || InEditor(e.Source))
+					return;
+
+				e.Handled = true;
+				if (menu.IsOpen) menu.Close();
+				Show(e.Source, e.GetPosition(list));
+			}, RoutingStrategies.Tunnel, handledEventsToo: true);
+
+			list.AddHandler(InputElement.ContextRequestedEvent, (_, e) =>
+			{
+				if (InEditor(e.Source)) return;
+				// Tunnel before Avalonia's default opener. This also covers the
+				// keyboard Menu key and long-press requests with no right click.
+				e.Handled = true;
+				if (!menu.IsOpen)
+					Show(e.Source, e.TryGetPosition(list, out var point) ? point : null);
+			}, RoutingStrategies.Tunnel);
+
+			list.AddHandler(InputElement.KeyDownEvent, (_, e) =>
+			{
+				if (e.Key != Key.F10 || e.KeyModifiers != KeyModifiers.Shift || InEditor(e.Source)) return;
+				e.Handled = true;
+				if (!menu.IsOpen) Show(e.Source, null);
+			}, RoutingStrategies.Tunnel);
 		}
 
 		public static void SetItems(this ContextMenu menu, IEnumerable<Control> items)

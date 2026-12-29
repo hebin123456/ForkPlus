@@ -383,7 +383,7 @@ namespace ForkPlus.Tests
 						}), "第二个选中的行应已生成 ListBoxItem 容器");
 						Dispatcher.UIThread.RunJobs();
 
-						// 右键(第二行已选中)→ RevisionListView_ContextMenuPointerPressed → 打开多选右键菜单
+						// 在选中的第二行右击，打开多选菜单
 						var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
 						container.RaiseEvent(new PointerPressedEventArgs(
 							container, pointer, window, new Point(5.0, 5.0),

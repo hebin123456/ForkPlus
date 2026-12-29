@@ -243,6 +243,8 @@ namespace ForkPlus.Tests
 						Assert.True(UiClick.WaitFor(() => details.CommitsGroup.IsVisible && details.RepositoryPath.Text == second));
 						Assert.True(UiClick.WaitFor(() => details.InitialCommitDateTextBlock.Text != "—"));
 						WorkspaceNavigationTests.SaveWorkspace(window, "manager-search");
+						ContextMenuShortcutTests.AssertRowMenu(window, tree, data => data is RepositoryManagerRepositoryItem item && item.Path == second);
+						filter.Focus();
 						filter.Text = "unmatched";
 						Press(filter, Key.Enter);
 						Assert.Null(view.SelectedRepository);

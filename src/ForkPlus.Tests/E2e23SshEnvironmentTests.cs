@@ -700,6 +700,8 @@ namespace ForkPlus.Tests
 							int initialCount = window.WorkspacesListBox.Items.OfType<WorkspaceViewModel>().Count();
 							Assert.True(initialCount >= 2, "默认应有 Home/Work 两个工作区: " + initialCount);
 							Assert.NotNull(window.WorkspacesListBox.SelectedItem);
+							ContextMenuShortcutTests.AssertRowMenu(window, window.WorkspacesListBox,
+								data => ReferenceEquals(data, window.WorkspacesListBox.SelectedItem));
 							// 删除按钮禁用（count ≤ 2；默认恰好 2）
 							Assert.Equal(initialCount > 2, window.RemoveWorkspaceButton.IsEnabled);
 

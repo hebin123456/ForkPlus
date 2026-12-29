@@ -233,7 +233,7 @@ namespace ForkPlus.Tests
 
 		// ============================ 工具 ============================
 
-		/// <summary>右键按下（走 Tunnel|Bubble 双路由 + handledEventsToo 的生产处理器管线）。</summary>
+		/// <summary>右键按下，走列表的指针隧道路由。</summary>
 		private static void RightClick(InputElement container, Window window, Avalonia.Point position)
 		{
 			var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);

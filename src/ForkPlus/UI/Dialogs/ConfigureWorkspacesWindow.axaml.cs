@@ -37,9 +37,14 @@ namespace ForkPlus.UI.Dialogs
 			ToolTip.SetTip(AddWorkspaceButton, PreferencesLocalization.Current("Add New Workspace"));
 			ToolTip.SetTip(RemoveWorkspaceButton, PreferencesLocalization.Current("Remove Workspace"));
 			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
-			WorkspacesListBox.ContextRequested += WorkspacesListBox_ContextMenuOpening;
+			WorkspacesListBox.BindRowContextMenu((row, _) =>
+			{
+				if (row.DataContext is not WorkspaceViewModel { IsInEditMode: false } workspace) return false;
+				WorkspacesListBox.SelectedItem = workspace;
+				WorkspacesListBox.ContextMenu.SetItems(GetContextMenu(workspace));
+				return true;
+			});
 			AddHandler(InputElement.KeyDownEvent, WorkspaceKeyDown, RoutingStrategies.Tunnel);
-			WorkspacesListBox.AddHandler(InputElement.PointerPressedEvent, new EventHandler<PointerPressedEventArgs>(WorkspacesListBox_ContextMenuPointerPressed), RoutingStrategies.Tunnel, handledEventsToo: true);
 			UpdateDeleteButtonState();
 			ShowWorkspaceInTitleCheckBox.IsChecked = ForkPlusSettings.Default.Workspaces.ShowInTitle;
 		}
@@ -71,60 +76,6 @@ namespace ForkPlus.UI.Dialogs
 				}
 			}
 			base.OnClosing(e);
-		}
-
-		private void WorkspacesListBox_ContextMenuOpening(object sender, global::Avalonia.Input.ContextRequestedEventArgs e)
-		{
-			e.Handled = true;
-			// Pointer requests are handled on press. Keyboard requests have no position.
-			if (e.TryGetPosition(WorkspacesListBox, out _) || WorkspacesListBox.SelectedItem is not WorkspaceViewModel item) return;
-			var anchor = WorkspacesListBox.ContainerFromItem(item);
-			if (anchor != null && SetWorkspaceContextMenu(anchor, null))
-				WorkspacesListBox.ContextMenu.Open(anchor);
-		}
-
-		private void WorkspacesListBox_ContextMenuPointerPressed(object sender, PointerPressedEventArgs e)
-		{
-			if (!e.GetCurrentPoint(WorkspacesListBox).Properties.IsRightButtonPressed)
-			{
-				return;
-			}
-
-			e.Handled = true;
-			WorkspacesListBox.ContextMenu?.Close();
-			if (!SetWorkspaceContextMenu(e.Source, e.GetPosition(WorkspacesListBox)))
-			{
-				WorkspacesListBox.ContextMenu?.Close();
-				return;
-			}
-			global::ForkPlus.UI.WpfCompat.ContextMenuCompat.AttachAutoDismiss(WorkspacesListBox.ContextMenu, WorkspacesListBox);
-			WorkspacesListBox.ContextMenu.Open(WorkspacesListBox);
-		}
-
-		private bool SetWorkspaceContextMenu(object source, Point? position)
-		{
-			ListBoxItem container = null;
-			for (global::Avalonia.Visual current = source as global::Avalonia.Visual; current != null; current = global::Avalonia.VisualTree.VisualExtensions.GetVisualParent(current))
-			{
-				if (current is ListBoxItem listBoxItem)
-				{
-					container = listBoxItem;
-					break;
-				}
-			}
-			if (container == null && position.HasValue)
-			{
-				container = global::ForkPlus.UI.ItemsControlExtensions.GetContainerAtPoint<ListBoxItem>(WorkspacesListBox, position.Value);
-			}
-			if (container is not { DataContext: WorkspaceViewModel dataContext })
-			{
-				return false;
-			}
-
-			WorkspacesListBox.SelectedItem = dataContext;
-			WorkspacesListBox.ContextMenu.Items.Clear();
-			WorkspacesListBox.ContextMenu.SetItems(GetContextMenu(dataContext));
-			return WorkspacesListBox.ContextMenu.Items.Count > 0;
 		}
 
 		private void WorkspaceKeyDown(object sender, KeyEventArgs e)

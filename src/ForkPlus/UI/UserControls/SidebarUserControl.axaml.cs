@@ -144,8 +144,7 @@ namespace ForkPlus.UI.UserControls
 			SearchTabItem.Initialize(repositoryUserControl);
 			ServiceTabItem.Initialize(repositoryUserControl);
 			WeakEventManager<NotificationCenter, EventArgs>.AddHandler(NotificationCenter.Current, "ReferenceSortOrderChanged", ReferenceSortOrderChanged);
-			SidebarTreeView.ContextRequested += (_, e) => e.Handled = true;
-			SidebarTreeView.AddHandler(global::Avalonia.Input.InputElement.PointerPressedEvent, new EventHandler<global::Avalonia.Input.PointerPressedEventArgs>(SidebarTreeView_ContextMenuPointerPressed), global::Avalonia.Interactivity.RoutingStrategies.Tunnel | global::Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+			SidebarTreeView.BindRowContextMenu((row, _) => PrepareSidebarMenu(row));
 			SidebarTreeView.AddHandler(global::Avalonia.Controls.Button.ClickEvent, new EventHandler<RoutedEventArgs>(SidebarTreeView_ButtonClick)); // Migration note：ButtonBase 在 Primitives 命名空间。
 			SidebarTreeView.SelectionChanged += SidebarTreeView_SelectionChanged;
 			SidebarTreeView.PointerPressed += SidebarTreeView_MouseDown;
@@ -634,80 +633,20 @@ global::ForkPlus.UI.Theme.LayoutScaleTransform;
 			}
 		}
 
-		private void SidebarTreeView_ContextMenuOpening(object sender, global::Avalonia.Input.ContextRequestedEventArgs e)
+		private bool PrepareSidebarMenu(ListBoxItem row)
 		{
-			if (!TrySelectContextMenuTarget(e) || !SetSidebarTreeViewContextMenuItems())
+			if (row is not TreeViewControlItem { Node: SidebarItem item }) return false;
+			SidebarTreeView.LastClickedItem = item;
+			if (!SidebarTreeView.SelectedItems.Contains(item))
 			{
-				e.Handled = true;
-				SidebarTreeView.ContextMenu.Close();
-			}
-		}
-
-		private void SidebarTreeView_ContextMenuPointerPressed(object sender, global::Avalonia.Input.PointerPressedEventArgs e)
-		{
-			if (!IsRightButtonPress(e))
-			{
-				return;
+				SidebarTreeView.SelectedItems.Clear();
+				SidebarTreeView.SelectedItems.Add(item);
+				SidebarTreeView.SelectedItem = item;
 			}
 
-			e.Handled = true;
-			SidebarTreeView.ContextMenu?.Close();
-			if (!TrySelectContextMenuTarget(e.Source, e.GetPosition(SidebarTreeView)))
-			{
-				SidebarTreeView.ContextMenu?.Close();
-				return;
-			}
-			// 修复（2026-09-10，"右键'显示所有标签/分支/贮藏'出现空菜单（一个小点）"）：
-			// 上一版只 ContextMenu.Close() 不够——Avalonia 的 ContextMenu 在右键释放时经
-			// ContextRequested 自动打开（其内部处理器先于本类的 (_,e)=>e.Handled=true 抑制处理器
-			// 注册），Close 后仍被原生路径重新打开成空菜单（一个小点）。复用 Stashes 组同款
-			// SuppressNativeSidebarContextMenuForCurrentInput：清项 + Close + 临时把
-			// SidebarTreeView.ContextMenu 置 null（让 ContextRequested 找不到菜单可开），
-			// 下一帧再还原引用，彻底杜绝空菜单闪现。对齐 WPF 原版（超链接无右键菜单）。
-			if (SidebarTreeView.LastClickedItem is TruncateSidebarItem)
-			{
-				SuppressNativeSidebarContextMenuForCurrentInput();
-				return;
-			}
-			if (IsStashesContextMenuTarget())
-			{
-				SuppressNativeSidebarContextMenuForCurrentInput();
-				return;
-			}
-			if (!SetSidebarTreeViewContextMenuItems())
-			{
-				SidebarTreeView.ContextMenu?.Close();
-				return;
-			}
-			global::ForkPlus.UI.WpfCompat.ContextMenuCompat.AttachAutoDismiss(SidebarTreeView.ContextMenu, SidebarTreeView);
-			SidebarTreeView.ContextMenu.Open();
-		}
-
-		private bool IsStashesContextMenuTarget()
-		{
-			// v4.0.1 修复：右键屏蔽范围只保留"Stashes"组标题本身（组标题不需要右键菜单），
-			// 具体的 StashSidebarItem 不再被屏蔽，改走 SetSidebarTreeViewContextMenuItems
-			// 里的 CreateStashContextMenuItems 生成 Apply/Rename/Delete 菜单（对齐 WPF 原版）。
-			return SidebarTreeView.LastClickedItem == _stashes;
-		}
-
-		private void SuppressNativeSidebarContextMenuForCurrentInput()
-		{
-			ContextMenu contextMenu = SidebarTreeView.ContextMenu;
-			if (contextMenu == null)
-			{
-				return;
-			}
-			contextMenu.Items.Clear();
-			contextMenu.Close();
-			SidebarTreeView.ContextMenu = null;
-			Dispatcher.UIThread.Post(delegate
-			{
-				if (SidebarTreeView.ContextMenu == null)
-				{
-					SidebarTreeView.ContextMenu = contextMenu;
-				}
-			}, DispatcherPriority.Background);
+			// "Show all…" links and the Stashes heading have no actions.
+			// Individual stashes still offer Apply, Rename and Delete.
+			return item is not TruncateSidebarItem && item != _stashes && SetSidebarTreeViewContextMenuItems();
 		}
 
 		private bool SetSidebarTreeViewContextMenuItems()
@@ -822,48 +761,6 @@ global::ForkPlus.UI.Theme.LayoutScaleTransform;
 				return false;
 			}
 			return SidebarTreeView.ContextMenu.Items.Count > 0;
-		}
-
-		private bool TrySelectContextMenuTarget(global::Avalonia.Input.ContextRequestedEventArgs e)
-		{
-			Point point;
-			return TrySelectContextMenuTarget(e.Source, e.TryGetPosition(SidebarTreeView, out point) ? point : (Point?)null);
-		}
-
-		private bool TrySelectContextMenuTarget(object source, Point? position)
-		{
-			TreeViewControlItem container = null;
-			for (global::Avalonia.Visual current = source as global::Avalonia.Visual; current != null; current = global::Avalonia.VisualTree.VisualExtensions.GetVisualParent(current))
-			{
-				if (current is TreeViewControlItem treeViewControlItem)
-				{
-					container = treeViewControlItem;
-					break;
-				}
-			}
-			if (container == null && position.HasValue)
-			{
-				container = SidebarTreeView.GetContainerAtPoint<TreeViewControlItem>(position.Value);
-			}
-			if (container?.Node is not SidebarItem sidebarItem)
-			{
-				return false;
-			}
-
-			SidebarTreeView.LastClickedItem = sidebarItem;
-			if (!SidebarTreeView.SelectedItems.Contains(sidebarItem))
-			{
-				SidebarTreeView.SelectedItems.Clear();
-				SidebarTreeView.SelectedItems.Add(sidebarItem);
-				SidebarTreeView.SelectedItem = sidebarItem;
-			}
-			return true;
-		}
-
-		private bool IsRightButtonPress(global::Avalonia.Input.PointerPressedEventArgs e)
-		{
-			global::Avalonia.Input.PointerPointProperties properties = e.GetCurrentPoint(SidebarTreeView).Properties;
-			return properties.IsRightButtonPressed || properties.PointerUpdateKind == global::Avalonia.Input.PointerUpdateKind.RightButtonPressed;
 		}
 
 		private IEnumerable<Control> CreateBranchesSidebarItemGroupMenuItems(RepositoryUserControl repositoryUserControl)

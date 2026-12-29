@@ -104,11 +104,7 @@ namespace ForkPlus.UI.UserControls
 					RepositoryUserControl.Commands.CopyAbsoluteFilePaths.Execute(RevisionDetailsUserControl.GitModule, new string[1] { revisionFileTreeViewItem.FileTreeItem.FilePath });
 				}
 			}));
-			FilesTreeView.AddHandler(
-				InputElement.PointerPressedEvent,
-				new EventHandler<PointerPressedEventArgs>(FilesTreeView_ContextMenuPointerPressed),
-				global::Avalonia.Interactivity.RoutingStrategies.Tunnel | global::Avalonia.Interactivity.RoutingStrategies.Bubble,
-				handledEventsToo: true);
+			FilesTreeView.BindRowContextMenu((row, _) => PrepareFileTreeMenu(row));
 		}
 
 		private void FilesTreeView_SelectedItemChanged(object sender, SelectionChangedEventArgs e)
@@ -519,63 +515,22 @@ namespace ForkPlus.UI.UserControls
 			}
 		}
 
-		private void FilesTreeView_ContextMenuOpening(object sender, global::Avalonia.Input.ContextRequestedEventArgs e)
+		private bool PrepareFileTreeMenu(ListBoxItem row)
 		{
-			Point point;
-			Point? position = e.TryGetPosition(FilesTreeView, out point) ? point : null;
-			if (OpenFileTreeContextMenu(e.Source, position))
+			if (row.DataContext is not RevisionFileTreeViewItem item || item.FileTreeItem == null) return false;
+			if (!item.IsSelected)
 			{
-				e.Handled = true;
-				return;
+				FilesTreeView.SelectedItems.Clear();
+				FilesTreeView.SelectedItems.Add(item);
+				FilesTreeView.SelectedItem = item;
+				row.IsSelected = true;
+				row.InvalidateVisual();
 			}
-			e.Handled = true;
-			FilesTreeView.ContextMenu?.Close();
-		}
-
-		private void FilesTreeView_ContextMenuPointerPressed(object sender, PointerPressedEventArgs e)
-		{
-			PointerPointProperties properties = e.GetCurrentPoint(FilesTreeView).Properties;
-			if (!properties.IsRightButtonPressed && properties.PointerUpdateKind != PointerUpdateKind.RightButtonPressed)
-			{
-				return;
-			}
-			e.Handled = true;
-			FilesTreeView.ContextMenu?.Close();
-			if (!OpenFileTreeContextMenu(e.Source, e.GetPosition(FilesTreeView)))
-			{
-				FilesTreeView.ContextMenu?.Close();
-			}
-		}
-
-		private bool OpenFileTreeContextMenu(object source, Point? position)
-		{
-			if (!TrySelectContextMenuTarget(source, position) || FilesTreeView.SelectedItem is not RevisionFileTreeViewItem revisionFileTreeViewItem)
-			{
-				return false;
-			}
-			RepositoryUserControl repositoryUserControl = RevisionDetailsUserControl.RepositoryUserControl;
-			if (repositoryUserControl != null)
-			{
-				RepositoryData repositoryData = repositoryUserControl.RepositoryData;
-				if (repositoryData != null)
-				{
-					GitModule gitModule = repositoryUserControl.GitModule;
-					if (gitModule != null)
-					{
-						Sha? sha = _sha;
-						if (sha.HasValue)
-						{
-							Sha valueOrDefault = sha.GetValueOrDefault();
-							FilesTreeView.ContextMenu.PlacementTarget = FilesTreeView;
-							FilesTreeView.ContextMenu.SetItems(CreateFileTreeViewContextMenuItems(repositoryUserControl, repositoryData, gitModule, valueOrDefault, revisionFileTreeViewItem.FileTreeItem));
-							global::ForkPlus.UI.WpfCompat.ContextMenuCompat.AttachAutoDismiss(FilesTreeView.ContextMenu, FilesTreeView);
-							FilesTreeView.ContextMenu.Open();
-							return FilesTreeView.ContextMenu.Items.Count > 0;
-						}
-					}
-				}
-			}
-			return false;
+			var repository = RevisionDetailsUserControl.RepositoryUserControl;
+			if (repository?.RepositoryData == null || repository.GitModule == null || !_sha.HasValue) return false;
+			FilesTreeView.ContextMenu.SetItems(CreateFileTreeViewContextMenuItems(repository, repository.RepositoryData,
+				repository.GitModule, _sha.Value, item.FileTreeItem));
+			return true;
 		}
 
 		private void Expand(string[] pathComponents, MultiselectionTreeViewItemCollection items)
@@ -605,40 +560,6 @@ namespace ForkPlus.UI.UserControls
 					break;
 				}
 			}
-		}
-
-		private bool TrySelectContextMenuTarget(object source, Point? position)
-		{
-			TreeViewControlItem container = FindVisualAncestorOrSelf<TreeViewControlItem>(source as global::Avalonia.Visual);
-			if (container == null && position.HasValue)
-			{
-				container = FilesTreeView.GetContainerAtPoint<TreeViewControlItem>(position.Value);
-			}
-			if (container?.DataContext is not RevisionFileTreeViewItem item || item.FileTreeItem == null)
-			{
-				return false;
-			}
-			if (!item.IsSelected)
-			{
-				FilesTreeView.SelectedItems.Clear();
-				FilesTreeView.SelectedItems.Add(item);
-				FilesTreeView.SelectedItem = item;
-				container.IsSelected = true;
-				container.InvalidateVisual();
-			}
-			return true;
-		}
-
-		private static T FindVisualAncestorOrSelf<T>(global::Avalonia.Visual visual) where T : class
-		{
-			for (global::Avalonia.Visual current = visual; current != null; current = global::Avalonia.VisualTree.VisualExtensions.GetVisualParent(current))
-			{
-				if (current is T match)
-				{
-					return match;
-				}
-			}
-			return null;
 		}
 
 		private static IEnumerable<Control> CreateFileTreeViewContextMenuItems(RepositoryUserControl repositoryUserControl, RepositoryData repositoryData, GitModule gitModule, Sha sha, FileTreeItem fileTreeItem)

@@ -52,12 +52,6 @@ namespace ForkPlus.UI.UserControls
 
 		private Job _activeSidebarSearchJob;
 
-		private Window _contextMenuOwnerWindow;
-
-		private EventHandler _contextMenuOwnerDeactivatedHandler;
-
-		private EventHandler<PointerPressedEventArgs> _contextMenuOwnerPointerPressedHandler;
-
 		public RepositoryUserControl RepositoryUserControl { get; private set; }
 
 		public SearchTabItem SidebarSearchTabItem { get; private set; }
@@ -213,11 +207,8 @@ namespace ForkPlus.UI.UserControls
 				_historyViewport.PropertyChanged += HistoryViewportChanged;
 				UpdateHistoryWidth(_historyViewport.Viewport.Width);
 			};
-			RevisionListView.AddHandler(
-				InputElement.PointerPressedEvent,
-				new EventHandler<PointerPressedEventArgs>(RevisionListView_ContextMenuPointerPressed),
-				global::Avalonia.Interactivity.RoutingStrategies.Tunnel | global::Avalonia.Interactivity.RoutingStrategies.Bubble,
-				handledEventsToo: true);
+			RevisionListView.BindRowContextMenu((row, source) =>
+				TrySelectContextMenuTarget(RevisionListView, row) && PrepareRevisionMenu(RevisionListView, source));
 			base.AddHandler(global::Avalonia.Input.InputElement.KeyDownEvent,delegate(object s, KeyEventArgs e)
 			{
 				if ((e.Key == Key.F3 || (e.Key == Key.F && KeyboardHelper.IsCtrlDown)) && !KeyboardHelper.IsShiftDown)
@@ -624,41 +615,8 @@ namespace ForkPlus.UI.UserControls
 			_refreshContextSearch.InvokeWithDelay(RevisionSearchPanelUserControl.SearchString);
 		}
 
-		private void RevisionListView_ContextMenuOpening(object sender, global::Avalonia.Input.ContextRequestedEventArgs e)
+		private bool PrepareRevisionMenu(ListBox listBox, object source)
 		{
-			if (sender is ListBox listBox)
-			{
-				Point point;
-				Point? position = e.TryGetPosition(listBox, out point) ? point : null;
-				if (TrySelectContextMenuTarget(listBox, e.Source, position) && OpenRevisionContextMenu(listBox, e.Source))
-				{
-					e.Handled = true;
-					return;
-				}
-			}
-			e.Handled = true;
-			RevisionListView.ContextMenu.Close();
-		}
-
-		private void RevisionListView_ContextMenuPointerPressed(object sender, PointerPressedEventArgs e)
-		{
-			PointerPointProperties properties = e.GetCurrentPoint(RevisionListView).Properties;
-			if (!properties.IsRightButtonPressed && properties.PointerUpdateKind != PointerUpdateKind.RightButtonPressed)
-			{
-				return;
-			}
-
-			e.Handled = true;
-			RevisionListView.ContextMenu?.Close();
-			if (!TrySelectContextMenuTarget(RevisionListView, e.Source, e.GetPosition(RevisionListView)) || !OpenRevisionContextMenu(RevisionListView, e.Source))
-			{
-				RevisionListView.ContextMenu?.Close();
-			}
-		}
-
-		private bool OpenRevisionContextMenu(ListBox listBox, object source)
-		{
-			AttachContextMenuDismissBehavior(listBox.ContextMenu);
 			RepositoryUserControl repositoryUserControl = RepositoryUserControl;
 			GitModule gitModule = RepositoryUserControl?.GitModule;
 			RepositoryData repositoryData = RepositoryUserControl?.RepositoryData;
@@ -671,7 +629,7 @@ namespace ForkPlus.UI.UserControls
 			GraphCellView graphCellView = FindVisualAncestorOrSelf<GraphCellView>(source as global::Avalonia.Visual);
 			if (graphCellView?.DataContext is DecoratedRevision graphRevision && graphRevision.GetParents().Length > 1)
 			{
-				ShowRevisionContextMenu(listBox, CreateCollapseContextMenu(graphRevision));
+				listBox.ContextMenu.SetItems(CreateCollapseContextMenu(graphRevision));
 				return true;
 			}
 
@@ -679,94 +637,24 @@ namespace ForkPlus.UI.UserControls
 			if (selectedRevisions.AllItems((DecoratedRevision x) => x.IsStash()))
 			{
 				StashRevision[] stashes = selectedRevisions.Map((DecoratedRevision x) => x.AsStashRevision());
-				ShowRevisionContextMenu(listBox, CreateStashContextMenuItems(repositoryUserControl, stashes));
+				listBox.ContextMenu.SetItems(CreateStashContextMenuItems(repositoryUserControl, stashes));
 				return true;
 			}
 
 			DecoratedRevision decoratedRevision = selectedRevisions.SingleItem();
 			if (decoratedRevision != null)
 			{
-				ShowRevisionContextMenu(listBox, CreateRevisionContextMenuItems(repositoryUserControl, gitModule, repositoryData, decoratedRevision, commitGraphCache));
+				listBox.ContextMenu.SetItems(CreateRevisionContextMenuItems(repositoryUserControl, gitModule, repositoryData, decoratedRevision, commitGraphCache));
 				return true;
 			}
 
 			if (selectedRevisions.Length > 1)
 			{
-				ShowRevisionContextMenu(listBox, CreateMultipleRevisionsContextMenuItems(repositoryUserControl, gitModule, repositoryData, selectedRevisions));
+				listBox.ContextMenu.SetItems(CreateMultipleRevisionsContextMenuItems(repositoryUserControl, gitModule, repositoryData, selectedRevisions));
 				return true;
 			}
 
 			return false;
-		}
-
-		private void ShowRevisionContextMenu(ListBox listBox, IEnumerable<Control> items)
-		{
-			ContextMenu contextMenu = listBox.ContextMenu;
-			if (contextMenu == null)
-			{
-				return;
-			}
-			contextMenu.PlacementTarget = listBox;
-			contextMenu.SetItems(items);
-			global::ForkPlus.UI.WpfCompat.ContextMenuCompat.AttachAutoDismiss(contextMenu, listBox);
-			contextMenu.Open();
-		}
-
-		private void AttachContextMenuDismissBehavior(ContextMenu contextMenu)
-		{
-			if (contextMenu == null)
-			{
-				return;
-			}
-			global::ForkPlus.UI.WpfCompat.ContextMenuCompat.AttachAutoDismiss(contextMenu, RevisionListView);
-
-			_contextMenuOwnerWindow = TopLevel.GetTopLevel(this) as Window;
-			if (_contextMenuOwnerWindow != null)
-			{
-				_contextMenuOwnerDeactivatedHandler ??= (_, _) =>
-				{
-					if (contextMenu.IsOpen)
-					{
-						contextMenu.Close();
-					}
-				};
-				_contextMenuOwnerWindow.Deactivated -= _contextMenuOwnerDeactivatedHandler;
-				_contextMenuOwnerWindow.Deactivated += _contextMenuOwnerDeactivatedHandler;
-
-				_contextMenuOwnerPointerPressedHandler ??= (_, _) =>
-				{
-					if (contextMenu.IsOpen)
-					{
-						contextMenu.Close();
-					}
-				};
-				_contextMenuOwnerWindow.RemoveHandler(global::Avalonia.Input.InputElement.PointerPressedEvent, _contextMenuOwnerPointerPressedHandler);
-				_contextMenuOwnerWindow.AddHandler(
-					global::Avalonia.Input.InputElement.PointerPressedEvent,
-					_contextMenuOwnerPointerPressedHandler,
-					global::Avalonia.Interactivity.RoutingStrategies.Tunnel | global::Avalonia.Interactivity.RoutingStrategies.Bubble,
-					handledEventsToo: true);
-			}
-
-			contextMenu.Closed -= ContextMenu_Closed;
-			contextMenu.Closed += ContextMenu_Closed;
-		}
-
-		private void ContextMenu_Closed(object sender, global::Avalonia.Interactivity.RoutedEventArgs e)
-		{
-			if (sender is ContextMenu contextMenu)
-			{
-				contextMenu.Closed -= ContextMenu_Closed;
-			}
-			if (_contextMenuOwnerWindow != null && _contextMenuOwnerDeactivatedHandler != null)
-			{
-				_contextMenuOwnerWindow.Deactivated -= _contextMenuOwnerDeactivatedHandler;
-			}
-			if (_contextMenuOwnerWindow != null && _contextMenuOwnerPointerPressedHandler != null)
-			{
-				_contextMenuOwnerWindow.RemoveHandler(global::Avalonia.Input.InputElement.PointerPressedEvent, _contextMenuOwnerPointerPressedHandler);
-			}
-			_contextMenuOwnerWindow = null;
 		}
 
 		[Null]
@@ -952,13 +840,8 @@ namespace ForkPlus.UI.UserControls
 			e.Handled = true;
 		}
 
-		private bool TrySelectContextMenuTarget(ListBox listBox, object source, Point? position)
+		private static bool TrySelectContextMenuTarget(ListBox listBox, ListBoxItem container)
 		{
-			ListBoxItem container = FindVisualAncestorOrSelf<ListBoxItem>(source as global::Avalonia.Visual);
-			if (container == null && position.HasValue)
-			{
-				container = listBox.GetContainerAtPoint<ListBoxItem>(position.Value);
-			}
 			if (container?.DataContext is not DecoratedRevision revision)
 			{
 				return false;

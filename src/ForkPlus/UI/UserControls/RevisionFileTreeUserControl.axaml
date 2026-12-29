@@ -52,7 +52,7 @@
         <Binding ElementName="FilterTextBoxAnimationPlaceholder" />
       </controls:FilterTextBox.AnimationPlaceholder>
     </controls:FilterTextBox>
-    <controls:MultiselectionTreeView Grid.Row="2" Grid.Column="0" SelectionMode="Single" SelectionChanged="FilesTreeView_SelectedItemChanged" ContextRequested="FilesTreeView_ContextMenuOpening" x:Name="FilesTreeView" DoubleTapped="FilesTreeView_MouseDoubleClick">
+    <controls:MultiselectionTreeView Grid.Row="2" Grid.Column="0" SelectionMode="Single" SelectionChanged="FilesTreeView_SelectedItemChanged" x:Name="FilesTreeView" DoubleTapped="FilesTreeView_MouseDoubleClick">
       <controls:MultiselectionTreeView.ItemTemplate>
         <DataTemplate>
           <ContentControl>

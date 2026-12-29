@@ -69,9 +69,9 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 
 在快速启动中输入「推」就能查到推送命令。用 ↑ ↓ 选择，Enter 执行或进入参数输入。编辑参数时，退格键先删除文字，输入为空后再退回命令列表。
 
-选中已暂存或未暂存的文件后，可以右击、按菜单键或用 Shift+F10 打开菜单。用方向键选择命令，Enter 执行，Esc 退出。
+在分支、提交历史、修订文件树、变更文件、仓库管理器和工作区设置中，可以右击列表项、按菜单键或用 Shift+F10 打开菜单。键盘打开的菜单贴近当前行。用方向键选择命令，Enter 执行，Esc 退出。右击已选中的文件可对整组选中项执行操作。
 
-[分支菜单](screens/workspace/branch-menu.png) · [变更文件右键菜单](screens/workspace/changed-file-menu.png) · [未提交行的历史提示](screens/workspace/uncommitted-lines.png)
+[分支下拉菜单](screens/workspace/branch-menu.png) · [分支右键菜单](screens/workspace/row-branch.png) · [提交右键菜单](screens/workspace/row-history.png) · [变更文件右键菜单](screens/workspace/changed-file-menu.png) · [未提交行的历史提示](screens/workspace/uncommitted-lines.png)
 
 [紧凑菜单向右展开](screens/workspace/atlas-menu-open.png) · [5,040 条提交中的可见行](screens/workspace/atlas-density.png)
 

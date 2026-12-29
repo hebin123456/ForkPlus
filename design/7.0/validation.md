@@ -215,3 +215,10 @@ URL 中的用户信息、常见令牌参数和授权头在命令预览、提示�
 - [Git MM 工作区回归](../../src/ForkPlus.Tests/WorkspaceOverviewTests.cs)在活动列表打开期间，将窗口宽度在 1400 和 760 之间来回切换，检查弹窗与入口的距离、标题居中、Esc 关闭和命令历史定位。
 - [主窗口缩放回归](../../src/ForkPlus.Tests/MenuAndSpacingTests.cs)将客户区宽度固定为 650，从 100% 放大至 200% 再恢复，检查两侧按钮可见、活动入口和弹窗居中、Esc 关闭。另在 [1440 宽的主窗口](screens/workspace/atlas-opt-in.png)中启用 56 宽的导航栏，检查内容缩窄后工具栏仍占满窗口宽度。
 - [变更文件右键菜单](../../src/ForkPlus.Tests/ContextMenuShortcutTests.cs)分别在已暂存和未暂存列表中重复定位同一文件。实测修复前一次右击会组装三次菜单、打开两次。修复后只组装并打开一次。追溯和历史可用，Esc 关闭后保留原来的选择。另用 Shift+F10 和菜单键从文件行打开菜单，Esc 退出后焦点回到列表。
+
+### preview.22 · 列表右键和键盘操作
+
+在分支、提交历史、文件树、仓库管理器上各发送一次完整的鼠标右击。修复前，按下时每处都出现两次打开、一次关闭。提交历史和文件树在松开时还会重新创建菜单项。改为共用[列表菜单处理](../../src/ForkPlus/UI/MenuExtensions.cs)后，按下一次只打开一次，松开时保留原有命令和焦点。
+
+- [菜单回归测试](../../src/ForkPlus.Tests/ContextMenuShortcutTests.cs)检查菜单键和 Shift+F10 定位到当前行、Esc 恢复焦点、点击外部关闭、多选不丢失，以及空白处和没有命令的行不再显示旧菜单。
+- 另在[仓库搜索结果](../../src/ForkPlus.Tests/E2e01WelcomeAndRepoManagerTests.cs)和[工作区设置](../../src/ForkPlus.Tests/E2e23SshEnvironmentTests.cs)中测试相同操作。工作区重命名文本框保留编辑行为。

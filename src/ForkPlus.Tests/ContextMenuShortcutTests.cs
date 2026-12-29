@@ -30,6 +30,166 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class ContextMenuShortcutTests
 	{
+		[Fact]
+		public void EmptyRowAndBlankSpaceDoNotReopenThePreviousMenu()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var menu = new ContextMenu();
+				var list = new ListBox { ContextMenu = menu, ItemsSource = new[] { "first", "second", "no commands" } };
+				var window = new Window { Content = list, Width = 420, Height = 400 };
+				var opens = 0;
+				menu.Opened += (_, _) => opens++;
+				list.BindRowContextMenu((row, _) =>
+				{
+					if (Equals(row.DataContext, "no commands")) return false;
+					menu.SetItems(new[] { new MenuItem { Header = row.DataContext } });
+					return true;
+				});
+				window.Show();
+				try
+				{
+					RunJobs();
+					void Click(int index, MouseButton button)
+					{
+						var anchor = list.ContainerFromIndex(index);
+						var x = button == MouseButton.Left ? window.ClientSize.Width - 40 : 32;
+						var point = anchor.TranslatePoint(new Point(x, anchor.Bounds.Height / 2), window)!.Value;
+						window.MouseMove(point);
+						window.MouseDown(point, button);
+						window.MouseUp(point, button);
+						RunJobs();
+					}
+					Click(0, MouseButton.Right);
+					Assert.True(menu.IsOpen);
+					Assert.Equal("first", Assert.IsType<MenuItem>(Assert.Single(menu.Items)).Header);
+					Click(1, MouseButton.Left);
+					Assert.False(menu.IsOpen, "A click outside the menu should dismiss it");
+					Click(1, MouseButton.Right);
+					Assert.Equal("second", Assert.IsType<MenuItem>(Assert.Single(menu.Items)).Header);
+					menu.Close();
+					RunJobs();
+					Click(2, MouseButton.Right);
+					Assert.False(menu.IsOpen);
+					var blank = new Point(30, window.Height - 40);
+					window.MouseMove(blank);
+					window.MouseDown(blank, MouseButton.Right);
+					window.MouseUp(blank, MouseButton.Right);
+					RunJobs();
+					Assert.False(menu.IsOpen);
+					Assert.Equal(2, opens);
+				}
+				finally
+				{
+					window.Close();
+				}
+			});
+		}
+
+		[Fact]
+		public void WorkspaceRowsOpenOnceAndKeepTheSameMenuOnButtonRelease()
+		{
+			string repo = TestRepoFactory.CreateWorkspaceSample();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var original = (window.Width, window.Height);
+					try
+					{
+						window.Width = 1440;
+						window.Height = 900;
+						control.ActivateRevisionView();
+						var graph = control.Content.RevisionListViewUserControl.RevisionListView;
+						Assert.True(UiClick.WaitFor(() => control.LocateHead.IsVisible && graph.ItemCount > 2));
+						UiClick.Click(control.LocateHead);
+						E2eMainWindowHarness.WaitForRepositoryJobs(control);
+
+						AssertRowMenu(window, control.Sidebar.SidebarTreeView, data => data is LocalBranchSidebarItem { Title: "main" });
+						AssertRowMenu(window, graph, data => data is DecoratedRevision);
+						var selected = Assert.IsType<DecoratedRevision>(graph.SelectedItem);
+
+						var details = control.Content.RevisionDetails;
+						details.FileTreeRadioButton.IsChecked = true;
+						AssertRowMenu(window, details.FileTreeUserControl.FilesTreeView,
+							data => data is RevisionFileTreeViewItem { Title: "README.md" });
+
+						var overview = new UI.Dialogs.RepositoryOverview.RepositoryOverviewCommitsUserControl();
+						overview.Initialize(control);
+						overview.UpdateData("README.md", new[] { selected.ToRevision() });
+						var dialog = new Window { Content = overview, Width = 720, Height = 480 };
+						dialog.Show();
+						try
+						{
+							AssertRowMenu(dialog, overview.RevisionsListBox, data => data != null);
+						}
+						finally
+						{
+							dialog.Close();
+						}
+					}
+					finally
+					{
+						(window.Width, window.Height) = original;
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
+		internal static void AssertRowMenu(Window window, ListBox list, Func<object, bool> matches)
+		{
+			Point point = default;
+			ListBoxItem row = null;
+			Assert.True(UiClick.WaitFor(() =>
+			{
+				window.UpdateLayout();
+				row = list.GetVisualDescendants().OfType<ListBoxItem>()
+					.FirstOrDefault(r => r.IsEffectivelyVisible && r.Bounds.Width > 0 && r.Bounds.Height > 0 && matches(r.DataContext));
+				if (row == null) return false;
+				point = row.TranslatePoint(new Point(Math.Min(120, row.Bounds.Width / 2), row.Bounds.Height / 2), window)!.Value;
+				window.MouseMove(point);
+				return row.IsPointerOver && (window.InputHitTest(point) as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true) == row;
+			}), $"No reachable row in {list.Name} at {point}");
+			var menu = list.ContextMenu;
+			int opens = 0, closes = 0;
+			menu.Opened += (_, _) => opens++;
+			menu.Closed += (_, _) => closes++;
+			window.MouseDown(point, MouseButton.Right);
+			var items = menu.Items.Cast<object>().ToArray();
+			window.MouseUp(point, MouseButton.Right);
+			RunJobs();
+			Assert.NotEmpty(items);
+			Assert.True(menu.IsOpen && opens == 1 && closes == 0, $"{list.Name} opened {opens} times and closed {closes} times");
+			Assert.Equal(items, menu.Items.Cast<object>().ToArray());
+			Assert.Contains(row.DataContext, list.SelectedItems.Cast<object>());
+			void Press(PhysicalKey key, RawInputModifiers modifiers = RawInputModifiers.None)
+			{
+				window.KeyPressQwerty(key, modifiers);
+				window.KeyReleaseQwerty(key, modifiers);
+				RunJobs();
+			}
+			Press(PhysicalKey.Escape);
+			Assert.False(menu.IsOpen);
+			row.Focus();
+			RunJobs();
+			Press(PhysicalKey.F10, RawInputModifiers.Shift);
+			Assert.True(menu.IsOpen && opens == 2 && closes == 1, $"Shift+F10 on {list.Name}");
+			Assert.Same(row, menu.PlacementTarget);
+			Press(PhysicalKey.Escape);
+			Assert.False(menu.IsOpen);
+			Assert.True(list.IsKeyboardFocusWithin, $"focus lost in {list.Name}");
+			Press(PhysicalKey.ContextMenu);
+			Assert.True(menu.IsOpen && opens == 3 && closes == 2, $"Menu key on {list.Name}");
+			Press(PhysicalKey.Escape);
+			Assert.False(menu.IsOpen);
+		}
+
 		private static void RunJobs()
 		{
 			Dispatcher.UIThread.RunJobs();
@@ -138,6 +298,20 @@ namespace ForkPlus.Tests
 						Assert.Equal((2, 2, 2), (builds, opened, closed));
 						Assert.True(files.TreeView.IsKeyboardFocusWithin, "Escape should return focus to the file list");
 						Assert.Equal(path, Assert.IsType<FileListItem>(files.TreeView.SelectedItem).ChangedFile.Path);
+						if (!staged)
+						{
+							var second = files.TreeView.Items.OfType<FileListItem>().Single(x => x.ChangedFile?.Path == "b.txt");
+							files.TreeView.SelectedItems.Add(second);
+							RunJobs();
+							Assert.Equal(2, stage.SelectedUnstagedFiles.Length);
+							window.MouseMove(position);
+							window.MouseDown(position, MouseButton.Right);
+							window.MouseUp(position, MouseButton.Right);
+							RunJobs();
+							Assert.True(files.ContextMenu.IsOpen);
+							Assert.Equal(2, stage.SelectedUnstagedFiles.Length);
+							files.ContextMenu.Close();
+						}
 					}
 					finally
 					{

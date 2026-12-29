@@ -126,8 +126,7 @@ namespace ForkPlus.UI.UserControls
 					Commands.RemoveRepository.Execute(this, items);
 				}
 			}));
-			RepositoriesTreeView.ContextRequested += (_, e) => e.Handled = true;
-			RepositoriesTreeView.AddHandler(InputElement.PointerPressedEvent, new EventHandler<PointerPressedEventArgs>(RepositoriesTreeView_ContextMenuPointerPressed), global::Avalonia.Interactivity.RoutingStrategies.Tunnel | global::Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+			RepositoriesTreeView.BindRowContextMenu((row, _) => TrySelectRepository(row) && SetRepositoriesContextMenuItems());
 			WeakEventManager<NotificationCenter, EventArgs<string>>.AddHandler(NotificationCenter.Current, "RepositoryNameChanged", RepositoryNameChanged);
 			WeakEventManager<NotificationCenter, EventArgs<RepositoryManager.Repository>>.AddHandler(NotificationCenter.Current, "RepositoryColorChanged", RepositoryColorChanged);
 			WeakEventManager<NotificationCenter, EventArgs>.AddHandler(NotificationCenter.Current, "RepositoryManagerRepositoriesUpdated", RepositoriesChanged);
@@ -492,50 +491,9 @@ namespace ForkPlus.UI.UserControls
 			Refresh();
 		}
 
-		private void RepositoriesListBox_ContextMenuOpening(object sender, global::Avalonia.Input.ContextRequestedEventArgs e)
+		private bool TrySelectRepository(ListBoxItem row)
 		{
-			Point point;
-			if (!TrySelectContextMenuTarget(e.Source, e.TryGetPosition(RepositoriesTreeView, out point) ? point : (Point?)null) || !SetRepositoriesContextMenuItems())
-			{
-				e.Handled = true;
-				RepositoriesTreeView.ContextMenu.Close();
-			}
-		}
-
-		private void RepositoriesTreeView_ContextMenuPointerPressed(object sender, PointerPressedEventArgs e)
-		{
-			if (!e.GetCurrentPoint(RepositoriesTreeView).Properties.IsRightButtonPressed)
-			{
-				return;
-			}
-
-			e.Handled = true;
-			RepositoriesTreeView.ContextMenu?.Close();
-			if (!TrySelectContextMenuTarget(e.Source, e.GetPosition(RepositoriesTreeView)) || !SetRepositoriesContextMenuItems())
-			{
-				RepositoriesTreeView.ContextMenu?.Close();
-				return;
-			}
-			global::ForkPlus.UI.WpfCompat.ContextMenuCompat.AttachAutoDismiss(RepositoriesTreeView.ContextMenu, RepositoriesTreeView);
-			RepositoriesTreeView.ContextMenu.Open();
-		}
-
-		private bool TrySelectContextMenuTarget(object source, Point? position)
-		{
-			TreeViewControlItem container = null;
-			for (global::Avalonia.Visual current = source as global::Avalonia.Visual; current != null; current = global::Avalonia.VisualTree.VisualExtensions.GetVisualParent(current))
-			{
-				if (current is TreeViewControlItem treeViewControlItem)
-				{
-					container = treeViewControlItem;
-					break;
-				}
-			}
-			if (container == null && position.HasValue)
-			{
-				container = RepositoriesTreeView.GetContainerAtPoint<TreeViewControlItem>(position.Value);
-			}
-			if (container?.Node is not RepositoryManagerTreeViewItem item)
+			if (row is not TreeViewControlItem { Node: RepositoryManagerTreeViewItem item })
 			{
 				return false;
 			}
@@ -564,7 +522,9 @@ namespace ForkPlus.UI.UserControls
 
 		private void RepositoriesListBox_MouseDoubleClick(object sender, global::Avalonia.Input.TappedEventArgs e)
 		{
-			if (!TrySelectContextMenuTarget(e.Source, e.GetPosition(RepositoriesTreeView))) return;
+			var row = RepositoriesTreeView.ContainerFromElement(e.Source as Visual) as TreeViewControlItem
+				?? RepositoriesTreeView.GetContainerAtPoint<TreeViewControlItem>(e.GetPosition(RepositoriesTreeView));
+			if (!TrySelectRepository(row)) return;
 			MultiselectionTreeViewItem lastClickedItem = RepositoriesTreeView.LastClickedItem;
 			if (lastClickedItem is RepositoryManagerRepositoryItem repositoryManagerRepositoryItem)
 			{
