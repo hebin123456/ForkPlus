@@ -70,15 +70,29 @@ namespace ForkPlus.Tests
 						var stage = control.Content.CommitUserControl.StageFileUserControl;
 						Assert.True(UiClick.WaitFor(() => stage.AllUnstagedFiles.Length == 3));
 						var files = stage.UnstagedFilesFileListUserControl;
+						E2eMainWindowHarness.WaitForRepositoryJobs(control);
 						files.SelectFile("a.txt");
-						RunJobs();
-						window.UpdateLayout();
-						var row = files.TreeView.GetVisualDescendants().OfType<TreeViewControlItem>().First(item => item.IsSelected);
-						var position = row.TranslatePoint(new Point(75, row.Bounds.Height / 2), window).Value;
+
+						// The initial refresh and virtualized tree can both replace a selected row.
+						// Send a single real right click only once hit testing resolves to a.txt.
+						Point position = default;
+						string target = null;
+						Assert.True(UiClick.WaitFor(() =>
+						{
+							window.UpdateLayout();
+							var row = files.TreeView.GetVisualDescendants().OfType<TreeViewControlItem>()
+								.FirstOrDefault(x => x.IsSelected && x.DataContext is UI.UserControls.FileListItem { ChangedFile.Path: "a.txt" });
+							if (row == null || !row.IsEffectivelyVisible || row.Bounds.Width <= 0 || row.Bounds.Height <= 0)
+								return false;
+							position = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+							var hit = window.InputHitTest(position) as Visual;
+							target = hit?.GetType().Name;
+							return hit?.FindAncestorOfType<TreeViewControlItem>(includeSelf: true) == row;
+						}), $"File a.txt is not reachable at {position}, hit {target}");
 						window.MouseMove(position);
 						window.MouseDown(position, MouseButton.Right);
 						window.MouseUp(position, MouseButton.Right);
-						Assert.True(UiClick.WaitFor(() => files.ContextMenu.IsOpen));
+						Assert.True(UiClick.WaitFor(() => files.ContextMenu.IsOpen), $"Right click at {position} hit {target}, menu has {files.ContextMenu.Items.Count} entries");
 						RunJobs();
 						Assert.True(files.ContextMenu.IsKeyboardFocusWithin);
 						window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
@@ -86,6 +100,7 @@ namespace ForkPlus.Tests
 						RunJobs();
 						Assert.False(files.ContextMenu.IsOpen, $"Focus after Escape: {window.FocusManager?.GetFocusedElement()?.GetType().Name}");
 						Assert.Contains(stage.AllUnstagedFiles, file => file.Path == "a.txt");
+						Assert.Equal("a.txt", Assert.IsType<UI.UserControls.FileListItem>(files.TreeView.SelectedItem).ChangedFile.Path);
 					}
 					finally
 					{
