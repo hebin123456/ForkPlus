@@ -21,7 +21,7 @@ namespace ForkPlus.UI.Dialogs
 	{
 		private readonly RepositoryUserControl _repositoryUserControl;
 
-		private readonly Revision[] _revisions;
+		private readonly Sha[] _applyOrder;
 
 		private Sha[] _firstRevisionParents;
 
@@ -47,18 +47,24 @@ namespace ForkPlus.UI.Dialogs
 				return;
 			}
 			_repositoryUserControl = repositoryUserControl;
-			_revisions = revisions;
+			// The history selection arrives newest first. Preserve the caller's array and
+			// use the same oldest-first order for the list, preview, checks and command.
+			var ordered = (Revision[])revisions.Clone();
+			Array.Reverse(ordered);
+			_applyOrder = ordered.Map(x => x.Sha);
 			_firstRevisionParents = firstRevisionParents;
 			InitializeComponent();
 			base.DialogTitle = Translate("Cherry Pick");
-			base.DialogDescription = Translate("Apply changes of the individual commit");
+			base.DialogDescription = ordered.Length == 1
+				? Translate("Apply changes of the individual commit")
+				: Translate("Apply the selected commits in the order shown");
 			AppendOriginShaCheckBox.IsChecked = ForkPlusSettings.Default.CherryPick_AppendOriginSha;
-			if (_revisions.SingleItem() != null)
+			if (ordered.SingleItem() != null)
 			{
 				GitPointTextBlock.Text = Translate("Commit to apply:");
 				GitPointsContainer.Collapse();
 				RevisionGitPointView.Show();
-				RevisionGitPointView.Value = _revisions.FirstItem();
+				RevisionGitPointView.Value = ordered.FirstItem();
 				if (MergeRevision)
 				{
 					GitCommandResult<Revision[]> gitCommandResult = new GetRevisionsGitCommand().Execute(gitModule, _firstRevisionParents);
@@ -91,17 +97,15 @@ namespace ForkPlus.UI.Dialogs
 				RevisionParentTextBlock.Collapse();
 				RevisionParentComboBox.Collapse();
 				GitPointsContainer.Show();
-				GitPoints.ItemsSource = _revisions;
-				base.SubmitButtonTitle = string.Format(Translate("Cherry Pick {0} commits"), _revisions.Length);
+				GitPoints.ItemsSource = ordered;
+				base.SubmitButtonTitle = string.Format(Translate("Cherry Pick {0} commits"), ordered.Length);
 			}
 			CommitCheckBox.IsChecked = true;
 			UpdateSubmitButton();
 			// Cherry-pick 冲突预检：构造函数里同步调用 git merge-tree 做无副作用预演，
 			// 三态展示（Success / Warning / Unknown 不显示）。
-			// 多 commit 场景下用第一个 commit 的预检结果代表整体（简化策略）。
-			Sha[] previewShas = _revisions.Map((Revision x) => x.Sha);
 			int? previewParentNumber = (MergeRevision ? new int?(1) : null);
-			GitCommandResult<CherryPickTestGitCommand.TestResult> previewResult = new CherryPickTestGitCommand().Execute(gitModule, previewShas, previewParentNumber);
+			GitCommandResult<CherryPickTestGitCommand.TestResult> previewResult = new CherryPickTestGitCommand().Execute(gitModule, _applyOrder, previewParentNumber);
 			if (previewResult.Succeeded)
 			{
 				if (previewResult.Result == CherryPickTestGitCommand.TestResult.Success)
@@ -123,7 +127,7 @@ namespace ForkPlus.UI.Dialogs
 
 		protected override string GetCommandPreview()
 		{
-			if (_revisions == null || _revisions.Length == 0)
+			if (_applyOrder == null || _applyOrder.Length == 0)
 			{
 				return null;
 			}
@@ -146,9 +150,7 @@ namespace ForkPlus.UI.Dialogs
 					parts.Add("-m " + parentNumber.ToString());
 				}
 			}
-			Sha[] shas = _revisions.Map((Revision x) => x.Sha);
-			Array.Reverse(shas);
-			foreach (Sha sha in shas)
+			foreach (Sha sha in _applyOrder)
 			{
 				parts.Add(sha.ToAbbreviatedString());
 			}
@@ -163,8 +165,6 @@ namespace ForkPlus.UI.Dialogs
 				return;
 			}
 			SubmodulesToUpdate submodulesToUpdate = _repositoryUserControl.SubmodulesToUpdate();
-			Sha[] shas = _revisions.Map((Revision x) => x.Sha);
-			Array.Reverse(shas);
 			bool commit = CommitCheckBox.IsChecked.GetValueOrDefault();
 			bool appendOriginSha = AppendOriginShaCheckBox.IsChecked.GetValueOrDefault();
 			int? parentNumber = (MergeRevision ? new int?(RevisionParentComboBox.SelectedIndex + 1) : null);
@@ -176,7 +176,7 @@ namespace ForkPlus.UI.Dialogs
 			{
 				SetStatus(ForkPlusDialogStatus.InProgress, Translate("Cherry-picking..."));
 			});
-			GitCommandResult cherryPickResult = new CherryPickGitCommand().Execute(gitModule, shas, commit, appendOriginSha, parentNumber, monitor);
+			GitCommandResult cherryPickResult = new CherryPickGitCommand().Execute(gitModule, _applyOrder, commit, appendOriginSha, parentNumber, monitor);
 			GitCommandResult updateSubmodulesResult = GitCommandResult.Success();
 			if (submodulesToUpdate.Length > 0)
 			{

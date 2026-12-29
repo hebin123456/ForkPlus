@@ -38,6 +38,20 @@
 | --- | --- |
 | [![检测到冲突](screens/dialogs/sync-conflict-light.png)](screens/dialogs/sync-conflict-light.png) | [![显示文件计数](screens/dialogs/patch-dark.png)](screens/dialogs/patch-dark.png) |
 
+## 分支与历史确认
+
+把目标对象放在选项前面，命令预览留在操作按钮上方。选择“丢弃”或“硬重置”时，用一个警告说明会丢失什么。切回其他操作后撤掉警告。清空下拉框时禁用提交，清除上一次命令。
+
+| 检出并硬重置 | 重置当前分支 |
+| --- | --- |
+| [![检出后同步到远端提交](screens/dialogs/checkout-sync-light.png)](screens/dialogs/checkout-sync-light.png) | [![硬重置的影响](screens/dialogs/reset-hard-dark.png)](screens/dialogs/reset-hard-dark.png) |
+
+合并选项的说明可以换行。“暂不提交”同时使用 `--no-ff` 和 `--no-commit`，即使允许快进，也会在提交前停下来供用户检查。拣选多条提交时，列表、命令预览和实际执行顺序一致。
+
+| 暂不提交的合并 | 拣选多条提交 |
+| --- | --- |
+| [![合并选项和实际参数](screens/dialogs/merge-nocommit-light.png)](screens/dialogs/merge-nocommit-light.png) | [![按执行顺序显示](screens/dialogs/pick-multiple-dark.png)](screens/dialogs/pick-multiple-dark.png) |
+
 ## 如何检查
 
 从 preview.24 的 C# 语法树统计，生产代码中有 82 处直接创建通用消息框，223 处直接创建错误框，其中 49 处传入普通文本。合并中止操作、撤销和错误处理的重复路径后，分别保留 74 和 216 处。这是调用位置的数量，同一位置可能出现多种消息。

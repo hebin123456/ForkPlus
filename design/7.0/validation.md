@@ -252,3 +252,10 @@ URL 中的用户信息、常见令牌参数和授权头在命令预览、提示�
 - [同步和进度回归](../../src/ForkPlus.Tests/SyncAndProgressDialogTests.cs)用两个本地远端检查拉取窗口的初选值。让本地分支跟踪 `origin/main`，预检选择 `upstream/feature/one`，拉取必须定位到后者。另检查五种状态的按钮、补丁导出、失败重试和切换文件时的旧结果。
 - [另存为补丁](screens/dialogs/savepatch-light.png)按修订数量调整列表。工作区与贮藏导出使用同一个[进度窗口](screens/dialogs/patch-dark.png)，写入成功后才更新保存目录。
 - [应用补丁](screens/dialogs/apply-clip-dark.png)从后台读取文件头和检查冲突。路径变化时立即清除上次结果，只有最后一次检查可以更新窗口。[补丁与快照测试](../../src/ForkPlus.Tests/E2e19PatchSnapshotTests.cs)验证文件应用、剪贴板创建提交和冲突提示。
+
+### preview.27 · 分支与历史确认
+
+- [检出分支、检出提交、检出并同步、重置、合并、变基、拣选和还原](message-dialogs.md)使用同一组标签、表单、命令预览与底部按钮。长分支名和解释文案可换行。检查浅色、深色和德语界面。
+- [确认窗口测试](../../src/ForkPlus.Tests/HistoryConfirmationTests.cs)验证空选项禁用提交、重置快捷键、丢弃时的警告和取消后工作区不变。检出并同步沿用受保护分支的硬重置确认。
+- 在弹窗打开后用独立 Git 命令贮藏修改。客户端看到旧状态时，自动贮藏可能没有生成新记录。切换后检查旧贮藏哈希不变且工作区干净。
+- [历史操作端到端测试](../../src/ForkPlus.Tests/E2e13HistoryRewritingTests.cs)核对多提交拣选的可见顺序、命令预览和实际提交顺序。合并测试按操作类型选项，切换语言后仍能执行。

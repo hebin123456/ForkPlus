@@ -26,11 +26,17 @@ namespace ForkPlus.UI.Dialogs
 		[Null]
 		private readonly LocalBranch _branch;
 
-		private BranchResetType _resetType = BranchResetType.Mixed;
+		private BranchResetType? SelectedResetType => (ResetTypeCombobox?.SelectedItem as ComboBoxItem)?.Tag as BranchResetType?;
+
+		protected override bool IsSubmitAllowed => base.IsSubmitAllowed && SelectedResetType.HasValue;
+
+		protected override string OperationWarning => SelectedResetType == BranchResetType.Hard
+			? PreferencesLocalization.Current("A hard reset discards staged and unstaged changes to tracked files.")
+			: null;
 
 		protected override string GetCommandPreview()
 		{
-			string flag = _resetType switch
+			string flag = SelectedResetType switch
 			{
 				BranchResetType.Soft => "--soft",
 				BranchResetType.Mixed => "--mixed",
@@ -56,24 +62,12 @@ namespace ForkPlus.UI.Dialogs
 		public ResetBranchWindow(RepositoryUserControl repositoryUserControl, [Null] LocalBranch activeBranch, Revision destination)
 		{
 			InitializeComponent();
-			// WPF→Avalonia 迁移回归修复：axaml 中 Mixed 的 IsSelected="True" 已移除（见 axaml 内
-			// Migration note——XAML 本地值会在容器物化时触发 Avalonia 单选 toggle 反选，把已选中项
-			// 清成 -1 并让 SelectionChanged 携带空 AddedItems）。初始选中改为在此编程式设置
-			// （SelectedIndex 走 SelectionModel，容器物化时经 MarkContainerSelected/SetCurrentValue
-			// 同步，不产生 IsSet 本地值、不反选、不产生空 AddedItems 事件），与 _resetType 默认值
-			// 一致，SelectionChanged 同步 _resetType 与命令预览，关闭态正确显示 Mixed。
+			// Items are materialized on demand, outside automatic window localization.
+			SoftResetTypeText.Text = PreferencesLocalization.Current("Soft");
+			MixedResetTypeText.Text = PreferencesLocalization.Current("Mixed");
+			HardResetTypeText.Text = PreferencesLocalization.Current("Hard");
 			ResetTypeCombobox.SelectedIndex = 1;
-		// v4.0.12：重置类型下拉项国际化。基类 Loaded 的 ApplyAutomaticLocalization 不会递归
-		// 进 ComboBox 未物化的下拉项（关闭态仅物化选中项、下拉弹层按需生成），这三个
-		// TextBlock 的原油画 xaml 默认文本是英文。此处按选中的 UI 语言显式翻译
-		// 类型名（Soft/Mixed/Hard）与说明文案（Keep all changes... / Discard...）。
-		SoftResetTypeText.Text = PreferencesLocalization.Current("Soft");
-		SoftResetDescriptionText.Text = PreferencesLocalization.Current("Keep all changes. Stage differences");
-		MixedResetTypeText.Text = PreferencesLocalization.Current("Mixed");
-		MixedResetDescriptionText.Text = PreferencesLocalization.Current("Keep all changes. Unstage differences");
-		HardResetTypeText.Text = PreferencesLocalization.Current("Hard");
-		HardResetDescriptionText.Text = PreferencesLocalization.Current("Discard all local changes");
-		_repositoryUserControl = repositoryUserControl;
+			_repositoryUserControl = repositoryUserControl;
 			LoseCommitsPreviewSection.RepositoryUserControl = _repositoryUserControl;
 			_branch = activeBranch;
 			_destination = destination;
@@ -137,6 +131,7 @@ namespace ForkPlus.UI.Dialogs
 		protected override void OnKeyDown(KeyEventArgs e)
 		{
 			base.OnKeyDown(e);
+			if (e.Handled || e.KeyModifiers != KeyModifiers.None) return;
 			if (e.Key == Key.S)
 			{
 				ResetTypeCombobox.SelectedIndex = 0;
@@ -153,6 +148,7 @@ namespace ForkPlus.UI.Dialogs
 
 		protected override void OnSubmit()
 		{
+			if (!IsSubmitAllowed || SelectedResetType is not { } resetType) return;
 			GitModule gitModule = _repositoryUserControl.GitModule;
 			if (gitModule == null)
 			{
@@ -165,9 +161,8 @@ namespace ForkPlus.UI.Dialogs
 				return;
 			}
 			string branchName = _branch?.Name ?? "HEAD";
-			BranchResetType resetType = _resetType;
 			Sha destinationSha = _destination.Sha;
-			string resetTypeName = GetResetTypeName(_resetType);
+			string resetTypeName = GetResetTypeName(resetType);
 			SubmodulesToUpdate submodulesToUpdate = _repositoryUserControl.SubmodulesToUpdate();
 			DisableEditableControls();
 			_repositoryUserControl.AddUndoable(PreferencesLocalization.FormatCurrent("Reset '{0}' ({1})", branchName, resetTypeName), delegate(JobMonitor monitor)
@@ -208,19 +203,15 @@ namespace ForkPlus.UI.Dialogs
 
 		private void ResetTypeCombobox_SelectionChanged(object sender, SelectionChangedEventArgs e)
 		{
-			// 守卫空 AddedItems（选区清除事件：AddedItems 空/RemovedItems 非空）。此处理器在
-			// 容器物化管线内同步执行，任何异常都会中断 PanelContainerGenerator 的物化循环，
-			// 造成"下拉只剩前两项"的级联故障（2026-09-07 根因修复的一部分，见 axaml 注释）。
-			if (e.AddedItems.Count == 0)
+			ResetDescriptionText.Text = SelectedResetType switch
 			{
-				return;
-			}
-			ComboBoxItem comboBoxItem = e.AddedItems[0] as ComboBoxItem;
-			if (comboBoxItem?.Tag is BranchResetType resetType)
-			{
-				_resetType = resetType;
-				RefreshCommandPreview();
-			}
+				BranchResetType.Soft => PreferencesLocalization.Current("Keep all changes. Stage differences"),
+				BranchResetType.Mixed => PreferencesLocalization.Current("Keep all changes. Unstage differences"),
+				BranchResetType.Hard => PreferencesLocalization.Current("Reset the index and working tree to this commit"),
+				_ => null
+			};
+			RefreshCommandPreview();
+			UpdateSubmitButton();
 		}
 
 		public static string GetResetTypeName(BranchResetType resetType)

@@ -27,6 +27,10 @@ namespace ForkPlus.UI.Dialogs
 
 		private readonly RemoteBranch _fastForwardTo;
 
+		protected override string OperationWarning => DiscardRadioButton?.IsChecked == true
+			? PreferencesLocalization.Current("Forced checkout discards local changes to tracked files.")
+			: null;
+
 		protected override string GetCommandPreview()
 		{
 			LocalBranch branch = _branch;
@@ -41,6 +45,8 @@ namespace ForkPlus.UI.Dialogs
 			}
 			parts.Add(branch.Name);
 			string command = string.Join(" ", parts);
+			if (_fastForwardTo != null)
+				command += "\ngit merge --ff-only " + _fastForwardTo.FullReference;
 			if (_repositoryUserControl != null && _repositoryUserControl.RepositoryStatus.WorkingDirectoryIsDirty() && StashAndReapplyRadioButton.IsChecked.GetValueOrDefault())
 			{
 				command = "git stash\n" + command;
@@ -185,14 +191,6 @@ namespace ForkPlus.UI.Dialogs
 
 		private void LocalChangesOption_Changed(object sender, RoutedEventArgs e)
 		{
-			if (DiscardRadioButton.IsChecked.GetValueOrDefault())
-			{
-				DiscardWarningImage.Show();
-			}
-			else
-			{
-				DiscardWarningImage.Hide();
-			}
 			RefreshCommandPreview();
 		}
 
@@ -214,6 +212,7 @@ namespace ForkPlus.UI.Dialogs
 		private GitCommandResult PerformCheckout(GitModule gitModule, LocalBranch branch, [Null] RemoteBranch fastForwardTo, StashAndReapply stashAndReapply, bool discardLocalChanges, string sourceString, SubmodulesToUpdate submodulesToUpdate, JobMonitor monitor)
 		{
 			monitor.SetState(JobMonitorState.InProgress);
+			bool createdStash = false;
 			if (stashAndReapply == StashAndReapply.Required)
 			{
 				base.Dispatcher.Post(delegate
@@ -229,6 +228,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					return GitCommandResult.Failure(gitCommandResult.Error);
 				}
+				createdStash = gitCommandResult.Result;
 			}
 			if (monitor.IsCanceled)
 			{
@@ -271,7 +271,7 @@ namespace ForkPlus.UI.Dialogs
 					return gitCommandResult3;
 				}
 			}
-			if (stashAndReapply == StashAndReapply.Required)
+			if (createdStash)
 			{
 				if (monitor.IsCanceled)
 				{

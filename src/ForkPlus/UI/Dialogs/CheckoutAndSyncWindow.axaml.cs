@@ -33,7 +33,7 @@ namespace ForkPlus.UI.Dialogs
 			private CheckoutSyncOptionComboBoxItem(string title, string description, CheckoutActionType? actionType, bool isSeparator)
 			{
 				ActionType = actionType;
-				Title = title;
+				Title = PreferencesLocalization.Current(title);
 				Description = description;
 				IsSeparator = isSeparator;
 			}
@@ -55,9 +55,14 @@ namespace ForkPlus.UI.Dialogs
 
 		private readonly RemoteBranch _remoteBranch;
 
-		private readonly CheckoutSyncOptionComboBoxItem[] _checkoutSyncOptionComboBoxItems;
+		private CheckoutActionType? SelectedAction =>
+			(CheckoutActionTypeComboBox?.SelectedItem as CheckoutSyncOptionComboBoxItem)?.ActionType;
 
-		public CheckoutActionType _actionType;
+		protected override bool IsSubmitAllowed => base.IsSubmitAllowed && SelectedAction.HasValue;
+
+		protected override string OperationWarning => SelectedAction == CheckoutActionType.Reset
+			? PreferencesLocalization.Current("A hard reset moves the branch to the remote commit. Local commits may be lost, and unstashed changes to tracked files will be discarded.")
+			: null;
 
 		public CheckoutAndSyncWindow(RepositoryUserControl repositoryUserControl, LocalBranch localBranch, RemoteBranch remoteBranch)
 		{
@@ -65,70 +70,62 @@ namespace ForkPlus.UI.Dialogs
 			_repositoryUserControl = repositoryUserControl;
 			_localBranch = localBranch;
 			_remoteBranch = remoteBranch;
-			_checkoutSyncOptionComboBoxItems = new CheckoutSyncOptionComboBoxItem[6]
+			CheckoutActionTypeComboBox.ItemsSource = new[]
 			{
-				new CheckoutSyncOptionComboBoxItem("Checkout", "Checkout '" + localBranch.Name + "'", CheckoutActionType.None),
-				CheckoutSyncOptionComboBoxItem.Separator(),
-				new CheckoutSyncOptionComboBoxItem("Rebase", "Rebase '" + localBranch.Name + "' onto '" + remoteBranch.Name + "'", CheckoutActionType.Rebase),
-				new CheckoutSyncOptionComboBoxItem("Merge", "Merge '" + remoteBranch.Name + "' into '" + localBranch.Name + "'", CheckoutActionType.Merge),
-				CheckoutSyncOptionComboBoxItem.Separator(),
-				new CheckoutSyncOptionComboBoxItem("Reset", "Reset (--hard) '" + localBranch.Name + "' to '" + remoteBranch.Name + "'", CheckoutActionType.Reset)
+				new CheckoutSyncOptionComboBoxItem("Checkout", PreferencesLocalization.FormatCurrent("Checkout '{0}'", localBranch.Name), CheckoutActionType.None),
+				new CheckoutSyncOptionComboBoxItem("Rebase", PreferencesLocalization.FormatCurrent("Rebase '{0}' onto '{1}'", localBranch.Name, remoteBranch.Name), CheckoutActionType.Rebase),
+				new CheckoutSyncOptionComboBoxItem("Merge", PreferencesLocalization.FormatCurrent("Merge '{0}' into '{1}'", remoteBranch.Name, localBranch.Name), CheckoutActionType.Merge),
+				new CheckoutSyncOptionComboBoxItem("Reset", PreferencesLocalization.FormatCurrent("Reset (--hard) '{0}' to '{1}'", localBranch.Name, remoteBranch.Name), CheckoutActionType.Reset)
 			};
-			CheckoutActionTypeComboBox.ItemsSource = _checkoutSyncOptionComboBoxItems;
-			CheckoutActionTypeComboBox.SelectedItem = IReadOnlyListExtensions.FirstItem(_checkoutSyncOptionComboBoxItems, (CheckoutSyncOptionComboBoxItem x) => x.ActionType == CheckoutActionType.None);
-			base.DialogTitle = PreferencesLocalization.Current("Checkout Branch");
-			base.DialogDescription = PreferencesLocalization.FormatCurrent("Switch to '{0}' branch", localBranch.Name);
+			CheckoutActionTypeComboBox.SelectedIndex = 0;
+			DialogTitle = PreferencesLocalization.Current("Checkout Branch");
+			DialogDescription = PreferencesLocalization.FormatCurrent("Switch to '{0}' branch", localBranch.Name);
 			GitPointView.Value = localBranch;
-		base.SubmitButtonTitle = PreferencesLocalization.Current("Checkout");
-		RefreshCommandPreview();
-	}
+			AutostashCheckBox.IsChecked = ForkPlusSettings.Default.CheckoutAndSync_StashAndReapply;
+			AutostashCheckBox.IsCheckedChanged += (_, _) => RefreshCommandPreview();
+			RefreshCommandPreview();
+		}
 
 		protected override string GetCommandPreview()
-	{
-		if (_localBranch == null || string.IsNullOrEmpty(_localBranch.Name))
 		{
-			return null;
-		}
-		System.Collections.Generic.List<string> lines = new System.Collections.Generic.List<string>();
-		lines.Add("git checkout " + _localBranch.Name);
-		if (_remoteBranch != null && !string.IsNullOrEmpty(_remoteBranch.Name))
-		{
-			switch (_actionType)
-			{
-			case CheckoutActionType.Rebase:
-				lines.Add("git rebase " + _remoteBranch.Name);
-				break;
-			case CheckoutActionType.Merge:
-				lines.Add("git merge " + _remoteBranch.Name);
-				break;
-			case CheckoutActionType.Reset:
-				lines.Add("git reset --hard " + _remoteBranch.Name);
-				break;
-			}
-		}
-		return string.Join("\n", lines);
-	}
+			if (SelectedAction is not { } action || string.IsNullOrEmpty(_localBranch?.Name))
+				return null;
 
-	protected override void OnSubmit()
-	{
-		GitModule gitModule = _repositoryUserControl.GitModule;
-		if (gitModule == null)
-		{
-			return;
+			bool stash = AutostashCheckBox.IsChecked == true && _repositoryUserControl.RepositoryStatus?.WorkingDirectoryIsDirty() == true;
+			var lines = new System.Collections.Generic.List<string>();
+			if (stash) lines.Add("git stash");
+			lines.Add("git checkout " + _localBranch.Name);
+			switch (action)
+			{
+				case CheckoutActionType.Rebase:
+					lines.Add("git rebase " + _remoteBranch.Name);
+					break;
+				case CheckoutActionType.Merge:
+					lines.Add("git merge " + _remoteBranch.Name);
+					break;
+				case CheckoutActionType.Reset:
+					lines.Add("git reset --hard " + _remoteBranch.Name);
+					break;
+			}
+			if (stash) lines.Add("git stash pop --index");
+			return string.Join("\n", lines);
 		}
+
+		protected override void OnSubmit()
+		{
+			if (!IsSubmitAllowed || SelectedAction is not { } actionType) return;
+			GitModule gitModule = _repositoryUserControl.GitModule;
 			RepositoryStatus repositoryStatus = _repositoryUserControl.RepositoryStatus;
-			if (repositoryStatus == null)
-			{
-				return;
-			}
 			RepositoryData repositoryData = _repositoryUserControl.RepositoryData;
-			if (repositoryData == null)
-			{
+			if (gitModule == null || repositoryStatus == null || repositoryData == null)
 				return;
-			}
+
 			LocalBranch localBranch = _localBranch;
 			RemoteBranch remoteBranch = _remoteBranch;
-			CheckoutActionType actionType = _actionType;
+			if (actionType == CheckoutActionType.Reset &&
+				!ProtectedBranchConfirmWindow.Confirm(this, gitModule.Settings.ProtectedBranches, new[] { localBranch.Name }))
+				return;
+
 			bool stashAndReapply = AutostashCheckBox.IsChecked.GetValueOrDefault();
 			bool workingDirectoryIsDirty = repositoryStatus.WorkingDirectoryIsDirty();
 			SubmodulesToUpdate submodulesToUpdate = _repositoryUserControl.SubmodulesToUpdate();
@@ -137,28 +134,35 @@ namespace ForkPlus.UI.Dialogs
 			DisableEditableControls();
 			_repositoryUserControl.JobQueue.Add(PreferencesLocalization.FormatCurrent("Checkout branch '{0}'", localBranch.Name), delegate(JobMonitor monitor)
 			{
-				if (stashAndReapply && workingDirectoryIsDirty)
+				bool createdStash = false;
+				if (stashAndReapply && workingDirectoryIsDirty && !monitor.IsCanceled)
 				{
-					base.Dispatcher.Post(delegate
-					{
-						SetStatus(ForkPlusDialogStatus.InProgress, "Stashing...");
-					});
-					GitCommandResult<bool> stashResult = new SaveStashGitCommand().Execute(gitModule, $"Checkout autostash {DateTime.Now}", stageNewFiles: false, monitor);
+					Dispatcher.Post(() => SetStatus(ForkPlusDialogStatus.InProgress, "Stashing..."));
+					var stashResult = new SaveStashGitCommand().Execute(gitModule, $"Checkout autostash {DateTime.Now}", stageNewFiles: false, monitor);
 					if (!stashResult.Succeeded)
 					{
-						base.Dispatcher.Post(delegate
-						{
-							Close(GitCommandResult.Failure(stashResult.Error));
-						});
+						Dispatcher.Post(() => Close(GitCommandResult.Failure(stashResult.Error)));
 						return;
 					}
+					// With only untracked files, stash can succeed without creating an entry.
+					createdStash = stashResult.Result;
+				}
+				if (monitor.IsCanceled)
+				{
+					Dispatcher.Post(() => Close(GitCommandResult.Failure(new GitCommandError.Cancelled())));
+					return;
 				}
 				base.Dispatcher.Post(delegate
 				{
 					SetStatus(ForkPlusDialogStatus.InProgress, "Checkout...");
 				});
 				GitCommandResult checkoutResult = new CheckoutBranchGitCommand().Execute(gitModule, localBranch, monitor);
-				if (!checkoutResult.Succeeded && !monitor.IsCanceled)
+				if (monitor.IsCanceled)
+				{
+					Dispatcher.Post(() => Close(GitCommandResult.Failure(new GitCommandError.Cancelled())));
+					return;
+				}
+				if (!checkoutResult.Succeeded)
 				{
 					if (submodulesToUpdate.Length > 0)
 					{
@@ -194,7 +198,7 @@ namespace ForkPlus.UI.Dialogs
 					else
 					{
 						GitCommandResult applyStashResult = GitCommandResult.Success();
-						if (stashAndReapply && workingDirectoryIsDirty)
+						if (createdStash && !monitor.IsCanceled)
 						{
 							base.Dispatcher.Post(delegate
 							{
@@ -240,39 +244,21 @@ namespace ForkPlus.UI.Dialogs
 		}
 
 		private void CheckoutActionTypeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-	{
-		// 守卫空 AddedItems：SelectionChanged 处理器在 ComboBox 容器物化管线内同步执行，
-		// 无守卫索引会在选区清除事件时抛 IndexOutOfRangeException 并中断项物化
-		// （同类级联故障见 ResetBranchWindow.axaml 2026-09-07 Migration note）。
-		if (e.AddedItems.Count > 0 && e.AddedItems[0] is CheckoutSyncOptionComboBoxItem { ActionType: { } actionType })
 		{
-			_actionType = actionType;
-			RefreshTitle();
-		}
-		RefreshCommandPreview();
-	}
-
-		private void RefreshTitle()
-		{
-			switch (_actionType)
+			SubmitButtonTitle = SelectedAction switch
 			{
-			case CheckoutActionType.Rebase:
-				base.SubmitButtonTitle = PreferencesLocalization.Current("Checkout and Rebase");
-				break;
-			case CheckoutActionType.Merge:
-				base.SubmitButtonTitle = PreferencesLocalization.Current("Checkout and Merge");
-				break;
-			case CheckoutActionType.Reset:
-				base.SubmitButtonTitle = PreferencesLocalization.Current("Checkout and Reset");
-				break;
-			default:
-				base.SubmitButtonTitle = PreferencesLocalization.Current("Checkout");
-				break;
-			}
+				CheckoutActionType.Rebase => PreferencesLocalization.Current("Checkout and Rebase"),
+				CheckoutActionType.Merge => PreferencesLocalization.Current("Checkout and Merge"),
+				CheckoutActionType.Reset => PreferencesLocalization.Current("Checkout and Reset"),
+				_ => PreferencesLocalization.Current("Checkout")
+			};
+			RefreshCommandPreview();
+			UpdateSubmitButton();
 		}
 
 		private static GitCommandResult PerformAction(GitModule gitModule, RemoteBranch remoteBranch, CheckoutActionType selectedActionType, RepositoryReferences references, JobMonitor monitor)
 		{
+			if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
 			return selectedActionType switch
 			{
 				CheckoutActionType.Rebase => new RebaseBranchGitCommand().Execute(gitModule, remoteBranch.Sha.ToString(), rebaseMerges: false, updateRefs: false, monitor), 

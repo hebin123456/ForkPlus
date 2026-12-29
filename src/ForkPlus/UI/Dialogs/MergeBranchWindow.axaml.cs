@@ -37,8 +37,8 @@ namespace ForkPlus.UI.Dialogs
 			private MergeOptionComboBoxItem(string title, string description, string command, MergeType mergeType, bool isSeparator)
 			{
 				MergeType = mergeType;
-				Title = title;
-				Description = description;
+				Title = PreferencesLocalization.Current(title);
+				Description = PreferencesLocalization.Current(description);
 				Command = command;
 				IsSeparator = isSeparator;
 			}
@@ -60,13 +60,12 @@ namespace ForkPlus.UI.Dialogs
 
 		private readonly LocalBranch _destination;
 
-		private readonly MergeOptionComboBoxItem[] _mergeOptionsComboBoxItems = new MergeOptionComboBoxItem[5]
+		private readonly MergeOptionComboBoxItem[] _mergeOptionsComboBoxItems = new MergeOptionComboBoxItem[]
 		{
 			new MergeOptionComboBoxItem("Default", "Fast-forward if possible", "", MergeType.FastForward),
 			new MergeOptionComboBoxItem("No Fast-Forward", "Always create a merge commit", "--no-ff", MergeType.NoFastForward),
-			MergeOptionComboBoxItem.Separator(),
 			new MergeOptionComboBoxItem("Squash", "Squash merge", "--squash", MergeType.Squash),
-			new MergeOptionComboBoxItem("Don't Commit", "Merge without commit", "--no-commit", MergeType.NoCommit)
+			new MergeOptionComboBoxItem("Don't Commit", "Merge without commit", "--no-ff --no-commit", MergeType.NoCommit)
 		};
 
 		public MergeType SelectedMergeType => ((MergeOptionComboBoxItem)MergeTypeComboBox.SelectedItem).MergeType;
@@ -84,7 +83,7 @@ namespace ForkPlus.UI.Dialogs
 			DestinationGitPointView.Value = destination;
 			MergeTypeComboBox.ItemsSource = _mergeOptionsComboBoxItems;
 			MergeType mergeTypeToSelect = ForkPlusSettings.Default.MergeType;
-			MergeTypeComboBox.SelectedItem = IReadOnlyListExtensions.FirstItem(_mergeOptionsComboBoxItems, (MergeOptionComboBoxItem x) => x.MergeType == mergeTypeToSelect);
+			MergeTypeComboBox.SelectedItem = IReadOnlyListExtensions.FirstItem(_mergeOptionsComboBoxItems, (MergeOptionComboBoxItem x) => x.MergeType == mergeTypeToSelect) ?? _mergeOptionsComboBoxItems[0];
 			SetStatus(ForkPlusDialogStatus.InProgress, "Checking merge…");
 			Opened += PreviewMerge;
 			Closed += (_, _) => _preview.Cancel();
@@ -93,7 +92,8 @@ namespace ForkPlus.UI.Dialogs
 		private readonly CancellationTokenSource _preview = new();
 		private bool _stale;
 
-		protected override bool IsSubmitAllowed => !_stale && base.IsSubmitAllowed;
+		protected override bool IsSubmitAllowed => !_stale && base.IsSubmitAllowed
+			&& MergeTypeComboBox?.SelectedItem is MergeOptionComboBoxItem { IsSeparator: false };
 
 		private async void PreviewMerge(object sender, EventArgs e)
 		{
@@ -133,7 +133,7 @@ namespace ForkPlus.UI.Dialogs
 
 		protected override string GetCommandPreview()
 		{
-			if (_source == null || !(MergeTypeComboBox.SelectedItem is MergeOptionComboBoxItem selected))
+			if (_source == null || MergeTypeComboBox.SelectedItem is not MergeOptionComboBoxItem { IsSeparator: false } selected)
 			{
 				return null;
 			}
@@ -143,7 +143,8 @@ namespace ForkPlus.UI.Dialogs
 				parts.Add(selected.Command);
 			}
 			parts.Add(_source.Name);
-			return string.Join(" ", parts);
+			var merge = string.Join(" ", parts);
+			return _destination.IsActive ? merge : "git checkout " + _destination.Name + "\n" + merge;
 		}
 
 		protected override async void OnSubmit()
@@ -159,6 +160,8 @@ namespace ForkPlus.UI.Dialogs
 			{
 				return;
 			}
+			MergeType selectedMergeType = SelectedMergeType;
+			MergeTypeComboBox.IsEnabled = false;
 			SetStatus(ForkPlusDialogStatus.InProgress, "Checking merge…");
 			try
 			{
@@ -167,7 +170,6 @@ namespace ForkPlus.UI.Dialogs
 			catch (OperationCanceledException) when (_preview.IsCancellationRequested) { return; }
 			ForkPlus.Git.Reference source = _source;
 			LocalBranch destination = _destination;
-			MergeType selectedMergeType = SelectedMergeType;
 			SubmodulesToUpdate submodulesToUpdate = _repositoryUserControl.SubmodulesToUpdate();
 			ForkPlusSettings.Default.MergeType = selectedMergeType;
 			ForkPlusSettings.Default.Save();
@@ -226,6 +228,7 @@ namespace ForkPlus.UI.Dialogs
 		private void MergeTypeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
 		{
 			RefreshCommandPreview();
+			UpdateSubmitButton();
 		}
 
 	}

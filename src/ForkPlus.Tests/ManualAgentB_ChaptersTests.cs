@@ -449,7 +449,7 @@ namespace ForkPlus.Tests
 						// 2) 合并:No Fast-Forward 预览
 						MergeBranchWindow.MergeOptionComboBoxItem noFF = merge.MergeTypeComboBox.ItemsSource
 							.OfType<MergeBranchWindow.MergeOptionComboBoxItem>()
-							.First(i => i.Title == "No Fast-Forward");
+							.First(i => i.MergeType == MergeType.NoFastForward);
 						merge.MergeTypeComboBox.SelectedItem = noFF;
 						Dispatcher.UIThread.RunJobs();
 						ManualScreenshotHelper.Snap(merge, "02-merge-no-ff", "11-history-rewrite");

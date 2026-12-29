@@ -27,6 +27,10 @@ namespace ForkPlus.UI.Dialogs
 
 		private readonly Sha _gitPointSha;
 
+		protected override string OperationWarning => DiscardRadioButton?.IsChecked == true
+			? PreferencesLocalization.Current("Forced checkout discards local changes to tracked files.")
+			: null;
+
 		protected override string GetCommandPreview()
 		{
 			if (_gitPointSha == Sha.Zero || string.IsNullOrEmpty(_gitPointSha.ToString()))
@@ -170,14 +174,6 @@ namespace ForkPlus.UI.Dialogs
 
 		private void LocalChangesOption_Changed(object sender, RoutedEventArgs e)
 		{
-			if (DiscardRadioButton.IsChecked.GetValueOrDefault())
-			{
-				DiscardWarningImage.Show();
-			}
-			else
-			{
-				DiscardWarningImage.Hide();
-			}
 			RefreshCommandPreview();
 		}
 
@@ -199,6 +195,7 @@ namespace ForkPlus.UI.Dialogs
 		private GitCommandResult PerformCheckout(GitModule gitModule, IGitPoint gitPoint, Sha gitPointSha, StashAndReapply stashAndReapply, bool discardLocalChanges, string sourceString, SubmodulesToUpdate submodulesToUpdate, JobMonitor monitor)
 		{
 			monitor.SetState(JobMonitorState.InProgress);
+			bool createdStash = false;
 			if (stashAndReapply == StashAndReapply.Required)
 			{
 				base.Dispatcher.Post(delegate
@@ -214,6 +211,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					return GitCommandResult.Failure(gitCommandResult.Error);
 				}
+				createdStash = gitCommandResult.Result;
 			}
 			if (monitor.IsCanceled)
 			{
@@ -238,7 +236,7 @@ namespace ForkPlus.UI.Dialogs
 				UpdateSubmodulesIfNeeded(gitModule, submodulesToUpdate, monitor);
 				return gitCommandResult2;
 			}
-			if (stashAndReapply == StashAndReapply.Required)
+			if (createdStash)
 			{
 				if (monitor.IsCanceled)
 				{

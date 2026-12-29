@@ -34,6 +34,26 @@
     <Setter Property="FontWeight" Value="Medium"/>
     <Setter Property="FontSize" Value="13"/>
   </Style>
+  <Style Selector="TextBlock.operationHint">
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Margin" Value="1,1,0,4"/>
+  </Style>
+  <Style Selector="RadioButton.checkoutOption">
+    <Setter Property="Padding" Value="8,0,0,0"/>
+    <Setter Property="Margin" Value="12,2"/>
+    <Setter Property="MinHeight" Value="26"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="ContentTemplate">
+      <DataTemplate>
+        <AccessText Text="{Binding}" TextWrapping="Wrap"/>
+      </DataTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="RadioButton.checkoutOption /template/ Grid#TemplateRoot">
+    <Setter Property="Height" Value="NaN"/>
+  </Style>
   <Style Selector="ComboBox, :is(TextBox).operationInput, Button#SubreposDropDownButton">
     <Setter Property="MinHeight" Value="33"/>
     <Setter Property="CornerRadius" Value="7"/>

@@ -163,7 +163,7 @@ namespace ForkPlus.Tests
 						// 切 No Fast-Forward → 预览加 --no-ff（SelectionChanged → RefreshCommandPreview）
 						MergeBranchWindow.MergeOptionComboBoxItem noFF = dialog.MergeTypeComboBox.ItemsSource
 							.OfType<MergeBranchWindow.MergeOptionComboBoxItem>()
-							.First(i => i.Title == "No Fast-Forward");
+							.First(i => i.MergeType == MergeType.NoFastForward);
 						dialog.MergeTypeComboBox.SelectedItem = noFF;
 						Dispatcher.UIThread.RunJobs();
 						Assert.Equal("git merge --no-ff feature", CommandPreviewOf(dialog));
@@ -428,8 +428,8 @@ namespace ForkPlus.Tests
 						// 列表装配 2 项 + 单视图折叠（与单提交模式互补）
 						Revision[] listed = dialog.GitPoints.ItemsSource.OfType<Revision>().ToArray();
 						Assert.Equal(2, listed.Length);
-						Assert.Contains(listed, r => r.Sha == f2.Sha);
-						Assert.Contains(listed, r => r.Sha == f3.Sha);
+						Assert.Equal(f2.Sha, listed[0].Sha);
+						Assert.Equal(f3.Sha, listed[1].Sha);
 						Assert.False(dialog.RevisionGitPointView.IsVisible, "多提交模式应折叠单视图");
 						Assert.True(footer.SubmitButton.IsEnabled, "多提交拣选应启用提交");
 						// 预览反转：旧→新（f2 在前）

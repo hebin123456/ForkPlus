@@ -153,6 +153,7 @@ namespace ForkPlus.UI.Dialogs
 			DisableEditableControls();
 			_repositoryUserControl.AddUndoable(PreferencesLocalization.FormatCurrent("Rebase '{0}' onto '{1}'", source.Name, destination.FriendlyName), delegate(JobMonitor monitor)
 		{
+			bool createdStash = false;
 			if (stashAndReapply && workingDirectoryIsDirty)
 			{
 				monitor.Update(10.0, PreferencesLocalization.Current("Stashing..."));
@@ -166,6 +167,7 @@ namespace ForkPlus.UI.Dialogs
 					});
 					return stashFail;
 				}
+				createdStash = stashResult.Result;
 			}
 			if (!source.IsActive)
 			{
@@ -205,7 +207,7 @@ namespace ForkPlus.UI.Dialogs
 				return rebaseBranchResult;
 			}
 			GitCommandResult applyStashResult = GitCommandResult.Success();
-			if (stashAndReapply && workingDirectoryIsDirty)
+			if (createdStash && !monitor.IsCanceled)
 			{
 				monitor.Update(10.0, PreferencesLocalization.Current("Applying stash..."));
 				applyStashResult = new ApplyStashGitCommand().Execute(gitModule, "stash@{0}", deleteAfterApply: true, monitor);
