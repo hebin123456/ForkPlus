@@ -261,6 +261,7 @@ namespace ForkPlus.Tests
 				var window = new OnboardingTourWindow(true);
 				try
 				{
+					HeadlessAppBootstrap.TestOwnedTour = window;
 					window.Show();
 					Dispatcher.UIThread.RunJobs();
 					Assert.True(window.IsMultiRepository);
@@ -320,6 +321,7 @@ namespace ForkPlus.Tests
 				}
 				finally
 				{
+					HeadlessAppBootstrap.TestOwnedTour = null;
 					window.Close();
 					(settings.UiLanguage, settings.OnboardingCompleted) = saved;
 				}

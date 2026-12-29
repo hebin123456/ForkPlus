@@ -112,6 +112,10 @@ namespace ForkPlus.Tests
 			global::ForkPlus.UI.Dialogs.OnboardingTourWindow,
 			System.Runtime.CompilerServices.StrongBox<long>> OnboardingFirstSeenTicks = new();
 
+		// A test driving a modeless tour can take longer than the startup watchdog,
+		// especially when rendering all steps. The final sweep still closes any leak.
+		internal static global::ForkPlus.UI.Dialogs.OnboardingTourWindow TestOwnedTour { get; set; }
+
 		private static readonly List<string> CapturedOnboardingTours = new();
 
 		private static readonly List<string> CapturedReleaseNotes = new();
@@ -303,6 +307,7 @@ namespace ForkPlus.Tests
 			}
 			else if (window is global::ForkPlus.UI.Dialogs.OnboardingTourWindow onboarding && onboarding.IsVisible)
 			{
+				if (!immediate && ReferenceEquals(onboarding, TestOwnedTour)) continue;
 				// 新手引导向导与更新内容弹窗同款宽限期语义（见 OnboardingFirstSeenTicks
 				// 字段注释）：首见记时间戳、持续可见超 3s 才兜底关闭；有处理器的用例正常
 				// 路径毫秒级自行关闭。记录步骤指示器文本供断言/诊断。
