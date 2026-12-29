@@ -79,6 +79,15 @@ namespace ForkPlus.Git.Commands
 			Error = error;
 		}
 
+		internal static WorkspaceStatus FromHistory(WorkspaceEntry entry, GitMmSyncHistory.SavedState state) =>
+			new(entry, state.Unavailable ? "Repository unavailable" : null)
+			{
+				Branch = state.Branch, Upstream = state.Upstream, Commit = state.Head, Staged = state.Staged,
+				HasTrackingCounts = state.HasTrackingCounts, Ahead = state.Ahead, Behind = state.Behind,
+				Unstaged = state.Unstaged, Untracked = state.Untracked, Conflicts = state.Conflicts,
+				Changed = state.Changed, ChangeSignature = state.ChangeSignature
+			};
+
 		// Porcelain v2 -z emits one path per record except renames/copies, whose
 		// second path is a separate, unprefixed field (even if it looks like a header).
 		internal void Accept(ReadOnlySpan<char> field) => Accept(field, null);

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.Settings;
 using ForkPlus.UI.Dialogs;
@@ -379,7 +380,9 @@ namespace ForkPlus.Tests
 				var fast = await GitMmSyncReview.CompareAsync(changes.Single(x => x.Current.Path == a), default);
 				Assert.True(fast.FastForward);
 				Assert.Contains("updated", Assert.Single(fast.Commits));
-				Assert.Equal("A  new file.txt", Assert.Single(fast.Files));
+				var added = Assert.Single(fast.Files);
+				Assert.Equal("new file.txt", added.Path);
+				Assert.Equal(StatusType.Added, added.Status);
 				var rewrite = await GitMmSyncReview.CompareAsync(changes.Single(x => x.Current.Path == b), default);
 				Assert.False(rewrite.FastForward);
 				Assert.Empty(rewrite.Commits);
@@ -394,11 +397,12 @@ namespace ForkPlus.Tests
 					try
 					{
 						dialog.Repositories.SelectedItem = changes.Single(x => x.Current.Path == a);
-						Assert.True(UiClick.WaitFor(() => dialog.Changes.Text.Contains("new file.txt")));
+						Assert.True(UiClick.WaitFor(() => UiClick.FindAll<Button>(dialog.FileRows).Any(x => x.Tag as string == "new file.txt")));
 						Assert.True(dialog.Compare.IsVisible);
 						ScreenshotHelper.Snap(dialog, "02-report", "git-mm-sync");
 						dialog.Repositories.SelectedItem = changes.Single(x => x.Current.Path == b);
-						Assert.DoesNotContain("new file.txt", dialog.Changes.Text);
+						Assert.False(dialog.FileRows.IsVisible);
+						Assert.Empty(dialog.FileRows.Items);
 					}
 					finally { dialog.Close(); }
 				});

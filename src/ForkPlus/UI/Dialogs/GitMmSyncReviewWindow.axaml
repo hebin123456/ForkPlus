@@ -4,11 +4,70 @@
     xmlns:controls="clr-namespace:ForkPlus.UI.Controls"
     x:Class="ForkPlus.UI.Dialogs.GitMmSyncReviewWindow" Classes="workspaceDialog"
     Width="910" Height="650" MinWidth="640" MinHeight="510" CanResize="True">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <Style Selector="Border.recordedVersions">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceHover}" />
+      <Setter Property="CornerRadius" Value="7" />
+      <Setter Property="Padding" Value="10,6" />
+    </Style>
+    <Style Selector="Border.runResult">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceTint}" />
+    </Style>
+    <Style Selector="Border.runResult TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}" />
+    </Style>
+    <Style Selector="Border.runResult.failed">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceNegativeTint}" />
+    </Style>
+    <Style Selector="Border.runResult.failed TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceNegative}" />
+    </Style>
+    <Style Selector="WrapPanel.reportFilters CheckBox">
+      <Setter Property="MinHeight" Value="24" />
+    </Style>
+    <Style Selector="TextBlock.changeKind">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceAccent}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.changeKind.added">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspacePositive}" />
+    </Style>
+    <Style Selector="TextBlock.changeKind.deleted">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceNegative}" />
+    </Style>
+  </dialogs:ForkPlusDialogWindow.Styles>
   <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="0,*">
     <Grid Grid.Row="1" Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,*,Auto" Margin="0,6,0,0">
       <Border Classes="reportPanel" Padding="12,9">
         <StackPanel Spacing="5">
-          <ScrollViewer MaxHeight="58" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
+          <Grid x:Name="HistoryBar" IsVisible="False" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <TextBlock x:Name="HistoryLabel" Classes="workspaceHint" FontWeight="SemiBold" />
+            <ComboBox x:Name="RunPicker" Grid.Column="1" HorizontalAlignment="Stretch" MinHeight="30"
+                      HorizontalContentAlignment="Stretch" MaxDropDownHeight="320"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ComboBox.Styles>
+                <Style Selector="ComboBoxItem">
+                  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                  <Setter Property="Height" Value="28"/>
+                </Style>
+              </ComboBox.Styles>
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" Margin="2,0,4,0">
+                    <TextBlock Text="{Binding Time}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{Binding Command}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Grid.Column="2" Text="{Binding Count}" VerticalAlignment="Center" />
+                    <Border Grid.Column="3" Classes="runResult" Classes.failed="{Binding Failed}" CornerRadius="5"
+                            Padding="6,0" MinHeight="18" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Result}" FontWeight="SemiBold" FontSize="11" VerticalAlignment="Center" />
+                    </Border>
+                  </Grid>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </Grid>
+          <ScrollViewer x:Name="CommandPreview" MaxHeight="58" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
             <SelectableTextBlock x:Name="Command" TextWrapping="Wrap" FontSize="12"/>
           </ScrollViewer>
           <TextBlock Classes="fieldNote" x:Name="ScopeNote" />
@@ -19,7 +78,8 @@
           <controls:PlaceholderTextBox x:Name="Search" Icon="{DynamicResource SearchIcon}" Height="32" Padding="8,3"/>
           <TextBlock Grid.Column="1" x:Name="VisibleCount" Classes="workspaceHint"/>
         </Grid>
-        <WrapPanel Grid.Row="1" Margin="0,6,0,0">
+        <WrapPanel Grid.Row="1" Classes="reportFilters" Margin="0,4,0,0">
+          <CheckBox x:Name="ChangedOnly" IsVisible="False" Margin="0,0,16,0"/>
           <CheckBox x:Name="Attention" Margin="0,0,16,0"/>
           <CheckBox x:Name="HiddenOnly" Margin="0,0,16,0"/>
           <CheckBox x:Name="InspectOnly"/>
@@ -34,13 +94,44 @@
             <ScrollViewer x:Name="DetailsScroll" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
               <StackPanel Spacing="10" Margin="0,0,6,0">
                 <SelectableTextBlock x:Name="RepoName" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                <SelectableTextBlock x:Name="Summary" TextWrapping="Wrap"/>
-                <SelectableTextBlock x:Name="Changes" TextWrapping="Wrap" FontSize="12"/>
+                <Border x:Name="VersionCard" IsVisible="False">
+                  <SelectableTextBlock x:Name="Summary" TextWrapping="Wrap" LineHeight="20"/>
+                </Border>
+                <SelectableTextBlock x:Name="StateNote" IsVisible="False" TextWrapping="Wrap" FontSize="12"
+                                     Foreground="{DynamicResource SecondaryLabelBrush}"/>
+                <StackPanel x:Name="CommitPanel" IsVisible="False" Spacing="4">
+                  <TextBlock x:Name="CommitHeading" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  <SelectableTextBlock x:Name="Commits" TextWrapping="Wrap" FontSize="12" LineHeight="18"/>
+                </StackPanel>
+                <StackPanel Spacing="4">
+                  <TextBlock x:Name="FileHeading" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="False"/>
+                  <ItemsControl x:Name="FileRows" Grid.IsSharedSizeScope="True" IsVisible="False">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button Classes="workspaceLink quiet" MaxWidth="Infinity" MinHeight="25" Padding="4,1"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                Click="File_Click" Tag="{Binding Path}" ToolTip.Tip="{Binding Hint}" AutomationProperties.Name="{Binding Hint}">
+                          <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="Auto" SharedSizeGroup="ChangeKind"/>
+                              <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Kind}" Classes="changeKind"
+                                       Classes.added="{Binding Added}" Classes.deleted="{Binding Deleted}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding DisplayPath}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <SelectableTextBlock x:Name="Changes" TextWrapping="Wrap" FontSize="12" LineHeight="18"/>
+                </StackPanel>
               </StackPanel>
             </ScrollViewer>
             <WrapPanel Grid.Row="1" Margin="0,8,0,0">
               <Button Classes="workspaceLink" x:Name="OpenRepo" Margin="0,4,8,0"/>
-              <Button Classes="workspaceLink" x:Name="Compare" IsVisible="False" Margin="0,4,8,0"/>
+              <Button Classes="workspaceLink locate" x:Name="Compare" IsVisible="False" Margin="0,4,8,0"/>
               <Button Classes="workspaceLink" x:Name="SyncOne" IsVisible="False" Margin="0,4,0,0"/>
             </WrapPanel>
           </Grid>

@@ -176,7 +176,14 @@ namespace ForkPlus.UI.UserControls
 			MaxWidth = 480
 		};
 		string[] history = ForkPlusSettings.Default.GitMm.CommandHistory ?? new string[0];
-		if (history.Length == 0)
+		if (_syncRuns.Length > 0)
+		{
+			var reports = new MenuItem { Header = Translate("Sync history"), IsEnabled = !_isBusy, MinHeight = 32 };
+			reports.Click += SyncReport_Click;
+			contextMenu.Items.Add(reports);
+			if (history.Length > 0) contextMenu.Items.Add(new Separator());
+		}
+		else if (history.Length == 0)
 		{
 			MenuItem emptyItem = new MenuItem
 			{
@@ -333,6 +340,7 @@ namespace ForkPlus.UI.UserControls
 			SizeChanged += (_, _) => HeaderSurface.Margin = Bounds.Width < 1100
 				? new Thickness(5, 2, 5, 1) : new Thickness(10, 2, 10, 1);
 			_workspace = new GitMmWorkspaceItem(workspacePath);
+			_history = new GitMmSyncHistory(workspacePath, App.ForkDataDirectoryPath);
 			_workspace.PropertyChanged += Workspace_PropertyChanged;
 			WeakEventManager<NotificationCenter, EventArgs<string>>.AddHandler(NotificationCenter.Current, "RepositoryNameChanged", RepositoryNameChanged);
 			WeakEventManager<NotificationCenter, EventArgs<RepositoryManager.Repository>>.AddHandler(NotificationCenter.Current, "RepositoryColorChanged", RepositoryColorChanged);
@@ -626,11 +634,17 @@ namespace ForkPlus.UI.UserControls
 				{
 					return;
 				}
+				var recent = _history.Recent();
 				Dispatcher.Post(delegate
 				{
 					if (monitor.IsCanceled)
 					{
 						return;
+					}
+					if (_liveRun == null)
+					{
+						_syncRuns = recent;
+						RefreshSyncReportButton();
 					}
 					_submoduleSubrepoPaths = submodulePaths;
 					_workspace.PreferredSubrepoPath = GetPreferredSubrepoPath();
@@ -812,35 +826,44 @@ namespace ForkPlus.UI.UserControls
 		}
 
 		private CancellationTokenSource _preflight;
+		private readonly GitMmSyncHistory _history;
+		private GitMmSyncRun[] _syncRuns = [];
+		private GitMmSyncRun _liveRun;
+		private Guid? _selectedRun;
+		private bool _historySaved;
 		private SyncChange[] _syncReport;
-		private string _syncResultKey;
-		private int _syncExitCode;
-		private string SyncOutcome => Translate(_syncResultKey) + "  ·  " + PreferencesLocalization.FormatCurrent("Exit code: {0}", _syncExitCode);
 		private string[] _syncArgs;
-		private (string Query, string Selected, bool Attention, bool Hidden, bool Inspect)? _reportView;
+		private (string Query, string Selected, bool Attention, bool Hidden, bool Inspect, bool Changed)? _reportView;
 
 		private void RefreshSyncReportButton()
 		{
-			if (_syncReport == null) return;
-			SyncReportButton.Content = Translate("Sync report") + " · " + _syncReport.Count(x => x.Changed) + "/" + _syncReport.Length;
-			ToolTip.SetTip(SyncReportButton, SyncOutcome);
-			SyncReportButton.IsVisible = true;
+			SyncReportButton.IsVisible = _syncRuns.Length > 0;
+			if (!SyncReportButton.IsVisible) return;
+			var latest = _syncRuns[0];
+			SyncReportButton.Content = Translate("Sync history") + $" · {latest.Changed}/{latest.Total}";
+			ToolTip.SetTip(SyncReportButton, Translate("Sync history") + " · " + latest.Completed.ToLocalTime().ToString("g")
+				+ Environment.NewLine + GitMmSyncReviewWindow.Outcome(latest));
 		}
 
 		private void SyncReport_Click(object sender, RoutedEventArgs e)
 		{
-			if (_syncReport == null) return;
-			ReviewSync(_syncArgs, _syncReport, SyncOutcome);
+			if (_isBusy || _syncRuns.Length == 0) return;
+			ReviewSync(_syncArgs ?? ["sync"], _syncReport ?? [], GitMmSyncReviewWindow.Outcome(_syncRuns[0]));
 		}
 
 		private bool ReviewSync(string[] args, SyncChange[] rows, string outcome = null)
 		{
 			var window = new GitMmSyncReviewWindow(_workspace.Path, args, rows, outcome);
-			if (outcome != null && _reportView is { } previous) window.RestoreView(previous);
+			if (outcome != null)
+			{
+				window.EnableHistory(_history, _syncRuns, _liveRun, _selectedRun, _historySaved);
+				if (_reportView is { } previous) window.RestoreView(previous);
+			}
 			bool confirmed = window.ShowDialog().GetValueOrDefault();
 			if (outcome != null)
 			{
 				_reportView = window.ViewState;
+				_selectedRun = window.SelectedRunId;
 				if (window.SyncRequest is { } selected)
 				{
 					RunGitMm(selected, requireReview: true);
@@ -849,11 +872,14 @@ namespace ForkPlus.UI.UserControls
 			}
 			if (window.OpenPath != null)
 			{
-				if (!SelectOverviewEntry(window.OpenPath))
-					MainWindow.Instance?.TabManager?.OpenRepository(window.OpenPath);
-				else if (window.Comparison != null && ActiveRepositoryUserControl is { } repository &&
-					WorkspaceScanner.PathComparer.Equals(repository.GitModule?.Path, window.OpenPath))
-					RepositoryUserControl.Commands.ShowRevisionInSeparateWindow.Execute(repository, window.Comparison);
+				var tabs = MainWindow.Instance?.TabManager;
+				var repository = SelectOverviewEntry(window.OpenPath) ? ActiveRepositoryUserControl :
+					tabs?.OpenRepository(window.OpenPath) == true ? tabs.ActiveRepositoryUserControl : null;
+				if (repository?.GitModule?.Path is not string path ||
+					!WorkspaceScanner.PathComparer.Equals(System.IO.Path.TrimEndingDirectorySeparator(path), window.OpenPath))
+					new ErrorWindow(Translate("Repository unavailable") + Environment.NewLine + window.OpenPath).ShowDialog();
+				else if (window.Comparison != null)
+					RepositoryUserControl.Commands.ShowRevisionInSeparateWindow.Execute(repository, window.Comparison, window.ComparisonFile);
 			}
 			return confirmed && window.OpenPath == null;
 		}
@@ -940,9 +966,6 @@ namespace ForkPlus.UI.UserControls
 			if (before == null) SetCommandStateForVisibleSubrepos(GitMmSubrepoCommandState.Running);
 			else
 			{
-				SyncReportButton.IsVisible = false;
-				_syncReport = null;
-				_reportView = null;
 				foreach (var item in _workspace.Subrepos) item.CommandState = GitMmSubrepoCommandState.None;
 				RefreshSubrepoTabHeaders();
 			}
@@ -1009,16 +1032,24 @@ namespace ForkPlus.UI.UserControls
 						var after = GitMmSyncReview.CaptureAsync(_workspace.Path, paths, hidden, CancellationToken.None)
 							.GetAwaiter().GetResult();
 						var changes = GitMmSyncReview.Changes(before, after);
+						var run = GitMmSyncRun.Create(args, result.ExitCode, canceled, changes);
+						bool saved = _history.Save(run, changes);
+						var recent = _history.Recent().Where(x => x.Id != run.Id).Prepend(run).Take(GitMmSyncHistory.Limit).ToArray();
 						var refreshed = after.ToDictionary(x => x.Path, x => x.Status, WorkspaceScanner.PathComparer);
 						Dispatcher.Post(delegate
 						{
 							_syncArgs = args;
 							_syncReport = changes;
-							_syncResultKey = canceled ? "Canceled" : result.Success ? "Command succeeded" : "Command failed";
-							_syncExitCode = result.ExitCode;
+							_liveRun = run;
+							_historySaved = saved;
+							_syncRuns = recent;
+							_selectedRun = null;
+							_reportView = null;
 							RefreshSyncReportButton();
-							AppendOutput(SyncReportButton.Content + "  ·  " + SyncOutcome);
-							SetStatus(SyncOutcome);
+							string outcome = GitMmSyncReviewWindow.Outcome(run);
+							AppendOutput(SyncReportButton.Content + "  ·  " + outcome);
+							if (!saved) AppendOutput(Translate("This report is available only until the workspace closes."));
+							SetStatus(outcome);
 							if (target != null)
 							{
 								var affected = new HashSet<string>(paths, WorkspaceScanner.PathComparer);
@@ -1212,6 +1243,7 @@ namespace ForkPlus.UI.UserControls
 		private void SetBusy(bool isBusy)
 	{
 		_isBusy = isBusy;
+		SyncReportButton.IsEnabled = !isBusy;
 		// 修复（2026-09-10，"git mm 操作时下面的界面被锁住"）：
 		// 此前 SetBus 期间把 SubreposTabControl / SubrepoFilterButton 一并禁用，导致
 		// git mm 命令运行时整个子仓库界面被锁住、无法切换/查看。其他 git 操作（fetch/pull 等）

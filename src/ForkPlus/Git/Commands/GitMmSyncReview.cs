@@ -25,8 +25,12 @@ namespace ForkPlus.Git.Commands
 		internal bool Unknown => Before?.Unavailable == true || After?.Unavailable == true ||
 			(Before != null && After != null && (Before.Head == null || After.Head == null));
 		internal bool Moved => Before?.Head != null && After?.Head != null && Before.Head != After.Head;
+		// A network-only sync can update the upstream relationship without moving HEAD.
+		internal bool TrackingChanged => Before is { Unavailable: false } && After is { Unavailable: false } &&
+			(Before.Status.Upstream != After.Status.Upstream || Before.Status.HasTrackingCounts != After.Status.HasTrackingCounts ||
+			 Before.Status.Ahead != After.Status.Ahead || Before.Status.Behind != After.Status.Behind);
 		internal bool StateChanged => Before != null && After != null &&
-			(Before.Status.Branch != After.Status.Branch || Before.Operation != After.Operation ||
+			(TrackingChanged || Before.Status.Branch != After.Status.Branch || Before.Operation != After.Operation ||
 			 Before.Status.Staged != After.Status.Staged || Before.Status.Unstaged != After.Status.Unstaged ||
 			 Before.Status.Untracked != After.Status.Untracked || Before.Status.Conflicts != After.Status.Conflicts ||
 			 Before.Status.Changed != After.Status.Changed || Before.Unavailable != After.Unavailable ||
@@ -35,7 +39,7 @@ namespace ForkPlus.Git.Commands
 		internal bool Changed => Moved || Before == null || After == null || StateChanged;
 	}
 
-	internal record SyncComparison(bool FastForward, string[] Commits, string[] Files, int FileCount);
+	internal record SyncComparison(bool FastForward, string[] Commits, ChangedFile[] Files, int FileCount);
 
 	internal static class GitMmSyncReview
 	{
@@ -127,20 +131,26 @@ namespace ForkPlus.Git.Commands
 			if (exit == 0 && await WorkspaceScanner.ReadAsync(path,
 				new GitCommand("log", "--no-show-signature", "--format=%h %s", "-z", "-50", from + ".." + to, "--"),
 				field => commits.Add(field.ToString()), token) != 0) return null;
-			var files = new List<string>();
+			var files = new List<ChangedFile>();
 			int count = 0;
-			string code = null;
+			StatusType? code = null;
+			string oldPath = null;
+			// Match the revision viewer's destination paths. Bound expensive inexact
+			// rename detection and retain only the first 200 files in this preview.
 			if (await WorkspaceScanner.ReadAsync(path,
-				new GitCommand("diff", "--no-ext-diff", "--no-textconv", "--name-status", "--no-renames", "-z", from, to, "--"),
-				Accept, token) != 0) return null;
+				new GitCommand("diff", "--no-ext-diff", "--no-textconv", "--name-status", "--find-renames", "-l200", "-z", from, to, "--"),
+				Accept, token) != 0 || code != null) return null;
 			return new SyncComparison(exit == 0, commits.ToArray(), files.ToArray(), count);
 
 			void Accept(ReadOnlySpan<char> field)
 			{
-				if (code == null) code = field.ToString();
+				if (code == null) code = StatusTypeHelper.Parse(field[0]);
+				else if ((code is StatusType.Renamed or StatusType.Copied) && oldPath == null)
+					oldPath = count < 200 ? field.ToString() : "";
 				else
 				{
-					if (++count <= 200) files.Add(code + "  " + field.ToString());
+					if (++count <= 200) files.Add(new ChangedFile(field.ToString(), code.Value, oldPath: oldPath));
+					oldPath = null;
 					code = null;
 				}
 			}

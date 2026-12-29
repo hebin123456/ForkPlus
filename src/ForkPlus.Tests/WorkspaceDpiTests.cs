@@ -245,10 +245,13 @@ namespace ForkPlus.Tests
 			status.Accept("# branch.oid 541c21e98945030c4746758abc27dbe8f6612e22");
 			status.Accept("# branch.head feature/desktop");
 			var sample = new SyncSnapshot(status, false, null);
-			var window = new GitMmSyncReviewWindow(root, ["sync"], [new SyncChange(sample, sample)],
+			SyncChange[] rows = [new SyncChange(sample, sample)];
+			var live = GitMmSyncRun.Create(["sync"], 1, false, rows);
+			var window = new GitMmSyncReviewWindow(root, ["sync"], rows,
 				PreferencesLocalization.Current("Command failed")) { Width = 640, Height = 510 };
 			try
 			{
+				window.EnableHistory(new GitMmSyncHistory(root, Path.GetTempPath()), [live], live, null, true);
 				window.Show();
 				Dispatcher.UIThread.RunJobs();
 				window.Search.Text = "desktop";
@@ -257,7 +260,8 @@ namespace ForkPlus.Tests
 				Assert.True(window.Search.IsKeyboardFocusWithin, "Search was not focused before scaling");
 				foreach (double scale in new[] { 1.25, 2.0, 1.0 })
 				{
-					AtScale(window, scale, window.Search, window.OpenRepo, window.SyncOne, window.Repositories);
+					AtScale(window, scale, window.Search, window.OpenRepo, window.SyncOne, window.Repositories,
+						window.RunPicker, window.ChangedOnly, window.Attention, window.HiddenOnly, window.InspectOnly);
 					Assert.Equal("desktop", window.Search.Text);
 					Assert.True(window.Search.IsKeyboardFocusWithin, $"Search lost focus at {scale}x");
 					Assert.Single(window.Repositories.Items);

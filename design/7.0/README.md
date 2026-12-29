@@ -136,11 +136,13 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 
 八份 Markdown 在 GitHub 上沿用原链接。客户端直接读取安装目录中的手册，原生浏览器和备用渲染器共用窗口顶部的语言栏。
 
-| 搜索与筛选 | 对比提交 |
+| 按时间选择同步记录 | 对比选中子仓的两个版本 |
 | --- | --- |
-| ![只查看被隐藏的 web services](screens/manager/sync-report-compact.png) | ![展开一个子仓的提交和文件变化](../../docs/manual/screenshots/current/report.png) |
+| [![命令相同的三次同步分别显示时间、变化数和结果](screens/manager/sync-history-picker.png)](screens/manager/sync-history-picker.png) | [![展开一个子仓的提交和文件变化](../../docs/manual/screenshots/current/report.png)](../../docs/manual/screenshots/current/report.png) |
 
-返回报告后仍能看到上次选中的子仓。「仅同步此仓库…」会打开新的单仓预检，不沿用强制同步等高风险选项。[使用方法](../../docs/manual/ch-18-gitmm.html#report)
+「同步记录」显示当前工作区最近 20 次由客户端发起的同步，按完成时间倒序排列。选中后，左侧默认列出有变化的子仓，右侧用当时的两个提交号加载详情。点击文件名可以[直接查看该文件的逐行差异](../../docs/manual/screenshots/18-gitmm/sync-diff.png)。[窄窗口](screens/manager/sync-report-compact.png)保留筛选和比较操作。
+
+历史记录仅供查阅。在本次会话最新的报告中，「仅同步此仓库…」仍会打开新的单仓预检，清除强制同步等高风险选项。[使用方法](../../docs/manual/ch-18-gitmm.html#report)
 
 ### 仓库工具
 

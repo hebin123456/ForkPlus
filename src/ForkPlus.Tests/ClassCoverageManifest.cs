@@ -443,6 +443,7 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/GitLfsUninstallGitCommand.cs", "class", "GitLfsUninstallGitCommand", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/GitLfsUnlockGitCommand.cs", "class", "GitLfsUnlockGitCommand", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/GitEnvironmentDiagnostics.cs", "class", "GitEnvironmentDiagnostics", "UNIT-SOURCE-COVERAGE-001"),
+				new ClassCoverageEntry("src/ForkPlus/Git/Commands/GitMmSyncHistory.cs", "class", "GitMmSyncHistory", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/GitMmSyncReview.cs", "class", "GitMmSyncReview", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/GitMmVersionChecker.cs", "struct", "GitMmVersionCheckResult", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/Git/Commands/GitMmVersionChecker.cs", "class", "GitMmVersionChecker", "UNIT-SOURCE-COVERAGE-001"),

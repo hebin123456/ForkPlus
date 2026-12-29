@@ -40,11 +40,31 @@ namespace ForkPlus.UI.Dialogs
 				return;
 			}
 			_gitModule = gitModule;
+			// Ranges don't raise the single-revision title event.
+			Title = target is RevisionDiffTarget.Range range
+				? PreferencesLocalization.Current("Compare") + "  ·  " + gitModule.RepositoryName + "  ·  " +
+					range.OtherSha.ToAbbreviatedString() + " → " + range.Sha.ToAbbreviatedString()
+				: PreferencesLocalization.Current("Loading...");
 			RevisionDetails.Initialize(repositoryUserControl, RevisionDetailsUserControlMode.DetachedWindow);
-			RevisionDetails.Loaded += delegate
+			// Opening a comparison can be the first use of a Git MM subrepository.
+			// ShowRevisionDetails needs its submodule list, populated asynchronously.
+			void DataReady(object sender, RepositoryDataUpdatedEventArgs args)
 			{
-				revisionDetailsWindow.RevisionDetails.ShowRevisionDetails(target, fileToSelect);
-			};
+				if (args.RepositoryUserControl != repositoryUserControl || args.New == null) return;
+				NotificationCenter.Current.RepositoryDataUpdated -= DataReady;
+				if (repositoryUserControl.GitModule == gitModule)
+					RevisionDetails.ShowRevisionDetails(target, fileToSelect);
+			}
+			void LoadedOnce(object sender, global::Avalonia.Interactivity.RoutedEventArgs args)
+			{
+				RevisionDetails.Loaded -= LoadedOnce;
+				if (repositoryUserControl.RepositoryData != null)
+					RevisionDetails.ShowRevisionDetails(target, fileToSelect);
+				else
+					NotificationCenter.Current.RepositoryDataUpdated += DataReady;
+			}
+			RevisionDetails.Loaded += LoadedOnce;
+			Closed += (_, _) => NotificationCenter.Current.RepositoryDataUpdated -= DataReady;
 			RevisionDetails.RevisionDetailsUpdated += delegate(object s, RevisionDetails e)
 			{
 				revisionDetailsWindow.RefreshTitle(e);

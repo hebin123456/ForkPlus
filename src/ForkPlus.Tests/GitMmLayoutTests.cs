@@ -285,7 +285,7 @@ namespace ForkPlus.Tests
 					var loaded = Assert.IsType<GitMmFilterCount>(mm.LoadedButton.Content);
 					mm.LoadedButton.Content = loaded with { Count = 1234 };
 					mm.SyncReportButton.IsVisible = true;
-					mm.SyncReportButton.Content = PreferencesLocalization.Current("Sync report") + " · 10/12";
+					mm.SyncReportButton.Content = PreferencesLocalization.Current("Sync history") + " · 10/12";
 					foreach (var width in new[] { 410, 650, 960, 1440 })
 					{
 						header.MaxWidth = width;
