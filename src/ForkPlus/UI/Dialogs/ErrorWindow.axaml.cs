@@ -48,6 +48,51 @@ namespace ForkPlus.UI.Dialogs
 			SetOutput(message);
 		}
 
+		internal static ErrorWindow ForExternalTool(string target, Exception failure = null, bool canConfigure = true)
+		{
+			// Show the program and OS reason once. The full stack stays in the log.
+			string details = string.IsNullOrWhiteSpace(target) ? Translate("No program path is configured.") : target;
+			if (!string.IsNullOrWhiteSpace(failure?.Message))
+				details = failure.Message.Contains(details, StringComparison.Ordinal)
+					? failure.Message : details + Environment.NewLine + failure.Message;
+			if (failure == null)
+				return ToolError("External tool not found", canConfigure
+					? "Check the configured path or install the program."
+					: "Check whether the program is still installed.", details, canConfigure);
+
+			var dialog = ToolError("Could not start the external tool",
+				"Check the program path and your permission to run it.", details, canConfigure);
+			// Leave room for the OS reason below the path when the localized
+			// heading and suggestion both wrap at the minimum width.
+			dialog.MinHeight = Math.Max(dialog.MinHeight, canConfigure ? 304 : 256);
+			return dialog;
+		}
+
+		internal static ErrorWindow ForMissingTerminal()
+		{
+			return ToolError("No terminal emulator found",
+				"Install one of these programs or choose a terminal in Preferences.",
+				string.Join(", ", ShellTool.UnixTerminalEmulatorCandidates), true);
+		}
+
+		private static ErrorWindow ToolError(string title, string suggestion, string details, bool canConfigure)
+		{
+			var dialog = new ErrorWindow { DialogTitle = Translate(title), DialogDescription = Translate(suggestion) };
+			// File and repository editors are auto-detected. Only diff, merge
+			// and shell programs can be changed on the Integration page.
+			if (canConfigure)
+			{
+				dialog.OutputTitle.Text = Translate("Details");
+				dialog.SetRecovery(Translate("Open Preferences"), () => dialog.OpenPreferences(p => p.IntegrationTabItem));
+			}
+			dialog.SetOutput(details);
+			dialog.MinHeight = Math.Max(dialog.MinHeight, canConfigure ? 280 : 232);
+			dialog.Width = Math.Max(dialog.Width, 520);
+			if (details.Length <= 100 && details.AsSpan().Count('\n') <= 1)
+				dialog.MessageTextBox.VerticalContentAlignment = VerticalAlignment.Center;
+			return dialog;
+		}
+
 		internal ErrorWindow([Null] RepositoryUserControl repository, GitCommandError error, [Null] string operationHint)
 			: this(repository, error)
 		{
@@ -121,7 +166,7 @@ namespace ForkPlus.UI.Dialogs
 							? "Authentication failed" : "Repository not found");
 						DialogDescription = Translate(auth.ErrorKind == GitCommandError.AuthenticationFailed.Kind.Generic
 							? "Check the saved credentials for this host." : "Check the repository address and your account's access.");
-						SetRecovery(Translate("Credentials"), OpenCredentialPreferences);
+						SetRecovery(Translate("Credentials"), () => OpenPreferences(p => p.CredentialsTabItem));
 					}
 					break;
 				case GitCommandError.CommitFailed commit:
@@ -282,18 +327,18 @@ namespace ForkPlus.UI.Dialogs
 			}
 		}
 
-		private void OpenCredentialPreferences()
+		private void OpenPreferences(Func<PreferencesWindow, TabItem> page)
 		{
 			if (Owner is PreferencesWindow parent)
 			{
 				parent.SettingsSearch.Text = string.Empty;
-				parent.PreferencesTabControl.SelectedItem = parent.CredentialsTabItem;
+				parent.PreferencesTabControl.SelectedItem = page(parent);
 				Close();
 				return;
 			}
 
 			var preferences = new PreferencesWindow();
-			preferences.PreferencesTabControl.SelectedItem = preferences.CredentialsTabItem;
+			preferences.PreferencesTabControl.SelectedItem = page(preferences);
 			preferences.SetOwnerCompat(this);
 			preferences.ShowDialog();
 		}

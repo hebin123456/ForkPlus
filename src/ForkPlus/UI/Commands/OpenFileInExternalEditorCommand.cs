@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -12,7 +11,6 @@ using ForkPlus.Settings;
 using ForkPlus.UI.Controls;
 using ForkPlus.UI.Controls.Editor;
 using ForkPlus.UI.Controls.Editor.Diff;
-using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
 using ForkPlus.UI.UserControls.Preferences;
 using AvaloniaEdit;
@@ -107,36 +105,17 @@ namespace ForkPlus.UI.Commands
 			{
 				return;
 			}
-			string editorPath = Environment.ExpandEnvironmentVariables(editor.Path);
-			if (!File.Exists(editorPath))
-			{
-				Log.Error("Cannot find external tool at '" + editorPath + "'");
-				new ErrorWindow(PreferencesLocalization.FormatCurrent("Cannot find external tool at '{0}'", editorPath)).ShowDialog();
+			string editorPath = Environment.ExpandEnvironmentVariables(editor.Path ?? string.Empty);
+			if (!ExternalToolLauncher.CheckPath(editorPath, editor.Name, canConfigure: false))
 				return;
-			}
 			string filePath = PathHelper.Normalize(gitModule.MakePath(path));
 			string argumentsString = string.Join(" ", editor.Arguments.Map((string x) => x.Replace("$FILEPATH", filePath).Replace("$LINE", $"{line}")));
 			repositoryUserControl.JobQueue.Add(Translate("External tool"), delegate(JobMonitor monitor)
 			{
-				Process process = new Process
-				{
-					StartInfo = new ProcessStartInfo
-					{
-						FileName = editorPath,
-						Arguments = argumentsString
-					}
-				};
+				if (monitor.IsCanceled) return;
 				Log.Info("Running '" + editorPath + " " + argumentsString + "'");
 				monitor.AppendOutputLine("$ " + editorPath + " " + argumentsString);
-				try
-				{
-					process.Start();
-				}
-				catch (Exception ex)
-				{
-					Log.Error("Failed to start external tool '" + editorPath + " " + argumentsString + "'", ex);
-					new ErrorWindow($"Cannot run '{editorPath}'.\n{ex}").ShowDialog();
-				}
+				ExternalToolLauncher.Start(new ProcessStartInfo { FileName = editorPath, Arguments = argumentsString }, monitor, canConfigure: false);
 			});
 		}
 

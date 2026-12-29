@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using Avalonia.Input;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
@@ -171,13 +170,9 @@ namespace ForkPlus.UI.Commands
 			{
 				return;
 			}
-			string externalDiffToolPath = Environment.ExpandEnvironmentVariables(diffTool.Path);
-			if (!File.Exists(externalDiffToolPath))
-			{
-				Log.Error("Cannot find external diff tool at '" + externalDiffToolPath + "'");
-				new ErrorWindow(PreferencesLocalization.FormatCurrent("Cannot find external diff tool at '{0}'", externalDiffToolPath)).ShowDialog();
+			string externalDiffToolPath = Environment.ExpandEnvironmentVariables(diffTool.Path ?? string.Empty);
+			if (!ExternalToolLauncher.CheckPath(externalDiffToolPath, diffTool.Name))
 				return;
-			}
 			repositoryUserControl.JobQueue.Add(PreferencesLocalization.Current("External diff"), delegate(JobMonitor monitor)
 			{
 				GitCommandResult<(string, string)> dumpResult = diffTarget.DumpChanges(gitModule, tempFileManager, monitor);
@@ -194,25 +189,10 @@ namespace ForkPlus.UI.Commands
 					return;
 				}
 				string text = string.Join(" ", diffTool.Arguments.Map((string x) => x.Replace("$REMOTE", dumpResult.Result.Item1).Replace("$LOCAL", dumpResult.Result.Item2)));
-				Process process = new Process
-				{
-					StartInfo = new ProcessStartInfo
-					{
-						FileName = externalDiffToolPath,
-						Arguments = text
-					}
-				};
+				if (monitor.IsCanceled) return;
 				Log.Info("Running '" + externalDiffToolPath + " " + text + "'");
 				monitor.AppendOutputLine("$ " + externalDiffToolPath + " " + text);
-				try
-				{
-					process.Start();
-				}
-				catch (Exception ex)
-				{
-					Log.Error("Failed to start external diff tool '" + externalDiffToolPath + " " + text + "'", ex);
-					new ErrorWindow($"Cannot run '{externalDiffToolPath}'.\n{ex}").ShowDialog();
-				}
+				ExternalToolLauncher.Start(new ProcessStartInfo { FileName = externalDiffToolPath, Arguments = text }, monitor);
 			});
 		}
 	}

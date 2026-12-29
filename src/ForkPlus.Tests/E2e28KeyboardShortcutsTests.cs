@@ -1469,8 +1469,8 @@ namespace ForkPlus.Tests
 						PressKeyOnFocused(window, Key.T, KeyModifiers.Control | KeyModifiers.Alt);
 						Assert.True(UiClick.WaitFor(() => HeadlessAppBootstrap.PeekCapturedErrorDialogs().Length > 0),
 							"Ctrl+Alt+T 在 ShellTool 路径无效时应弹 ErrorWindow（看门狗捕获，15s 超时）");
-						Assert.Contains(E2eMainWindowHarness.TrFormat("Cannot find shellToolPath at '{0}'", missingShell),
-							HeadlessAppBootstrap.TakeCapturedErrorDialogs());
+						// The localized title explains the error. The copyable text is the original path.
+						Assert.Equal(missingShell, Assert.Single(HeadlessAppBootstrap.TakeCapturedErrorDialogs()));
 					}
 					finally
 					{

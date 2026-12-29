@@ -1,12 +1,9 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using Avalonia.Input;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
-using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
-using ForkPlus.UI.UserControls.Preferences;
 
 namespace ForkPlus.UI.Commands
 {
@@ -40,31 +37,14 @@ namespace ForkPlus.UI.Commands
 
 		public void Execute(ExternalTool mergeTool, string local, string remote, string @base, string merged)
 		{
-			string text = Environment.ExpandEnvironmentVariables(mergeTool.Path);
-			if (!File.Exists(text))
-			{
-				Log.Error("Cannot find external merge tool at '" + text + "'");
-				new ErrorWindow(PreferencesLocalization.FormatCurrent("Cannot find external merge tool at '{0}'", text)).ShowDialog();
+			string text = Environment.ExpandEnvironmentVariables(mergeTool.Path ?? string.Empty);
+			if (!ExternalToolLauncher.CheckPath(text, mergeTool.Name))
 				return;
-			}
 			string text2 = string.Join(" ", mergeTool.Arguments.Map((string x) => x.Replace("$LOCAL", local).Replace("$REMOTE", remote).Replace("$BASE", @base)
 				.Replace("$MERGED", merged)));
-			Process process = new Process();
-			process.StartInfo = new ProcessStartInfo
-			{
-				FileName = text,
-				Arguments = text2
-			};
-			Log.Info("Running '" + text + " " + text2 + "'");
-			try
-			{
-				process.Start();
-			}
-			catch (Exception ex)
-			{
-				Log.Error("Failed to run external merge tool '{externalMergeToolPath} {argumentsString}'", ex);
-				new ErrorWindow($"Cannot run '{text}'.\n{ex}").ShowDialog();
-			}
+			var info = new ProcessStartInfo { FileName = text, Arguments = text2 };
+			Log.Info("Running '" + info.FileName + " " + info.Arguments + "'");
+			ExternalToolLauncher.Start(info);
 		}
 
 		private static bool CheckoutConflictVersions(GitModule gitModule, TempFileManager tempFileManager, string filepath, out string basePath, out string localPath, out string remotePath)

@@ -690,6 +690,7 @@ namespace ForkPlus.Tests
 				"src/ForkPlus/UI/Commands/DiscardSubmoduleChangesCommand.cs",
 				"src/ForkPlus/UI/Commands/ExitApplicationCommand.cs",
 				"src/ForkPlus/UI/Commands/ExportDiagnosticsCommand.cs",
+				"src/ForkPlus/UI/Commands/ExternalToolLauncher.cs",
 				"src/ForkPlus/UI/Commands/FastForwardCommand.cs",
 				"src/ForkPlus/UI/Commands/FastForwardPullCommand.cs",
 				"src/ForkPlus/UI/Commands/GitLfsLockCommand.cs",

@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using Avalonia.Input;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
@@ -36,13 +35,9 @@ namespace ForkPlus.UI.Commands
 			{
 				return;
 			}
-			string externalDiffToolPath = Environment.ExpandEnvironmentVariables(diffTool.Path);
-			if (!File.Exists(externalDiffToolPath))
-			{
-				Log.Error("Cannot find external diff tool at '" + externalDiffToolPath + "'");
-				new ErrorWindow(PreferencesLocalization.FormatCurrent("Cannot find external diff tool at '{0}'", externalDiffToolPath)).ShowDialog();
+			string externalDiffToolPath = Environment.ExpandEnvironmentVariables(diffTool.Path ?? string.Empty);
+			if (!ExternalToolLauncher.CheckPath(externalDiffToolPath, diffTool.Name))
 				return;
-			}
 			repositoryUserControl.JobQueue.Add(PreferencesLocalization.Current("External diff"), delegate(JobMonitor monitor)
 			{
 				string remoteDir = tempFileManager.GetTempDirectoryPath("tree_" + remoteSha.ToAbbreviatedString() + "_" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -64,28 +59,10 @@ namespace ForkPlus.UI.Commands
 					return;
 				}
 				string arguments = string.Join(" ", diffTool.Arguments.Map((string x) => x.Replace("$REMOTE", remoteDir).Replace("$LOCAL", localDir)));
-				Process process = new Process
-				{
-					StartInfo = new ProcessStartInfo
-					{
-						FileName = externalDiffToolPath,
-						Arguments = arguments
-					}
-				};
+				if (monitor.IsCanceled) return;
 				Log.Info("Running '" + externalDiffToolPath + " " + arguments + "'");
 				monitor.AppendOutputLine("$ " + externalDiffToolPath + " " + arguments);
-				try
-				{
-					process.Start();
-				}
-				catch (Exception ex)
-				{
-					Log.Error("Failed to start external diff tool '" + externalDiffToolPath + " " + arguments + "'", ex);
-					repositoryUserControl.Dispatcher.Invoke(delegate
-					{
-						new ErrorWindow($"Cannot run '{externalDiffToolPath}'.\n{ex}").ShowDialog();
-					});
-				}
+				ExternalToolLauncher.Start(new ProcessStartInfo { FileName = externalDiffToolPath, Arguments = arguments }, monitor);
 			});
 		}
 

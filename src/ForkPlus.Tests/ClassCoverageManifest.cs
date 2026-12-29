@@ -894,6 +894,7 @@ namespace ForkPlus.Tests
 				new ClassCoverageEntry("src/ForkPlus/UI/Commands/ExitApplicationCommand.cs", "class", "ExitApplicationCommand", "UNIT-SOURCE-COVERAGE-001"),
 			new ClassCoverageEntry("src/ForkPlus/UI/Commands/ExportDiagnosticsCommand.cs", "class", "ExportDiagnosticsCommand", "EXPORT-DIAGNOSTICS-001"),
 			new ClassCoverageEntry("src/ForkPlus/UI/Commands/ExportDiagnosticsCommand.cs", "struct", "ExportResult", "EXPORT-DIAGNOSTICS-001"),
+			new ClassCoverageEntry("src/ForkPlus/UI/Commands/ExternalToolLauncher.cs", "class", "ExternalToolLauncher", "EXTERNAL-TOOL-DIALOG-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Commands/FastForwardCommand.cs", "class", "FastForwardCommand", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Commands/FastForwardPullCommand.cs", "class", "FastForwardPullCommand", "UNIT-SOURCE-COVERAGE-001"),
 				new ClassCoverageEntry("src/ForkPlus/UI/Commands/GitLfsLockCommand.cs", "class", "GitLfsLockCommand", "UNIT-SOURCE-COVERAGE-001"),

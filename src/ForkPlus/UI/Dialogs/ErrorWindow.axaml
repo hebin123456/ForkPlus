@@ -11,7 +11,7 @@
     <Border Grid.Row="1" Grid.ColumnSpan="2" x:Name="OutputPanel" Classes="operationSurface" Padding="12,8,12,10">
       <Grid RowDefinitions="Auto,*" RowSpacing="6">
         <Grid x:Name="OutputToolbar" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <TextBlock Text="Command Output" VerticalAlignment="Center" FontWeight="SemiBold" />
+          <TextBlock x:Name="OutputTitle" Text="Command Output" VerticalAlignment="Center" FontWeight="SemiBold" />
           <Button Grid.Column="1" Classes="operationCancel" x:Name="CopyErrorButton" Content="Copy"
                   Click="CopyError_Click" MinHeight="28" MinWidth="68" Padding="10,2" />
         </Grid>

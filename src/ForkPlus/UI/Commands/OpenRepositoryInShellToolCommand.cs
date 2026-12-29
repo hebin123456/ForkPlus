@@ -1,12 +1,7 @@
-using System;
-using System.Diagnostics;
-using System.IO;
 using Avalonia.Input;
 using ForkPlus.Git;
 using ForkPlus.Settings;
-using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
-using ForkPlus.UI.UserControls.Preferences;
 
 namespace ForkPlus.UI.Commands
 {
@@ -38,27 +33,7 @@ namespace ForkPlus.UI.Commands
 
 		public void Execute(string path)
 		{
-			var startInfo = ForkPlusSettings.Default.ShellTool.CreateStartInfo(path);
-			string applicationPath = startInfo.FileName;
-			// Unix 上 ApplicationPath 可能为 null（找不到任何终端模拟器）；
-			// 空路径拼进错误提示会显示 "Cannot find shellToolPath at ''"，无诊断价值，
-			// 回退为候选终端列表，用户能看出该装哪个。
-			string notFoundDisplay = !string.IsNullOrEmpty(applicationPath) ? applicationPath : string.Join("/", ShellTool.UnixTerminalEmulatorCandidates);
-			if (string.IsNullOrEmpty(applicationPath) || !File.Exists(applicationPath))
-			{
-				Log.Error("Cannot find shellToolPath at '" + notFoundDisplay + "'");
-				new ErrorWindow(PreferencesLocalization.FormatCurrent("Cannot find shellToolPath at '{0}'", notFoundDisplay)).ShowDialog();
-				return;
-			}
-			try
-			{
-				using var process = Process.Start(startInfo);
-			}
-			catch (Exception ex)
-			{
-				Log.Error("Cannot start '" + notFoundDisplay + "'", ex);
-				new ErrorWindow(ex.Message).ShowDialog();
-			}
+			ExternalToolLauncher.OpenTerminal(ForkPlusSettings.Default.ShellTool, path);
 		}
 	}
 }

@@ -1,10 +1,7 @@
 using System;
 using System.Diagnostics;
-using System.IO;
 using Avalonia.Input;
 using ForkPlus.Git;
-using ForkPlus.UI.Dialogs;
-using ForkPlus.UI.UserControls.Preferences;
 
 namespace ForkPlus.UI.Commands
 {
@@ -34,25 +31,12 @@ namespace ForkPlus.UI.Commands
 
 		private void ExecuteInternal(string path, ExternalRepositoryEditor editor)
 		{
-			string text = Environment.ExpandEnvironmentVariables(editor.ApplicationPath);
-			if (!File.Exists(text))
-			{
-				Log.Error("Cannot find " + editor.Name + " at '" + text + "'");
-				new ErrorWindow(PreferencesLocalization.FormatCurrent("Cannot find {0} at '{1}'", editor.Name, text)).ShowDialog();
+			string text = Environment.ExpandEnvironmentVariables(editor.ApplicationPath ?? string.Empty);
+			if (!ExternalToolLauncher.CheckPath(text, editor.Name, canConfigure: false))
 				return;
-			}
-			Process process = new Process();
-			process.StartInfo = CreateProcessStartInfo(path, editor, text);
-			Log.Info("Running '" + process.StartInfo.FileName + " " + process.StartInfo.Arguments + "'");
-			try
-			{
-				process.Start();
-			}
-			catch (Exception ex)
-			{
-				Log.Error("Failed to start external project editor process", ex);
-				new ErrorWindow(PreferencesLocalization.FormatCurrent("Cannot run '{0} {1}'.\n{2}", text, path, ex.ToString())).ShowDialog();
-			}
+			var info = CreateProcessStartInfo(path, editor, text);
+			Log.Info("Running '" + info.FileName + " " + info.Arguments + "'");
+			ExternalToolLauncher.Start(info, canConfigure: false);
 		}
 
 		private static ProcessStartInfo CreateProcessStartInfo(string path, ExternalRepositoryEditor editor, string applicationPath)

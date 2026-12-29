@@ -9,6 +9,8 @@ using ForkPlus.UI.WpfCompat;
 using Avalonia.Threading;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
+using ForkPlus.Jobs;
+using ForkPlus.UI.Commands;
 using ForkPlus.UI.UserControls.Preferences;
 using ForkPlus.Services;
 using ForkPlus.UI.Dialogs;
@@ -21,6 +23,162 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class MessageDialogTests
 	{
+		private sealed class ExternalComparison : RunExternalDiffToolCommand.DiffTarget
+		{
+			public JobMonitor Monitor { get; private set; }
+			public bool Cancel { get; init; }
+
+			public ExternalComparison() : base(null) { }
+
+			public override GitCommandResult<(string, string)> DumpChanges(GitModule module, TempFileManager files, JobMonitor monitor)
+			{
+				Monitor = monitor;
+				if (Cancel) monitor.Cancel();
+				return GitCommandResult<(string, string)>.Success(("first", "second"));
+			}
+		}
+
+		[Fact]
+		public void ExternalDiff_LaunchFailureReachesTheUiOnceUnlessCanceled()
+		{
+			string path = TestRepoFactory.CreateBasic();
+			try
+			{
+				string program = Path.Combine(path, ".git", "Broken tool {0}.exe");
+				File.WriteAllText(program, "");
+				var tool = new ExternalTool(ToolType.Custom, "Test", program, true, Array.Empty<string>(), true, false, true, true);
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(path, out var window);
+					HeadlessAppBootstrap.SetErrorDialogWatchdogSuspended(true);
+					try
+					{
+						int shown = 0;
+						string output = null;
+						using var handler = Window.WindowOpenedEvent.AddClassHandler<ErrorWindow>((error, _) =>
+						{
+							shown++;
+							output = error.MessageTextBox.Text;
+							Dispatcher.UIThread.Post(() => error.Close());
+						});
+						var diff = new ExternalComparison();
+						var command = new RunExternalDiffToolCommand();
+						command.Execute(control, diff, tool);
+						Assert.True(UiClick.WaitFor(() => control.JobQueue.IsIdle));
+						Dispatcher.UIThread.RunJobs();
+						Assert.NotNull(diff.Monitor);
+						Assert.Equal(1, shown);
+						Assert.Contains(program, output);
+						Assert.Equal(JobMonitorState.Failed, diff.Monitor.State);
+						var canceled = new ExternalComparison { Cancel = true };
+						command.Execute(control, canceled, tool);
+						Assert.True(UiClick.WaitFor(() => control.JobQueue.IsIdle));
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal(JobMonitorState.Canceled, canceled.Monitor.State);
+						Assert.Equal(1, shown);
+					}
+					finally
+					{
+						HeadlessAppBootstrap.SetErrorDialogWatchdogSuspended(false);
+						E2eMainWindowHarness.CloseRepositoryTab(window, path);
+					}
+				});
+			}
+			finally { TestRepoFactory.Cleanup(path); }
+		}
+
+		[Fact]
+		public void ExternalToolErrors_OfferIntegrationOnlyForConfigurableTools()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				const string path = "C:/Tools/Compare {0}/diff.exe";
+				const string reason = "Cannot execute " + path;
+				HeadlessAppBootstrap.SetErrorDialogWatchdogSuspended(true);
+				try
+				{
+					var dialog = ErrorWindow.ForExternalTool(path, new IOException(reason));
+					try
+					{
+						dialog.Width = dialog.MinWidth;
+						dialog.Height = dialog.MinHeight;
+						dialog.Show();
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal(reason, dialog.MessageTextBox.Text);
+						Assert.Equal(E2eMainWindowHarness.Tr("Details"), dialog.OutputTitle.Text);
+						Assert.Equal(E2eMainWindowHarness.Tr("Open Preferences"), UiClick.ContentText(dialog.FirstButton));
+						bool integration = false;
+						Dispatcher.UIThread.Post(() =>
+						{
+							var prefs = WpfApp.Windows.OfType<PreferencesWindow>().FirstOrDefault(w => w.IsVisible);
+							if (prefs == null) return;
+							try
+							{
+								integration = prefs.Owner == dialog &&
+									prefs.PreferencesTabControl.SelectedItem == prefs.IntegrationTabItem &&
+									prefs.IntegrationTabItem.Content is IntegrationUserControl;
+							}
+							finally { prefs.Close(); }
+						}, DispatcherPriority.Background);
+						dialog.FirstButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+						Assert.True(integration);
+						Assert.True(dialog.IsVisible);
+					}
+					finally { if (dialog.IsVisible) dialog.Close(); }
+
+					var editor = ErrorWindow.ForExternalTool(path, canConfigure: false);
+					try
+					{
+						editor.Show();
+						Dispatcher.UIThread.RunJobs();
+						Assert.False(editor.FirstButton.IsEffectivelyVisible);
+						Assert.True(editor.CopyErrorButton.IsEffectivelyVisible);
+						UiClick.Click(editor.CopyErrorButton);
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal(path, ServiceLocator.Clipboard.GetText());
+					}
+					finally { if (editor.IsVisible) editor.Close(); }
+				}
+				finally { HeadlessAppBootstrap.SetErrorDialogWatchdogSuspended(false); }
+			});
+		}
+
+		[Fact]
+		public void ExternalToolErrors_KeepBothLinesVisibleBelowWrappedHeadings()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var settings = Settings.ForkPlusSettings.Default;
+				string language = settings.UiLanguage;
+				HeadlessAppBootstrap.SetErrorDialogWatchdogSuspended(true);
+				try
+				{
+					foreach (string locale in new[] { "de-DE", "es-ES" })
+					foreach (bool configurable in new[] { true, false })
+					{
+						settings.UiLanguage = locale;
+						var dialog = ErrorWindow.ForExternalTool("D:/Apps/Compare.exe", new IOException("Access denied."), configurable);
+						try
+						{
+							dialog.Width = dialog.MinWidth;
+							dialog.Height = dialog.MinHeight;
+							dialog.Show();
+							Dispatcher.UIThread.RunJobs();
+							dialog.UpdateLayout();
+							Assert.True(dialog.MessageTextBox.Bounds.Height >= 44, locale);
+							Assert.Equal(configurable, dialog.FirstButton.IsEffectivelyVisible);
+						}
+						finally { if (dialog.IsVisible) dialog.Close(); }
+					}
+				}
+				finally
+				{
+					settings.UiLanguage = language;
+					HeadlessAppBootstrap.SetErrorDialogWatchdogSuspended(false);
+				}
+			});
+		}
+
 		[Fact]
 		public void DetachedErrors_KeepReadableOutputWithoutOfferingInapplicableRepairs()
 		{
