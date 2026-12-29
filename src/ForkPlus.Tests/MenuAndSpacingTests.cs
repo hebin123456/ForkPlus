@@ -56,7 +56,7 @@ namespace ForkPlus.Tests
 						Click(button);
 						var popup = button.ContextMenu;
 						Assert.True(popup.IsOpen, button.Name);
-						var menuTop = popup.GetVisualDescendants().OfType<Border>().First(x => x.CornerRadius.TopLeft == 10)
+						var menuTop = popup.GetVisualDescendants().OfType<Border>().First(x => x.Name == "MenuSurface")
 							.TranslatePoint(default, window).Value.Y;
 						var anchor = button.TranslatePoint(new Point(0, button.Bounds.Height), window).Value.Y;
 						Assert.True(menuTop - anchor is >= 0 and <= 10, $"{button.Name} {zoom}% gap {menuTop - anchor}, top {menuTop}, anchor {anchor}");
