@@ -30,6 +30,14 @@
 | --- | --- |
 | [![自定义命令](screens/dialogs/custom-light.png)](screens/dialogs/custom-light.png) | [![日志复制](screens/dialogs/output-dark.png)](screens/dialogs/output-dark.png) |
 
+## 进度与结果
+
+远端同步检查把本地分支和目标分支并排显示。对当前分支执行预检时，拉取窗口沿用该目标。检查其他分支时只显示结果，并提示切换分支。补丁生成时显示目标文件，已知文件总数后显示实际进度。
+
+| 远端同步检查 | 导出补丁 |
+| --- | --- |
+| [![检测到冲突](screens/dialogs/sync-conflict-light.png)](screens/dialogs/sync-conflict-light.png) | [![显示文件计数](screens/dialogs/patch-dark.png)](screens/dialogs/patch-dark.png) |
+
 ## 如何检查
 
 从 preview.24 的 C# 语法树统计，生产代码中有 82 处直接创建通用消息框，223 处直接创建错误框，其中 49 处传入普通文本。合并中止操作、撤销和错误处理的重复路径后，分别保留 74 和 216 处。这是调用位置的数量，同一位置可能出现多种消息。

@@ -1,17 +1,15 @@
-<dialogs:ForkPlusDialogWindow Height="180" Width="520" SizeToContent="Height" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.LongOperationWindow" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,8,0,10">
-      <TextBlock Text="This operation is taking longer than usual. Please wait." TextWrapping="Wrap" FontSize="13" x:Name="MessageTextBlock" />
-      <ProgressBar Margin="0,14,0,0" Height="6" IsIndeterminate="True" />
-    </StackPanel>
+<dialogs:ForkPlusDialogWindow Classes="messageDialog" Width="500" SizeToContent="Height"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.LongOperationWindow" xmlns="https://github.com/avaloniaui">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,Auto">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" Padding="13,12">
+      <StackPanel Spacing="10">
+        <TextBlock x:Name="MessageTextBlock" TextWrapping="Wrap" FontSize="13"/>
+        <ProgressBar Height="5" IsIndeterminate="True"/>
+      </StackPanel>
+    </Border>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

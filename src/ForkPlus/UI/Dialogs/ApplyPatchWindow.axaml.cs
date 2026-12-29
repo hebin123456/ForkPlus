@@ -1,220 +1,182 @@
 using System;
-using System.ComponentModel;
 using System.IO;
-using System.Text;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup;
-using ForkPlus.Git;
-using ForkPlus.Git.Commands;
-using ForkPlus.Jobs;
-using ForkPlus.Settings;
-using ForkPlus.UI.Controls;
-using ForkPlus.UI.UserControls;
-using ForkPlus.UI.UserControls.Preferences;
-using Avalonia.Layout;
-using Avalonia.Styling;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using ForkPlus.Git;
+using ForkPlus.Git.Commands;
+using ForkPlus.Settings;
+using ForkPlus.UI.UserControls;
+using ForkPlus.UI.UserControls.Preferences;
 
 namespace ForkPlus.UI.Dialogs
 {
 	public partial class ApplyPatchWindow : ForkPlusDialogWindow
 	{
 		private readonly RepositoryUserControl _repositoryUserControl;
-
+		private readonly GitModule _module;
 		private readonly byte[] _patchData;
+		private int _checkVersion;
+		private string _lastPath;
+		private bool _ready;
+		private bool _applying;
 
-		private bool _patchContainsCommitHeader;
-
-		protected override bool IsSubmitAllowed
-		{
-			get
-			{
-				if (_patchData == null)
-				{
-					return File.Exists(PathTextBox.Text.Trim());
-				}
-				return true;
-			}
-		}
+		private string FilePath => PathTextBox.Text?.Trim() ?? string.Empty;
+		private bool CreateCommits => CreateCommitsCheckBox.IsVisible && CreateCommitsCheckBox.IsChecked == true;
+		protected override bool IsSubmitAllowed => _ready && !_applying && base.IsSubmitAllowed &&
+			_module != null && _repositoryUserControl.GitModule == _module && (_patchData != null || FilePath == _lastPath);
 
 		public ApplyPatchWindow(RepositoryUserControl repositoryUserControl, string patchPath)
+			: this(repositoryUserControl, patchPath ?? string.Empty, null)
 		{
-			_repositoryUserControl = repositoryUserControl;
-			_patchContainsCommitHeader = PatchContainsCommitHeader(patchPath);
-			InitializeComponent();
-			base.DialogTitle = Translate("Apply Patch");
-			base.DialogDescription = Translate("Apply Patch");
-			base.SubmitButtonTitle = Translate("Apply");
-			PathTextBox.Text = patchPath;
-		PathTextBox.SelectAll();
-		RefreshCreateCommitsCheckBoxVisibility();
-		TestForConflicts();
-		RefreshCommandPreview();
-	}
+		}
 
 		public ApplyPatchWindow(RepositoryUserControl repositoryUserControl, byte[] patchData)
+			: this(repositoryUserControl, string.Empty, patchData ?? Array.Empty<byte>())
+		{
+		}
+
+		private ApplyPatchWindow(RepositoryUserControl repositoryUserControl, string path, byte[] data)
 		{
 			_repositoryUserControl = repositoryUserControl;
-			_patchData = patchData;
-			string @string = Encoding.UTF8.GetString(patchData);
-			_patchContainsCommitHeader = @string.StartsWith("From ");
+			_module = repositoryUserControl.GitModule;
+			_patchData = data;
 			InitializeComponent();
-			base.DialogTitle = Translate("Apply Patch");
-			base.DialogDescription = Translate("Apply patch from clipboard");
-			base.SubmitButtonTitle = Translate("Apply");
-			LocationLabel.Collapse();
-		PathTextBox.Collapse();
-		BrowseButton.Collapse();
-		RefreshCreateCommitsCheckBoxVisibility();
-		TestForConflicts();
-		RefreshCommandPreview();
-	}
+			DialogTitle = Translate("Apply Patch");
+			SubmitButtonTitle = Translate("Apply");
+			if (data == null)
+			{
+				DialogDescription = Translate("Select patch to apply");
+				PathTextBox.Text = path;
+				PathTextBox.SelectAll();
+			}
+			else
+			{
+				DialogDescription = Translate("Apply patch from clipboard") + " · " + FileHelper.GetReadableFileSize(data.LongLength, false);
+				LocationLabel.IsVisible = PathTextBox.IsVisible = BrowseButton.IsVisible = false;
+				Grid.SetColumn(CreateCommitsCheckBox, 0);
+				Grid.SetColumnSpan(CreateCommitsCheckBox, 3);
+				CreateCommitsCheckBox.Margin = default;
+				SourcePanel.IsVisible = false;
+			}
+			Closed += (_, _) => _checkVersion++;
+			CheckPatch(debounce: false);
+		}
 
 		protected override string GetCommandPreview()
-	{
-		bool createCommits = CreateCommitsCheckBox.IsVisible == true && CreateCommitsCheckBox.IsChecked.GetValueOrDefault();
-		string command = createCommits ? "git am" : "git apply";
-		if (_patchData != null)
 		{
-			return command;
+			if (CreateCommitsCheckBox == null) return null;
+			string command = CreateCommits ? "git am" : "git apply";
+			if (_patchData != null) return command;
+			string filePath = FilePath;
+			if (filePath.Length == 0) return null;
+			return command + " " + (filePath.Contains(' ') ? "\"" + filePath + "\"" : filePath);
 		}
-		string filePath = PathTextBox.Text.Trim();
-		if (string.IsNullOrEmpty(filePath))
-		{
-			return null;
-		}
-		string quotedPath = filePath.IndexOf(' ') >= 0 ? ("\"" + filePath + "\"") : filePath;
-		return command + " " + quotedPath;
-	}
 
-	protected override void OnSubmit()
-	{
-		GitModule gitModule = _repositoryUserControl.GitModule;
-		bool createCommits = CreateCommitsCheckBox.IsVisible == true && CreateCommitsCheckBox.IsChecked.GetValueOrDefault();
+		protected override void OnSubmit()
+		{
+			if (!IsSubmitAllowed) return;
+			bool createCommits = CreateCommits;
+			string path = FilePath;
+			_applying = true;
 			DisableEditableControls();
 			SetStatus(ForkPlusDialogStatus.InProgress, Translate("Applying patch..."));
-			if (_patchData != null)
+			_repositoryUserControl.JobQueue.Add(Translate("Apply patch"), monitor =>
 			{
-				byte[] patchData = _patchData;
-				_repositoryUserControl.JobQueue.Add(Translate("Apply patch"), delegate(JobMonitor monitor)
+				GitCommandResult result;
+				try
 				{
-					GitCommandResult result2 = (createCommits ? new AmGitCommand().Execute(gitModule, patchData, monitor) : new ApplyPatchGitCommand().Execute(gitModule, patchData, monitor));
-					base.Dispatcher.Post(delegate
-					{
-						Close(result2);
-					});
-				});
-				return;
-			}
-			string filePath = PathTextBox.Text.Trim();
-			_repositoryUserControl.JobQueue.Add(Translate("Apply patch"), delegate(JobMonitor monitor)
-			{
-				GitCommandResult result = (createCommits ? new AmGitCommand().Execute(gitModule, filePath, monitor) : new ApplyPatchGitCommand().Execute(gitModule, filePath, monitor));
-				base.Dispatcher.Post(delegate
+					if (_patchData != null)
+						result = createCommits ? new AmGitCommand().Execute(_module, _patchData, monitor)
+							: new ApplyPatchGitCommand().Execute(_module, _patchData, monitor);
+					else
+						result = createCommits ? new AmGitCommand().Execute(_module, path, monitor)
+							: new ApplyPatchGitCommand().Execute(_module, path, monitor);
+				}
+				catch (Exception ex)
 				{
-					Close(result);
-				});
+					result = GitCommandResult.Failure(ex);
+				}
+				Dispatcher.Post(() => Close(result));
 			});
 		}
 
 		private void BrowseButton_Click(object sender, RoutedEventArgs e)
 		{
-			string initialDirectory = ForkPlusSettings.Default.RecentPatchDirectory ?? RepositoryManager.Instance.DefaultSourceDir();
-			if (OpenDialog.SelectFile(this, "Select patch", initialDirectory, "Git Patch", "*.*", out var filePath))
-			{
-				PathTextBox.Text = filePath;
-				PathTextBox.Focus();
-				PathTextBox.SelectAll();
-				_patchContainsCommitHeader = PatchContainsCommitHeader(PathTextBox.Text.Trim());
-				RefreshCreateCommitsCheckBoxVisibility();
-				UpdateSubmitButton();
-				TestForConflicts();
-			}
+			string directory = ForkPlusSettings.Default.RecentPatchDirectory ?? RepositoryManager.Instance.DefaultSourceDir();
+			if (!OpenDialog.SelectFile(this, Translate("Select patch"), directory, "Git Patch", "*.*", out var path)) return;
+			PathTextBox.Text = path;
+			PathTextBox.Focus();
+			PathTextBox.SelectAll();
+			// Choosing the same file again also rechecks its contents.
+			CheckPatch(debounce: false);
 		}
 
 		private void PathTextBox_TextChanged(object sender, TextChangedEventArgs e)
-	{
-		if (_patchData != null)
 		{
-			// Migration note（根因，模块19 探针实证）：剪贴板模式下 PathTextBox 已折叠且非真相源，
-			// WPF 原仓此路径从不触发 TextChanged（构造器未赋 Text）。Avalonia 12 的 PlaceholderTextBox
-			// 初始化会异步派发一次空 TextChanged，若不守卫会把 _patchContainsCommitHeader 重置为
-			// false（File.ReadAllText("") 失败）——From 头补丁的 Create commit 勾选框会在弹窗
-			// 打开后消失（生产 bug）。剪贴板模式直接忽略路径文本事件。
-			return;
-		}
-		_patchContainsCommitHeader = PatchContainsCommitHeader(PathTextBox.Text.Trim());
-		RefreshCreateCommitsCheckBoxVisibility();
-		UpdateSubmitButton();
-		TestForConflicts();
-		RefreshCommandPreview();
-	}
-
-	private void CreateCommitsCheckBox_Changed(object sender, RoutedEventArgs e)
-	{
-		RefreshCommandPreview();
-	}
-
-		private void TestForConflicts()
-		{
-			GitCommandResult<ApplyPatchTestGitCommand.TestResult> gitCommandResult;
-			if (_patchData != null)
-			{
-				gitCommandResult = new ApplyPatchTestGitCommand().Execute(_repositoryUserControl.GitModule, _patchData);
-			}
-			else
-			{
-				string text = PathTextBox.Text.Trim();
-				if (!File.Exists(text))
-				{
-					return;
-				}
-				gitCommandResult = new ApplyPatchTestGitCommand().Execute(_repositoryUserControl.GitModule, text);
-			}
-			if (gitCommandResult.Succeeded)
-			{
-				if (gitCommandResult.Result == ApplyPatchTestGitCommand.TestResult.Success)
-				{
-					SetStatus(ForkPlusDialogStatus.Success, Translate("Patch can be applied without conflicts"));
-				}
-				else if (gitCommandResult.Result == ApplyPatchTestGitCommand.TestResult.Conflict)
-				{
-					SetStatus(ForkPlusDialogStatus.Warning, Translate("Patch will cause conflicts"));
-				}
-			}
+			// Avalonia can post a delayed empty change for the hidden clipboard input.
+			if (_patchData == null && !_applying && _lastPath != FilePath)
+				CheckPatch(debounce: true);
 		}
 
-		private void RefreshCreateCommitsCheckBoxVisibility()
-		{
-			if (_patchContainsCommitHeader)
-			{
-				CreateCommitsCheckBox.Show();
-			}
-			else
-			{
-				CreateCommitsCheckBox.Collapse();
-			}
-		}
+		private void CreateCommitsCheckBox_Changed(object sender, RoutedEventArgs e) => RefreshCommandPreview();
 
-		private bool PatchContainsCommitHeader(string filePath)
+		private async void CheckPatch(bool debounce)
 		{
+			int version = ++_checkVersion;
+			string path = _lastPath = FilePath;
+			_ready = false;
+			CreateCommitsCheckBox.IsVisible = false;
+			CreateCommitsCheckBox.IsChecked = false;
+			RefreshCommandPreview();
+			UpdateSubmitButton();
+			if (_patchData is { Length: 0 } || (_patchData == null && path.Length == 0))
+			{
+				SetStatus(ForkPlusDialogStatus.None, string.Empty);
+				return;
+			}
+
+			SetStatus(ForkPlusDialogStatus.InProgress, Translate("Checking... Please wait."));
 			try
 			{
-				return File.ReadAllText(filePath).StartsWith("From ");
+				if (debounce) await Task.Delay(140);
+				if (version != _checkVersion) return;
+				var check = await Task.Run(() =>
+				{
+					bool header = _patchData == null ? HasCommitHeader(path) : _patchData.AsSpan().StartsWith("From "u8);
+					var command = new ApplyPatchTestGitCommand();
+					var result = _patchData == null ? command.Execute(_module, path) : command.Execute(_module, _patchData);
+					return (header, result);
+				});
+				if (version != _checkVersion || _module != _repositoryUserControl.GitModule) return;
+				CreateCommitsCheckBox.IsVisible = check.header;
+				SourcePanel.IsVisible = _patchData == null || check.header;
+				_ready = check.result.Succeeded;
+				bool clean = _ready && check.result.Result == ApplyPatchTestGitCommand.TestResult.Success;
+				SetStatus(clean ? ForkPlusDialogStatus.Success : ForkPlusDialogStatus.Warning,
+					Translate(clean ? "Patch can be applied without conflicts" : "Patch will cause conflicts"));
+				UpdateSubmitButton();
+				RefreshCommandPreview();
 			}
 			catch (Exception ex)
 			{
-				Log.Error("Cannot apply patch", ex);
-				return false;
+				if (version != _checkVersion) return;
+				_ready = false;
+				SetStatus(ForkPlusDialogStatus.Warning, ex.Message);
+				UpdateSubmitButton();
 			}
 		}
 
-		private static string Translate(string text)
+		private static bool HasCommitHeader(string path)
 		{
-			return PreferencesLocalization.Translate(text, ForkPlusSettings.Default.UiLanguage);
+			// Only the mail header prefix is needed, even for a large binary patch.
+			using var reader = new StreamReader(path);
+			Span<char> prefix = stackalloc char[5];
+			return reader.ReadBlock(prefix) == prefix.Length && prefix.SequenceEqual("From ");
 		}
 
+		private static string Translate(string text) => PreferencesLocalization.Current(text);
 	}
 }

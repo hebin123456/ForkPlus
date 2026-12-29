@@ -389,7 +389,7 @@ jobs:
           if [ "$(uname -m)" = arm64 ]; then platform=arm64; fi
           dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj -c Release --nologo \
             -p:PlatformTarget="$platform" -p:RunAnalyzers=false \
-            --filter 'FullyQualifiedName~WorkspaceDpiTests|FullyQualifiedName~GitMmReferenceWindowTests|FullyQualifiedName~TitleBarDragSnap|FullyQualifiedName~MessageDialogTests' \
+            --filter 'FullyQualifiedName~WorkspaceDpiTests|FullyQualifiedName~GitMmReferenceWindowTests|FullyQualifiedName~TitleBarDragSnap|FullyQualifiedName~MessageDialogTests|FullyQualifiedName~SyncAndProgressDialogTests' \
             --logger 'console;verbosity=normal'
 
   # ── 全量单元 + E2E 测试（发布门禁）──

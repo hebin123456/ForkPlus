@@ -245,3 +245,10 @@ URL 中的用户信息、常见令牌参数和授权头在命令预览、提示�
 - [身份验证失败](screens/dialogs/auth-light.png)可打开应用内的凭据页。无法执行的修复操作不会显示。窄窗检查覆盖德语、法语两行按钮，以及只有 `post-commit` 钩子的仓库。
 - [实际 Git 操作](../../src/ForkPlus.Tests/MessageDialogTests.cs)验证多提交拣选发生冲突后，取消保留现场，中止回到操作起点。另测了自定义命令的 17 项输入、复选标记与两种动作。
 - macOS 界面测试可在手动构建时选择 Intel 或 ARM64 运行器，默认 ARM64。此选项不改变发布包的目标架构。
+
+### preview.26 · 远端同步与补丁
+
+- 远端预检窗口同时显示本地分支与检查目标。[有冲突](screens/dialogs/sync-conflict-light.png)和无冲突时均可取消。若检查的是[非当前分支](screens/dialogs/sync-switch-dark.png)，先提示切换分支，避免把变更拉到别处。
+- [同步和进度回归](../../src/ForkPlus.Tests/SyncAndProgressDialogTests.cs)用两个本地远端检查拉取窗口的初选值。让本地分支跟踪 `origin/main`，预检选择 `upstream/feature/one`，拉取必须定位到后者。另检查五种状态的按钮、补丁导出、失败重试和切换文件时的旧结果。
+- [另存为补丁](screens/dialogs/savepatch-light.png)按修订数量调整列表。工作区与贮藏导出使用同一个[进度窗口](screens/dialogs/patch-dark.png)，写入成功后才更新保存目录。
+- [应用补丁](screens/dialogs/apply-clip-dark.png)从后台读取文件头和检查冲突。路径变化时立即清除上次结果，只有最后一次检查可以更新窗口。[补丁与快照测试](../../src/ForkPlus.Tests/E2e19PatchSnapshotTests.cs)验证文件应用、剪贴板创建提交和冲突提示。

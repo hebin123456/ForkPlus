@@ -1,39 +1,84 @@
 using System;
+using System.IO;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using ForkPlus.Git.Commands;
 using ForkPlus.Settings;
+using ForkPlus.UI.UserControls;
 using ForkPlus.UI.UserControls.Preferences;
+using ForkPlus.UI.WpfCompat;
 
 namespace ForkPlus.UI.Dialogs
 {
-	/// <summary>
-	/// 修复（2026-09-14，"另存为补丁内容多时界面卡住"）：补丁生成进度弹窗。
-	/// CreatePatchGitCommand 逐文件各起一次 git 进程，大改动在 UI 线程同步执行会长时间
-	/// 冻结界面。此弹窗配合 Task.Run 后台生成使用：footer 走 ForkPlusDialogStatus.InProgress
-	/// （自带旋转 spinner），进度文本由 UpdateProgress 逐文件刷新；Submit/Cancel 按钮均
-	/// 隐藏（不可中断、不可误触，Esc 亦不关窗——ShowCancelButton=false 时基类不响应 Esc）。
-	/// </summary>
 	public partial class PatchProgressWindow : ForkPlusDialogWindow
 	{
-		private readonly string _baseStatusText;
-
 		public PatchProgressWindow()
 		{
+			ShowFooter = false;
 			InitializeComponent();
-			DialogTitle = PreferencesLocalization.Translate("Save as Patch…", ForkPlusSettings.Default.UiLanguage);
-			DialogDescription = PreferencesLocalization.Translate("Generating...", ForkPlusSettings.Default.UiLanguage);
-			ShowSubmitButton = false;
-			ShowCancelButton = false;
-			_baseStatusText = PreferencesLocalization.Translate("Generating...", ForkPlusSettings.Default.UiLanguage);
-			SetStatus(ForkPlusDialogStatus.InProgress, _baseStatusText);
+			DialogTitle = PreferencesLocalization.Current("Save as Patch…");
+			ProgressText.Text = PreferencesLocalization.Current("Generating...");
 		}
 
 		public void UpdateProgress(int index, int total)
 		{
-			SetStatus(ForkPlusDialogStatus.InProgress, _baseStatusText + " (" + index + "/" + total + ")");
+			Progress.IsIndeterminate = total <= 0;
+			FileCount.IsVisible = total > 0;
+			if (total <= 0) return;
+			Progress.Maximum = total;
+			Progress.Value = Math.Clamp(index, 0, total);
+			FileCount.Text = $"{Progress.Value} / {total}";
 		}
 
-		public void SetFilePath(string filePath)
+		public void SetFilePath(string filePath) => FilePathTextBlock.Text = filePath;
+
+		// Both working-copy and stash exports report success only after the file
+		// has been written. Close the progress modal before opening an error.
+		internal static async Task RunAsync(RepositoryUserControl repository, string filePath,
+			Func<Action<int, int>, GitCommandResult> export)
 		{
-			FilePathTextBlock.Text = filePath;
+			var owner = TopLevel.GetTopLevel(repository) as Window ?? MainWindow.Instance;
+			var progress = new PatchProgressWindow();
+			progress.SetFilePath(filePath);
+			var dialogTask = progress.ShowDialog(owner);
+			GitCommandResult result;
+			try
+			{
+				result = await Task.Run(() => export((index, total) =>
+					Dispatcher.UIThread.Post(() =>
+					{
+						if (progress.IsVisible) progress.UpdateProgress(index, total);
+					})));
+			}
+			catch (Exception ex)
+			{
+				Log.Error("Failed to save patch to '" + filePath + "'", ex);
+				result = GitCommandResult.Failure(ex);
+			}
+			finally
+			{
+				if (progress.IsVisible) progress.Close();
+				await dialogTask;
+			}
+
+			if (result.Succeeded)
+			{
+				ForkPlusSettings.Default.RecentPatchDirectory = Path.GetDirectoryName(filePath);
+				return;
+			}
+
+			ShowExportError(owner, repository, filePath, result.Error);
+		}
+
+		internal static void ShowExportError(Window owner, RepositoryUserControl repository, string filePath, GitCommandError failure)
+		{
+			var error = failure is GitCommandError.UnknownException writeError
+				? new ErrorWindow(PreferencesLocalization.FormatCurrent("Could not save the patch to {0}.", filePath)
+					+ Environment.NewLine + writeError.Exception.Message)
+				: new ErrorWindow(repository, failure);
+			error.SetOwnerCompat(owner);
+			error.ShowDialog();
 		}
 	}
 }

@@ -1,4 +1,8 @@
+using System;
+using System.Linq;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.UI.UserControls;
@@ -6,43 +10,34 @@ using ForkPlus.UI.UserControls.Preferences;
 
 namespace ForkPlus.UI.Dialogs
 {
-	/// <summary>
-	/// 远端同步冲突预检结果对话框。
-	/// 支持"先弹框显示检测中、后台检测完成后更新结果"的异步流程：构造时 status 传 null 进入 Checking 态，
-	/// 检测完成后调 <see cref="UpdateResult"/> 刷新为最终三态结果。
-	/// </summary>
 	public partial class ForkSyncCheckWindow : ForkPlusDialogWindow
 	{
 		private readonly RepositoryUserControl _repositoryUserControl;
+		private readonly GitModule _module;
 		private readonly Remote _upstreamRemote;
 		private readonly LocalBranch _localBranch;
 		private readonly string _branchName;
 		private ForkSyncStatus? _status;
+		private bool _offersPull;
 
-		public ForkSyncCheckWindow(
-			RepositoryUserControl repositoryUserControl,
-			Remote upstreamRemote,
-			LocalBranch localBranch,
-			string branchName,
-			ForkSyncStatus? status)
+		public ForkSyncCheckWindow(RepositoryUserControl repositoryUserControl, Remote upstreamRemote,
+			LocalBranch localBranch, string branchName, ForkSyncStatus? status)
 		{
 			_repositoryUserControl = repositoryUserControl;
+			_module = repositoryUserControl.GitModule;
 			_upstreamRemote = upstreamRemote;
 			_localBranch = localBranch;
 			_branchName = branchName;
 			_status = status;
 			InitializeComponent();
 			DialogTitle = PreferencesLocalization.Current("Remote Sync Status");
-			DialogDescription = string.Empty;
+			DialogDescription = localBranch.Name + "  ←  " + upstreamRemote.Name + "/" + branchName;
+			Closed += (_, _) => SetIcon(null);
 			ConfigureForStatus();
 		}
 
-		/// <summary>检测中（status 为 null）时不允许提交，按钮自动禁用。</summary>
 		protected override bool IsSubmitAllowed => _status.HasValue && base.IsSubmitAllowed;
 
-		/// <summary>
-		/// 后台检测完成后调用，把对话框从"检测中"更新为最终结果。
-		/// </summary>
 		public void UpdateResult(ForkSyncStatus status)
 		{
 			_status = status;
@@ -52,88 +47,104 @@ namespace ForkPlus.UI.Dialogs
 
 		private void ConfigureForStatus()
 		{
-			string upstreamRef = _upstreamRemote.Name + "/" + _branchName;
-			if (!_status.HasValue)
+			bool checking = !_status.HasValue;
+			CheckProgress.IsVisible = CheckProgress.IsIndeterminate = checking;
+			Details.IsVisible = !checking;
+			ShowSubmitButton = !checking;
+			_offersPull = false;
+			ShowCancelButton = checking;
+			CancelButtonTitle = PreferencesLocalization.Current("Cancel");
+			SubmitButtonTitle = PreferencesLocalization.Current("OK");
+			ActionHint.IsVisible = false;
+			if (checking)
 			{
-				// 检测中：按钮由 IsSubmitAllowed 守卫自动禁用，提示用户正在检测
-				StatusIcon.Source = null;
-				StatusText.Text = PreferencesLocalization.FormatCurrent("Checking remote sync: {0}/{1}", _upstreamRemote.Name, _branchName);
-				DetailText.Text = PreferencesLocalization.Current("Checking... Please wait.");
-				SubmitButtonTitle = PreferencesLocalization.Current("OK");
-				ShowCancelButton = false;
-				UpdateSubmitButton();
+				SetIcon(null);
+				StatusText.Text = PreferencesLocalization.Current("Checking... Please wait.");
 				return;
 			}
-			switch (_status.Value)
+
+			var (title, description, icon) = _status.Value switch
 			{
-				case ForkSyncStatus.SafeToPush:
-					StatusIcon.Source = new global::Avalonia.Media.Imaging.Bitmap(global::Avalonia.Platform.AssetLoader.Open(SuccessIcon));
-					StatusText.Text = PreferencesLocalization.Current("Safe to push");
-					DetailText.Text = PreferencesLocalization.FormatCurrent(
-						"'{0}' is up-to-date with {1}. You can push without syncing.",
-						_localBranch.Name, upstreamRef);
-					SubmitButtonTitle = PreferencesLocalization.Current("OK");
-					ShowCancelButton = false;
-					break;
-				case ForkSyncStatus.ShouldSyncNoConflict:
-					StatusIcon.Source = new global::Avalonia.Media.Imaging.Bitmap(global::Avalonia.Platform.AssetLoader.Open(WarningIcon));
-					StatusText.Text = PreferencesLocalization.Current("Recommended to sync");
-					DetailText.Text = PreferencesLocalization.FormatCurrent(
-						"{0} has new commits that are not in '{1}', but a merge would not produce conflicts. You can push now, but it's recommended to pull first to stay in sync.",
-						upstreamRef, _localBranch.Name);
-					SubmitButtonTitle = PreferencesLocalization.Current("Pull from upstream");
-					CancelButtonTitle = PreferencesLocalization.Current("Skip and push later");
-					break;
-				case ForkSyncStatus.MustSyncWithConflict:
-					StatusIcon.Source = new global::Avalonia.Media.Imaging.Bitmap(global::Avalonia.Platform.AssetLoader.Open(ErrorIcon));
-					StatusText.Text = PreferencesLocalization.Current("Conflicts detected");
-					DetailText.Text = PreferencesLocalization.FormatCurrent(
-						"{0} has new commits that would conflict with '{1}'. You must pull and resolve the conflicts before pushing.",
-						upstreamRef, _localBranch.Name);
-					SubmitButtonTitle = PreferencesLocalization.Current("Pull and resolve");
-					CancelButtonTitle = PreferencesLocalization.Current("Close");
-					break;
-				case ForkSyncStatus.NoUpstreamBranch:
-					StatusIcon.Source = new global::Avalonia.Media.Imaging.Bitmap(global::Avalonia.Platform.AssetLoader.Open(WarningIcon));
-					StatusText.Text = PreferencesLocalization.Current("Upstream branch not found");
-					DetailText.Text = PreferencesLocalization.FormatCurrent(
-						"No remote branch '{0}' found on the upstream remote. Please verify the upstream remote and branch name.",
-						upstreamRef);
-					SubmitButtonTitle = PreferencesLocalization.Current("OK");
-					ShowCancelButton = false;
-					break;
-				default:
-					StatusIcon.Source = new global::Avalonia.Media.Imaging.Bitmap(global::Avalonia.Platform.AssetLoader.Open(WarningIcon));
-					StatusText.Text = PreferencesLocalization.Current("Unable to determine sync status");
-					DetailText.Text = PreferencesLocalization.FormatCurrent(
-						"Could not determine whether '{0}' would conflict with {1}. Please pull manually to verify.",
-						_localBranch.Name, upstreamRef);
-					SubmitButtonTitle = PreferencesLocalization.Current("OK");
-					ShowCancelButton = false;
-					break;
+				ForkSyncStatus.SafeToPush => ("Safe to push",
+					"The local branch already contains all commits from the checked branch.", SuccessIcon),
+				ForkSyncStatus.ShouldSyncNoConflict => ("Recommended to sync",
+					"The remote branch has new commits. No merge conflicts were detected.", WarningIcon),
+				ForkSyncStatus.MustSyncWithConflict => ("Conflicts detected",
+					"Pull the remote changes and resolve conflicts before pushing.", ErrorIcon),
+				ForkSyncStatus.NoUpstreamBranch => ("Upstream branch not found",
+					"Check the remote and branch name, then try again.", WarningIcon),
+				_ => ("Unable to determine sync status",
+					"Check the remote changes manually before pushing.", WarningIcon)
+			};
+			SetIcon(icon);
+			StatusText.Text = PreferencesLocalization.Current(title);
+			DetailText.Text = PreferencesLocalization.Current(description);
+			if (_status is ForkSyncStatus.ShouldSyncNoConflict or ForkSyncStatus.MustSyncWithConflict)
+			{
+				_offersPull = FindPullSource() != null;
+				ShowCancelButton = _offersPull;
+				if (_offersPull)
+					SubmitButtonTitle = PreferencesLocalization.Current("Pull...");
 			}
+		}
+
+		// The context menu can inspect any local branch. Pull always changes
+		// the active branch, so never fall back to its default tracking remote.
+		private RemoteBranch FindPullSource()
+		{
+			var data = _repositoryUserControl.RepositoryData;
+			if (_repositoryUserControl.GitModule != _module || data?.References?.ActiveBranch?.FullReference != _localBranch.FullReference)
+			{
+				ActionHint.Text = PreferencesLocalization.Current("Switch to the checked local branch before pulling.");
+			}
+			else
+			{
+				var source = data.References.RemoteBranches?.FirstOrDefault(branch =>
+					branch.Remote == _upstreamRemote.Name && branch.ShortName == _branchName);
+				if (source != null && data.Remotes?.Items?.Any(r => r.Name == _upstreamRemote.Name) == true)
+					return source;
+				ActionHint.Text = PreferencesLocalization.Current("The checked remote branch is no longer available. Check again.");
+			}
+			ActionHint.IsVisible = true;
+			return null;
+		}
+
+		private void SetIcon(Uri uri)
+		{
+			var old = StatusIcon.Source as Bitmap;
+			StatusIcon.Source = null;
+			old?.Dispose();
+			StatusIcon.IsVisible = uri != null;
+			if (uri == null) return;
+			using var stream = AssetLoader.Open(uri);
+			StatusIcon.Source = new Bitmap(stream);
+		}
+
+		protected override void OnKeyDown(KeyEventArgs e)
+		{
+			if (!ShowCancelButton && e.Key == Key.Escape)
+			{
+				e.Handled = true;
+				OnCancel();
+				return;
+			}
+			base.OnKeyDown(e);
 		}
 
 		protected override void OnSubmit()
 		{
-			// 检测中不应触发任何操作（按钮已禁用，兜底防御）
-			if (!_status.HasValue)
+			if (!_status.HasValue) return;
+			if (_offersPull)
 			{
-				return;
+				var source = FindPullSource();
+				if (source == null)
+				{
+					ConfigureForStatus();
+					return;
+				}
+				RepositoryUserControl.Commands.ShowPullWindow.Execute(_repositoryUserControl, source);
 			}
-			// 对于"安全 push"和"无法判断"等无需操作的状态，点击主按钮即关闭
-			if (_status.Value == ForkSyncStatus.SafeToPush
-				|| _status.Value == ForkSyncStatus.NoUpstreamBranch
-				|| _status.Value == ForkSyncStatus.Unknown)
-			{
-				base.OnSubmit();
-				return;
-			}
-
-			// 对于需要同步的状态，点击主按钮打开 Pull 窗口让用户拉取 upstream 并解决冲突
-		// Commands 是 RepositoryUserControl 的静态属性，须用类型名访问（不能用实例引用）
-		RepositoryUserControl.Commands?.ShowPullWindow?.Execute(_repositoryUserControl, null);
-		base.OnSubmit();
+			base.OnSubmit();
+		}
 	}
-}
 }

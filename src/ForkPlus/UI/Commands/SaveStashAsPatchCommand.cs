@@ -1,7 +1,5 @@
 using System;
 using System.IO;
-using System.Threading.Tasks;
-using Avalonia.Controls;
 using Avalonia.Input;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
@@ -24,7 +22,7 @@ namespace ForkPlus.UI.Commands
 
 		public KeyGesture SecondaryShortcut => null;
 
-		public void Execute(RepositoryUserControl repositoryUserControl, StashRevision stash)
+		public async void Execute(RepositoryUserControl repositoryUserControl, StashRevision stash)
 		{
 			GitModule gitModule = repositoryUserControl?.GitModule;
 			if (gitModule == null || stash == null)
@@ -35,47 +33,9 @@ namespace ForkPlus.UI.Commands
 			string defaultFileName = gitModule.RepositoryName + "-" + DateTime.Now.ToString("HH-mm-ss");
 			if (OpenDialog.SelectPatchSaveLocation(MainWindow.Instance, "Save patch as...", initialDirectory, defaultFileName, out var filePath))
 			{
-				SavePatchAsync(repositoryUserControl, gitModule, stash, filePath);
-			}
-		}
-
-		// 贮藏补丁可能很大，UI 线程同步执行会冻结界面；沿用 ShowSaveAsPatchDialogCommand
-		// 的进度弹窗 + Task.Run 后台生成模式（此处为单次 git 调用，不回报逐文件进度）。
-		private static async void SavePatchAsync(RepositoryUserControl repositoryUserControl, GitModule gitModule, StashRevision stash, string filePath)
-		{
-			PatchProgressWindow progressWindow = new PatchProgressWindow();
-			progressWindow.SetFilePath(filePath);
-			Window owner = (TopLevel.GetTopLevel(repositoryUserControl) as Window) ?? MainWindow.Instance;
-			Task dialogTask = progressWindow.ShowDialog(owner);
-			GitCommandResult gitCommandResult;
-			try
-			{
-				gitCommandResult = await Task.Run(delegate
-				{
-					return new ExportStashPatchGitCommand().Execute(gitModule, stash.ReflogName, filePath);
-				});
-			}
-			catch (Exception ex)
-			{
-				Log.Error("Failed to create stash patch for '" + filePath + "'", ex);
-				gitCommandResult = GitCommandResult.Failure(ex);
-			}
-			if (!gitCommandResult.Succeeded)
-			{
-				progressWindow.Close();
-				new ErrorWindow(repositoryUserControl, gitCommandResult.Error).ShowDialog();
-			}
-			else
-			{
-				ForkPlusSettings.Default.RecentPatchDirectory = Path.GetDirectoryName(filePath);
-				progressWindow.Close();
-			}
-			try
-			{
-				await dialogTask;
-			}
-			catch
-			{
+				string stashRef = stash.ReflogName;
+				await PatchProgressWindow.RunAsync(repositoryUserControl, filePath, _ =>
+					new ExportStashPatchGitCommand().Execute(gitModule, stashRef, filePath));
 			}
 		}
 	}

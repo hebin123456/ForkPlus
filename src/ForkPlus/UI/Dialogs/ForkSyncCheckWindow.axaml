@@ -1,19 +1,24 @@
-<dialogs:ForkPlusDialogWindow Width="560" SizeToContent="Height" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.ForkSyncCheckWindow" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition Width="*" />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,4,0,0">
-      <Image x:Name="StatusIcon" DockPanel.Dock="Left" Width="36" Height="36" VerticalAlignment="Top" Margin="0,2,14,0" />
-      <StackPanel>
-        <TextBlock x:Name="StatusText" FontSize="14" TextWrapping="Wrap" FontWeight="Medium" Margin="0,0,0,8" />
-        <TextBlock x:Name="DetailText" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryLabelBrush}" Margin="0,4,0,0" />
-      </StackPanel>
-    </DockPanel>
+<dialogs:ForkPlusDialogWindow Classes="messageDialog" Width="530" SizeToContent="Height"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.ForkSyncCheckWindow" xmlns="https://github.com/avaloniaui">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,Auto,Auto">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" Padding="13,12">
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="0">
+        <Grid ColumnDefinitions="Auto,*">
+          <Image x:Name="StatusIcon" Width="18" Height="18" Margin="0,0,8,0"/>
+          <TextBlock Grid.Column="1" TextWrapping="Wrap" x:Name="StatusText" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold"/>
+        </Grid>
+        <ScrollViewer Grid.Row="1" x:Name="Details" Margin="0,6,0,0" Background="Transparent" MaxHeight="166"
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <SelectableTextBlock x:Name="DetailText" TextWrapping="Wrap" FontSize="13" IsTabStop="False"/>
+        </ScrollViewer>
+        <TextBlock Grid.Row="2" x:Name="ActionHint" Margin="0,8,0,0" Foreground="{DynamicResource SecondaryLabelBrush}"
+                   TextWrapping="Wrap" IsVisible="False"/>
+        <ProgressBar Grid.Row="3" x:Name="CheckProgress" Margin="0,12,0,0" Height="4" IsIndeterminate="True"/>
+      </Grid>
+    </Border>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

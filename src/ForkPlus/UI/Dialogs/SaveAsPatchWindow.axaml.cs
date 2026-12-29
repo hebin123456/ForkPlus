@@ -1,18 +1,12 @@
 using System;
-using System.ComponentModel;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Markup;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.Settings;
 using ForkPlus.UI.UserControls;
 using ForkPlus.UI.UserControls.Preferences;
-using Avalonia.Layout;
-using Avalonia.Styling;
 
 namespace ForkPlus.UI.Dialogs
 {
@@ -101,19 +95,40 @@ namespace ForkPlus.UI.Dialogs
 			text = CutInvalidCharacters(text);
 			if (OpenDialog.SelectPatchSaveLocation(this, Translate("Save patch as..."), initialDirectory, text, out var filePath))
 			{
-				ForkPlusSettings.Default.RecentPatchDirectory = Path.GetDirectoryName(filePath);
-				SetStatus(ForkPlusDialogStatus.InProgress, "Generating...");
-				GitCommandResult gitCommandResult = await Task.Run(() => new ExportPatchGitCommand().Execute(_gitModule, _src, _dst, filePath));
-				if (!gitCommandResult.Succeeded)
-				{
-					new ErrorWindow(_repositoryUserControl, gitCommandResult.Error).ShowDialog();
-				}
-				// 修复（2026-09-10，"另存为补丁点保存后取消文件选择窗口，补丁弹窗也被关掉"）：
-				// 原先 Close() 在 if 块外无条件执行——用户在系统文件保存对话框点取消（SelectPatchSaveLocation
-				// 返回 false）时，补丁弹窗仍被关闭，无法重试。改为仅在用户确实选了保存位置（未取消）时
-				// 才关闭补丁弹窗；取消则保留弹窗，用户可重新点保存另选位置。
-				Close();
+				await ExportAsync(filePath);
 			}
+		}
+
+		internal async Task ExportAsync(string filePath)
+		{
+			if (!IsSubmitAllowed) return;
+			SetStatus(ForkPlusDialogStatus.InProgress, Translate("Generating..."));
+			UpdateSubmitButton();
+			GitCommandResult result;
+			try
+			{
+				result = await Task.Run(() => new ExportPatchGitCommand().Execute(_gitModule, _src, _dst, filePath));
+			}
+			catch (Exception ex)
+			{
+				result = GitCommandResult.Failure(ex);
+			}
+
+			if (result.Succeeded)
+			{
+				ForkPlusSettings.Default.RecentPatchDirectory = Path.GetDirectoryName(filePath);
+				if (IsVisible) Close();
+				return;
+			}
+
+			// The file picker may have returned a path that cannot be written.
+			// Keep the revision selection and let the user pick a different path.
+			if (IsVisible)
+			{
+				SetStatus(ForkPlusDialogStatus.None, string.Empty);
+				UpdateSubmitButton();
+			}
+			PatchProgressWindow.ShowExportError(IsVisible ? this : MainWindow.Instance, _repositoryUserControl, filePath, result.Error);
 		}
 
 		private static string CutInvalidCharacters(string text)

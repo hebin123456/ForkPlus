@@ -1,14 +1,9 @@
 using System;
 using System.Runtime.ExceptionServices;
 using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Markup;
 using Avalonia.Threading;
 using ForkPlus.Settings;
 using ForkPlus.UI.UserControls.Preferences;
-using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Styling;
 using Avalonia.Interactivity;
 
 namespace ForkPlus.UI.Dialogs
@@ -32,11 +27,10 @@ namespace ForkPlus.UI.Dialogs
 			: base(preventMainWindowRefresh: false)
 		{
 			_operation = operation ?? throw new ArgumentNullException(nameof(operation));
+			ShowFooter = false;
 			InitializeComponent();
 			base.DialogTitle = Translate(title);
 			base.DialogDescription = Translate(description);
-			base.ShowSubmitButton = false;
-			base.ShowCancelButton = false;
 			MessageTextBlock.Text = Translate("This operation is taking longer than usual. Please wait.");
 			base.Loaded += LongOperationWindow_Loaded;
 		}
@@ -63,8 +57,8 @@ namespace ForkPlus.UI.Dialogs
 
 		private void LongOperationWindow_Loaded(object sender, RoutedEventArgs e)
 		{
-			Dispatcher.Post(new Action(async delegate // Migration note：Avalonia Dispatcher.Post(Action, priority) 参数顺序与 WPF BeginInvoke 相反。
-		{
+			Dispatcher.Post(new Action(async delegate
+			{
 				try
 				{
 					await _operation();
@@ -77,8 +71,8 @@ namespace ForkPlus.UI.Dialogs
 				{
 					CloseWithOk();
 				}
-			}), global::Avalonia.Threading.DispatcherPriority.ApplicationIdle);
-	}
+			}), DispatcherPriority.ApplicationIdle);
+		}
 
 		private static string Translate(string text)
 		{

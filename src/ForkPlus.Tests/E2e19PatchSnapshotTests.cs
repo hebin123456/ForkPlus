@@ -364,6 +364,7 @@ namespace ForkPlus.Tests
 						Dispatcher.UIThread.RunJobs();
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 
+						Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress), "补丁预检应完成");
 						Assert.Equal(patchPath, dialog.PathTextBox.Text);
 						Assert.True(footer.SubmitButton.IsEnabled, "存在文件时提交应启用");
 						// git diff 输出以 "diff --git" 开头（非 "From " 头）→ Create commit 折叠
@@ -376,6 +377,8 @@ namespace ForkPlus.Tests
 						// —— 不存在路径：提交禁用（TextChanged 异步派发，须泵——模块18 教训）——
 					dialog.PathTextBox.Text = "/nonexistent/x.patch";
 					Dispatcher.UIThread.RunJobs();
+					Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress));
+					Assert.NotEqual(E2eMainWindowHarness.Tr("Patch can be applied without conflicts"), footer.StatusMessageTextBlock.Text);
 					Assert.False(footer.SubmitButton.IsEnabled, "不存在路径提交应禁用");
 					// 原版语义（WPF 原仓 GetCommandPreview 逐字节一致）：非空路径即预览完整命令，
 					// 不校验存在性——存在性由提交按钮禁用表达（空路径才折叠预览）
@@ -385,6 +388,7 @@ namespace ForkPlus.Tests
 						File.WriteAllText(Path.Combine(repo, "new.txt"), "conflicting existing\n");
 						dialog.PathTextBox.Text = patchPath;
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress), "补丁预检应完成");
 						Assert.True(footer.SubmitButton.IsEnabled, "存在文件时提交应启用（冲突仅警告不禁用——原版行为）");
 						Assert.Equal(E2eMainWindowHarness.Tr("Patch will cause conflicts"),
 							footer.StatusMessageTextBlock.Text);
@@ -454,6 +458,7 @@ namespace ForkPlus.Tests
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 
 						// 剪贴板形态：Location/Path/Browse 三件套折叠（Collapse）
+						Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress), "补丁预检应完成");
 						Assert.False(dialog.LocationLabel.IsVisible, "剪贴板模式应隐藏 Location 标签");
 						Assert.False(dialog.PathTextBox.IsVisible, "剪贴板模式应隐藏路径输入框");
 						Assert.False(dialog.BrowseButton.IsVisible, "剪贴板模式应隐藏 Browse 按钮");

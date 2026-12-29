@@ -98,17 +98,30 @@ namespace ForkPlus.UI.Commands
 			ForkSyncCheckWindow window = new ForkSyncCheckWindow(
 				repositoryUserControl, capturedUpstream, capturedBranch, capturedBranchName, null);
 
-			repositoryUserControl.JobQueue.Add(
+			bool finished = false;
+			var job = repositoryUserControl.JobQueue.Add(
 				PreferencesLocalization.FormatCurrent("Checking remote sync: {0}/{1}", capturedUpstream.Name, capturedBranchName),
 				delegate(JobMonitor monitor)
 				{
-					GitCommandResult<ForkSyncStatus> result = new CheckForkSyncStatusGitCommand().Execute(
-						gitModule, capturedUpstream, capturedBranch, capturedBranchName, monitor);
+					GitCommandResult<ForkSyncStatus> result;
+					try
+					{
+						result = new CheckForkSyncStatusGitCommand().Execute(
+							gitModule, capturedUpstream, capturedBranch, capturedBranchName, monitor);
+					}
+					catch (System.Exception ex)
+					{
+						result = GitCommandResult<ForkSyncStatus>.Failure(ex);
+					}
 
 					repositoryUserControl.Dispatcher.Post(delegate
 					{
-						if (monitor.IsCanceled)
+						finished = true;
+						if (!window.IsVisible) return;
+						if (monitor.IsCanceled || gitModule != repositoryUserControl.GitModule ||
+							(!result.Succeeded && result.Error is GitCommandError.Cancelled))
 						{
+							window.Close();
 							return;
 						}
 						if (!result.Succeeded)
@@ -117,17 +130,16 @@ namespace ForkPlus.UI.Commands
 							new ErrorWindow(repositoryUserControl, result.Error).ShowDialog();
 							return;
 						}
-
-						// fetch 之后远端引用已更新，刷新引用面板
 						repositoryUserControl.InvalidateAndRefresh(SubDomain.Revisions | SubDomain.References);
-
-						// 把对话框从"检测中"更新为最终结果
 						window.UpdateResult(result.Result);
 					});
 				}, JobFlags.SaveToLog);
 
-			// 先启动后台检测，再模态显示窗口——窗口会立即以"检测中"状态出现，
-			// 检测完成时 Dispatcher 回调把结果刷进去。
+			window.Closed += (_, _) =>
+			{
+				if (!finished && job.Status != JobStatus.Finished)
+					job.Monitor.Cancel();
+			};
 			window.ShowDialog();
 		}
 
