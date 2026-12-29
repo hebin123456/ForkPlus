@@ -157,12 +157,12 @@ namespace ForkPlus.UI.Dialogs
 				checkoutDiscard = true;
 				leaveAsStash = false;
 			}
-			ForkPlusSettings.Default.Checkout_StashAndReapply = checkoutStashAndReapply == StashAndReapply.Possible;
+			ForkPlusSettings.Default.Checkout_StashAndReapply = StashAndReapplyRadioButton.IsChecked == true;
 			ForkPlusSettings.Default.Save();
 			DisableEditableControls();
 		_repositoryUserControl.AddUndoable(PreferencesLocalization.FormatCurrent("Checkout branch '{0}'", branch.Name), delegate(JobMonitor monitor)
 		{
-			if (leaveAsStash)
+			if (!monitor.IsCanceled && leaveAsStash)
 			{
 				GitCommandResult<bool> stashResult = new SaveStashGitCommand().Execute(gitModule, $"Autostash. Switch from '{sourceString}' to '{branch.Name}' {DateTime.Now}", stageNewFiles: false, monitor);
 				if (!stashResult.Succeeded)
@@ -176,21 +176,15 @@ namespace ForkPlus.UI.Dialogs
 				}
 			}
 			GitCommandResult result = PerformCheckout(gitModule, branch, fastForwardTo, checkoutStashAndReapply, checkoutDiscard, sourceString, submodulesToUpdate, monitor);
-			if (monitor.IsCanceled)
-			{
-				Close(GitCommandResult.Success());
-				return GitCommandResult.Success();
-			}
-			base.Dispatcher.Post(delegate
-			{
-				Close(result);
-			});
+			Dispatcher.Post(() => Close(result));
 			return result;
 		}, JobFlags.SaveToLog);
 	}
 
 		private void LocalChangesOption_Changed(object sender, RoutedEventArgs e)
 		{
+			SubmitButtonTitle = PreferencesLocalization.Current(DiscardRadioButton?.IsChecked == true ? "Force checkout"
+				: _fastForwardTo != null ? "Checkout and Fast-Forward" : "Checkout");
 			RefreshCommandPreview();
 		}
 

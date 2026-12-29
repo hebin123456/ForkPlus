@@ -197,7 +197,7 @@ namespace ForkPlus.UI.Dialogs
 				checkoutDiscard = true;
 				leaveAsStash = false;
 			}
-			ForkPlusSettings.Default.Checkout_StashAndReapply = checkoutStashAndReapply == StashAndReapply.Possible;
+			ForkPlusSettings.Default.Checkout_StashAndReapply = StashAndReapplyRadioButton.IsChecked == true;
 			ForkPlusSettings.Default.Save();
 			DisableEditableControls();
 			_repositoryUserControl.JobQueue.Add(string.Format(Translate("Creating branch '{0}'"), branchName), delegate(JobMonitor monitor)
@@ -227,6 +227,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void LocalChangesOption_Changed(object sender, RoutedEventArgs e)
 		{
+			UpdateSubmitButtonTitle();
 			RefreshCommandPreview();
 		}
 
@@ -337,7 +338,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void UpdateSubmitButtonTitle()
 		{
-			base.SubmitButtonTitle = Translate("Create");
+			base.SubmitButtonTitle = Translate(DiscardRadioButton?.IsChecked == true ? "Discard and create" : "Create");
 		}
 
 		private void SaveUnfinishedBranchName()

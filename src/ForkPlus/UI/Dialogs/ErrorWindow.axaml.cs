@@ -48,6 +48,15 @@ namespace ForkPlus.UI.Dialogs
 			SetOutput(message);
 		}
 
+		internal ErrorWindow([Null] RepositoryUserControl repository, GitCommandError error, [Null] string operationHint)
+			: this(repository, error)
+		{
+			// Keep the original diagnostic, title and recovery action when one
+			// step succeeded before another failed.
+			if (!string.IsNullOrWhiteSpace(operationHint))
+				DialogDescription = operationHint;
+		}
+
 		public ErrorWindow([Null] RepositoryUserControl repositoryUserControl, GitCommandError gitCommandError)
 			: this()
 		{

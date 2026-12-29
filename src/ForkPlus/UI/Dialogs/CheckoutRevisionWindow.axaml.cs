@@ -140,12 +140,12 @@ namespace ForkPlus.UI.Dialogs
 				checkoutDiscard = true;
 				leaveAsStash = false;
 			}
-			ForkPlusSettings.Default.Checkout_StashAndReapply = checkoutStashAndReapply == StashAndReapply.Possible;
+			ForkPlusSettings.Default.Checkout_StashAndReapply = StashAndReapplyRadioButton.IsChecked == true;
 			ForkPlusSettings.Default.Save();
 			DisableEditableControls();
 			_repositoryUserControl.JobQueue.Add(string.Format(Translate("Checkout '{0}'"), gitPoint.FriendlyName), delegate(JobMonitor monitor)
 			{
-				if (leaveAsStash)
+				if (!monitor.IsCanceled && leaveAsStash)
 				{
 					GitCommandResult<bool> stashResult = new SaveStashGitCommand().Execute(gitModule, $"Autostash. Switch from '{sourceString}' to '{gitPoint.FriendlyName}' (detached HEAD) {DateTime.Now}", stageNewFiles: false, monitor);
 					if (!stashResult.Succeeded)
@@ -158,22 +158,13 @@ namespace ForkPlus.UI.Dialogs
 					}
 				}
 				GitCommandResult result = PerformCheckout(gitModule, gitPoint, gitPointSha, checkoutStashAndReapply, checkoutDiscard, sourceString, submodulesToUpdate, monitor);
-				if (monitor.IsCanceled)
-				{
-					Close(GitCommandResult.Success());
-				}
-				else
-				{
-					base.Dispatcher.Post(delegate
-					{
-						Close(result);
-					});
-				}
+				Dispatcher.Post(() => Close(result));
 			}, JobFlags.SaveToLog);
 		}
 
 		private void LocalChangesOption_Changed(object sender, RoutedEventArgs e)
 		{
+			SubmitButtonTitle = Translate(DiscardRadioButton?.IsChecked == true ? "Force checkout" : "Checkout Commit");
 			RefreshCommandPreview();
 		}
 

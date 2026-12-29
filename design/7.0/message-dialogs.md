@@ -76,9 +76,35 @@
 
 [精简分支](screens/dialogs/lean-start-light.png)只在有本地变更时询问如何处理。完成前先检查目标和上游分支，缺少上游时给出原因，无法合并时不展示可执行的命令。
 
+### 跟踪、重命名与工作树
+
+找不到原上游时，先说明原因，让用户选择远端分支。只有明确选中“不跟踪”才启用“停止跟踪”。这一步保留本地和远端分支。
+
+| 上游不存在 | 主动停止跟踪 |
+| --- | --- |
+| [![没有替用户选择操作](screens/dialogs/missing-tracking-dark.png)](screens/dialogs/missing-tracking-dark.png) | [![停止跟踪会保留两个分支](screens/dialogs/unset-tracking-light.png)](screens/dialogs/unset-tracking-light.png) |
+
+重命名时保留原分支名供对照。同时重命名远端时，提示旧名称将被删除，命令区列出推送和重新设置上游的步骤。新建分支时，关闭“创建后检出”也会收起丢弃选项、风险提示和对应参数。
+
+远端改名使用原远端提交创建新分支，保留本地未推送的提交。推送时用 `--force-with-lease` 核对原分支和目标引用，用 `--atomic` 保证远端创建和删除一起成功。若原分支已有新提交、目标指向其他提交，或服务器不支持原子推送，操作会停在本地改名后。[部分完成的提示](screens/dialogs/rename-partial-dark.png)会说明已完成的步骤，并保留 Git 输出。若两边都已改名但跟踪设置失败，提示用户获取新分支并设置上游。
+
+| 重命名本地和远端 | 创建前处理本地变更 |
+| --- | --- |
+| [![远端重命名的影响](screens/dialogs/rename-upstream-light.png)](screens/dialogs/rename-upstream-light.png) | [![丢弃并创建](screens/dialogs/new-branch-drop-light.png)](screens/dialogs/new-branch-drop-light.png) |
+
+[检出为工作树](screens/dialogs/checkout-worktree-light.png)时检查当前分支和关联工作树。分支已被使用时，保留可复制的现有路径，隐藏目录选择按钮，禁用重复创建。
+
+### 标签与快照
+
+新建标签时单独输入说明，命令预览只显示临时文件名。没有远端时隐藏推送选项，保留原有推送偏好。快照会保留工作区变更，预览中的 `<snapshot-id>` 表示 `git stash create` 返回的对象编号。选择暂存新文件时，保存后这些文件仍在暂存区。
+
+| 带说明的标签 | 保留变更的快照 |
+| --- | --- |
+| [![标签说明和推送范围](screens/dialogs/create-tag-dark.png)](screens/dialogs/create-tag-dark.png) | [![先创建快照再保存到贮藏列表](screens/dialogs/snapshot-light.png)](screens/dialogs/snapshot-light.png) |
+
 ## 如何检查
 
-从 preview.24 的 C# 语法树统计，生产代码中有 82 处直接创建通用消息框，223 处直接创建错误框，其中 49 处传入普通文本。合并中止操作、撤销和错误处理的重复路径后，分别保留 74 和 216 处。这是调用位置的数量，同一位置可能出现多种消息。
+按 C# 语法树统计，preview.30 的生产代码中有 74 处直接创建通用消息框，213 处直接创建错误窗口。preview.24 时分别为 82 和 223 处，之后合并了中止、撤销、补丁导出等重复处理逻辑。这里统计的是代码中的调用位置，同一位置可能出现多种消息。
 
 - 按调用点的标题、说明、按钮和分支条件整理布局样例。动态仓库、路径、日志与插件名使用测试数据。在八种界面语言下检查按钮是否相交、标题与正文是否可见，以及滚动到末行时操作区是否移动。
 - 对可缩放的错误窗口分别检查默认和最小尺寸。重点看长按钮换行、复制位置、无仓库时的可用操作。截图取自 Avalonia 无头窗口。

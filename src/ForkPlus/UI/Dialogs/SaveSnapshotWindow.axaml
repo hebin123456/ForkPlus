@@ -1,32 +1,21 @@
-<dialogs:ForkPlusDialogWindow MinHeight="215" Width="590" SizeToContent="Height" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.SaveSnapshotWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid Grid.Row="1" Grid.Column="1" Margin="0,10,0,0">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition />
-      </Grid.ColumnDefinitions>
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="*" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <TextBlock Grid.Row="0" Grid.Column="0" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Message:" />
-      <controls:GitPointView Grid.Row="0" Grid.Column="1" Margin="8,4,0,0" x:Name="GitPointView" />
-      <controls:PlaceholderTextBox Grid.Row="0" Grid.Column="1" Margin="8,4,0,4" Padding="4,2,4,2" Placeholder="Stash message (optional)" Icon="{DynamicResource SidebarStashIcon}" x:Name="StashMessageTextBox" TextChanged="StashMessageTextBox_TextChanged" />
-      <StackPanel Grid.Column="1" Grid.Row="2" Orientation="Vertical" Margin="8,6,0,4">
-        <CheckBox Content="Stage new files" FontSize="13" x:Name="StageNewFilesCheckBox" IsCheckedChanged="StageNewFilesCheckBox_Changed" />
-        <TextBlock Margin="20,0,0,0" Text="By default stash ignores new files until you stage them" FontSize="12" Foreground="{DynamicResource ForegroundBrush.WindowsInfo}" />
-      </StackPanel>
-    </Grid>
+<dialogs:ForkPlusDialogWindow Classes="gitOperation" Width="590" MinWidth="460" SizeToContent="Height"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.SaveSnapshotWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,*">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" IsHitTestVisible="False"/>
+    <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" Classes="operationForm">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="Auto,Auto,Auto,Auto">
+        <TextBlock Classes="fieldLabel" Text="Local branch:" x:Name="BranchLabel"/>
+        <controls:GitPointView Grid.Column="1" Margin="0,4" x:Name="GitPointView"/>
+        <TextBlock Classes="fieldLabel" Grid.Row="1" Text="Message:"/>
+        <controls:PlaceholderTextBox Classes="operationInput" Grid.Row="1" Grid.Column="1" Margin="0,4"
+            Placeholder="Stash message (optional)" Icon="{DynamicResource SidebarStashIcon}" x:Name="StashMessageTextBox" TextChanged="StashMessageTextBox_TextChanged"/>
+        <CheckBox Grid.Row="2" Grid.Column="1" Margin="0,4" Content="Stage new files" x:Name="StageNewFilesCheckBox" IsCheckedChanged="StageNewFilesCheckBox_Changed"/>
+        <TextBlock Grid.Row="3" Grid.Column="1" Classes="operationHint" Text="New files are included only when staged. They stay staged after the snapshot."/>
+      </Grid>
+    </ScrollViewer>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

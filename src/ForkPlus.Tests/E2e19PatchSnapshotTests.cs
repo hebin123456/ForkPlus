@@ -514,14 +514,16 @@ namespace ForkPlus.Tests
 						Dispatcher.UIThread.RunJobs();
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 
-						// 预览三态：裸 push → -m 消息 → --include-untracked（TextChanged/IsCheckedChanged 生产管线）
+						// 快照只创建并保存 stash，不会像 stash push 一样清理工作区。
 						Assert.True(footer.SubmitButton.IsEnabled, "快照提交应默认启用");
-						Assert.Equal("git stash push", CommandPreviewOf(dialog));
+						Assert.Equal("git stash create <message>\ngit stash store <snapshot-id>", CommandPreviewOf(dialog));
 						dialog.StashMessageTextBox.Text = "snap msg";
-						Dispatcher.UIThread.RunJobs(); // TextChanged 异步派发须泵（模块18 教训）
-						Assert.Equal("git stash push -m \"snap msg\"", CommandPreviewOf(dialog));
+						Dispatcher.UIThread.RunJobs();
+						const string snapshot = "git stash create \"snap msg\"\ngit stash store <snapshot-id>";
+						Assert.Equal(snapshot, CommandPreviewOf(dialog));
 						UiClick.Toggle(dialog.StageNewFilesCheckBox, true);
-						Assert.Equal("git stash push --include-untracked -m \"snap msg\"", CommandPreviewOf(dialog));
+						Assert.Equal("git add -- <new-files>\n" + snapshot, CommandPreviewOf(dialog));
+						Assert.DoesNotContain("stash push", CommandPreviewOf(dialog));
 						ScreenshotHelper.Snap(dialog, "07-save-snapshot", ModuleDir);
 
 						// 真实快照：JobQueue → SaveWorkingDirectoryAsStashGitCommand（stash create + store）

@@ -24,14 +24,20 @@ namespace ForkPlus.UI.Dialogs
 	{
 		private readonly RepositoryUserControl _repositoryUserControl;
 
+		private readonly GitModule _module;
+
 		private readonly LocalBranch[] _localBranches;
 
 		private readonly RemoteBranch _remoteBranch;
 
+		protected override string OperationWarning => DiscardRadioButton?.IsChecked == true
+			? PreferencesLocalization.Current("Forced checkout discards local changes to tracked files.")
+			: null;
+
 		protected override string GetCommandPreview()
 		{
 			string localName = LocalBranchNameTextBox.Text;
-			if (string.IsNullOrWhiteSpace(localName))
+			if (ReferenceNameValidator.Validate(localName) != null)
 			{
 				return null;
 			}
@@ -48,6 +54,7 @@ namespace ForkPlus.UI.Dialogs
 			parts.Add("-b");
 			parts.Add(localName);
 			parts.Add(remoteBranch.Name);
+			parts.Add("--track");
 			string command = string.Join(" ", parts);
 			if (_repositoryUserControl != null && _repositoryUserControl.RepositoryStatus.WorkingDirectoryIsDirty() && StashAndReapplyRadioButton.IsChecked.GetValueOrDefault())
 			{
@@ -61,7 +68,7 @@ namespace ForkPlus.UI.Dialogs
 			get
 			{
 				SetStatus(ForkPlusDialogStatus.None, string.Empty);
-				string branchName = LocalBranchNameTextBox.Text.ToLower();
+				string branchName = LocalBranchNameTextBox.Text;
 				if (string.IsNullOrEmpty(branchName))
 				{
 					return false;
@@ -72,7 +79,7 @@ namespace ForkPlus.UI.Dialogs
 					SetStatus(ForkPlusDialogStatus.Warning, text);
 					return false;
 				}
-				if (_localBranches.Any((LocalBranch x) => x.Name.ToLower() == branchName))
+				if (_localBranches.Any((LocalBranch x) => string.Equals(x.Name, branchName, StringComparison.OrdinalIgnoreCase)))
 				{
 					SetStatus(ForkPlusDialogStatus.Warning, PreferencesLocalization.FormatCurrent("Branch '{0}' already exists", LocalBranchNameTextBox.Text));
 					return false;
@@ -88,6 +95,7 @@ namespace ForkPlus.UI.Dialogs
 			base.DialogDescription = PreferencesLocalization.Current("Create new local branch which tracks remote branch");
 			base.SubmitButtonTitle = PreferencesLocalization.Current("Track");
 			_repositoryUserControl = repositoryUserControl;
+			_module = repositoryUserControl.GitModule;
 			_localBranches = localBranches;
 			_remoteBranch = remoteBranch;
 			GitPointView.Value = remoteBranch;
@@ -123,9 +131,11 @@ namespace ForkPlus.UI.Dialogs
 
 		protected override void OnSubmit()
 		{
+			if (!IsSubmitAllowed) return;
 			GitModule gitModule = _repositoryUserControl.GitModule;
-			if (gitModule == null)
+			if (gitModule == null || gitModule != _module)
 			{
+				SetStatus(ForkPlusDialogStatus.Warning, "Repository changed. Reopen the dialog.");
 				return;
 			}
 			RepositoryReferences repositoryReferences = _repositoryUserControl.RepositoryData?.References;
@@ -171,12 +181,12 @@ namespace ForkPlus.UI.Dialogs
 				checkoutDiscard = true;
 				leaveAsStash = false;
 			}
-			ForkPlusSettings.Default.Checkout_StashAndReapply = checkoutStashAndReapply == StashAndReapply.Possible;
+			ForkPlusSettings.Default.Checkout_StashAndReapply = StashAndReapplyRadioButton.IsChecked == true;
 			ForkPlusSettings.Default.Save();
 			DisableEditableControls();
 			_repositoryUserControl.JobQueue.Add(PreferencesLocalization.FormatCurrent("Track '{0}'", remoteBranch.Name), delegate(JobMonitor monitor)
 			{
-				if (leaveAsStash)
+				if (!monitor.IsCanceled && leaveAsStash)
 				{
 					GitCommandResult<bool> stashResult = new SaveStashGitCommand().Execute(gitModule, $"Autostash. Switch from '{sourceString}' to '{localBranchName}' {DateTime.Now}", stageNewFiles: false, monitor);
 					if (!stashResult.Succeeded)
@@ -189,17 +199,7 @@ namespace ForkPlus.UI.Dialogs
 					}
 				}
 				GitCommandResult result = PerformTrackBranch(gitModule, remoteBranch, localBranchName, checkoutStashAndReapply, checkoutDiscard, sourceString, submodulesToUpdate, monitor);
-				if (result.Error is GitCommandError.Cancelled)
-				{
-					Close(GitCommandResult.Success());
-				}
-				else
-				{
-					base.Dispatcher.Post(delegate
-					{
-						Close(result);
-					});
-				}
+				Dispatcher.Post(() => Close(result));
 			}, JobFlags.SaveToLog);
 		}
 
@@ -211,14 +211,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void LocalChangesOption_Changed(object sender, RoutedEventArgs e)
 		{
-			if (DiscardRadioButton.IsChecked.GetValueOrDefault())
-			{
-				DiscardWarningImage.Show();
-			}
-			else
-			{
-				DiscardWarningImage.Hide();
-			}
+			SubmitButtonTitle = PreferencesLocalization.Current(DiscardRadioButton?.IsChecked == true ? "Discard and track" : "Track");
 			RefreshCommandPreview();
 		}
 
@@ -240,6 +233,7 @@ namespace ForkPlus.UI.Dialogs
 		private GitCommandResult PerformTrackBranch(GitModule gitModule, RemoteBranch remoteBranch, string localBranchName, StashAndReapply stashAndReapply, bool discardLocalChanges, string sourceString, SubmodulesToUpdate submodulesToUpdate, JobMonitor monitor)
 		{
 			monitor.SetState(JobMonitorState.InProgress);
+			bool createdStash = false;
 			if (stashAndReapply == StashAndReapply.Required)
 			{
 				base.Dispatcher.Post(delegate
@@ -255,6 +249,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					return GitCommandResult.Failure(gitCommandResult.Error);
 				}
+				createdStash = gitCommandResult.Result;
 			}
 			if (monitor.IsCanceled)
 			{
@@ -279,7 +274,7 @@ namespace ForkPlus.UI.Dialogs
 				UpdateSubmodulesIfNeeded(gitModule, submodulesToUpdate, monitor);
 				return gitCommandResult2;
 			}
-			if (stashAndReapply == StashAndReapply.Required)
+			if (createdStash)
 			{
 				if (monitor.IsCanceled)
 				{

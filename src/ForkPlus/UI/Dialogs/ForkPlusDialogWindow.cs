@@ -887,7 +887,9 @@ namespace ForkPlus.UI.Dialogs
 		_commandPreviewTextBlock.SetResourceReference(TextBlock.ForegroundProperty, "ForegroundBrush");
 		Grid.SetColumn(_commandPreviewScrollViewer, 0);
 		Grid.SetRow(_commandPreviewScrollViewer, 1);
-		_commandPreviewScrollViewer.MaxHeight = 78;
+		// Let multi-step commands (rename, push and update upstream) fit before
+		// scrolling. Single-line previews still take only their natural height.
+		_commandPreviewScrollViewer.MaxHeight = 112;
 		_commandPreviewCopyButton.Margin = new Thickness(0);
 		_commandPreviewCopyButton.VerticalAlignment = VerticalAlignment.Center;
 		_commandPreviewCopyButton.Height = 30;
@@ -1110,8 +1112,18 @@ namespace ForkPlus.UI.Dialogs
 
 		protected void Close(GitCommandResult gitResult)
 		{
+			if (!Dispatcher.CheckAccess())
+			{
+				Dispatcher.Post(() => Close(gitResult));
+				return;
+			}
 			GitResult = gitResult;
-			CloseWithOk();
+			// A cancelled operation has no error to present. Its caller must not
+			// continue as if the action was confirmed and completed successfully.
+			if (IsGitOperation && gitResult is { Succeeded: false, Error: GitCommandError.Cancelled })
+				OnCancel();
+			else
+				CloseWithOk();
 		}
 
 		protected virtual void OnSubmit()

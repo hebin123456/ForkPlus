@@ -30,19 +30,42 @@ namespace ForkPlus.UI.Dialogs
 
 		private string _worktreesContainerPath;
 
+		private string TargetPath => PathTextBox?.Text?.Trim();
+
+		private string OccupiedPath()
+		{
+			var data = _repositoryUserControl.RepositoryData;
+			// The main worktree is omitted until the first linked worktree exists.
+			if (data?.References?.ActiveBranch?.FullReference == _branch.FullReference)
+				return _gitModule.Path;
+			var worktrees = data?.Worktrees ?? _worktrees;
+			return worktrees != null && worktrees.WorktreesByFullReference.TryGetValue(_branch.FullReference, out var tree)
+				? tree.Path : null;
+		}
+
 		protected override bool IsSubmitAllowed
 		{
 			get
 			{
-				if (string.IsNullOrWhiteSpace(PathTextBox.Text.Trim()))
+				if (!base.IsSubmitAllowed) return false;
+				if (_gitModule == null || _repositoryUserControl?.GitModule != _gitModule)
 				{
+					SetStatus(ForkPlusDialogStatus.Warning, "Repository changed. Reopen the dialog.");
 					return false;
 				}
-				if (_worktrees.WorktreesByFullReference.ContainsKey(_branch.FullReference))
+				var occupied = OccupiedPath();
+				if (occupied != null)
 				{
+					SetStatus(ForkPlusDialogStatus.Warning, PreferencesLocalization.FormatCurrent("This branch is already checked out at '{0}'.", occupied));
 					return false;
 				}
-				return true;
+				if (PathTextBox?.IsReadOnly == true)
+				{
+					SetStatus(ForkPlusDialogStatus.Warning, "Repository changed. Reopen the dialog.");
+					return false;
+				}
+				SetStatus(ForkPlusDialogStatus.None, null);
+				return !string.IsNullOrWhiteSpace(TargetPath);
 			}
 		}
 
@@ -53,36 +76,39 @@ namespace ForkPlus.UI.Dialogs
 			_gitModule = repositoryUserControl.GitModule;
 			_worktrees = repositoryUserControl.RepositoryData.Worktrees;
 			string directoryName = Path.GetDirectoryName(_gitModule.CommonGitDir);
-			_worktreesContainerPath = Path.Combine(Path.GetDirectoryName(directoryName), Path.GetFileName(directoryName) + "-worktrees");
+			_worktreesContainerPath = Path.Combine(Path.GetDirectoryName(directoryName) ?? directoryName, Path.GetFileName(directoryName) + "-worktrees");
 			InitializeComponent();
 			base.DialogTitle = Translate("Checkout Branch as Worktree");
 			base.DialogDescription = Translate("Checkout branch in separate worktree");
 			base.SubmitButtonTitle = Translate("Create");
 			GitPointView.Value = branch;
-		RefreshPath();
-		UpdateSubmitButton();
-		RefreshCommandPreview();
-	}
+			string occupied = OccupiedPath();
+			if (occupied == null)
+			{
+				RefreshPath();
+			}
+			else
+			{
+				PathTextBox.IsReadOnly = true;
+				PathTextBox.Text = occupied;
+				BrowseButton.IsVisible = LocationHint.IsVisible = false;
+			}
+			UpdateSubmitButton();
+			RefreshCommandPreview();
+		}
 
 		protected override string GetCommandPreview()
-	{
-		if (_branch == null || string.IsNullOrEmpty(_branch.Name))
 		{
-			return null;
+			if (!IsSubmitAllowed || _branch == null) return null;
+			string path = PathHelper.NormalizeUnix(TargetPath);
+			return "git worktree add " + path.Quotify() + " " + _branch.Name;
 		}
-		string worktreePath = PathTextBox.Text.Trim();
-		if (string.IsNullOrEmpty(worktreePath))
-		{
-			return null;
-		}
-		string quotedPath = worktreePath.IndexOf(' ') >= 0 ? ("\"" + worktreePath + "\"") : worktreePath;
-		return "git worktree add " + quotedPath + " " + _branch.Name;
-	}
 
-	protected override void OnSubmit()
-	{
-		GitModule gitModule = _gitModule;
-		string worktreePath = PathHelper.NormalizeUnix(PathTextBox.Text.Trim());
+		protected override void OnSubmit()
+		{
+			if (!IsSubmitAllowed) return;
+			GitModule gitModule = _gitModule;
+			string worktreePath = PathHelper.NormalizeUnix(TargetPath);
 			SubmodulesToUpdate submodulesToUpdate = _repositoryUserControl.SubmodulesToUpdate();
 			DisableEditableControls();
 			SetStatus(ForkPlusDialogStatus.InProgress, Translate("Creating worktree..."));
@@ -136,22 +162,22 @@ namespace ForkPlus.UI.Dialogs
 		}
 
 		private void BrowseButton_Click(object sender, RoutedEventArgs e)
-	{
-		string initialDirectory = (Directory.Exists(_worktreesContainerPath) ? _worktreesContainerPath : Path.GetDirectoryName(_worktreesContainerPath));
-		if (OpenDialog.SelectDirectory(this, "Select location", initialDirectory, out var directoryPath))
 		{
-			_worktreesContainerPath = directoryPath;
-			RefreshPath();
+			string initialDirectory = (Directory.Exists(_worktreesContainerPath) ? _worktreesContainerPath : Path.GetDirectoryName(_worktreesContainerPath));
+			if (OpenDialog.SelectDirectory(this, "Select location", initialDirectory, out var directoryPath))
+			{
+				_worktreesContainerPath = directoryPath;
+				RefreshPath();
+				UpdateSubmitButton();
+				RefreshCommandPreview();
+			}
+		}
+
+		private void PathTextBox_TextChanged(object sender, TextChangedEventArgs e)
+		{
 			UpdateSubmitButton();
 			RefreshCommandPreview();
 		}
-	}
-
-	private void PathTextBox_TextChanged(object sender, TextChangedEventArgs e)
-	{
-		UpdateSubmitButton();
-		RefreshCommandPreview();
-	}
 
 		private void RefreshPath()
 		{

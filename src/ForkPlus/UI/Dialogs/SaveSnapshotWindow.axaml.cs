@@ -19,7 +19,11 @@ namespace ForkPlus.UI.Dialogs
 {
 	public partial class SaveSnapshotWindow : ForkPlusDialogWindow
 	{
-		private RepositoryUserControl _repositoryUserControl;
+		private readonly RepositoryUserControl _repositoryUserControl;
+		private readonly GitModule _module;
+
+		protected override bool IsSubmitAllowed => base.IsSubmitAllowed && _module != null
+			&& _module == _repositoryUserControl?.GitModule && _repositoryUserControl.RepositoryData?.References != null;
 
 		public SaveSnapshotWindow(RepositoryUserControl repositoryUserControl)
 		{
@@ -28,6 +32,10 @@ namespace ForkPlus.UI.Dialogs
 			base.DialogDescription = Translate("Save your local changes to a new stash, but keep them in the working directory");
 			base.SubmitButtonTitle = Translate("Save Snapshot");
 			_repositoryUserControl = repositoryUserControl;
+			_module = repositoryUserControl.GitModule;
+			var branch = repositoryUserControl.RepositoryData?.References?.ActiveBranch;
+			GitPointView.IsVisible = BranchLabel.IsVisible = branch != null;
+			if (branch != null) GitPointView.Value = branch;
 			StashMessageTextBox.Placeholder = Translate("Stash message (optional)");
 			StageNewFilesCheckBox.IsChecked = ForkPlusSettings.Default.SaveStash_StageNewFiles;
 			// InitializeComponent 期间 AddCommandPreview 已执行，但此时控件尚未赋值，
@@ -37,33 +45,20 @@ namespace ForkPlus.UI.Dialogs
 
 		protected override string GetCommandPreview()
 		{
-			// 与 SaveWorkingDirectoryAsStashGitCommand 对应：git stash push [--include-untracked] [-m "<msg>"]
-			var parts = new System.Collections.Generic.List<string> { "git", "stash", "push" };
-			if (StageNewFilesCheckBox.IsChecked.GetValueOrDefault())
-			{
-				parts.Add("--include-untracked");
-			}
+			if (_module == null) return null;
+			// This is a non-destructive snapshot. A normal stash push would also
+			// remove changes from the working tree and therefore is not equivalent.
 			string message = StashMessageTextBox.Text;
-			if (!string.IsNullOrWhiteSpace(message))
-			{
-				parts.Add("-m");
-				parts.Add(message.Contains(" ") ? "\"" + message + "\"" : message);
-			}
-			return string.Join(" ", parts);
+			string create = "git stash create " + (string.IsNullOrWhiteSpace(message) ? "<message>" : message.Quotify());
+			string stage = StageNewFilesCheckBox.IsChecked == true ? "git add -- <new-files>\n" : "";
+			return stage + create + "\ngit stash store <snapshot-id>";
 		}
 
 		protected override void OnSubmit()
 		{
-			GitModule gitModule = _repositoryUserControl.GitModule;
-			if (gitModule == null)
-			{
-				return;
-			}
-			RepositoryReferences repositoryReferences = _repositoryUserControl.RepositoryData?.References;
-			if (repositoryReferences == null)
-			{
-				return;
-			}
+			if (!IsSubmitAllowed) return;
+			var gitModule = _module;
+			var repositoryReferences = _repositoryUserControl.RepositoryData.References;
 			bool stageNewFiles = StageNewFilesCheckBox.IsChecked.GetValueOrDefault();
 			string stashMessage = (string.IsNullOrWhiteSpace(StashMessageTextBox.Text) ? null : StashMessageTextBox.Text);
 			string sourceString = repositoryReferences.ActiveBranch?.Name ?? repositoryReferences.HeadSha?.ToAbbreviatedString() ?? "";

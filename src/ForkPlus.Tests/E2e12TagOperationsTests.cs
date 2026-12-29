@@ -101,6 +101,7 @@ namespace ForkPlus.Tests
 						RepositoryReferences references = WaitForTags(repoControl, 2);
 						Assert.Equal("main", references.ActiveBranch.Name);
 
+						ForkPlusSettings.Default.CreateTag_Push = true;
 						var dialog = new CreateTagWindow(repoControl.GitModule, references,
 							repoControl.RepositoryData.Remotes.Items, references.ActiveBranch);
 						dialog.Show();
@@ -108,15 +109,13 @@ namespace ForkPlus.Tests
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 						Assert.Same(references.ActiveBranch, dialog.GitPointView.Value);
 
-						// 1) 空名 → 禁用（无消息预览：GetCommandPreview 对空白名返回 null）
+						// 1) 空名只显示命令骨架，禁用提交。
 						dialog.TagNameTextBox.Text = string.Empty;
 						Dispatcher.UIThread.RunJobs();
 						Assert.False(footer.SubmitButton.IsEnabled, "空标签名应禁用提交");
 						ScreenshotHelper.Snap(dialog, "01-create-tag-initial", ModuleDir);
 
-						// 2) 重复名 → 禁用 + 警告（全串拼接直传 SetStatus，Translate 的
-						//    TranslatePattern 格式键回退命中 "Tag '{0}' already exists"
-						//    ——PreferencesLocalization.cs 显式 ReplacePattern，两仓一致）
+						// 2) 重复名提示保留原大小写。
 						dialog.TagNameTextBox.Text = "ann-1.0";
 						Dispatcher.UIThread.RunJobs();
 						Assert.False(footer.SubmitButton.IsEnabled, "重复标签名应禁用提交");
@@ -131,23 +130,23 @@ namespace ForkPlus.Tests
 						Assert.False(footer.SubmitButton.IsEnabled, "非法标签名应禁用提交");
 						Assert.True(footer.StatusMessageTextBlock.IsVisible, "非法名应有可见警告状态");
 
-						// 4) 合法新名 → 启用；命令预览：无消息 `git tag -a <name> main`，
-						//    有消息 `git tag -a -m "<msg>" <name> main`（含空格消息加引号）
+						// 4) 标签内容通过临时文件传递，预览只显示文件名。
 						dialog.TagNameTextBox.Text = "v3.0.0";
 						Dispatcher.UIThread.RunJobs();
 						Assert.True(footer.SubmitButton.IsEnabled, "合法新标签名应启用提交");
-						Assert.Equal("git tag -a v3.0.0 main", CommandPreviewOf(dialog));
+						Assert.Equal("git tag -a v3.0.0 refs/heads/main -F fork-tagMessage.txt", CommandPreviewOf(dialog));
 
 						dialog.TagMessageTextBox.Text = "release notes";
 						Dispatcher.UIThread.RunJobs();
-						Assert.Equal("git tag -a -m \"release notes\" v3.0.0 main", CommandPreviewOf(dialog));
+						Assert.Equal("git tag -a v3.0.0 refs/heads/main -F fork-tagMessage.txt", CommandPreviewOf(dialog));
 						ScreenshotHelper.Snap(dialog, "03-create-tag-command-preview", ModuleDir);
 
-						// 5) 提交（推送开关显式关——CreateTag_Push 持久化设置可能被先前用例污染，
-						//    且本仓库无远程，推送循环为空操作但会落盘设置，finally 统一恢复）
-						UiClick.Toggle(dialog.PushCheckBox, false);
-						Assert.True(footer.SubmitButton.IsEnabled, "推送关时合法名仍应启用提交");
+						// 5) 无远端仓库不显示推送，也不会覆盖全局设置。
+						Assert.False(dialog.PushCheckBox.IsVisible);
+						Assert.False(dialog.PushCheckBox.IsChecked);
+						Assert.True(footer.SubmitButton.IsEnabled);
 						SubmitAndWaitClose(dialog, "创建标签");
+						Assert.True(ForkPlusSettings.Default.CreateTag_Push);
 
 						// 真实仓库断言：附注标签（对象类型 tag）+ 消息 + 指向 main HEAD
 						Assert.Equal("tag", TestRepoFactory.GitOutput(repo, "cat-file -t v3.0.0").Trim());
@@ -202,7 +201,8 @@ namespace ForkPlus.Tests
 
 						// 推送开关：预览追加 `git push <remote> refs/tags/<name>` 行（单远程）
 						UiClick.Toggle(dialog.PushCheckBox, true);
-						Assert.Contains("git tag -a -m \"pushed release\" rel-new main", CommandPreviewOf(dialog));
+						Assert.Contains("git tag -a rel-new refs/heads/main -F fork-tagMessage.txt", CommandPreviewOf(dialog));
+						Assert.DoesNotContain("pushed release", CommandPreviewOf(dialog));
 						Assert.Contains("git push origin refs/tags/rel-new", CommandPreviewOf(dialog));
 						Assert.True(footer.SubmitButton.IsEnabled, "创建并推送应启用提交");
 						ScreenshotHelper.Snap(dialog, "04-create-tag-push-preview", ModuleDir);

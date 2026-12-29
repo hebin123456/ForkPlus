@@ -12,6 +12,7 @@ using ForkPlus.Jobs;
 using ForkPlus.Settings;
 using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
+using ForkPlus.UI.WpfCompat;
 using Xunit;
 
 namespace ForkPlus.Tests
@@ -250,6 +251,182 @@ namespace ForkPlus.Tests
 			}, merge: true);
 		}
 
+		[Fact]
+		public void CancelledResultDismissesTheModalWithoutApprovingTheOperation()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var dialog = new PreviewDialog();
+				Task worker = null;
+				Dispatcher.UIThread.Post(() =>
+				{
+					worker = Task.Run(() => dialog.Complete(GitCommandResult.Failure(new GitCommandError.Cancelled())));
+					DispatcherTimer.RunOnce(() => { if (dialog.IsVisible) dialog.Close(); }, TimeSpan.FromSeconds(5));
+				}, DispatcherPriority.Background);
+				Assert.False(dialog.ShowDialog() == true);
+				Assert.True(UiClick.WaitFor(() => worker?.IsCompletedSuccessfully == true));
+				Assert.IsType<GitCommandError.Cancelled>(dialog.GitResult?.Error);
+			});
+		}
+
+		[Fact]
+		public void MissingTrackingTargetRequiresAnExplicitChoice()
+		{
+			WithRepository((control, _) =>
+			{
+				var refs = control.RepositoryData.References;
+				var main = refs.ActiveBranch;
+				var missing = new LocalBranch(main.Sha, main.FullReference, main.Name, true,
+					"refs/remotes/origin/gone", main.CommitterDate);
+				var dialog = new ChangeRemoteTrackingWindow(control, control.GitModule, missing, refs);
+				Check(dialog, footer =>
+				{
+					Assert.Null(dialog.RemoteBranchesComboBox.SelectedItem);
+					Assert.False(footer.SubmitButton.IsEnabled);
+					Assert.True(footer.StatusMessageTextBlock.IsVisible);
+					Assert.DoesNotContain(UiClick.FindAll<TextBlock>(dialog),
+						text => text.Name == "CommandPreviewTextBlock" && text.IsEffectivelyVisible);
+					Assert.False(dialog.NoTrackingHint.IsVisible);
+					var rows = dialog.RemoteBranchesComboBox.ItemsSource.OfType<ChangeRemoteTrackingWindow.RemoteBranchItem>();
+					dialog.RemoteBranchesComboBox.SelectedItem = rows.Single(x => x.RemoteBranch != null);
+					Dispatcher.UIThread.RunJobs();
+					Assert.True(footer.SubmitButton.IsEnabled);
+					Assert.False(footer.StatusMessageTextBlock.IsVisible);
+					Assert.Contains("--set-upstream-to", Preview(dialog));
+				});
+			});
+		}
+
+		[Fact]
+		public void ActiveBranchCannotBeCheckedOutTwiceEvenWithoutLinkedWorktrees()
+		{
+			WithRepository((control, _) =>
+			{
+				var active = control.RepositoryData.References.ActiveBranch;
+				var dialog = new CheckoutBranchAsWorktreeWindow(control, active);
+				Check(dialog, footer =>
+				{
+					Assert.False(footer.SubmitButton.IsEnabled);
+					Assert.True(footer.StatusMessageTextBlock.IsVisible);
+					Assert.Contains(control.GitModule.Path, footer.StatusMessageTextBlock.Text);
+					Assert.True(dialog.PathTextBox.IsReadOnly);
+					Assert.Equal(control.GitModule.Path, dialog.PathTextBox.Text);
+					Assert.False(dialog.BrowseButton.IsVisible);
+					Assert.DoesNotContain(UiClick.FindAll<TextBlock>(dialog),
+						text => text.Name == "CommandPreviewTextBlock" && text.IsEffectivelyVisible);
+				});
+			});
+		}
+
+		[Fact]
+		public void EmptySnapshotExplainsWhyThereIsNothingToStore()
+		{
+			WithRepository((control, path) =>
+			{
+				var result = new SaveWorkingDirectoryAsStashGitCommand().Execute(control.GitModule,
+					"empty", true, "main", new JobMonitor());
+				Assert.False(result.Succeeded);
+				Assert.Equal(E2eMainWindowHarness.Tr("There are no changes to save in a snapshot."), result.Error.FriendlyDescription);
+				Assert.Empty(TestRepoFactory.GitOutput(path, "stash list").Trim());
+			});
+		}
+
+		[Fact]
+		public void CreatingABranchWithoutCheckoutClearsTheDiscardWarningAndFlag()
+		{
+			WithRepository((control, _) =>
+			{
+				var refs = control.RepositoryData.References;
+				var dialog = new CreateBranchWindow(control, refs, refs.ActiveBranch);
+				Check(dialog, footer =>
+				{
+					dialog.BranchNameTextBox.Text = "scratch";
+					dialog.CheckoutAfterCreateCheckBox.IsChecked = true;
+					dialog.DiscardRadioButton.IsChecked = true;
+					Dispatcher.UIThread.RunJobs();
+					Assert.True(dialog.Classes.Contains("operationRisk"));
+					Assert.Contains("--force", Preview(dialog));
+					Assert.Equal(E2eMainWindowHarness.Tr("Discard and create"), UiClick.ContentText(footer.SubmitButton));
+					dialog.CheckoutAfterCreateCheckBox.IsChecked = false;
+					Dispatcher.UIThread.RunJobs();
+					Assert.False(dialog.Classes.Contains("operationRisk"));
+					Assert.False(dialog.LocalChangesOptionsContainer.IsVisible);
+					Assert.DoesNotContain("--force", Preview(dialog));
+					Assert.Equal(E2eMainWindowHarness.Tr("Create"), UiClick.ContentText(footer.SubmitButton));
+				});
+			}, dirty: true);
+		}
+
+		[Fact]
+		public void TrackingAnExistingRemoteWarnsBeforeDiscardAndLeavesFilesAloneOnCancel()
+		{
+			WithRepository((control, path) =>
+			{
+				var refs = control.RepositoryData.References;
+				var dialog = new TrackRemoteBranchWindow(control, refs.LocalBranches, refs.RemoteBranches.Single());
+				Check(dialog, footer =>
+				{
+					dialog.LocalBranchNameTextBox.Text = "new-search";
+					Dispatcher.UIThread.RunJobs();
+					dialog.DiscardRadioButton.IsChecked = true;
+					Dispatcher.UIThread.RunJobs();
+					Assert.True(dialog.Classes.Contains("operationRisk"));
+					Assert.Contains("--force", Preview(dialog));
+					Assert.Contains("--track", Preview(dialog));
+					UiClick.Click(footer.CancelButton);
+				});
+				Assert.Contains("unsaved", File.ReadAllText(Path.Combine(path, "main.txt")));
+				Assert.Empty(TestRepoFactory.GitOutput(path, "branch --list new-search").Trim());
+			}, dirty: true);
+		}
+
+		[Fact]
+		public void RenamingUpstreamShowsTheAffectedRefAndRestoresLocalOnlyPreview()
+		{
+			WithRepository((control, _) =>
+			{
+				var refs = control.RepositoryData.References;
+				var source = Feature(refs);
+				var tracked = new LocalBranch(source.Sha, source.FullReference, source.Name, false,
+					"refs/remotes/origin/feature/one", source.CommitterDate);
+				var dialog = new RenameLocalBranchWindow(control, control.GitModule, refs, tracked, "new-name");
+				Check(dialog, footer =>
+				{
+					Assert.Equal("git branch -m feature/one new-name", Preview(dialog));
+					Assert.False(dialog.Classes.Contains("operationRisk"));
+					UiClick.Toggle(dialog.RenameRemoteBranchCheckbox, true);
+					Assert.True(dialog.Classes.Contains("operationRisk"));
+					Assert.Contains("git push --atomic --force-with-lease=refs/heads/feature/one:" + source.Sha, Preview(dialog));
+					Assert.Contains("--force-with-lease=refs/heads/new-name: origin " + source.Sha + ":refs/heads/new-name :refs/heads/feature/one", Preview(dialog));
+					Assert.Contains("git branch --set-upstream-to refs/remotes/origin/new-name new-name", Preview(dialog));
+					UiClick.Toggle(dialog.RenameRemoteBranchCheckbox, false);
+					Assert.False(dialog.Classes.Contains("operationRisk"));
+					Assert.DoesNotContain("push", Preview(dialog));
+					Assert.True(footer.SubmitButton.IsEnabled);
+				});
+			});
+		}
+
+		[Fact]
+		public void TagMessageFilesStaySeparateAndAreCleanedUpIndependently()
+		{
+			string first, second;
+			using (var a = new TempFileManager())
+			{
+				first = a.WriteTagMessage("release\nnotes");
+				using (var b = new TempFileManager())
+				{
+					second = b.WriteTagMessage("hotfix");
+					Assert.NotEqual(first, second);
+					Assert.Equal("hotfix", File.ReadAllText(second));
+					Assert.Equal("release\nnotes", File.ReadAllText(first));
+				}
+				Assert.False(Directory.Exists(Path.GetDirectoryName(second)));
+				Assert.Equal("release\nnotes", File.ReadAllText(first));
+			}
+			Assert.False(Directory.Exists(Path.GetDirectoryName(first)));
+		}
+
 		private sealed class PreviewDialog : ForkPlusDialogWindow
 		{
 			public string LastResult { get; private set; }
@@ -261,6 +438,8 @@ namespace ForkPlus.Tests
 				SizeToContent = SizeToContent.Height;
 				Content = new Grid { ColumnDefinitions = new ColumnDefinitions("54,*"), RowDefinitions = new RowDefinitions("Auto,*") };
 			}
+
+			public void Complete(GitCommandResult result) => Close(result);
 
 			public Task CheckAsync(Func<JobMonitor, string> load) => RunOperationCheckAsync(load, value => LastResult = value);
 		}

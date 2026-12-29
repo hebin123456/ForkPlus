@@ -19,7 +19,7 @@ namespace ForkPlus.UI.Commands
 			{
 				return;
 			}
-			ChangeRemoteTrackingWindow changeRemoteTrackingWindow = new ChangeRemoteTrackingWindow(gitModule, localBranch, repositoryData.References);
+			ChangeRemoteTrackingWindow changeRemoteTrackingWindow = new ChangeRemoteTrackingWindow(repositoryUserControl, gitModule, localBranch, repositoryData.References);
 			if (changeRemoteTrackingWindow.ShowDialog().GetValueOrDefault())
 			{
 				if (!changeRemoteTrackingWindow.GitResult.Succeeded)

@@ -21,13 +21,11 @@ namespace ForkPlus.Git.Commands
 				if (list.Count > 0)
 				{
 					monitor.Update(0.0, PreferencesLocalization.FormatCurrent("Staging {0} files...", list.Count));
-				}
-				GitCommandResult gitCommandResult2 = new StageFileGitCommand().Execute(gitModule, list.ToArray(), monitor);
-				if (!gitCommandResult2.Succeeded)
-				{
-					return GitCommandResult.Failure(gitCommandResult2.Error);
+					var stage = new StageFileGitCommand().Execute(gitModule, list.ToArray(), monitor);
+					if (!stage.Succeeded) return GitCommandResult.Failure(stage.Error);
 				}
 			}
+			if (monitor.IsCanceled) return GitCommandResult.Failure(new GitCommandError.Cancelled());
 			monitor.Update(0.0, PreferencesLocalization.Current("Stashing..."));
 			string text = ((!string.IsNullOrEmpty(stashMessage)) ? stashMessage.Quotify() : $"Snapshot on '{sourceString}' {DateTime.Now}");
 			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command(new GitCommand(ReliableGitFlags.Prefix, "stash", "create", text)).Execute(monitor);
@@ -36,6 +34,9 @@ namespace ForkPlus.Git.Commands
 				return GitCommandResult.Failure(gitRequestResult.ToGitCommandError());
 			}
 			string text2 = gitRequestResult.Stdout.Trim();
+			if (string.IsNullOrEmpty(text2))
+				return GitCommandResult.Failure(new GitCommandError.GenericError(
+					PreferencesLocalization.Current("There are no changes to save in a snapshot.")));
 			GitRequestResult gitRequestResult2 = new GitRequest(gitModule).Command(new GitCommand(ReliableGitFlags.Prefix, "stash", "store", text2)).Execute(monitor);
 			if (!gitRequestResult2.Success)
 			{

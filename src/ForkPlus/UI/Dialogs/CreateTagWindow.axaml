@@ -1,36 +1,28 @@
-<dialogs:ForkPlusDialogWindow MinHeight="290" Width="590" SizeToContent="Height" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.CreateTagWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid Grid.Row="1" Grid.Column="1" Margin="0,10,0,0">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition />
-      </Grid.ColumnDefinitions>
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <TextBlock Grid.Row="0" Grid.Column="0" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Create tag at:" />
-      <controls:GitPointView Grid.Row="0" Grid.Column="1" Margin="8,0,0,0" Height="18" x:Name="GitPointView" />
-      <TextBlock Grid.Row="1" Grid.Column="0" Text="Tag Name:" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      <controls:ReferenceTextBox TextChanged="TagNameTextBox_TextChanged" Grid.Row="1" Grid.Column="1" Margin="8,4,0,4" Padding="4,2,4,2" VerticalAlignment="Center" Placeholder="Enter tag name" Icon="{DynamicResource TagIcon}" x:Name="TagNameTextBox" />
-      <TextBlock Grid.Row="2" Grid.Column="0" Text="Message:" FontSize="13" VerticalAlignment="Top" Margin="0,7,0,0" HorizontalAlignment="Right" />
-      <controls:PlaceholderTextBox TextChanged="TagMessageTextBox_TextChanged" Grid.Row="2" Grid.Column="1" Margin="8,4,0,4" Padding="4,2,4,2" HorizontalAlignment="Stretch" Height="100" TextWrapping="Wrap" AcceptsReturn="True" VerticalAlignment="Stretch" Placeholder="Enter tag message (optional)" x:Name="TagMessageTextBox" />
-      <!-- WS：Sign=git tag -s（签名的附注标签）；Push 原行为不变。两个复选框并排放。 -->
-      <StackPanel Grid.Column="1" Grid.Row="3" Margin="8,4,0,4" Orientation="Horizontal">
-        <CheckBox IsCheckedChanged="SignCheckBox_Changed" x:Name="SignCheckBox" />
-        <CheckBox Margin="16,0,0,0" IsCheckedChanged="PushCheckBox_Changed" x:Name="PushCheckBox" />
-      </StackPanel>
-    </Grid>
+<dialogs:ForkPlusDialogWindow Classes="gitOperation" Width="600" MinWidth="460" SizeToContent="Height"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.CreateTagWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,*">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" IsHitTestVisible="False"/>
+    <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" Classes="operationForm">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+        <TextBlock Classes="fieldLabel" Text="Create tag at:"/>
+        <controls:GitPointView Grid.Column="1" Margin="0,4" x:Name="GitPointView"/>
+        <TextBlock Classes="fieldLabel" Grid.Row="1" Text="Tag Name:"/>
+        <controls:ReferenceTextBox Classes="operationInput" Grid.Row="1" Grid.Column="1" Margin="0,4"
+            TextChanged="TagNameTextBox_TextChanged" Placeholder="Enter tag name" Icon="{DynamicResource TagIcon}" x:Name="TagNameTextBox"/>
+        <TextBlock Classes="fieldLabel" Grid.Row="2" Text="Message:" VerticalAlignment="Top" Margin="0,10,0,0"/>
+        <StackPanel Grid.Row="2" Grid.Column="1">
+          <controls:PlaceholderTextBox Classes="operationInput" TextChanged="TagMessageTextBox_TextChanged" MinHeight="78" MaxHeight="132"
+              Margin="0,4" VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"
+              AcceptsReturn="True" Placeholder="Enter tag message (optional)" x:Name="TagMessageTextBox"/>
+          <TextBlock Classes="operationHint" Text="The tag message is read from a temporary file. Only the file name is shown below."/>
+        </StackPanel>
+        <CheckBox Margin="0,4" Grid.Row="3" Grid.Column="1" IsCheckedChanged="SignCheckBox_Changed" x:Name="SignCheckBox"/>
+        <CheckBox Margin="0,4" Grid.Row="4" Grid.Column="1" IsCheckedChanged="PushCheckBox_Changed" x:Name="PushCheckBox"/>
+      </Grid>
+    </ScrollViewer>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

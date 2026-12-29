@@ -56,7 +56,7 @@ namespace ForkPlus.UI.Commands
 				return;
 			}
 			Sha valueOrDefault = sha.GetValueOrDefault();
-			CreateTagWindow createTagWindow = new CreateTagWindow(gitModule, repositoryData.References, repositoryData.Remotes.Items, gitPoint2);
+			CreateTagWindow createTagWindow = new CreateTagWindow(repositoryUserControl, gitModule, repositoryData.References, repositoryData.Remotes.Items, gitPoint2);
 			if (createTagWindow.ShowDialog().GetValueOrDefault())
 			{
 				if (!createTagWindow.GitResult.Succeeded)

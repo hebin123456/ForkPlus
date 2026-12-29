@@ -209,12 +209,16 @@ namespace ForkPlus.Tests
 						// 输入名称 → 预览即时替换为真实命令（含起点分支名）
 						dialog.TagNameTextBox.Text = "v1.0";
 						Dispatcher.UIThread.RunJobs();
-						Assert.Contains("git tag -a v1.0 main", CommandPreviewOf(dialog));
+						Assert.Contains("git tag -a v1.0 refs/heads/main", CommandPreviewOf(dialog));
 
-						// 带注释消息 → -m 进预览
+						// 长消息通过文件传递，不在预览和剪贴板中暴露正文。
 						dialog.TagMessageTextBox.Text = "release 1.0";
 						Dispatcher.UIThread.RunJobs();
-						Assert.Contains("-m \"release 1.0\"", CommandPreviewOf(dialog));
+						Assert.DoesNotContain("release 1.0", CommandPreviewOf(dialog));
+						Assert.Contains("-F fork-tagMessage.txt", CommandPreviewOf(dialog));
+						dialog.SignCheckBox.IsChecked = true;
+						Dispatcher.UIThread.RunJobs();
+						Assert.Contains("git tag -a -s v1.0 refs/heads/main -F fork-tagMessage.txt", CommandPreviewOf(dialog));
 					}
 					finally
 					{
@@ -318,6 +322,75 @@ namespace ForkPlus.Tests
 				});
 			}
 			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
+		[Theory]
+		[InlineData("unchanged")]
+		[InlineData("advanced")]
+		[InlineData("occupied")]
+		[InlineData("no-atomic")]
+		[InlineData("narrow-fetch")]
+		public void RenameBoth_UsesTheRemoteTipShownAtOpenAndNeverDeletesOnRejection(string scenario)
+		{
+			string repo = TestRepoFactory.CreateRemoteBranches();
+			string root = Path.GetDirectoryName(repo);
+			string bare = Path.Combine(root, "remote.git");
+			try
+			{
+				// The local branch is one commit ahead. A rename must not publish it.
+				TestRepoFactory.GitOutput(repo, "push -qu origin feature/one");
+				TestRepoFactory.GitOutput(repo, "checkout -q feature/one");
+				TestRepoFactory.GitOutput(repo, "commit -q --allow-empty -m local-work");
+				if (scenario == "advanced" || scenario == "occupied")
+					TestRepoFactory.GitOutput(repo, "push -q origin HEAD:refs/heads/other");
+				string oldTip = TestRepoFactory.GitOutput(bare, "rev-parse refs/heads/feature/one").Trim();
+				string newTip = TestRepoFactory.GitOutput(repo, "rev-parse feature/one").Trim();
+				Assert.NotEqual(oldTip, newTip);
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						var refs = WaitForLoaded(control, 3);
+						var branch = refs.LocalBranches.Single(b => b.Name == "feature/one");
+						var settings = control.GitModule.Settings;
+						settings.PinnedReferences = new[] { branch.FullReference, branch.UpstreamFullReference };
+						var dialog = new RenameLocalBranchWindow(control, control.GitModule, refs, branch, "renamed");
+						dialog.Show();
+						Dispatcher.UIThread.RunJobs();
+						UiClick.Toggle(dialog.RenameRemoteBranchCheckbox, true);
+						Assert.True(FooterOf(dialog).SubmitButton.IsEnabled);
+						Assert.Contains("--force-with-lease=refs/heads/feature/one:" + oldTip, CommandPreviewOf(dialog));
+						if (scenario == "advanced")
+							TestRepoFactory.GitOutput(bare, "update-ref refs/heads/feature/one " + newTip);
+						else if (scenario == "occupied")
+							TestRepoFactory.GitOutput(bare, "update-ref refs/heads/renamed " + newTip);
+						else if (scenario == "no-atomic")
+							TestRepoFactory.GitOutput(bare, "config receive.advertiseAtomic false");
+						else if (scenario == "narrow-fetch")
+							TestRepoFactory.GitOutput(repo, "config remote.origin.fetch +refs/heads/feature/one:refs/remotes/origin/feature/one");
+
+						SubmitAndWaitClose(dialog, "重命名本地和远端分支");
+						bool success = scenario == "unchanged";
+						bool pushed = success || scenario == "narrow-fetch";
+						Assert.Equal(success, dialog.GitResult.Succeeded);
+						Assert.Equal(success ? null : E2eMainWindowHarness.Tr(pushed
+							? "Both branches were renamed. Fetch the new remote branch and set it as the upstream."
+							: "The local branch was renamed. Fetch and check the remote branches and tracking."), dialog.PartialRenameHint);
+						Assert.Equal(newTip, TestRepoFactory.GitOutput(repo, "rev-parse refs/heads/renamed").Trim());
+						Assert.Equal(pushed ? null : scenario == "advanced" ? newTip : oldTip,
+							TestRepoFactory.GitOutputOrNull(bare, "rev-parse --verify refs/heads/feature/one"));
+						Assert.Equal(pushed ? oldTip : scenario == "occupied" ? newTip : null,
+							TestRepoFactory.GitOutputOrNull(bare, "rev-parse --verify refs/heads/renamed"));
+						string upstream = success ? "renamed" : "feature/one";
+						Assert.Equal("refs/heads/" + upstream, TestRepoFactory.GitOutput(repo, "config branch.renamed.merge").Trim());
+						string pinnedRemote = pushed ? "renamed" : "feature/one";
+						Assert.Equal(new[] { "refs/heads/renamed", "refs/remotes/origin/" + pinnedRemote }, settings.PinnedReferences);
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(root); }
 		}
 
 		// ============================ 4) 删除本地分支 ============================
@@ -497,6 +570,60 @@ namespace ForkPlus.Tests
 
 		// ============================ 6) 跟踪远程分支 ============================
 
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public void Tracking_ExplicitlyChangeOrRemoveWithoutDeletingBranches(bool remove)
+		{
+			string repo = TestRepoFactory.CreateRemoteBranches();
+			try
+			{
+				TestRepoFactory.GitOutput(repo, "branch --set-upstream-to=origin/main main");
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						var refs = WaitForLoaded(control, 3);
+						var dialog = new ChangeRemoteTrackingWindow(control, control.GitModule, refs.ActiveBranch, refs);
+						try
+						{
+							dialog.Show();
+							Dispatcher.UIThread.RunJobs();
+							var footer = FooterOf(dialog);
+							var rows = dialog.RemoteBranchesComboBox.ItemsSource.OfType<ChangeRemoteTrackingWindow.RemoteBranchItem>().ToArray();
+							Assert.DoesNotContain(rows, row => string.IsNullOrWhiteSpace(row.Title));
+							Assert.False(footer.SubmitButton.IsEnabled);
+							dialog.RemoteBranchesComboBox.SelectedItem = null;
+							Dispatcher.UIThread.RunJobs();
+							Assert.False(footer.SubmitButton.IsEnabled);
+							Assert.Empty(CommandPreviewOf(dialog));
+							dialog.RemoteBranchesComboBox.SelectedItem = remove
+								? rows.Single(x => x.ItemType == ChangeRemoteTrackingWindow.RemoteBranchItemType.NoTracking)
+								: rows.Single(x => x.RemoteBranch?.Name == "origin/remote-only");
+							Dispatcher.UIThread.RunJobs();
+							Assert.True(footer.SubmitButton.IsEnabled);
+							Assert.Equal(remove, dialog.NoTrackingHint.IsVisible);
+							Assert.Equal(remove ? "git branch --unset-upstream main" :
+								"git branch --set-upstream-to refs/remotes/origin/remote-only main", CommandPreviewOf(dialog));
+							SubmitAndWaitClose(dialog, "Change tracking");
+							Assert.True(dialog.GitResult.Succeeded);
+							Assert.Equal(remove ? "" : "origin/remote-only",
+								TestRepoFactory.GitOutput(repo, "for-each-ref --format=%(upstream:short) refs/heads/main").Trim());
+							Assert.Equal("main", Head(repo));
+							Assert.Contains("origin/main", TestRepoFactory.GitOutput(repo, "branch -r"));
+						}
+						finally
+						{
+							if (dialog.IsVisible) dialog.Close();
+						}
+					}
+					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
+				});
+			}
+			finally { TestRepoFactory.Cleanup(repo); }
+		}
+
 		[Fact]
 		public void TrackRemoteBranch_CreatesAndChecksOutTrackingBranch()
 		{
@@ -519,7 +646,7 @@ namespace ForkPlus.Tests
 						// 预填 ShortName（remote-only）+ 命令预览（checkout -b 本地名 远程名）
 						Assert.Equal("remote-only", dialog.LocalBranchNameTextBox.Text);
 						Assert.True(footer.SubmitButton.IsEnabled, "合法跟踪名应启用提交");
-						Assert.Contains("git checkout -b remote-only origin/remote-only", CommandPreviewOf(dialog));
+						Assert.Contains("git checkout -b remote-only origin/remote-only --track", CommandPreviewOf(dialog));
 						ScreenshotHelper.Snap(dialog, "08-track-remote-branch", ModuleDir);
 
 						// 提交 → CreateLocalAndTrackRemoteBranchGitCommand（checkout --track -b）：

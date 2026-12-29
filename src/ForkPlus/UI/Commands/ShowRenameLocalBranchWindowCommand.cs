@@ -40,15 +40,12 @@ namespace ForkPlus.UI.Commands
 			{
 				return;
 			}
-			RenameLocalBranchWindow renameLocalBranchWindow = new RenameLocalBranchWindow(gitModule, references, localBranch, newName);
-			if (renameLocalBranchWindow.ShowDialog().GetValueOrDefault())
-			{
-				if (!renameLocalBranchWindow.GitResult.Succeeded)
-				{
-					new ErrorWindow(repositoryUserControl, renameLocalBranchWindow.GitResult.Error).ShowDialog();
-				}
+			var dialog = new RenameLocalBranchWindow(repositoryUserControl, gitModule, references, localBranch, newName);
+			bool completed = dialog.ShowDialog().GetValueOrDefault();
+			if (completed && !dialog.GitResult.Succeeded)
+				new ErrorWindow(repositoryUserControl, dialog.GitResult.Error, dialog.PartialRenameHint).ShowDialog();
+			if (completed || dialog.PartialRenameHint != null)
 				repositoryUserControl.InvalidateAndRefresh(SubDomain.Revisions | SubDomain.References, new RevisionSelector.Sha(localBranch.Sha));
-			}
 		}
 	}
 }
