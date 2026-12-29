@@ -26,11 +26,13 @@ namespace ForkPlus.UI.Dialogs
 
 		private readonly IGitPoint _destination;
 
-		private readonly bool _rebaseContainsLocalBranches;
+		private bool _rebaseContainsLocalBranches;
+		private bool _baseChecked;
+
+		protected override bool IsSubmitAllowed => _baseChecked && base.IsSubmitAllowed;
 
 		public RebaseBranchWindow(RepositoryUserControl repositoryUserControl, LocalBranch source, IGitPoint destination)
 		{
-			RebaseBranchWindow rebaseBranchWindow = this;
 			InitializeComponent();
 			base.DialogTitle = PreferencesLocalization.Current("Rebase");
 			base.DialogDescription = PreferencesLocalization.Current("Copy commits from one branch to another");
@@ -42,66 +44,62 @@ namespace ForkPlus.UI.Dialogs
 			DestinationGitPointView.Value = destination;
 			AutostashCheckBox.IsChecked = ForkPlusSettings.Default.RebaseAutostash;
 			UpdateRefsCheckBox.IsChecked = ForkPlusSettings.Default.RebaseUpdateRefs;
-			GitCommandResult<RebaseTestGitCommand.TestResult> gitCommandResult = new RebaseTestGitCommand().Execute(repositoryUserControl.GitModule, source, destination.ObjectName);
-			if (gitCommandResult.Succeeded)
+			UpdateRefsCheckBox.IsVisible = LocalBranchesListBox.IsVisible = false;
+			RefreshCommandPreview();
+			Opened += CheckRebase;
+		}
+
+		private async void CheckRebase(object sender, EventArgs e)
+		{
+			var module = _repositoryUserControl.GitModule;
+			if (module == null || GetSha(_destination) is not { } destinationSha)
 			{
-				if (gitCommandResult.Result == RebaseTestGitCommand.TestResult.Success)
-				{
-					SetStatus(ForkPlusDialogStatus.Success, "Rebase can be done without conflicts");
-				}
-				else if (gitCommandResult.Result == RebaseTestGitCommand.TestResult.Conflict)
-				{
-					SetStatus(ForkPlusDialogStatus.Warning, "Rebase will cause conflicts");
-				}
+				Close(GitCommandResult.Failure(new GitCommandError.GenericError("Cannot get destination sha for rebase")));
+				return;
 			}
-			else
+
+			string destinationName = _destination.ObjectName;
+			await RunOperationCheckAsync(monitor =>
 			{
-				Log.Warn(gitCommandResult.Error.FriendlyDescription);
-			}
-			Sha? sha = GetSha(destination);
-			if (sha.HasValue)
+				var mergeBase = new GetMergeBaseGitCommand().Execute(module, _source.Sha, destinationSha, monitor);
+				var preview = mergeBase.Succeeded
+					? new RebaseTestGitCommand().Preview(module, mergeBase.Result, _source, destinationName, monitor)
+					: null;
+				return (mergeBase, preview);
+			}, result =>
 			{
-				Sha destinationSha = sha.GetValueOrDefault();
-				GitCommandResult<Sha> mergeBaseResponse = new GetMergeBaseGitCommand().Execute(repositoryUserControl.GitModule, source.Sha, destinationSha);
-				if (!mergeBaseResponse.Succeeded)
+				if (!result.mergeBase.Succeeded)
 				{
-					base.Dispatcher.Post(delegate
-					{
-						rebaseBranchWindow.Close(GitCommandResult.Failure(new GitCommandError.GenericError("Cannot get merge base: '" + source.Sha.ToString() + "..." + destinationSha.ToString() + "':\n" + mergeBaseResponse.Error.FriendlyDescription)));
-					});
+					Close(GitCommandResult.Failure(result.mergeBase.Error));
 					return;
 				}
-				IReadOnlyList<LocalBranch> localBranchesInRange = GetLocalBranchesInRange(repositoryUserControl.RepositoryData.RevisionStorage, repositoryUserControl.RepositoryData.References, source.Sha, mergeBaseResponse.Result);
-				_rebaseContainsLocalBranches = localBranchesInRange.Count > 0;
+
+				// RevisionStorage is owned by the repository view. Only traverse it on the UI thread.
+				var data = _repositoryUserControl.RepositoryData;
+				if (data == null || module != _repositoryUserControl.GitModule)
+				{
+					SetStatus(ForkPlusDialogStatus.Warning, "Repository changed. Reopen the dialog.");
+					return;
+				}
+				var localBranches = GetLocalBranchesInRange(data.RevisionStorage, data.References, _source.Sha, result.mergeBase.Result);
+				_rebaseContainsLocalBranches = localBranches.Count > 0;
 				if (_rebaseContainsLocalBranches)
 				{
-					// v4.0.5：--update-refs 需 git ≥2.38，老版本（Ubuntu 22.04 的 2.34 等）
-					// 带上即报错。git 不支持时隐藏开关（区间分支列表仍展示，纯信息提示），
-					// 命令侧同条件兜底，预览与实际执行保持一致。
 					UpdateRefsCheckBox.IsVisible = GitCapabilities.SupportsUpdateRefs();
-					List<string> list = new List<string>(localBranchesInRange.Count);
-					for (int i = 0; i < localBranchesInRange.Count; i++)
-					{
-						list.Add(localBranchesInRange[i].Name);
-					}
-					LocalBranchesListBox.ItemsSource = list;
-				}
-				else
-				{
-					UpdateRefsCheckBox.IsVisible = false;
+					LocalBranchesListBox.ItemsSource = localBranches.ConvertAll(branch => branch.Name);
 				}
 				RefreshBranchesListVisibility();
-			}
-			else
-			{
-				base.Dispatcher.Post(delegate
-				{
-					rebaseBranchWindow.Close(GitCommandResult.Failure(new GitCommandError.GenericError("Cannot get destination sha for rebase")));
-				});
-			}
-			// InitializeComponent 期间 AddCommandPreview 已执行，但此时 _destination 及复选框状态尚未赋值，
-			// 导致首次 RefreshCommandPreview 返回 null 折叠了预览。此处补刷一次以显示默认命令。
-			RefreshCommandPreview();
+				RefreshCommandPreview();
+				_baseChecked = true;
+				UpdateSubmitButton();
+
+				if (!result.preview.Succeeded)
+					SetStatus(ForkPlusDialogStatus.Warning, "Preview unavailable");
+				else if (result.preview.Result == RebaseTestGitCommand.TestResult.Success)
+					SetStatus(ForkPlusDialogStatus.Success, "Rebase can be done without conflicts");
+				else if (result.preview.Result == RebaseTestGitCommand.TestResult.Conflict)
+					SetStatus(ForkPlusDialogStatus.Warning, "Rebase will cause conflicts");
+			});
 		}
 
 		protected override string GetCommandPreview()
@@ -129,6 +127,7 @@ namespace ForkPlus.UI.Dialogs
 
 		protected override void OnSubmit()
 		{
+			if (!IsSubmitAllowed) return;
 			GitModule gitModule = _repositoryUserControl.GitModule;
 			if (gitModule == null)
 			{
@@ -255,26 +254,25 @@ namespace ForkPlus.UI.Dialogs
 			return null;
 		}
 
-		private static IReadOnlyList<LocalBranch> GetLocalBranchesInRange(RevisionStorage revisionStorage, RepositoryReferences references, Sha start, Sha end)
+		private static List<LocalBranch> GetLocalBranchesInRange(RevisionStorage revisionStorage, RepositoryReferences references, Sha start, Sha end)
 		{
 			List<LocalBranch> list = new List<LocalBranch>();
-			HashSet<Sha> hashSet = new HashSet<Sha>();
-			hashSet.Add(start);
+			if (start == end) return list;
+			var pending = new HashSet<Sha> { start };
 			HandleEnumerator enumerator = revisionStorage.GetEnumerator();
-			while (enumerator.MoveNext())
+			while (pending.Count > 0 && enumerator.MoveNext())
 			{
 				RevisionStorage.Handle current = enumerator.Current;
 				Sha sha = revisionStorage.GetSha(current);
-				ShaBufferIterator parents = revisionStorage.GetParents(current);
 				if (sha == end)
 				{
 					break;
 				}
-				if (!hashSet.Contains(sha))
+				if (!pending.Remove(sha))
 				{
 					continue;
 				}
-				if (references.ReferencesBySha.TryGetValue(sha, out var value))
+				if (sha != start && references.ReferencesBySha.TryGetValue(sha, out var value))
 				{
 					int[] array = value;
 					foreach (int num in array)
@@ -285,12 +283,11 @@ namespace ForkPlus.UI.Dialogs
 						}
 					}
 				}
-				hashSet.Remove(sha);
-				ShaBufferIterator.Enumerator enumerator2 = parents.GetEnumerator();
+				var enumerator2 = revisionStorage.GetParents(current).GetEnumerator();
 				while (enumerator2.MoveNext())
 				{
 					Sha current2 = enumerator2.Current;
-					hashSet.Add(current2);
+					pending.Add(current2);
 				}
 			}
 			return list;

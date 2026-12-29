@@ -2,6 +2,11 @@
   "code": "zh-Hans",
   "name": "简体中文",
   "translations": {
+    "Repository changed. Reopen the dialog.": "仓库已更改，请重新打开此窗口。",
+    "Could not load parent commits": "无法加载父提交",
+    "Could not check which commits would be lost": "无法检查将丢失的提交",
+    "Preview unavailable": "无法生成预览",
+    "Checking repository…": "正在检查仓库…",
     "Apply the selected commits in the order shown": "按下方顺序依次应用选中的提交",
     "Mainline parent:": "主线父提交：",
     "Commit to revert:": "要还原的提交：",

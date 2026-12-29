@@ -1,12 +1,16 @@
 using ForkPlus.Git.Interaction;
+using ForkPlus.Jobs;
 
 namespace ForkPlus.Git.Commands
 {
 	public class GetMergeBaseGitCommand
 	{
 		public GitCommandResult<Sha> Execute(GitModule gitModule, Sha one, Sha other)
+			=> Execute(gitModule, one, other, null);
+
+		internal GitCommandResult<Sha> Execute(GitModule gitModule, Sha one, Sha other, JobMonitor monitor)
 		{
-			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command("merge-base", one.ToString(), other.ToString()).Execute();
+			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command("merge-base", one.ToString(), other.ToString()).Execute(monitor, appendOutput: false);
 			if (!gitRequestResult.Success)
 			{
 				return GitCommandResult<Sha>.Failure(gitRequestResult.ToGitCommandError());

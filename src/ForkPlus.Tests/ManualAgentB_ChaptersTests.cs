@@ -462,6 +462,7 @@ namespace ForkPlus.Tests
 						var cherry = new CherryPickWindow(repoControl, new Revision[] { f2 }, new Sha[] { ParseSha(f1Sha) });
 						cherry.Show();
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !cherry.IsOperationInProgress));
 						ManualScreenshotHelper.Snap(cherry, "03-cherry-pick", "11-history-rewrite");
 						cherry.Close();
 
@@ -473,6 +474,7 @@ namespace ForkPlus.Tests
 						var revert = new RevertRevisionWindow(repoControl, baseTwo, new Sha[] { ParseSha(baseOne.Sha.ToString()) });
 						revert.Show();
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !revert.IsOperationInProgress));
 						ManualScreenshotHelper.Snap(revert, "04-revert", "11-history-rewrite");
 						revert.Close();
 
@@ -480,6 +482,7 @@ namespace ForkPlus.Tests
 						var reset = new ResetBranchWindow(repoControl, main, baseOne);
 						reset.Show();
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !reset.IsOperationInProgress));
 						reset.ResetTypeCombobox.SelectedIndex = 2;
 						Dispatcher.UIThread.RunJobs();
 						ManualScreenshotHelper.Snap(reset, "05-reset-hard", "11-history-rewrite");
@@ -532,6 +535,7 @@ namespace ForkPlus.Tests
 						var rebase = new RebaseBranchWindow(repoControl, feature, main);
 						rebase.Show();
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !rebase.IsOperationInProgress));
 						ManualScreenshotHelper.Snap(rebase, "07-rebase-preview", "11-history-rewrite");
 						rebase.Close();
 

@@ -2,6 +2,11 @@
   "code": "zh-Hant",
   "name": "繁體中文",
   "translations": {
+    "Repository changed. Reopen the dialog.": "儲存庫已變更，請重新開啟此視窗。",
+    "Could not load parent commits": "無法載入父提交",
+    "Could not check which commits would be lost": "無法檢查將遺失的提交",
+    "Preview unavailable": "無法產生預覽",
+    "Checking repository…": "正在檢查儲存庫…",
     "Apply the selected commits in the order shown": "依下方順序逐一套用選取的提交",
     "Mainline parent:": "主線父提交：",
     "Commit to revert:": "要還原的提交：",

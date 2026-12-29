@@ -53,6 +53,7 @@ namespace ForkPlus.Tests
 						ResetBranchWindow dialog = new ResetBranchWindow(repoControl, main, baseOne);
 						dialog.Show();
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress));
 						try
 						{
 							// 丢失预览：main 重置到 main~1 将丢失 "base two" 这 1 个提交
@@ -104,6 +105,7 @@ namespace ForkPlus.Tests
 						ResetBranchWindow dialog = new ResetBranchWindow(repoControl, main, tip);
 						dialog.Show();
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress));
 						try
 						{
 							Assert.False(dialog.LoseCommitsPreviewSection.IsVisible, "无丢失提交时预览应隐藏");

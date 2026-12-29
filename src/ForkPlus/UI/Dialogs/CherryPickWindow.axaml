@@ -22,7 +22,7 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <Border Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Margin="0,4" Padding="6,4" MaxHeight="160" Classes="operationOptions" x:Name="GitPointsContainer">
+        <Border Grid.Row="0" Grid.Column="1" Margin="0,4" Padding="6,4" MaxHeight="160" Classes="operationOptions" x:Name="GitPointsContainer">
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl Background="Transparent" x:Name="GitPoints">
               <ItemsControl.ItemTemplate>

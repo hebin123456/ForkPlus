@@ -2,6 +2,11 @@
   "code": "fr-FR",
   "name": "Français",
   "translations": {
+    "Repository changed. Reopen the dialog.": "Le dépôt a changé. Rouvrez la fenêtre.",
+    "Could not load parent commits": "Impossible de charger les commits parents",
+    "Could not check which commits would be lost": "Impossible de vérifier quels commits seront perdus",
+    "Preview unavailable": "Aperçu indisponible",
+    "Checking repository…": "Vérification du dépôt…",
     "Apply the selected commits in the order shown": "Appliquer les commits sélectionnés dans l’ordre indiqué",
     "Mainline parent:": "Parent principal :",
     "Commit to revert:": "Commit à annuler :",

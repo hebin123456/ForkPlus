@@ -2,6 +2,11 @@
   "code": "en",
   "name": "English",
   "translations": {
+    "Repository changed. Reopen the dialog.": "Repository changed. Reopen the dialog.",
+    "Could not load parent commits": "Could not load parent commits",
+    "Could not check which commits would be lost": "Could not check which commits would be lost",
+    "Preview unavailable": "Preview unavailable",
+    "Checking repository…": "Checking repository…",
     "Apply the selected commits in the order shown": "Apply the selected commits in the order shown",
     "Mainline parent:": "Mainline parent:",
     "Commit to revert:": "Commit to revert:",

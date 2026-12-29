@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using ForkPlus.Jobs;
 using ForkPlus.UI.WpfCompat;
 using System.Collections.Generic;
 using System.Linq;
@@ -299,6 +301,48 @@ namespace ForkPlus.UI.Dialogs
 				{
 					Footer.CancelButton.Content = value;
 				}
+			}
+		}
+
+		// One check at a time per window. The callback always runs on the UI thread.
+		// A closed dialog or a superseded parent selection must never publish old results.
+		private JobMonitor _operationCheck;
+
+		protected void CancelOperationCheck()
+		{
+			var pending = _operationCheck;
+			_operationCheck = null;
+			pending?.Cancel();
+		}
+
+		protected async Task RunOperationCheckAsync<T>(Func<JobMonitor, T> check, Action<T> apply)
+		{
+			CancelOperationCheck();
+			var monitor = _operationCheck = new JobMonitor();
+			void OnClosed(object sender, EventArgs args) => monitor.Cancel();
+			Closed += OnClosed;
+			SetStatus(ForkPlusDialogStatus.InProgress, "Checking repository…");
+			try
+			{
+				var result = await Task.Run(() => check(monitor));
+				if (monitor.IsCanceled || _operationCheck != monitor || !IsVisible)
+					return;
+
+				SetStatus(ForkPlusDialogStatus.None, null);
+				apply(result);
+			}
+			catch (Exception ex)
+			{
+				if (monitor.IsCanceled || _operationCheck != monitor || !IsVisible)
+					return;
+				Log.Warn(ex.Message);
+				SetStatus(ForkPlusDialogStatus.Warning, "Preview unavailable");
+			}
+			finally
+			{
+				Closed -= OnClosed;
+				if (_operationCheck == monitor)
+					_operationCheck = null;
 			}
 		}
 

@@ -2,6 +2,11 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "Repository changed. Reopen the dialog.": "El repositorio ha cambiado. Vuelva a abrir el diálogo.",
+    "Could not load parent commits": "No se pudieron cargar los commits padre",
+    "Could not check which commits would be lost": "No se pudo comprobar qué commits se perderían",
+    "Preview unavailable": "Vista previa no disponible",
+    "Checking repository…": "Comprobando el repositorio…",
     "Apply the selected commits in the order shown": "Aplicar los commits seleccionados en el orden indicado",
     "Mainline parent:": "Padre principal:",
     "Commit to revert:": "Commit que revertir:",

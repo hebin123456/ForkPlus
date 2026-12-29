@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ForkPlus.Git.Interaction;
+using ForkPlus.Jobs;
 
 namespace ForkPlus.Git.Commands
 {
@@ -43,9 +44,12 @@ namespace ForkPlus.Git.Commands
 		}
 
 		public GitCommandResult<CommitsBetweenResult> Execute(GitModule gitModule, string from, string to, int limit = DefaultLimit)
+			=> Execute(gitModule, from, to, limit, null);
+
+		internal GitCommandResult<CommitsBetweenResult> Execute(GitModule gitModule, string from, string to, int limit, JobMonitor monitor)
 		{
 			string range = from + ".." + to;
-			GitRequestResult countRequestResult = new GitRequest(gitModule).Command("rev-list", "--count", range).Execute();
+			GitRequestResult countRequestResult = new GitRequest(gitModule).Command("rev-list", "--count", range).Execute(monitor, appendOutput: false);
 			if (!countRequestResult.Success)
 			{
 				return GitCommandResult<CommitsBetweenResult>.Failure(countRequestResult.ToGitCommandError());
@@ -63,7 +67,7 @@ namespace ForkPlus.Git.Commands
 			GitCommand gitCommand = new GitCommand("log", "--no-show-signature", "--pretty=format:%h" + text2 + "%H" + text2 + "%s");
 			gitCommand.Add("-n", Math.Max(1, limit).ToString());
 			gitCommand.Add(range);
-			GitRequestResult logRequestResult = new GitRequest(gitModule).Command(gitCommand).Execute();
+			GitRequestResult logRequestResult = new GitRequest(gitModule).Command(gitCommand).Execute(monitor, appendOutput: false);
 			if (!logRequestResult.Success)
 			{
 				return GitCommandResult<CommitsBetweenResult>.Failure(new GitCommandError.GitError(logRequestResult.Stdout, logRequestResult.Stderr));

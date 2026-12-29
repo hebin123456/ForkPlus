@@ -279,9 +279,10 @@ namespace ForkPlus.Tests
 						var dialog = new RebaseBranchWindow(repoControl, feature, main);
 						dialog.Show();
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress));
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 
-						// 构造期 rebase 预检（merge-tree 演算）：无冲突
+						// 异步 rebase 预检：无冲突
 						Assert.Equal(E2eMainWindowHarness.Tr("Rebase can be done without conflicts"),
 							footer.StatusMessageTextBlock.Text);
 						Assert.True(footer.SubmitButton.IsEnabled, "干净变基应启用提交");
@@ -351,6 +352,7 @@ namespace ForkPlus.Tests
 						var dialog = new CherryPickWindow(repoControl, new Revision[] { f2 }, new Sha[] { ParseSha(f1Sha) });
 						dialog.Show();
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress));
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 
 						Assert.Same(f2, dialog.RevisionGitPointView.Value);
@@ -423,6 +425,7 @@ namespace ForkPlus.Tests
 							new Sha[] { ParseSha(f2Sha) });
 						dialog.Show();
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress));
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 
 						// 列表装配 2 项 + 单视图折叠（与单提交模式互补）
@@ -476,6 +479,7 @@ namespace ForkPlus.Tests
 						var dialog = new RevertRevisionWindow(repoControl, baseTwo, new Sha[] { ParseSha(baseOneSha) });
 						dialog.Show();
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress));
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 
 						Assert.Same(baseTwo, dialog.RevisionGitPointView.Value);
@@ -534,6 +538,7 @@ namespace ForkPlus.Tests
 						var dialog = new ResetBranchWindow(repoControl, main, baseOne);
 						dialog.Show();
 						Dispatcher.UIThread.RunJobs();
+						Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress));
 						ForkPlusDialogFooter footer = FooterOf(dialog);
 
 						Assert.Same(main, dialog.ActiveBranchGitPointView.Value);

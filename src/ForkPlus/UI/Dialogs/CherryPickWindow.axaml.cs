@@ -23,21 +23,14 @@ namespace ForkPlus.UI.Dialogs
 
 		private readonly Sha[] _applyOrder;
 
-		private Sha[] _firstRevisionParents;
+		private readonly Sha[] _firstRevisionParents;
 
-		private bool MergeRevision => _firstRevisionParents.Length > 1;
+		private bool MergeRevision => _firstRevisionParents is { Length: > 1 };
 
-		protected override bool IsSubmitAllowed
-		{
-			get
-			{
-				if (MergeRevision)
-				{
-					return RevisionParentComboBox.SelectedItem != null;
-				}
-				return true;
-			}
-		}
+		private int? Mainline => MergeRevision && RevisionParentComboBox.SelectedIndex >= 0
+			? RevisionParentComboBox.SelectedIndex + 1 : null;
+
+		protected override bool IsSubmitAllowed => base.IsSubmitAllowed && (!MergeRevision || Mainline.HasValue);
 
 		public CherryPickWindow(RepositoryUserControl repositoryUserControl, Revision[] revisions, Sha[] firstRevisionParents)
 		{
@@ -65,58 +58,55 @@ namespace ForkPlus.UI.Dialogs
 				GitPointsContainer.Collapse();
 				RevisionGitPointView.Show();
 				RevisionGitPointView.Value = ordered.FirstItem();
-				if (MergeRevision)
-				{
-					GitCommandResult<Revision[]> gitCommandResult = new GetRevisionsGitCommand().Execute(gitModule, _firstRevisionParents);
-					if (!gitCommandResult.Succeeded)
-					{
-						Log.Error(gitCommandResult.Error.FriendlyDescription);
-						return;
-					}
-					Revision[] result = gitCommandResult.Result;
-					if (result.Length <= 1)
-					{
-						return;
-					}
-					RevisionParentComboBox.ItemsSource = result;
-					RevisionParentComboBox.SelectedIndex = 0;
-					RevisionParentTextBlock.Show();
-					RevisionParentComboBox.Show();
-				}
-				else
-				{
-					RevisionParentTextBlock.Collapse();
-					RevisionParentComboBox.Collapse();
-				}
 				base.SubmitButtonTitle = Translate("Cherry Pick");
 			}
 			else
 			{
 				GitPointTextBlock.Text = Translate("Commits to apply:");
 				RevisionGitPointView.Collapse();
-				RevisionParentTextBlock.Collapse();
-				RevisionParentComboBox.Collapse();
 				GitPointsContainer.Show();
 				GitPoints.ItemsSource = ordered;
 				base.SubmitButtonTitle = string.Format(Translate("Cherry Pick {0} commits"), ordered.Length);
 			}
 			CommitCheckBox.IsChecked = true;
-			UpdateSubmitButton();
-			// Cherry-pick 冲突预检：构造函数里同步调用 git merge-tree 做无副作用预演，
-			// 三态展示（Success / Warning / Unknown 不显示）。
-			int? previewParentNumber = (MergeRevision ? new int?(1) : null);
-			GitCommandResult<CherryPickTestGitCommand.TestResult> previewResult = new CherryPickTestGitCommand().Execute(gitModule, _applyOrder, previewParentNumber);
-			if (previewResult.Succeeded)
+			RevisionParentTextBlock.IsVisible = RevisionParentComboBox.IsVisible = MergeRevision;
+			if (MergeRevision)
 			{
-				if (previewResult.Result == CherryPickTestGitCommand.TestResult.Success)
+				var parents = new GetRevisionsGitCommand().Execute(gitModule, _firstRevisionParents);
+				if (!parents.Succeeded || parents.Result.Length != _firstRevisionParents.Length)
 				{
-					SetStatus(ForkPlusDialogStatus.Success, Translate("Cherry-pick can be done without conflicts"));
+					SetStatus(ForkPlusDialogStatus.Warning, "Could not load parent commits");
+					return;
 				}
-				else if (previewResult.Result == CherryPickTestGitCommand.TestResult.Conflict)
-				{
-					SetStatus(ForkPlusDialogStatus.Warning, Translate("Cherry-pick will cause conflicts"));
-				}
+				RevisionParentComboBox.ItemsSource = parents.Result;
+				RevisionParentComboBox.SelectedIndex = 0;
 			}
+			UpdateSubmitButton();
+			Opened += (_, _) => RefreshConflictCheck();
+		}
+
+		private void RefreshConflictCheck()
+		{
+			if (!IsVisible) return;
+			var module = _repositoryUserControl.GitModule;
+			int? mainline = Mainline;
+			if (module == null || (MergeRevision && !mainline.HasValue))
+			{
+				CancelOperationCheck();
+				SetStatus(ForkPlusDialogStatus.None, null);
+				return;
+			}
+
+			_ = RunOperationCheckAsync(
+				monitor => new CherryPickTestGitCommand().Execute(module, _applyOrder, mainline, monitor),
+				result =>
+				{
+					var status = result.Succeeded ? result.Result : CherryPickTestGitCommand.TestResult.Unknown;
+					if (status == CherryPickTestGitCommand.TestResult.Success)
+						SetStatus(ForkPlusDialogStatus.Success, "Cherry-pick can be done without conflicts");
+					else if (status == CherryPickTestGitCommand.TestResult.Conflict)
+						SetStatus(ForkPlusDialogStatus.Warning, "Cherry-pick will cause conflicts");
+				});
 		}
 
 		private void CommitCheckBox_Changed(object sender, RoutedEventArgs e)
@@ -142,14 +132,9 @@ namespace ForkPlus.UI.Dialogs
 			{
 				parts.Add("-x");
 			}
-			if (MergeRevision)
-			{
-				int parentNumber = RevisionParentComboBox.SelectedIndex + 1;
-				if (parentNumber > 0)
-				{
-					parts.Add("-m " + parentNumber.ToString());
-				}
-			}
+			if (MergeRevision && !Mainline.HasValue) return null;
+			if (Mainline is { } parentNumber)
+				parts.Add("-m " + parentNumber);
 			foreach (Sha sha in _applyOrder)
 			{
 				parts.Add(sha.ToAbbreviatedString());
@@ -159,6 +144,7 @@ namespace ForkPlus.UI.Dialogs
 
 		protected override void OnSubmit()
 		{
+			if (!IsSubmitAllowed) return;
 			GitModule gitModule = _repositoryUserControl.GitModule;
 			if (gitModule == null)
 			{
@@ -167,7 +153,7 @@ namespace ForkPlus.UI.Dialogs
 			SubmodulesToUpdate submodulesToUpdate = _repositoryUserControl.SubmodulesToUpdate();
 			bool commit = CommitCheckBox.IsChecked.GetValueOrDefault();
 			bool appendOriginSha = AppendOriginShaCheckBox.IsChecked.GetValueOrDefault();
-			int? parentNumber = (MergeRevision ? new int?(RevisionParentComboBox.SelectedIndex + 1) : null);
+			int? parentNumber = Mainline;
 			ForkPlusSettings.Default.CherryPick_AppendOriginSha = appendOriginSha;
 			DisableEditableControls();
 			_repositoryUserControl.AddUndoable(Translate("Cherry-pick"), delegate(JobMonitor monitor)
@@ -229,6 +215,8 @@ namespace ForkPlus.UI.Dialogs
 		private void RevisionParentComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
 		{
 			RefreshCommandPreview();
+			RefreshConflictCheck();
+			UpdateSubmitButton();
 		}
 
 	}

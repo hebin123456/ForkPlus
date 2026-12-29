@@ -2,6 +2,11 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "Repository changed. Reopen the dialog.": "リポジトリが変更されました。ダイアログを開き直してください。",
+    "Could not load parent commits": "親コミットを読み込めませんでした",
+    "Could not check which commits would be lost": "失われるコミットを確認できませんでした",
+    "Preview unavailable": "プレビューを表示できません",
+    "Checking repository…": "リポジトリを確認中…",
     "Apply the selected commits in the order shown": "選択したコミットを表示順に適用します",
     "Mainline parent:": "メインラインの親:",
     "Commit to revert:": "打ち消すコミット:",

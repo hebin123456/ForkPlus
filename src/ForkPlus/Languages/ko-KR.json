@@ -2,6 +2,11 @@
   "code": "ko-KR",
   "name": "한국어",
   "translations": {
+    "Repository changed. Reopen the dialog.": "저장소가 변경되었습니다. 창을 다시 여세요.",
+    "Could not load parent commits": "부모 커밋을 불러올 수 없습니다",
+    "Could not check which commits would be lost": "사라질 커밋을 확인할 수 없습니다",
+    "Preview unavailable": "미리 보기를 표시할 수 없습니다",
+    "Checking repository…": "저장소 확인 중…",
     "Apply the selected commits in the order shown": "선택한 커밋을 표시된 순서대로 적용합니다",
     "Mainline parent:": "기준 부모 커밋:",
     "Commit to revert:": "되돌릴 커밋:",

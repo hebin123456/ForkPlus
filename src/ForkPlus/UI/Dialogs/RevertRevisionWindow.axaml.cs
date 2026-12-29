@@ -23,21 +23,14 @@ namespace ForkPlus.UI.Dialogs
 
 		private readonly Revision _revision;
 
-		private Sha[] _revisionParents;
+		private readonly Sha[] _revisionParents;
 
-		private bool MergeRevision => _revisionParents.Length > 1;
+		private bool MergeRevision => _revisionParents is { Length: > 1 };
 
-		protected override bool IsSubmitAllowed
-		{
-			get
-			{
-				if (MergeRevision)
-				{
-					return RevisionParentComboBox.SelectedItem != null;
-				}
-				return true;
-			}
-		}
+		private int? Mainline => MergeRevision && RevisionParentComboBox.SelectedIndex >= 0
+			? RevisionParentComboBox.SelectedIndex + 1 : null;
+
+		protected override bool IsSubmitAllowed => base.IsSubmitAllowed && (!MergeRevision || Mainline.HasValue);
 
 		public RevertRevisionWindow(RepositoryUserControl repositoryUserControl, Revision revision, Sha[] revisionParents)
 		{
@@ -55,45 +48,44 @@ namespace ForkPlus.UI.Dialogs
 			base.SubmitButtonTitle = Translate("Revert");
 			RevisionGitPointView.Value = revision;
 			CommitCheckBox.IsChecked = true;
+			RevisionParentTextBlock.IsVisible = RevisionParentComboBox.IsVisible = MergeRevision;
 			if (MergeRevision)
 			{
-				GitCommandResult<Revision[]> gitCommandResult = new GetRevisionsGitCommand().Execute(gitModule, _revisionParents);
-				if (!gitCommandResult.Succeeded)
+				var parents = new GetRevisionsGitCommand().Execute(gitModule, _revisionParents);
+				if (!parents.Succeeded || parents.Result.Length != _revisionParents.Length)
 				{
-					Log.Error(gitCommandResult.Error.FriendlyDescription);
+					SetStatus(ForkPlusDialogStatus.Warning, "Could not load parent commits");
 					return;
 				}
-				Revision[] result = gitCommandResult.Result;
-				if (result.Length <= 1)
-				{
-					return;
-				}
-				RevisionParentComboBox.ItemsSource = result;
+				RevisionParentComboBox.ItemsSource = parents.Result;
 				RevisionParentComboBox.SelectedIndex = 0;
-				RevisionParentTextBlock.IsVisible = true;
-				RevisionParentComboBox.IsVisible = true;
-			}
-			else
-			{
-				RevisionParentTextBlock.IsVisible = false;
-				RevisionParentComboBox.IsVisible = false;
 			}
 			UpdateSubmitButton();
-			// Revert 冲突预检：构造函数里同步调用 git merge-tree 做无副作用预演，
-			// 三态展示（Success / Warning / Unknown 不显示）。
-			int? previewParentNumber = (MergeRevision ? new int?(1) : null);
-			GitCommandResult<RevertTestGitCommand.TestResult> previewResult = new RevertTestGitCommand().Execute(gitModule, _revision.Sha, previewParentNumber);
-			if (previewResult.Succeeded)
+			Opened += (_, _) => RefreshConflictCheck();
+		}
+
+		private void RefreshConflictCheck()
+		{
+			if (!IsVisible) return;
+			var module = _repositoryUserControl.GitModule;
+			int? mainline = Mainline;
+			if (module == null || (MergeRevision && !mainline.HasValue))
 			{
-				if (previewResult.Result == RevertTestGitCommand.TestResult.Success)
-				{
-					SetStatus(ForkPlusDialogStatus.Success, Translate("Revert can be done without conflicts"));
-				}
-				else if (previewResult.Result == RevertTestGitCommand.TestResult.Conflict)
-				{
-					SetStatus(ForkPlusDialogStatus.Warning, Translate("Revert will cause conflicts"));
-				}
+				CancelOperationCheck();
+				SetStatus(ForkPlusDialogStatus.None, null);
+				return;
 			}
+
+			_ = RunOperationCheckAsync(
+				monitor => new RevertTestGitCommand().Execute(module, _revision.Sha, mainline, monitor),
+				result =>
+				{
+					var status = result.Succeeded ? result.Result : RevertTestGitCommand.TestResult.Unknown;
+					if (status == RevertTestGitCommand.TestResult.Success)
+						SetStatus(ForkPlusDialogStatus.Success, "Revert can be done without conflicts");
+					else if (status == RevertTestGitCommand.TestResult.Conflict)
+						SetStatus(ForkPlusDialogStatus.Warning, "Revert will cause conflicts");
+				});
 		}
 
 		protected override string GetCommandPreview()
@@ -108,20 +100,16 @@ namespace ForkPlus.UI.Dialogs
 			{
 				parts.Add("--no-commit");
 			}
-			if (MergeRevision)
-			{
-				int parentNumber = RevisionParentComboBox.SelectedIndex + 1;
-				if (parentNumber > 0)
-				{
-					parts.Add("-m " + parentNumber.ToString());
-				}
-			}
+			if (MergeRevision && !Mainline.HasValue) return null;
+			if (Mainline is { } parentNumber)
+				parts.Add("-m " + parentNumber);
 			parts.Add(_revision.Sha.ToAbbreviatedString());
 			return string.Join(" ", parts);
 		}
 
 		protected override void OnSubmit()
 		{
+			if (!IsSubmitAllowed) return;
 			GitModule gitModule = _repositoryUserControl.GitModule;
 			if (gitModule == null)
 			{
@@ -129,7 +117,7 @@ namespace ForkPlus.UI.Dialogs
 			}
 			Sha shaToRevert = _revision.Sha;
 			bool commit = CommitCheckBox.IsChecked.GetValueOrDefault();
-			int? parentNumber = (MergeRevision ? new int?(RevisionParentComboBox.SelectedIndex + 1) : null);
+			int? parentNumber = Mainline;
 			SubmodulesToUpdate submodulesToUpdate = _repositoryUserControl.SubmodulesToUpdate();
 			DisableEditableControls();
 			_repositoryUserControl.AddUndoable(string.Format(Translate("Revert '{0}'"), shaToRevert.ToAbbreviatedString()), delegate(JobMonitor monitor)
@@ -180,6 +168,8 @@ namespace ForkPlus.UI.Dialogs
 		private void RevisionParentComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
 		{
 			RefreshCommandPreview();
+			RefreshConflictCheck();
+			UpdateSubmitButton();
 		}
 
 	}

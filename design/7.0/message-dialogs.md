@@ -52,6 +52,14 @@
 | --- | --- |
 | [![合并选项和实际参数](screens/dialogs/merge-nocommit-light.png)](screens/dialogs/merge-nocommit-light.png) | [![按执行顺序显示](screens/dialogs/pick-multiple-dark.png)](screens/dialogs/pick-multiple-dark.png) |
 
+### 合并提交的主线选择
+
+选择主线父提交会影响拣选和还原的结果。窗口打开后再检查冲突，改选时立即清除旧结果。等待期间可以切换选项或取消。下图来自同一条合并提交。
+
+| 第一位父提交，无冲突 | 第二位父提交，有冲突 |
+| --- | --- |
+| [![命令使用 -m 1](screens/dialogs/pick-parent-light.png)](screens/dialogs/pick-parent-light.png) | [![命令使用 -m 2](screens/dialogs/pick-parent-conflict-light.png)](screens/dialogs/pick-parent-conflict-light.png) |
+
 ## 如何检查
 
 从 preview.24 的 C# 语法树统计，生产代码中有 82 处直接创建通用消息框，223 处直接创建错误框，其中 49 处传入普通文本。合并中止操作、撤销和错误处理的重复路径后，分别保留 74 和 216 处。这是调用位置的数量，同一位置可能出现多种消息。

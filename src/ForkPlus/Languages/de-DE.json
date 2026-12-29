@@ -2,6 +2,11 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "Repository changed. Reopen the dialog.": "Repository geändert. Öffnen Sie den Dialog erneut.",
+    "Could not load parent commits": "Übergeordnete Commits konnten nicht geladen werden",
+    "Could not check which commits would be lost": "Verlorene Commits konnten nicht ermittelt werden",
+    "Preview unavailable": "Vorschau nicht verfügbar",
+    "Checking repository…": "Repository wird geprüft…",
     "Apply the selected commits in the order shown": "Ausgewählte Commits in der angezeigten Reihenfolge anwenden",
     "Mainline parent:": "Hauptlinien-Elterncommit:",
     "Commit to revert:": "Rückgängig zu machender Commit:",

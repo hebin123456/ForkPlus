@@ -1,4 +1,5 @@
 using ForkPlus.Git.Interaction;
+using ForkPlus.Jobs;
 
 namespace ForkPlus.Git.Commands
 {
@@ -19,13 +20,16 @@ namespace ForkPlus.Git.Commands
 		}
 
 		public GitCommandResult<TestResult> Execute(GitModule gitModule, Sha[] shas, int? parentNumber)
+			=> Execute(gitModule, shas, parentNumber, null);
+
+		internal GitCommandResult<TestResult> Execute(GitModule gitModule, Sha[] shas, int? parentNumber, JobMonitor monitor)
 		{
 			if (shas == null || shas.Length == 0)
 			{
 				return GitCommandResult<TestResult>.Success(TestResult.Unknown);
 			}
 			// 拿当前 HEAD
-			GitRequestResult headResult = new GitRequest(gitModule).Command("rev-parse", "HEAD").Execute();
+			GitRequestResult headResult = new GitRequest(gitModule).Command("rev-parse", "HEAD").Execute(monitor, appendOutput: false);
 			if (!headResult.Success)
 			{
 				return GitCommandResult<TestResult>.Success(TestResult.Unknown);
@@ -38,6 +42,8 @@ namespace ForkPlus.Git.Commands
 			// 逐个 commit 预检
 			foreach (Sha sha in shas)
 			{
+				if (monitor?.IsCanceled == true)
+					return GitCommandResult<TestResult>.Success(TestResult.Unknown);
 				if (sha == null)
 				{
 					continue;
@@ -47,7 +53,7 @@ namespace ForkPlus.Git.Commands
 					? sha.ToString() + "^" + parentNumber.Value.ToString()
 					: sha.ToString() + "^";
 				GitRequestResult baseResult = new GitRequest(gitModule)
-					.Command("rev-parse", "--verify", baseRef + "^{commit}").Execute();
+					.Command("rev-parse", "--verify", baseRef + "^{commit}").Execute(monitor, appendOutput: false);
 				if (!baseResult.Success)
 				{
 					return GitCommandResult<TestResult>.Success(TestResult.Unknown);
@@ -62,7 +68,7 @@ namespace ForkPlus.Git.Commands
 					// git merge-tree <base> <branch1> <branch2> 模拟 3-way merge
 					// 这里 base=sha^, branch1=HEAD, branch2=sha，等价于 cherry-pick 的 3-way merge
 					GitRequestResult mergeTreeResult = new GitRequest(gitModule)
-						.Command("merge-tree", baseSha, headSha, sha.ToString()).Execute();
+						.Command("merge-tree", baseSha, headSha, sha.ToString()).Execute(monitor, appendOutput: false);
 					if (!mergeTreeResult.Success)
 					{
 						return GitCommandResult<TestResult>.Success(TestResult.Unknown);

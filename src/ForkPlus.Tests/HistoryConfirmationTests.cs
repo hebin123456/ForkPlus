@@ -1,11 +1,14 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
+using ForkPlus.Jobs;
 using ForkPlus.Settings;
 using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
@@ -100,6 +103,7 @@ namespace ForkPlus.Tests
 				var dialog = new ResetBranchWindow(control, refs.ActiveBranch, revision);
 				Check(dialog, footer =>
 				{
+					Assert.True(UiClick.WaitFor(() => !dialog.IsOperationInProgress));
 					Assert.Equal(1, dialog.ResetTypeCombobox.SelectedIndex);
 					Assert.Contains("--mixed", Preview(dialog));
 					Assert.False(dialog.Classes.Contains("operationRisk"));
@@ -200,6 +204,115 @@ namespace ForkPlus.Tests
 			}, dirty: true);
 		}
 
+		[Theory]
+		[InlineData(true)]
+		[InlineData(false)]
+		public void MergeCommit_ConflictCheckAndCommandFollowTheSelectedMainline(bool cherryPick)
+		{
+			WithRepository((control, path) =>
+			{
+				Sha ReadSha(string rev)
+				{
+					Assert.True(Sha.TryParse(TestRepoFactory.GitOutput(path, "rev-parse " + rev).Trim(), out var sha));
+					return sha;
+				}
+
+				var merge = new GetRevisionsGitCommand().Execute(control.GitModule, new[] { ReadSha("HEAD~1") }).Result.Single();
+				var parents = new[] { ReadSha("HEAD~1^1"), ReadSha("HEAD~1^2") };
+				ForkPlusDialogWindow dialog = cherryPick
+					? new CherryPickWindow(control, new[] { merge }, parents)
+					: new RevertRevisionWindow(control, merge, parents);
+				Check(dialog, footer =>
+				{
+					var options = UiClick.Find<ComboBox>(dialog, "RevisionParentComboBox");
+					Assert.True(UiClick.WaitFor(() => footer.SubmitButton.IsEnabled));
+					string operation = cherryPick ? "Cherry-pick" : "Revert";
+					Assert.Equal(E2eMainWindowHarness.Tr(operation + " can be done without conflicts"), footer.StatusMessageTextBlock.Text);
+					Assert.Contains("-m 1", Preview(dialog));
+					options.SelectedIndex = 1;
+					options.SelectedIndex = 0;
+					options.SelectedIndex = 1;
+					Assert.True(UiClick.WaitFor(() => footer.SubmitButton.IsEnabled));
+					Assert.Contains("-m 2", Preview(dialog));
+					Assert.Equal(E2eMainWindowHarness.Tr(operation + " will cause conflicts"), footer.StatusMessageTextBlock.Text);
+
+					options.SelectedIndex = 0;
+					options.SelectedIndex = -1;
+					Dispatcher.UIThread.RunJobs();
+					Assert.False(footer.SubmitButton.IsEnabled);
+					Assert.False(footer.StatusMessageTextBlock.IsVisible);
+					Assert.Empty(Preview(dialog));
+					options.SelectedIndex = 0;
+					Assert.True(UiClick.WaitFor(() => footer.SubmitButton.IsEnabled));
+					Assert.Contains("-m 1", Preview(dialog));
+					Assert.Equal(E2eMainWindowHarness.Tr(operation + " can be done without conflicts"), footer.StatusMessageTextBlock.Text);
+				});
+			}, merge: true);
+		}
+
+		private sealed class PreviewDialog : ForkPlusDialogWindow
+		{
+			public string LastResult { get; private set; }
+
+			public PreviewDialog()
+			{
+				Classes.Add("gitOperation");
+				Width = 540;
+				SizeToContent = SizeToContent.Height;
+				Content = new Grid { ColumnDefinitions = new ColumnDefinitions("54,*"), RowDefinitions = new RowDefinitions("Auto,*") };
+			}
+
+			public Task CheckAsync(Func<JobMonitor, string> load) => RunOperationCheckAsync(load, value => LastResult = value);
+		}
+
+		[Fact]
+		public void BackgroundCheck_CanCancelAndRejectsLateResultsEvenIfTheWorkerFinishes()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				using var started = new ManualResetEventSlim();
+				using var release = new ManualResetEventSlim();
+				JobMonitor running = null;
+				string Slow(JobMonitor monitor)
+				{
+					running = monitor;
+					started.Set();
+					release.Wait(TimeSpan.FromSeconds(15));
+					return "obsolete";
+				}
+
+				var dialog = new PreviewDialog();
+				Check(dialog, footer =>
+				{
+					var slow = dialog.CheckAsync(Slow);
+					Assert.True(UiClick.WaitFor(() => started.IsSet));
+					Assert.False(footer.SubmitButton.IsEnabled);
+					Assert.True(footer.CancelButton.IsEnabled);
+					Assert.True(footer.BusyIndicator.IsVisible);
+
+					var latest = dialog.CheckAsync(_ => "latest");
+					Assert.True(running.IsCanceled);
+					Assert.True(UiClick.WaitFor(() => latest.IsCompletedSuccessfully));
+					Assert.Equal("latest", dialog.LastResult);
+					Assert.True(footer.SubmitButton.IsEnabled);
+					release.Set();
+					Assert.True(UiClick.WaitFor(() => slow.IsCompletedSuccessfully));
+					Assert.Equal("latest", dialog.LastResult);
+
+					started.Reset();
+					release.Reset();
+					var closed = dialog.CheckAsync(Slow);
+					Assert.True(UiClick.WaitFor(() => started.IsSet));
+					UiClick.Click(footer.CancelButton);
+					Assert.False(dialog.IsVisible);
+					Assert.True(running.IsCanceled);
+					release.Set();
+					Assert.True(UiClick.WaitFor(() => closed.IsCompletedSuccessfully));
+					Assert.Equal("latest", dialog.LastResult);
+				});
+			});
+		}
+
 		private static LocalBranch Feature(RepositoryReferences refs) => refs.LocalBranches.Single(b => b.Name == "feature/one");
 
 		private static CheckoutAndSyncWindow CreateSync(RepositoryUserControl control)
@@ -222,13 +335,21 @@ namespace ForkPlus.Tests
 			finally { if (dialog.IsVisible) dialog.Close(); }
 		}
 
-		private static void WithRepository(Action<RepositoryUserControl, string> test, bool dirty = false)
+		private static void WithRepository(Action<RepositoryUserControl, string> test, bool dirty = false, bool merge = false)
 		{
 			var path = TestRepoFactory.CreateBranches();
 			try
 			{
 				TestRepoFactory.GitOutput(path, "remote add origin .");
 				TestRepoFactory.GitOutput(path, "update-ref refs/remotes/origin/feature/one feature/one");
+				if (merge)
+				{
+					// The first parent has main v3, the second v1. Only changes relative
+					// to the second parent overlap the follow-up edit to main.txt.
+					TestRepoFactory.GitOutput(path, "merge --no-ff -m merge-feature feature/one");
+					File.WriteAllText(Path.Combine(path, "main.txt"), "main v4\n");
+					TestRepoFactory.GitOutput(path, "commit -qam followup");
+				}
 				if (dirty) File.AppendAllText(Path.Combine(path, "main.txt"), "unsaved\n");
 				HeadlessAppBootstrap.Run(() =>
 				{
