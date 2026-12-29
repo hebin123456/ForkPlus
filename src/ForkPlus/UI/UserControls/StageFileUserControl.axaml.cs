@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Markup;
 using ForkPlus.Git;
@@ -163,31 +164,18 @@ namespace ForkPlus.UI.UserControls
 					e.Handled = true;
 				}
 			},global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
-			UnstagedFilesFileListUserControl.AddHandler(global::Avalonia.Input.InputElement.KeyDownEvent,delegate(object s, KeyEventArgs e)
-			{
-				if (e.Key == Key.Space && !Keyboard.IsKeyDown(Key.LeftCtrl))
-				{
-					e.Handled = true;
-					ShowDiffPopup?.Invoke(this, EventArgs.Empty);
-				}
-			},global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
-			StagedFilesFileListUserControl.AddHandler(global::Avalonia.Input.InputElement.KeyDownEvent,delegate(object s, KeyEventArgs e)
-			{
-				if (e.Key == Key.Space && !Keyboard.IsKeyDown(Key.LeftCtrl))
-				{
-					e.Handled = true;
-					ShowDiffPopup?.Invoke(this, EventArgs.Empty);
-				}
-			},global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
+			UnstagedFilesFileListUserControl.AddHandler(InputElement.KeyDownEvent, FileListKeyDown, RoutingStrategies.Tunnel);
+			StagedFilesFileListUserControl.AddHandler(InputElement.KeyDownEvent, FileListKeyDown, RoutingStrategies.Tunnel);
+			// Handle the press once, before the tree can replace an existing multi-selection.
 			UnstagedFilesFileListUserControl.TreeView.AddHandler(
 				InputElement.PointerPressedEvent,
-				new EventHandler<PointerPressedEventArgs>(UnstagedFilesFileListUserControl_ContextMenuPointerPressed),
-				global::Avalonia.Interactivity.RoutingStrategies.Tunnel | global::Avalonia.Interactivity.RoutingStrategies.Bubble,
+				FileListPointerPressed,
+				global::Avalonia.Interactivity.RoutingStrategies.Tunnel,
 				handledEventsToo: true);
 			StagedFilesFileListUserControl.TreeView.AddHandler(
 				InputElement.PointerPressedEvent,
-				new EventHandler<PointerPressedEventArgs>(StagedFilesFileListUserControl_ContextMenuPointerPressed),
-				global::Avalonia.Interactivity.RoutingStrategies.Tunnel | global::Avalonia.Interactivity.RoutingStrategies.Bubble,
+				FileListPointerPressed,
+				global::Avalonia.Interactivity.RoutingStrategies.Tunnel,
 				handledEventsToo: true);
 			FilterTextBox.FilterRequestChanged += delegate
 			{
@@ -425,58 +413,37 @@ namespace ForkPlus.UI.UserControls
 			}
 		}
 
-		private void UnstagedFilesFileListUserControl_ContextMenuOpening(object sender, global::Avalonia.Input.ContextRequestedEventArgs e)
+		private void FileListKeyDown(object sender, KeyEventArgs e)
 		{
-			Point point;
-			Point? position = e.TryGetPosition(UnstagedFilesFileListUserControl.TreeView, out point) ? point : null;
-			if (OpenFileListContextMenu(UnstagedFilesFileListUserControl, e.Source, position, UnstagedFilesContextMenuOpening))
+			if (e.Key == Key.Space && !Keyboard.IsKeyDown(Key.LeftCtrl))
 			{
 				e.Handled = true;
-				return;
+				ShowDiffPopup?.Invoke(this, EventArgs.Empty);
 			}
-			e.Handled = true;
-			UnstagedFilesFileListUserControl.ContextMenu?.Close();
-		}
-
-		private void StagedFilesFileListUserControl_ContextMenuOpening(object sender, global::Avalonia.Input.ContextRequestedEventArgs e)
-		{
-			Point point;
-			Point? position = e.TryGetPosition(StagedFilesFileListUserControl.TreeView, out point) ? point : null;
-			if (OpenFileListContextMenu(StagedFilesFileListUserControl, e.Source, position, StagedFilesContextMenuOpening))
+			else if (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift && sender is FileListUserControl files)
 			{
-				e.Handled = true;
-				return;
-			}
-			e.Handled = true;
-			StagedFilesFileListUserControl.ContextMenu?.Close();
-		}
-
-		private void UnstagedFilesFileListUserControl_ContextMenuPointerPressed(object sender, PointerPressedEventArgs e)
-		{
-			if (!IsRightButtonPress(e, UnstagedFilesFileListUserControl.TreeView))
-			{
-				return;
-			}
-			e.Handled = true;
-			UnstagedFilesFileListUserControl.ContextMenu?.Close();
-			if (!OpenFileListContextMenu(UnstagedFilesFileListUserControl, e.Source, e.GetPosition(UnstagedFilesFileListUserControl.TreeView), UnstagedFilesContextMenuOpening))
-			{
-				UnstagedFilesFileListUserControl.ContextMenu?.Close();
+				e.Handled = OpenFileListContextMenu(files, e.Source, null);
 			}
 		}
 
-		private void StagedFilesFileListUserControl_ContextMenuPointerPressed(object sender, PointerPressedEventArgs e)
+		private void FileListContextRequested(object sender, ContextRequestedEventArgs e)
 		{
-			if (!IsRightButtonPress(e, StagedFilesFileListUserControl.TreeView))
-			{
-				return;
-			}
+			var files = (FileListUserControl)sender;
 			e.Handled = true;
-			StagedFilesFileListUserControl.ContextMenu?.Close();
-			if (!OpenFileListContextMenu(StagedFilesFileListUserControl, e.Source, e.GetPosition(StagedFilesFileListUserControl.TreeView), StagedFilesContextMenuOpening))
-			{
-				StagedFilesFileListUserControl.ContextMenu?.Close();
-			}
+			// A right-button release follows our press. Keep the focused menu intact.
+			if (files.ContextMenu?.IsOpen == true) return;
+			Point? position = e.TryGetPosition(files.TreeView, out var point) ? point : null;
+			OpenFileListContextMenu(files, e.Source, position);
+		}
+
+		private void FileListPointerPressed(object sender, PointerPressedEventArgs e)
+		{
+			var files = sender == StagedFilesFileListUserControl.TreeView
+				? StagedFilesFileListUserControl : UnstagedFilesFileListUserControl;
+			if (!IsRightButtonPress(e, files.TreeView)) return;
+			e.Handled = true;
+			files.ContextMenu?.Close();
+			OpenFileListContextMenu(files, e.Source, e.GetPosition(files.TreeView));
 		}
 
 		private void FileListSettingsDropdownButton_ContextMenuOpened(object sender, RoutedEventArgs e)
@@ -515,23 +482,20 @@ namespace ForkPlus.UI.UserControls
 			}
 		}
 
-		private bool OpenFileListContextMenu(FileListUserControl fileList, object source, Point? position, EventHandler<ContextMenu> opening)
+		private bool OpenFileListContextMenu(FileListUserControl fileList, object source, Point? position)
 		{
-			if (!TrySelectContextMenuTarget(fileList, source, position))
-			{
-				return false;
-			}
 			ContextMenu contextMenu = fileList.ContextMenu;
-			if (contextMenu == null)
-			{
+			if (contextMenu == null || !TrySelectContextMenuTarget(fileList, source, position))
 				return false;
-			}
+			var opening = fileList == StagedFilesFileListUserControl ? StagedFilesContextMenuOpening : UnstagedFilesContextMenuOpening;
 			opening?.Invoke(this, contextMenu);
 			if (contextMenu.Items.Count == 0)
 			{
 				return false;
 			}
-			contextMenu.PlacementTarget = fileList.TreeView;
+			var row = position.HasValue ? null : FindVisualAncestorOrSelf<TreeViewControlItem>(source as global::Avalonia.Visual);
+			contextMenu.PlacementTarget = (Control)row ?? fileList.TreeView;
+			contextMenu.Placement = position.HasValue ? PlacementMode.Pointer : PlacementMode.BottomEdgeAlignedLeft;
 			global::ForkPlus.UI.WpfCompat.ContextMenuCompat.AttachAutoDismiss(contextMenu, fileList.TreeView);
 			contextMenu.Open();
 			return true;
@@ -540,8 +504,11 @@ namespace ForkPlus.UI.UserControls
 		private static bool TrySelectContextMenuTarget(FileListUserControl fileList, object source, Point? position)
 		{
 			TreeViewControlItem container = FindVisualAncestorOrSelf<TreeViewControlItem>(source as global::Avalonia.Visual);
-			if (container == null && position.HasValue)
+			if (container == null)
 			{
+				// A keyboard request can originate from the tree itself.
+				if (!position.HasValue)
+					return fileList.TreeView.SelectedItems.Count > 0;
 				container = fileList.TreeView.GetContainerAtPoint<TreeViewControlItem>(position.Value);
 			}
 			if (container?.DataContext is not MultiselectionTreeViewItem item)

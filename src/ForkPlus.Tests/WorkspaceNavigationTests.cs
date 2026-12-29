@@ -276,7 +276,8 @@ namespace ForkPlus.Tests
 							Assert.True(control.Content.HistoryPanel.Bounds.Right <= control.Content.InspectorPanel.Bounds.Left);
 							Assert.False(graph.ColumnHeader.IsVisible);
 							Assert.Same(graph.Resources["SingleRowRevisionTemplate"], graph.RevisionListView.ItemTemplate);
-							Assert.True((bool)graph.RevisionListView.Resources["HistoryShortDate"]);
+							Assert.True((bool)graph.RevisionListView.Resources["HistoryShortDate"],
+							$"{theme} list {graph.RevisionListView.Bounds}, panel {control.Content.HistoryPanel.Bounds}, window {window.ClientSize}, zoom {settings.LayoutScaling}%");
 							Assert.False((bool)graph.RevisionListView.Resources["HistoryFullDate"]);
 							Assert.Contains(graph.RevisionListView.GetVisualDescendants().OfType<ItemsControl>(),
 								row => row.DataContext is DecoratedRevision { HasReferences: true } && row.IsEffectivelyVisible && row.Bounds.Width > 20);
@@ -364,6 +365,9 @@ namespace ForkPlus.Tests
 						window.UpdateLayout();
 						Assert.True(window.NavigationRail.IsVisible);
 						Assert.Equal(fullWidth - 56, window.TabControl.Bounds.Width, 1);
+						var bar = window.Toolbar.StatusUserControl;
+						var statusCenter = bar.TranslatePoint(new Point(bar.Bounds.Width / 2, 0), window)!.Value;
+						Assert.InRange(Math.Abs(statusCenter.X - window.ClientSize.Width / 2), 0, 1);
 						SaveWorkspace(window, "atlas-opt-in");
 						window.Width = 760;
 						Assert.True(UiClick.WaitFor(() => !window.NavigationRail.IsVisible && !control.RepositorySidebarContainer.IsVisible));

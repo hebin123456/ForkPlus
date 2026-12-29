@@ -19,6 +19,65 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class MenuAndSpacingTests
 	{
+		[Fact]
+		public void ActivityAndCommandsStayWithinTheWindowAtMaximumLayoutZoom()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var settings = ForkPlusSettings.Default;
+				int saved = settings.LayoutScaling;
+				string root = TestRepoFactory.CreateBasic();
+				E2eMainWindowHarness.OpenRepository(root, out var window);
+				var original = (window.Width, window.Height);
+				try
+				{
+					window.Width = 650;
+					window.Height = 740;
+					var toolbar = window.Toolbar;
+					foreach (int zoom in new[] { 100, 125, 150, 200, 100 })
+					{
+						settings.LayoutScaling = zoom;
+						Application.Current.RefreshLayoutScaling();
+						Dispatcher.UIThread.RunJobs();
+						window.UpdateLayout();
+						var status = toolbar.StatusUserControl;
+						var center = status.TranslatePoint(new Point(status.Bounds.Width / 2, 0), window)!.Value;
+						Assert.InRange(Math.Abs(center.X - window.ClientSize.Width / 2), 0, 1);
+						foreach (var button in toolbar.GetVisualDescendants().OfType<Control>()
+							.Where(c => c is ToolbarButton or ForkPlus.UI.Controls.DropDownButton))
+						{
+							var corner = button.TranslatePoint(new Point(button.Bounds.Width, button.Bounds.Height), window)!.Value;
+							Assert.True(button.Bounds.Width >= 14 && corner.X <= window.ClientSize.Width + 1 && corner.Y <= center.Y,
+								$"{zoom}% {button.Name} ends at {corner} in {window.ClientSize}, status at {center}");
+						}
+						if (zoom == 150) WorkspaceNavigationTests.SaveWorkspace(window, "toolbar-zoomed");
+						var buttonCenter = status.ShowActivityManagerToggleButton.TranslatePoint(new Point(14, 14), window)!.Value;
+						window.MouseMove(buttonCenter);
+						window.MouseDown(buttonCenter, MouseButton.Left);
+						window.MouseUp(buttonCenter, MouseButton.Left);
+						var popup = status.ActivityManagerUserControl;
+						Assert.True(UiClick.WaitFor(() => status.ActivityManagerPopup.IsOpen && popup.Bounds.Width > 0));
+						window.UpdateLayout();
+						var popupCenter = popup.TranslatePoint(new Point(popup.Bounds.Width / 2, 0), window)!.Value;
+						Assert.InRange(Math.Abs(popupCenter.X - window.ClientSize.Width / 2), 0, 1);
+						Assert.InRange(popupCenter.Y - status.TranslatePoint(new Point(0, status.Bounds.Height), window)!.Value.Y, -10, 10);
+						if (zoom == 200) WorkspaceNavigationTests.SaveWorkspace(window, "activity-zoomed");
+						window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+						window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+						Assert.True(UiClick.WaitFor(() => !status.ActivityManagerPopup.IsOpen));
+					}
+				}
+				finally
+				{
+					(window.Width, window.Height) = original;
+					settings.LayoutScaling = saved;
+					Application.Current.RefreshLayoutScaling();
+					E2eMainWindowHarness.CloseRepositoryTab(window, root);
+					TestRepoFactory.Cleanup(root);
+				}
+			});
+		}
+
 		[Theory]
 		[InlineData(100)]
 		[InlineData(125)]

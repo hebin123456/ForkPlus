@@ -24,6 +24,12 @@
 
 ### 状态和输入
 
+活动管理器按窗口中线定位。快速启动、获取、拉取、推送、贮藏和分支在左侧，撤销、重做、Reflog 和常用工具在右侧。两组按钮根据当前语言的文字宽度决定何时收起标题。宽度不足时，活动管理器单独占一行。如果放大后连两组图标也放不下，两组按钮各占一行。切换标签方向、打开左侧导航栏或悬停显示分支筛选时，状态文字仍在中间。
+
+[![本地变更和提交编辑器](screens/workspace/commit.png)](screens/workspace/commit.png)
+
+[右侧标签和深色主题](screens/workspace/tabs-right.png) · [窄窗口提交编辑器](screens/workspace/commit-narrow.png) · [Git MM 活动列表](screens/workspace/activities-1400.png) · [开启左侧导航栏](screens/workspace/atlas-opt-in.png) · [窄窗口放大 150%](screens/workspace/toolbar-zoomed.png)
+
 Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 × 28，分隔线留在按钮之间，进度和取消操作单独布置。选中历史命令后先预览，再确认执行。
 
 | 活动管理器 | 命令历史 |
@@ -56,6 +62,16 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 [浅色本地变更](screens/workspace/atlas-changes-light.png) · [切换分支与布局](screens/workspace/history.png)
 
 ### 工作区操作
+
+| 快速启动 | 工作区设置 |
+| --- | --- |
+| ![快速启动](screens/workspace/quick-launch.png) | ![工作区设置](screens/workspace/workspace-settings.png) |
+
+在快速启动中输入「推」就能查到推送命令。用 ↑ ↓ 选择，Enter 执行或进入参数输入。编辑参数时，退格键先删除文字，输入为空后再退回命令列表。
+
+选中已暂存或未暂存的文件后，可以右击、按菜单键或用 Shift+F10 打开菜单。用方向键选择命令，Enter 执行，Esc 退出。
+
+[分支菜单](screens/workspace/branch-menu.png) · [变更文件右键菜单](screens/workspace/changed-file-menu.png) · [未提交行的历史提示](screens/workspace/uncommitted-lines.png)
 
 [紧凑菜单向右展开](screens/workspace/atlas-menu-open.png) · [5,040 条提交中的可见行](screens/workspace/atlas-density.png)
 

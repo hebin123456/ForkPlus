@@ -54,8 +54,10 @@ namespace ForkPlus.Tests
 			return menu;
 		}
 
-		[Fact]
-		public void EscapeClosesTheActualChangedFileMenuWithoutChangingTheStagedSelection()
+		[Theory]
+		[InlineData(false, "a.txt")]
+		[InlineData(true, "c.txt")]
+		public void EscapeClosesTheActualChangedFileMenuWithoutChangingTheStagedSelection(bool staged, string path)
 		{
 			string repo = TestRepoFactory.CreateWorkingDir();
 			try
@@ -69,21 +71,26 @@ namespace ForkPlus.Tests
 						window.Height = 780;
 						control.ActivateCommitView();
 						var stage = control.Content.CommitUserControl.StageFileUserControl;
-						Assert.True(UiClick.WaitFor(() => stage.AllUnstagedFiles.Length == 3));
-						var files = stage.UnstagedFilesFileListUserControl;
+						Assert.True(UiClick.WaitFor(() => stage.AllUnstagedFiles.Length == 3 && stage.AllStagedFiles.Length == 1));
+						var files = staged ? stage.StagedFilesFileListUserControl : stage.UnstagedFilesFileListUserControl;
+						int builds = 0, opened = 0, closed = 0;
+						if (staged) stage.StagedFilesContextMenuOpening += (_, _) => builds++;
+						else stage.UnstagedFilesContextMenuOpening += (_, _) => builds++;
+						files.ContextMenu.Opened += (_, _) => opened++;
+						files.ContextMenu.Closed += (_, _) => closed++;
 						E2eMainWindowHarness.WaitForRepositoryJobs(control);
-						files.SelectFile("a.txt");
-						files.SelectFile("a.txt"); // Repeated navigation must not disable History or Blame.
+						files.SelectFile(path);
+						files.SelectFile(path); // Repeated navigation must not disable History or Blame.
 
 						// The initial refresh and virtualized tree can both replace a selected row.
-						// Send a single real right click only once hit testing resolves to a.txt.
+						// Send a single real right click only once hit testing resolves to the selected file.
 						Point position = default;
 						string target = null;
 						Assert.True(UiClick.WaitFor(() =>
 						{
 							window.UpdateLayout();
 							var row = files.TreeView.GetVisualDescendants().OfType<TreeViewControlItem>()
-								.FirstOrDefault(x => x.IsSelected && x.DataContext is FileListItem { ChangedFile.Path: "a.txt" });
+								.FirstOrDefault(x => x.IsSelected && x.DataContext is FileListItem file && file.ChangedFile.Path == path);
 							if (row == null || !row.IsEffectivelyVisible || row.Bounds.Width <= 0 || row.Bounds.Height <= 0)
 								return false;
 							position = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
@@ -93,14 +100,14 @@ namespace ForkPlus.Tests
 							var hit = window.InputHitTest(position) as Visual;
 							target = hit?.GetType().Name;
 							return row.IsPointerOver && hit?.FindAncestorOfType<TreeViewControlItem>(includeSelf: true) == row;
-						}), $"File a.txt is not reachable at {position}, {target}");
+						}), $"File {path} is not reachable at {position}, {target}");
 						window.MouseDown(position, MouseButton.Right);
 						window.MouseUp(position, MouseButton.Right);
 						Assert.True(UiClick.WaitFor(() => files.ContextMenu.IsOpen),
 							$"Right click at {position} hit {target}, menu has {files.ContextMenu.Items.Count} entries");
 						RunJobs();
 						Assert.True(files.ContextMenu.IsKeyboardFocusWithin);
-						Assert.Single(stage.SelectedUnstagedFiles);
+						Assert.Single(staged ? stage.SelectedStagedFiles : stage.SelectedUnstagedFiles);
 						foreach (var command in new IUICommand[] { RepositoryUserControl.Commands.ShowBlameWindow, RepositoryUserControl.Commands.ShowFileHistoryWindow })
 						{
 							var header = UI.UserControls.Preferences.PreferencesLocalization.MenuHeader(command.Title);
@@ -111,8 +118,26 @@ namespace ForkPlus.Tests
 						window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
 						RunJobs();
 						Assert.False(files.ContextMenu.IsOpen, $"Focus after Escape: {window.FocusManager?.GetFocusedElement()?.GetType().Name}");
-						Assert.Contains(stage.AllUnstagedFiles, file => file.Path == "a.txt");
-						Assert.Equal("a.txt", Assert.IsType<FileListItem>(files.TreeView.SelectedItem).ChangedFile.Path);
+						Assert.Equal((1, 1, 1), (builds, opened, closed));
+						Assert.Contains(staged ? stage.AllStagedFiles : stage.AllUnstagedFiles, file => file.Path == path);
+						Assert.Equal(path, Assert.IsType<FileListItem>(files.TreeView.SelectedItem).ChangedFile.Path);
+
+						// Keyboard requests have no pointer location. Keep the selected file.
+						files.TreeView.FocusNode(Assert.IsType<FileListItem>(files.TreeView.SelectedItem));
+						RunJobs();
+						Assert.True(files.TreeView.IsKeyboardFocusWithin, $"focus {window.FocusManager?.GetFocusedElement()?.GetType().Name}");
+						var key = staged ? PhysicalKey.ContextMenu : PhysicalKey.F10;
+						var modifiers = staged ? RawInputModifiers.None : RawInputModifiers.Shift;
+						window.KeyPressQwerty(key, modifiers);
+						window.KeyReleaseQwerty(key, modifiers);
+						RunJobs();
+						Assert.True(files.ContextMenu.IsOpen, $"{key} with {window.FocusManager?.GetFocusedElement()?.GetType().Name} focused, {builds} menus built");
+						window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+						window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+						RunJobs();
+						Assert.Equal((2, 2, 2), (builds, opened, closed));
+						Assert.True(files.TreeView.IsKeyboardFocusWithin, "Escape should return focus to the file list");
+						Assert.Equal(path, Assert.IsType<FileListItem>(files.TreeView.SelectedItem).ChangedFile.Path);
 					}
 					finally
 					{

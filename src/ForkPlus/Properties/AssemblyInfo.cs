@@ -272,7 +272,7 @@ using Avalonia.Styling;
 //   App.Version 运行时优先读 InformationalVersion → 关于/更新检查/UserAgent 显示 "5.0.5"；
 //   程序集标识与文件版本同为 5.0.5（.0）。
 [assembly: AssemblyFileVersion("7.0.0")]
-[assembly: AssemblyInformationalVersion("7.0.0-preview.20")]
+[assembly: AssemblyInformationalVersion("7.0.0-preview.21")]
 [assembly: AssemblyProduct("ForkPlus")]
 [assembly: AssemblyTitle("ForkPlus")]
 [assembly: AssemblyVersion("7.0.0.0")]

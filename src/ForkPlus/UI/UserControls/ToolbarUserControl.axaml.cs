@@ -74,9 +74,12 @@ namespace ForkPlus.UI.UserControls
 		private void AdaptToolbar(double width)
 		{
 			bool narrow = width < WorkspaceIcons * 2 + StatusSpace;
-			double available = (width - StatusSpace) / 2;
-			bool networkIcons = narrow ? width < _networkWidth + WorkspaceIcons + 8 : available < _networkWidth;
-			bool historyIcons = narrow || available < _historyWidth;
+			// In-app zoom can leave only 324 logical pixels at the minimum window width.
+			// If two groups of icons cannot fit, let each group use its own row.
+			bool split = width < RepositoryIcons + WorkspaceIcons + 8;
+			double available = split ? width - 8 : (width - StatusSpace) / 2;
+			bool networkIcons = narrow && !split ? width < _networkWidth + WorkspaceIcons + 8 : available < _networkWidth;
+			bool historyIcons = available < _historyWidth;
 			bool large = width >= Math.Max(1600, 2 * _fullWidth + 296);
 			OpenQuicklyToolbarButton.Classes.Set("compact", available < _primaryWidth);
 			FetchToolbarButton.Classes.Set("compact", networkIcons);
@@ -98,7 +101,13 @@ namespace ForkPlus.UI.UserControls
 			ActionGrid.ColumnDefinitions[2].SharedSizeGroup = narrow ? null : "Actions";
 			Grid.SetColumn(StatusUserControl, narrow ? 0 : 1);
 			Grid.SetColumnSpan(StatusUserControl, narrow ? 3 : 1);
-			Grid.SetRow(StatusUserControl, narrow ? 1 : 0);
+			Grid.SetRow(StatusUserControl, split ? 2 : narrow ? 1 : 0);
+			Grid.SetColumnSpan(RepositoryActions, split ? 3 : 1);
+			Grid.SetColumn(WorkspaceActions, split ? 0 : 2);
+			Grid.SetColumnSpan(WorkspaceActions, split ? 3 : 1);
+			Grid.SetRow(WorkspaceActions, split ? 1 : 0);
+			RepositoryActions.HorizontalAlignment = split ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+			WorkspaceActions.HorizontalAlignment = split ? HorizontalAlignment.Center : HorizontalAlignment.Right;
 			StatusUserControl.MaxWidth = narrow ? double.PositiveInfinity : 320;
 			StatusUserControl.Margin = narrow ? new Thickness(10, 0, 10, 6) : new Thickness(8, 0);
 		}

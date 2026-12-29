@@ -25,7 +25,7 @@ namespace ForkPlus.Tests
 			{
 				var language = ForkPlusSettings.Default.UiLanguage;
 				var toolbar = new ToolbarUserControl();
-				var window = new Window { Height = 115, Width = 650, Content = toolbar };
+				var window = new Window { Height = 155, Width = 650, Content = toolbar };
 				var failures = new System.Collections.Generic.List<string>();
 				try
 				{
@@ -36,7 +36,7 @@ namespace ForkPlus.Tests
 					{
 						ForkPlusSettings.Default.UiLanguage = option.Code;
 						toolbar.ApplyLocalization();
-						foreach (var width in new[] { 650, 809, 810, 944, 1010, 1240, 1320, 1490, 1600, 1800 })
+						foreach (var width in new[] { 324, 432, 564, 590, 650, 809, 828, 944, 1010, 1240, 1320, 1490, 1600, 1800 })
 						{
 							window.Width = width;
 							Dispatcher.UIThread.RunJobs();
@@ -69,7 +69,7 @@ namespace ForkPlus.Tests
 							{
 								var origin = btn.TranslatePoint(default, window)!.Value;
 								if (!btn.IsEffectivelyVisible || btn.Bounds.Width < 28 || origin.X < 0 ||
-									origin.X + btn.Bounds.Width > window.ClientSize.Width + 1)
+									origin.X + btn.Bounds.Width > window.ClientSize.Width + 1 || origin.Y + btn.Bounds.Height > window.ClientSize.Height + 1)
 									failures.Add($"{option.Code} at {width}: {btn.Name} {origin} {btn.Bounds.Size}");
 								Assert.NotNull(ToolTip.GetTip(btn));
 							}

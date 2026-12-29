@@ -41,7 +41,7 @@
           <TextBlock DockPanel.Dock="Left" Margin="0,3,0,3" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryLabelBrush}" x:Name="UnstagedStatusTextBlock" />
         </DockPanel>
       </Border>
-      <userControls:FileListUserControl ContextRequested="UnstagedFilesFileListUserControl_ContextMenuOpening" ColumnHeaderSizeChanged="UnstagedFilesFileListUserControl_ColumnHeaderSizeChanged" Grid.Row="2" EnableMultiSelection="True" x:Name="UnstagedFilesFileListUserControl">
+      <userControls:FileListUserControl ContextRequested="FileListContextRequested" ColumnHeaderSizeChanged="UnstagedFilesFileListUserControl_ColumnHeaderSizeChanged" Grid.Row="2" EnableMultiSelection="True" x:Name="UnstagedFilesFileListUserControl">
         <userControls:FileListUserControl.ContextMenu>
           <ContextMenu />
         </userControls:FileListUserControl.ContextMenu>
@@ -63,7 +63,7 @@
         </DockPanel>
       </Border>
       <!-- Avalonia Grid 只有 2 行（0=header,1=list），原 Row=2 会导致布局/命中异常 -->
-      <userControls:FileListUserControl ContextRequested="StagedFilesFileListUserControl_ContextMenuOpening" ColumnHeaderSizeChanged="StagedFilesFileListUserControl_ColumnHeaderSizeChanged" Grid.Row="1" EnableMultiSelection="True" x:Name="StagedFilesFileListUserControl">
+      <userControls:FileListUserControl ContextRequested="FileListContextRequested" ColumnHeaderSizeChanged="StagedFilesFileListUserControl_ColumnHeaderSizeChanged" Grid.Row="1" EnableMultiSelection="True" x:Name="StagedFilesFileListUserControl">
         <userControls:FileListUserControl.ContextMenu>
           <ContextMenu />
         </userControls:FileListUserControl.ContextMenu>
