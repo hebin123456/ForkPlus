@@ -385,7 +385,7 @@ namespace ForkPlus.UI.Dialogs
 					_position = null;
 					MoreButton.IsVisible = false;
 					UpdateDetails();
-					var error = new MessageBoxWindow(Title, result.Error.FriendlyDescription, Tr("OK"), "", false, 550.0);
+					var error = new MessageBoxWindow(Title, result.Error.FriendlyDescription, Tr("OK"), "", false, 550.0, showWarningIcon: true);
 					error.SetOwnerCompat(this);
 					error.ShowDialog();
 				}

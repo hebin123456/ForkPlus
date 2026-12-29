@@ -421,7 +421,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		private void RemoveSrcDir(string path)
 		{
-			if (new MessageBoxWindow("Do you want to remove the selected source directory?", "Fork will not look for repositories in this folder automatically", "Remove", "Cancel", showCancelButton: true, 550.0)
+			if (new MessageBoxWindow("Do you want to remove the selected source directory?", "ForkPlus will not look for repositories in this folder automatically", "Remove", "Cancel", showCancelButton: true, 550.0)
 				.SetOwnerAndCenter(_parentWindow).ShowDialog().GetValueOrDefault()) // Migration note：WPF { Owner=.., WindowStartupLocation=CenterOwner } → 链式扩展。
 			{
 				List<string> list = new List<string>(RepositoryManager.Instance.SourceDirs);

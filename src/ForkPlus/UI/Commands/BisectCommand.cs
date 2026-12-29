@@ -57,7 +57,7 @@ namespace ForkPlus.UI.Commands
 						&& !string.IsNullOrEmpty(gitError.FullOutput)
 						&& BisectGitCommand.IsFirstBadCommitConclusion(gitError.FullOutput))
 						{
-							new MessageBoxWindow(Translate("Bisect"), gitError.FullOutput, "OK", showCancelButton: false).ShowDialog();
+							new MessageBoxWindow(Translate("Bisect"), gitError.FullOutput, "OK", showCancelButton: false, showWarningIcon: true).ShowDialog();
 						}
 						else
 						{

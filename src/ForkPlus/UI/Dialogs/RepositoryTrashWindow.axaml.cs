@@ -85,7 +85,7 @@ namespace ForkPlus.UI.Dialogs
 			catch (Exception ex)
 			{
 				Log.Error("Could not update the repository list after moving to Trash", ex);
-				new MessageBoxWindow("Move to Trash", "Folder moved to Trash. Could not update the repository list.", "OK", showCancelButton: false).ShowDialog();
+				new MessageBoxWindow("Move to Trash", "Folder moved to Trash. Could not update the repository list.", "OK", showCancelButton: false, showWarningIcon: true).ShowDialog();
 			}
 		}
 	}

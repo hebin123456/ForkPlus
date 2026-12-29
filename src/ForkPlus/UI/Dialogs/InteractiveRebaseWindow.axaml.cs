@@ -244,7 +244,7 @@ namespace ForkPlus.UI.Dialogs
 			// ——确认框弹出但点 Yes/No 无反应。改为把确认框 owner 设成本窗口（与 PushWindow /
 			// ConfigureSshKeysWindow / BlameWindow 等嵌套对话框同一做法），让确认框正确嵌套在
 			// 本窗口之下、禁用本窗口，输入才能路由到确认框。
-			MessageBoxWindow messageBox = new MessageBoxWindow("Do you really want to cancel Interactive Rebase?", "All your changes will be discarded.", "Yes", "No", showCancelButton: true, 550.0);
+			MessageBoxWindow messageBox = new MessageBoxWindow("Do you really want to cancel Interactive Rebase?", "All your changes will be discarded.", "Discard changes", "Keep editing", showCancelButton: true, 550.0).AsDestructive();
 			messageBox.SetOwnerCompat(this);
 			return messageBox.ShowDialog().GetValueOrDefault();
 		}

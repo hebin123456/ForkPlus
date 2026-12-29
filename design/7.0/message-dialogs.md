@@ -1,0 +1,40 @@
+# 7.0 消息与确认弹窗
+
+选择操作前，用户应能看清会影响哪个对象、确认后会发生什么，以及如何退出。原有应用图标和警告标识继续沿用。
+
+| 普通提醒 | 长列表 |
+| --- | --- |
+| [![变更已贮藏](screens/dialogs/info-light.png)](screens/dialogs/info-light.png) | [![文件清单](screens/dialogs/long-light.png)](screens/dialogs/long-light.png) |
+
+## 选用哪种布局
+
+| 场景 | 内容与操作 |
+| --- | --- |
+| 通知、版本检查、验证提示 | 标题写结果，正文只补充必要信息。短消息收紧宽度，单按钮窗口可按 Esc 关闭。 |
+| 批量分支、文件列表、长路径 | 标题独立换行。多行清单单独滚动，底部“复制”取全部文本，确认和取消始终可见。 |
+| 丢弃、删除、重置、中止操作 | 用动词说明动作，标出实际会改变数据的按钮。区分从列表移除、移到回收站和永久删除。 |
+| 已推送提交的撤销 | 默认仅改本地。勾选更新远端后，主按钮变为“强制推送”，使用 `--force-with-lease`。关闭、Esc 和取消都不执行撤销。 |
+| 错误与修复 | 上方写原因和建议，中间保留可复制的输出。缺少仓库、文件或其他必要信息时隐藏相关修复动作。普通程序错误使用“错误”标题。 |
+| 凭据、受保护分支、共享命令 | 说明认证目标、受影响分支或信任范围，保留原有输入和二次确认。认证失败可直接打开偏好设置的凭据页。 |
+| 自定义命令 | 参数框独立滚动。第二个按钮可能执行另一条命令，按 Esc 只关闭。执行结果为空时明确提示。 |
+
+| 默认仅撤销本地提交 | 勾选后更新远端 |
+| --- | --- |
+| [![仅本地](screens/dialogs/undo-light.png)](screens/dialogs/undo-light.png) | [![同步远端](screens/dialogs/force-light.png)](screens/dialogs/force-light.png) |
+
+| 身份验证 | 索引锁 |
+| --- | --- |
+| [![打开凭据页](screens/dialogs/auth-light.png)](screens/dialogs/auth-light.png) | [![移除前的提示](screens/dialogs/locked-dark.png)](screens/dialogs/locked-dark.png) |
+
+| 命令参数 | 结果与日志 |
+| --- | --- |
+| [![自定义命令](screens/dialogs/custom-light.png)](screens/dialogs/custom-light.png) | [![日志复制](screens/dialogs/output-dark.png)](screens/dialogs/output-dark.png) |
+
+## 如何检查
+
+从 preview.24 的 C# 语法树统计，生产代码中有 82 处直接创建通用消息框，223 处直接创建错误框，其中 49 处传入普通文本。合并中止操作、撤销和错误处理的重复路径后，分别保留 74 和 216 处。这是调用位置的数量，同一位置可能出现多种消息。
+
+- 按调用点的标题、说明、按钮和分支条件整理布局样例。动态仓库、路径、日志与插件名使用测试数据。在八种界面语言下检查按钮是否相交、标题与正文是否可见，以及滚动到末行时操作区是否移动。
+- 对可缩放的错误窗口分别检查默认和最小尺寸。重点看长按钮换行、复制位置、无仓库时的可用操作。截图取自 Avalonia 无头窗口。
+- [消息窗口回归测试](../../src/ForkPlus.Tests/MessageDialogTests.cs)验证键盘、复制、认证跳转、自定义命令参数、远端选项和窄窗。多提交拣选用临时仓库制造第二次提交冲突，分别检查取消和中止后的 HEAD、索引与序列状态。
+- [通用弹窗端到端测试](../../src/ForkPlus.Tests/E2e25CommonDialogsTests.cs)验证锁文件清理、错误原文和认证输入等行为。截图检查只验证排版，不会向真实远端推送或删除用户文件。

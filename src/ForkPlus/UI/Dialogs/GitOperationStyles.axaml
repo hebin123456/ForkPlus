@@ -50,7 +50,7 @@
     <Setter Property="MinHeight" Value="24"/>
     <Setter Property="HorizontalAlignment" Value="Left"/>
   </Style>
-  <Style Selector="ScrollViewer.operationForm CheckBox">
+  <Style Selector="ScrollViewer.operationForm CheckBox, CheckBox.messageOption">
     <Setter Property="Padding" Value="7,0,0,0"/>
     <Setter Property="ContentTemplate">
       <DataTemplate>
@@ -58,7 +58,7 @@
       </DataTemplate>
     </Setter>
   </Style>
-  <Style Selector="ScrollViewer.operationForm CheckBox /template/ Grid#TemplateRoot">
+  <Style Selector="ScrollViewer.operationForm CheckBox /template/ Grid#TemplateRoot, CheckBox.messageOption /template/ Grid#TemplateRoot">
     <Setter Property="Height" Value="NaN"/>
   </Style>
   <Style Selector="CheckBox:disabled">
@@ -75,6 +75,26 @@
     <Setter Property="MinHeight" Value="34"/>
     <Setter Property="CornerRadius" Value="8"/>
     <Setter Property="Padding" Value="15,5"/>
+  </Style>
+  <!-- A localized recovery action and Close share the same footer. -->
+  <Style Selector=":is(Window).messageDialog Button#SubmitButton, :is(Window).messageDialog Button#CancelButton">
+    <Setter Property="Height" Value="NaN"/>
+    <Setter Property="MaxWidth" Value="185"/>
+    <Setter Property="ContentTemplate">
+      <DataTemplate>
+        <TextBlock Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center"/>
+      </DataTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.messageRecovery">
+    <Setter Property="Height" Value="NaN"/>
+    <Setter Property="MaxWidth" Value="264"/>
+    <Setter Property="HorizontalAlignment" Value="Left"/>
+    <Setter Property="ContentTemplate">
+      <DataTemplate>
+        <AccessText Text="{Binding}" TextWrapping="Wrap" TextAlignment="Center"/>
+      </DataTemplate>
+    </Setter>
   </Style>
   <Style Selector="Button.operationSubmit">
     <Setter Property="FontWeight" Value="SemiBold"/>

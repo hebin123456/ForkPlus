@@ -120,7 +120,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 					"Import",
 					"Cancel",
 					showCancelButton: true,
-					showWarningIcon: true).ShowDialog();
+					showWarningIcon: true).AsDestructive().ShowDialog();
 				if (confirm != true)
 				{
 					return;

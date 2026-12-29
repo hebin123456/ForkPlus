@@ -65,7 +65,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private static void Info(string message)
 		{
-			new MessageBoxWindow("ForkPlus", message, "OK", showCancelButton: false).ShowDialog();
+			new MessageBoxWindow("Hunk Attribution", message, "OK", showCancelButton: false).ShowDialog();
 		}
 
 		private void RefreshLists()

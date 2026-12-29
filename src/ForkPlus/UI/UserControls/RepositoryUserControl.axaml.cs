@@ -1458,29 +1458,13 @@ namespace ForkPlus.UI.UserControls
 			}
 		}
 
-		/// <summary>
-		/// P3.2：弹窗询问用户如何处理已 push 的 commit。
-		/// 提交 = 本地 Undo + 强制推送（force-with-lease），即原 Yes 路径；
-		/// 取消 = 仅本地 Undo（远端保持不变），即原 No 路径；
-		/// 第一步选 Cancel = 中止。
-		/// 返回 false 表示用户取消，true 表示继续。
-		/// </summary>
-		private bool ConfirmPushedUndo(string opLabel, out bool forcePushAfterRestore)
+		// Closing a prompt is never an instruction to start a restore.
+		private static bool ConfirmPushedUndo(string opLabel, out bool forcePushAfterRestore)
 		{
-			forcePushAfterRestore = false;
-			string message = PreferencesLocalization.FormatCurrent(
-				"{0} will undo commit(s) that have been pushed to remote. Force push to remote too?",
-				opLabel);
-			// 自定义 MessageBoxWindow 只有两键，YesNoCancel 拆成两步：
-			// 第一步确认是否继续 Undo（原 Cancel = 中止）；
-			bool proceed = new MessageBoxWindow(opLabel, message, "Continue", "Cancel", showCancelButton: true, showWarningIcon: true).ShowDialog().GetValueOrDefault();
-			if (!proceed)
-			{
-				return false;
-			}
-			// 第二步选择是否连远端一起强制推送（原 No = 仅本地 Undo）。
-			forcePushAfterRestore = new MessageBoxWindow(opLabel, message, "Force push", "Local only", showCancelButton: true, showWarningIcon: true).ShowDialog().GetValueOrDefault();
-			return true;
+			var prompt = MessageBoxWindow.ForPushedUndo(opLabel);
+			bool approved = prompt.ShowDialog() == true;
+			forcePushAfterRestore = approved && prompt.OptionSelected;
+			return approved;
 		}
 
 		/// <summary>

@@ -103,16 +103,11 @@ namespace ForkPlus.UI.UserControls.Preferences
 		}
 
 		/// <summary>v5.6.4：所有自定义改动前的二次确认弹窗。</summary>
-		private bool ConfirmChange(string title, string message)
+		private bool ConfirmChange(string title, string message, string action, bool destructive = false)
 		{
-			bool? confirmed = new MessageBoxWindow(
-				title,
-				message,
-				"OK",
-				"Cancel",
-				showCancelButton: true,
-				showWarningIcon: true).ShowDialog();
-			return confirmed == true;
+			var dialog = new MessageBoxWindow(title, message, action, showWarningIcon: true);
+			if (destructive) dialog.AsDestructive();
+			return dialog.ShowDialog() == true;
 		}
 
 		private void AddCustomExtensionButton_Click(object sender, RoutedEventArgs e)
@@ -134,7 +129,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 				return;
 			}
 			if (!ConfirmChange("Add custom extension",
-				FormatCurrent("Assign {0} to {1}? This overrides the file types in the plugin manifest.", normalized, pluginId)))
+				FormatCurrent("Assign {0} to {1}? This overrides the file types in the plugin manifest.", normalized, pluginId), "Add"))
 			{
 				return;
 			}
@@ -147,7 +142,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 		private void ResetCustomizationsButton_Click(object sender, RoutedEventArgs e)
 		{
 			if (!ConfirmChange("Reset plugin settings",
-				Current("Remove all custom extensions and priorities and restore plugin defaults?")))
+				Current("Remove all custom extensions and priorities and restore plugin defaults?"), "Reset", destructive: true))
 			{
 				return;
 			}
@@ -159,7 +154,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 		private void RemoveCustomExtension(string pluginId, string extension)
 		{
 			if (!ConfirmChange("Remove custom extension",
-				FormatCurrent("Remove {1} from {0} and restore the default file types?", pluginId, extension)))
+				FormatCurrent("Remove {1} from {0} and restore the default file types?", pluginId, extension), "Remove", destructive: true))
 			{
 				return;
 			}
@@ -171,7 +166,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 		private void AdjustPriority(string pluginId, int newPriority)
 		{
 			if (!ConfirmChange("Change plugin priority",
-				FormatCurrent("Set the priority of {0} to {1}? This changes the order for plugins that match the same extension.", pluginId, newPriority)))
+				FormatCurrent("Set the priority of {0} to {1}? This changes the order for plugins that match the same extension.", pluginId, newPriority), "Apply"))
 			{
 				return;
 			}
@@ -183,7 +178,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 		private void ResetPriority(string pluginId)
 		{
 			if (!ConfirmChange("Reset plugin priority",
-				FormatCurrent("Restore the default priority of {0}?", pluginId)))
+				FormatCurrent("Restore the default priority of {0}?", pluginId), "Reset"))
 			{
 				return;
 			}
@@ -611,7 +606,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 				"Uninstall",
 				"Cancel",
 				showCancelButton: true,
-				showWarningIcon: true).ShowDialog();
+				showWarningIcon: true).AsDestructive().ShowDialog();
 			if (confirmed != true)
 			{
 				return;

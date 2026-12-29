@@ -34,7 +34,7 @@ namespace ForkPlus.UI.Commands
 			string logsDirectory = CrashDumper.CrashLogDirectory;
 			if (!Directory.Exists(logsDirectory))
 			{
-				new MessageBoxWindow("Export Diagnostics", FormatCurrent("No diagnostics folder found at {0}", logsDirectory), "OK", showCancelButton: false, width: 560.0).ShowDialog();
+				new MessageBoxWindow("Export Diagnostics", FormatCurrent("No diagnostics folder found at {0}", logsDirectory), "OK", showCancelButton: false, width: 560.0, showWarningIcon: true).ShowDialog();
 				return;
 			}
 			var dialog = new SaveFileDialog

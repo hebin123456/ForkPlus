@@ -178,6 +178,14 @@ Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 
 
 [Reflog 时间线](screens/tools/reflog-wide.png)可以查找操作、刷新记录和[预览恢复](screens/tools/reflog-preview.png)。窗口变窄时预览移到[当前记录下方](screens/tools/reflog-small.png)。确认前可以用 Esc 退出预览。
 
+### 消息与单仓设置
+
+[消息与确认弹窗](message-dialogs.md)按操作后果显示按钮，长列表与错误输出可单独滚动和复制。[单仓设置](validation.md#preview24--单仓设置)在同一窗口内切换通用、提交、问题跟踪和自定义命令。
+
+| 更新远端前确认 | 自定义命令 | 单仓设置 |
+| --- | --- | --- |
+| [![撤销确认](screens/dialogs/force-light.png)](screens/dialogs/force-light.png) | [![自定义命令](screens/dialogs/custom-light.png)](screens/dialogs/custom-light.png) | [![单仓通用设置](screens/settings/general-light.png)](screens/settings/general-light.png) |
+
 ### 多语言与缩放
 
 | 日语，浅色，150% | 德语，深色，125% |

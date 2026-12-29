@@ -131,6 +131,11 @@ namespace ForkPlus.UI.Dialogs
 
 		protected ForkPlusDialogFooter Footer { get; private set; }
 
+		// These controls are optional. Short prompts keep their plain header and
+		// one row of actions. Longer output can use the full width below the icon.
+		public Control FooterAction { get; set; }
+		protected virtual ContentControl MessageBodyHost => null;
+
 		protected TextBlock TitleTextBlock { get; private set; }
 
 	protected TextBlock DescriptionTextBlock { get; private set; }
@@ -569,7 +574,12 @@ namespace ForkPlus.UI.Dialogs
 				// A title can itself contain a long path. Keep short titles and the
 				// footer in place while the user reads a multi-line Git message.
 				stackPanel.Children.Add(MessageViewport(textBlock, 108, "MessageTitleScrollViewer"));
-				stackPanel.Children.Add(MessageViewport(textBlock2, 224, "MessageScrollViewer"));
+				var body = MessageViewport(textBlock2, 224, "MessageScrollViewer");
+				body.Bind(IsVisibleProperty, textBlock2.GetObservable(IsVisibleProperty));
+				if (MessageBodyHost is { } host)
+					host.Content = body;
+				else
+					stackPanel.Children.Add(body);
 			}
 			else
 			{
@@ -583,7 +593,7 @@ namespace ForkPlus.UI.Dialogs
 				if (UsesCompactLayout)
 				{
 					textBlock2.FontSize = HasMessageText ? 13 : 12;
-					textBlock2.Margin = new Thickness(0, HasMessageText ? 5 : 3, 0, 0);
+					textBlock2.Margin = MessageBodyHost == null ? new Thickness(0, HasMessageText ? 5 : 3, 0, 0) : default;
 				}
 				textBlock2.SetResourceReference(TextBlock.ForegroundProperty, HasMessageText ? "ForegroundBrush" : "SecondaryLabelBrush");
 				textBlock.TextWrapping = TextWrapping.Wrap;
@@ -902,6 +912,8 @@ namespace ForkPlus.UI.Dialogs
 					OnSubmit();
 			};
 			Footer = forkDialogFooter;
+			if (FooterAction != null)
+				forkDialogFooter.CustomSection.Content = FooterAction;
 			if (UsesCompactLayout)
 			{
 				forkDialogFooter.Margin = new Thickness(0, 2, 0, 0);

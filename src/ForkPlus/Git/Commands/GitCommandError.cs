@@ -311,8 +311,9 @@ namespace ForkPlus.Git.Commands
 			}
 
 			[Null]
-			public static AuthenticationFailed Test(string stderr)
+			public static AuthenticationFailed Test([Null] string stderr)
 			{
+				if (string.IsNullOrEmpty(stderr)) return null;
 				if (stderr.Contains("fatal: Authentication failed"))
 				{
 					return new AuthenticationFailed(stderr, Kind.Generic);

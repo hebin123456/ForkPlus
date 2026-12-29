@@ -1,3 +1,8 @@
+using System;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using ForkPlus.Services;
 using ForkPlus.Settings;
 using ForkPlus.UI.UserControls.Preferences;
 
@@ -14,8 +19,16 @@ namespace ForkPlus.UI.Dialogs
 			base.SubmitButtonTitle = Translate(submitTitle);
 			base.CancelButtonTitle = Translate(cancelTitle);
 			base.ShowCancelButton = showCancelButton;
-			base.Width = width;
 			base.ShowWarningIcon = showWarningIcon;
+
+			var body = DialogDescription ?? string.Empty;
+			// Keep short, one-line messages compact. Respect smaller caller bounds
+			// and leave room for translated titles and explicit action names.
+			int length = Math.Max((DialogTitle?.Length ?? 0) * 2, body.Length);
+			bool longOutput = body.Length > 320 || body.AsSpan().Count('\n') >= 4;
+			base.Width = longOutput || length > 130 ? width : Math.Min(width, length > 60 ? 530 : 460);
+			DetailsPanel.IsVisible = CopyDetailsButton.IsVisible = longOutput;
+			CopyDetailsButton.Content = Translate("Copy");
 		}
 
 		/// <summary>v4.0.12（2026-09-12）：headless 测试看门狗读取信息窗文本用。
@@ -27,8 +40,54 @@ namespace ForkPlus.UI.Dialogs
 		// actually discards data, independently of the language or button caption.
 		internal MessageBoxWindow AsDestructive()
 		{
-			Classes.Add("destructive");
+			ShowWarningIcon = true;
+			Classes.Set("destructive", true);
 			return this;
+		}
+
+		protected override ContentControl MessageBodyHost => DetailsPanel.IsVisible ? DetailsContent : null;
+
+		private string _defaultAction;
+		private string _optionAction;
+
+		internal bool OptionSelected => ExplicitOption.IsChecked == true;
+
+		// Changing the remote requires an explicit choice. Escape and the title-bar
+		// close button must always cancel, even after the option has been checked.
+		internal static MessageBoxWindow ForPushedUndo(string operation)
+		{
+			var dialog = new MessageBoxWindow(operation,
+				"These commits have already been pushed. Only the local branch will change unless you also update the remote.",
+				"Local only", showWarningIcon: true);
+			dialog._defaultAction = dialog.SubmitButtonTitle;
+			dialog._optionAction = Translate("Force push");
+			dialog.ExplicitOption.Content = Translate("Also update the remote with --force-with-lease");
+			dialog.OptionPanel.IsVisible = true;
+			return dialog;
+		}
+
+		private void ExplicitOption_Changed(object sender, RoutedEventArgs e)
+		{
+			if (_defaultAction == null) return;
+			SubmitButtonTitle = OptionSelected ? _optionAction : _defaultAction;
+			Classes.Set("operationRisk", OptionSelected);
+		}
+
+		private void CopyDetails_Click(object sender, RoutedEventArgs e)
+		{
+			ServiceLocator.Clipboard.SetText(DialogDescriptionText);
+			CopyDetailsButton.Content = Translate("Copied");
+		}
+
+		protected override void OnKeyDown(KeyEventArgs e)
+		{
+			if (!ShowCancelButton && e.Key == Key.Escape)
+			{
+				OnCancel();
+				e.Handled = true;
+				return;
+			}
+			base.OnKeyDown(e);
 		}
 
 		private static string Translate(string text)

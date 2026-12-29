@@ -109,7 +109,7 @@ namespace ForkPlus.UI.UserControls
 
 		private void RemoveToolButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (ToolsListBox.SelectedItem is ExternalToolViewModel item && new MessageBoxWindow("Do you want to remove the selected external tool?", "You can't undo this action", "Remove", "Cancel", showCancelButton: true, 550.0)
+			if (ToolsListBox.SelectedItem is ExternalToolViewModel item && new MessageBoxWindow("Do you want to remove the selected external tool?", "You can't undo this action", "Remove", "Cancel", showCancelButton: true, 550.0).AsDestructive()
 				.SetOwnerAndCenter(_parentWindow).ShowDialog().GetValueOrDefault()) // Migration note：WPF { Owner=.., WindowStartupLocation=CenterOwner } → 链式扩展。
 			{
 				int num = _toolViewModels.IndexOf(item) - 1;

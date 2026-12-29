@@ -130,7 +130,7 @@ namespace ForkPlus.UI.Dialogs
 				EnableEditableControls();
 				if (!result.Success)
 				{
-					new MessageBoxWindow("git mm init failed", result.FullReadableOutput(), "Close", "Cancel", showCancelButton: false).ShowDialog();
+					new MessageBoxWindow("git mm init failed", result.FullReadableOutput(), "Close", "Cancel", showCancelButton: false, showWarningIcon: true).ShowDialog();
 					return;
 				}
 				Application.Current.TabManager().OpenRepository(destinationDirectory);
@@ -149,7 +149,7 @@ namespace ForkPlus.UI.Dialogs
 			string url = ManifestUrlTextBox.Text?.Trim();
 			if (string.IsNullOrWhiteSpace(url))
 			{
-				new MessageBoxWindow(Translate("Missing repository URL"), Translate("Please enter the manifest repository URL first."), "Close", "Cancel", showCancelButton: false).ShowDialog();
+				new MessageBoxWindow(Translate("Missing repository URL"), Translate("Please enter the manifest repository URL first."), "Close", "Cancel", showCancelButton: false, showWarningIcon: true).ShowDialog();
 				return;
 			}
 
@@ -178,7 +178,7 @@ namespace ForkPlus.UI.Dialogs
 				});
 				if (!result.Success)
 				{
-					new MessageBoxWindow(Translate("Failed to load manifest repository"), result.FullReadableOutput(), "Close", "Cancel", showCancelButton: false).ShowDialog();
+					new MessageBoxWindow(Translate("Failed to load manifest repository"), result.FullReadableOutput(), "Close", "Cancel", showCancelButton: false, showWarningIcon: true).ShowDialog();
 					return;
 				}
 
@@ -205,7 +205,7 @@ namespace ForkPlus.UI.Dialogs
 			catch (Exception ex)
 			{
 				Log.Error("Load manifest repository failed", ex);
-				new MessageBoxWindow(Translate("Failed to load manifest repository"), ex.Message, "Close", "Cancel", showCancelButton: false).ShowDialog();
+				new MessageBoxWindow(Translate("Failed to load manifest repository"), ex.Message, "Close", "Cancel", showCancelButton: false, showWarningIcon: true).ShowDialog();
 			}
 			finally
 			{
@@ -487,12 +487,12 @@ namespace ForkPlus.UI.Dialogs
 				{
 					if (ForkPlus.UI.UserControls.GitMmUserControl.IsGitMmWorkspace(destinationDirectory))
 					{
-						new MessageBoxWindow("Already a git mm repository", string.Format(Translate("'{0}' is already a git mm repository."), destinationDirectory), "Close", "Cancel", showCancelButton: false).ShowDialog();
+						new MessageBoxWindow("Already a git mm repository", string.Format(Translate("'{0}' is already a git mm repository."), destinationDirectory), "Close", "Cancel", showCancelButton: false, showWarningIcon: true).ShowDialog();
 						return false;
 					}
 					if (Directory.GetFileSystemEntries(destinationDirectory).Length > 0)
 					{
-						new MessageBoxWindow("Destination folder is not empty", string.Format(Translate("'{0}' already exists. Please choose another name."), destinationDirectory), "Close", "Cancel", showCancelButton: false).ShowDialog();
+						new MessageBoxWindow("Destination folder is not empty", string.Format(Translate("'{0}' already exists. Please choose another name."), destinationDirectory), "Close", "Cancel", showCancelButton: false, showWarningIcon: true).ShowDialog();
 						return false;
 					}
 				}
@@ -504,7 +504,7 @@ namespace ForkPlus.UI.Dialogs
 			}
 			catch (Exception ex)
 			{
-				new MessageBoxWindow("Failed to create destination folder", ex.Message, "Close", "Cancel", showCancelButton: false).ShowDialog();
+				new MessageBoxWindow("Failed to create destination folder", ex.Message, "Close", "Cancel", showCancelButton: false, showWarningIcon: true).ShowDialog();
 				return false;
 			}
 		}

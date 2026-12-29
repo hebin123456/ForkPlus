@@ -1,13 +1,16 @@
-<dialogs:ForkPlusDialogWindow Classes="messageDialog" Width="710" Height="360" MinWidth="440" MinHeight="300" CanResize="True"
+<dialogs:ForkPlusDialogWindow Classes="messageDialog" Width="710" Height="360" MinWidth="440" MinHeight="262" CanResize="True"
     xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     x:Class="ForkPlus.UI.Dialogs.ErrorWindow" xmlns="https://github.com/avaloniaui">
   <dialogs:ForkPlusDialogWindow.Styles>
     <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
   </dialogs:ForkPlusDialogWindow.Styles>
-  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,*,Auto,Auto">
-    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" Padding="12,8,12,10">
+  <dialogs:ForkPlusDialogWindow.FooterAction>
+    <Button Classes="operationCancel messageRecovery" Margin="0,0,10,0" Click="FirstButton_Click" x:Name="FirstButton" IsVisible="False"/>
+  </dialogs:ForkPlusDialogWindow.FooterAction>
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,*,Auto">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" x:Name="OutputPanel" Classes="operationSurface" Padding="12,8,12,10">
       <Grid RowDefinitions="Auto,*" RowSpacing="6">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <Grid x:Name="OutputToolbar" ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <TextBlock Text="Command Output" VerticalAlignment="Center" FontWeight="SemiBold" />
           <Button Grid.Column="1" Classes="operationCancel" x:Name="CopyErrorButton" Content="Copy"
                   Click="CopyError_Click" MinHeight="28" MinWidth="68" Padding="10,2" />
@@ -19,7 +22,5 @@
                  ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
       </Grid>
     </Border>
-    <Button Grid.Row="2" Grid.ColumnSpan="2" Classes="operationCancel" Margin="0,10,0,0" HorizontalAlignment="Left"
-            Click="FirstButton_Click" x:Name="FirstButton" IsVisible="False" />
   </Grid>
 </dialogs:ForkPlusDialogWindow>

@@ -77,7 +77,7 @@ namespace ForkPlus.UI.Commands.RepositoryManager
 
 		private void DeleteRepository(ForkPlusSettings.RepositoryManagerSettings.Repository repositoryToDelete)
 		{
-			if (new MessageBoxWindow("Repository Not Found", PreferencesLocalization.FormatCurrent("It looks like '{0}' was deleted or moved. Do you want to remove the reference from Fork?", repositoryToDelete.Name), "Remove").ShowDialog().GetValueOrDefault())
+			if (new MessageBoxWindow("Repository Not Found", PreferencesLocalization.FormatCurrent("It looks like '{0}' was deleted or moved. Do you want to remove the reference from ForkPlus?", repositoryToDelete.Name), "Remove").ShowDialog().GetValueOrDefault())
 			{
 				ForkPlus.RepositoryManager.Instance.DeleteRepositories(new[] { repositoryToDelete.Path });
 				ForkPlus.RepositoryManager.Instance.Save();
@@ -86,7 +86,7 @@ namespace ForkPlus.UI.Commands.RepositoryManager
 
 		private void DeleteRepository(ForkPlus.RepositoryManager.Repository repositoryToDelete)
 		{
-			if (new MessageBoxWindow("Repository Not Found", PreferencesLocalization.FormatCurrent("It looks like '{0}' was deleted or moved. Do you want to remove the reference from Fork?", repositoryToDelete.Name()), "Remove").ShowDialog().GetValueOrDefault())
+			if (new MessageBoxWindow("Repository Not Found", PreferencesLocalization.FormatCurrent("It looks like '{0}' was deleted or moved. Do you want to remove the reference from ForkPlus?", repositoryToDelete.Name()), "Remove").ShowDialog().GetValueOrDefault())
 			{
 				ForkPlus.RepositoryManager.Instance.DeleteRepositories(new[] { repositoryToDelete.Path });
 				ForkPlus.RepositoryManager.Instance.Save();

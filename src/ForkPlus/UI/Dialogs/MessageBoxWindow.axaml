@@ -4,5 +4,19 @@
   <dialogs:ForkPlusDialogWindow.Styles>
     <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
   </dialogs:ForkPlusDialogWindow.Styles>
-  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,Auto"/>
+  <dialogs:ForkPlusDialogWindow.FooterAction>
+    <Button Classes="operationCancel" x:Name="CopyDetailsButton" Content="Copy" Click="CopyDetails_Click"
+            IsVisible="False" Margin="0" HorizontalAlignment="Left"/>
+  </dialogs:ForkPlusDialogWindow.FooterAction>
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,Auto,Auto,Auto">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" Padding="12,11"
+            IsVisible="False" x:Name="DetailsPanel">
+      <ContentControl x:Name="DetailsContent" HorizontalContentAlignment="Stretch"/>
+    </Border>
+    <Border Grid.Row="2" Grid.ColumnSpan="2" Classes="operationSurface" Padding="12,8"
+            IsVisible="False" x:Name="OptionPanel">
+      <CheckBox x:Name="ExplicitOption" Classes="messageOption" Padding="7,0,0,0"
+                IsChecked="False" IsCheckedChanged="ExplicitOption_Changed"/>
+    </Border>
+  </Grid>
 </dialogs:ForkPlusDialogWindow>

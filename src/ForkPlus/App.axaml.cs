@@ -1284,7 +1284,7 @@ namespace ForkPlus
 			UI.Plugins.DiffViewPluginLoader.LoadDefault();
 			if (!Environment.Is64BitOperatingSystem)
 			{
-				new ForkPlus.UI.Dialogs.MessageBoxWindow("Unsupported Platform", "Currently Fork doesn't support 32-bit Windows", "OK", showCancelButton: false, showWarningIcon: true).ShowDialog();
+				new ForkPlus.UI.Dialogs.MessageBoxWindow("Unsupported Platform", "Currently ForkPlus doesn't support 32-bit Windows", "OK", showCancelButton: false, showWarningIcon: true).ShowDialog();
 			}
 			else if (IsDebug || InitializeForkInstance())
 			{
@@ -1302,9 +1302,9 @@ namespace ForkPlus
 				if (pluginLayoutMigrated)
 				{
 					new ForkPlus.UI.Dialogs.MessageBoxWindow(
-						"插件已升级",
-						"ForkPlus 已升级到 5.1.0，插件架构随之变更：旧版插件（平铺在 plugins/ 目录）不再兼容，已被移除。\n\n请前往插件仓 ForkPlus-Plugins 下载 1.2.0 的插件包，在「偏好设置 → 插件」页重新安装。",
-						"我知道了",
+						"Plugin migration",
+						"Legacy plugins were removed because the plugin layout changed. Download compatible packages from ForkPlus-Plugins and reinstall them in Preferences → Plugins.",
+						"OK",
 						showCancelButton: false,
 						showWarningIcon: true).ShowDialog();
 				}

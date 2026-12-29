@@ -52,14 +52,14 @@ namespace ForkPlus.UI.Commands.RepositoryManager
 
 		private bool RepositoryPromptConfirmation(int count)
 		{
-			string title = ((count == 1) ? Translate("Do you want to remove the selected repository from Fork?") : string.Format(Translate("Do you want to remove {0} selected repositories from Fork?"), count));
+			string title = ((count == 1) ? Translate("Do you want to remove the selected repository from ForkPlus?") : string.Format(Translate("Do you want to remove {0} selected repositories from ForkPlus?"), count));
 			string description = ((count == 1) ? Translate("The repository will remain on disk") : Translate("The repositories will remain on disk"));
 			return new MessageBoxWindow(title, description, Translate("Remove"), Translate("Cancel"), showCancelButton: true, 560.0).ShowDialog().GetValueOrDefault();
 		}
 
 		private bool DirectoryPromptConfirmation()
 		{
-			return new MessageBoxWindow(Translate("Do you want to remove the selected folders from Fork?"), Translate("Included repositories will be removed from Fork."), Translate("Remove"), Translate("Cancel"), showCancelButton: true, 560.0).ShowDialog().GetValueOrDefault();
+			return new MessageBoxWindow(Translate("Do you want to remove the selected folders from ForkPlus?"), Translate("Included repositories will be removed from ForkPlus.") + " " + Translate("The repositories will remain on disk"), Translate("Remove"), Translate("Cancel"), showCancelButton: true, 560.0).ShowDialog().GetValueOrDefault();
 		}
 
 		private static string RelativePath(RepositoryManagerRepositoryFolderItem item)

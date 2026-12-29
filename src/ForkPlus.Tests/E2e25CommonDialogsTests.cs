@@ -237,7 +237,8 @@ namespace ForkPlus.Tests
 						Assert.Equal("boom: something went wrong", plain.MessageTextBox.Text);
 						Assert.False(plain.FirstButton.IsVisible, "纯文本模式无上下文修复按钮");
 						Assert.NotNull(FindButton(plain, Tr("Close")));
-						Assert.Contains(Tr("Git Error"), AllTexts(plain));
+						Assert.Contains(Tr("Error"), AllTexts(plain));
+						Assert.DoesNotContain(Tr("Git Error"), AllTexts(plain));
 
 						global::ForkPlus.Tests.ScreenshotHelper.Snap(plain, "03-errorwindow-plain", ModuleDir);
 
@@ -261,10 +262,12 @@ namespace ForkPlus.Tests
 							locked.Show();
 							RunJobs();
 
-							// FirstButton 显示 + 文案本地化 + 消息 = FriendlyDescription
+							// 先说明风险，命令输出保留可复制的 Git 原文。
+							Assert.Contains(Tr("Git index locked"), AllTexts(locked));
+							Assert.Contains(Tr("Wait for Git to finish. Only remove the lock if no Git process is running."), AllTexts(locked));
 							Assert.True(locked.FirstButton.IsVisible, "RepositoryIsLocked 应显示修复按钮");
 							Assert.Equal(Tr("Remove .git/index.lock"), UiClick.ContentText(locked.FirstButton));
-							Assert.Contains("index is locked", locked.MessageTextBox.Text);
+							Assert.Equal("fatal: Unable to create '.../index.lock': File exists.", locked.MessageTextBox.Text);
 
 							global::ForkPlus.Tests.ScreenshotHelper.Snap(locked, "04-errorwindow-locked", ModuleDir);
 

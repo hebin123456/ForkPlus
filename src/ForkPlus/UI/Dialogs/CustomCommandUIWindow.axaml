@@ -1,21 +1,19 @@
-<dialogs:ForkPlusDialogWindow MinHeight="150" Width="550" SizeToContent="Height" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.CustomCommandUIWindow" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="90" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <StackPanel Grid.Column="1" Grid.Row="1">
-      <Grid x:Name="ControlsContainer">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" MaxWidth="100" />
-          <ColumnDefinition />
-        </Grid.ColumnDefinitions>
-      </Grid>
-    </StackPanel>
+<dialogs:ForkPlusDialogWindow Classes="messageDialog" Width="560" SizeToContent="Height" MinWidth="440"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.CustomCommandUIWindow" xmlns="https://github.com/avaloniaui">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,Auto,Auto">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" x:Name="FieldsPanel">
+      <ScrollViewer x:Name="FieldsScrollViewer" Classes="operationForm" Margin="14,9" MaxHeight="270">
+        <Grid x:Name="ControlsContainer" RowSpacing="3">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" MaxWidth="152"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+        </Grid>
+      </ScrollViewer>
+    </Border>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

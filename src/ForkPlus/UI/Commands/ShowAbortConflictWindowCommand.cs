@@ -23,133 +23,80 @@ namespace ForkPlus.UI.Commands
 			{
 				return;
 			}
-			SubmodulesToUpdate submodulesToUpdate = repositoryUserControl.SubmodulesToUpdate();
-			RepositoryState repositoryState = repositoryStatus.RepositoryState;
-			if (repositoryState is RepositoryState.MergeInProgress)
+			var state = repositoryStatus.RepositoryState;
+			string title;
+			string action;
+			string warning = "Changes made while resolving conflicts will be lost.";
+			System.Func<GitModule, GitCommandResult> abort;
+			switch (state)
 			{
-				if (new MessageBoxWindow("Do you want to abort the merge?", "All uncommitted changes will be lost.", "Abort merge", "Cancel", showCancelButton: true, 600.0, showWarningIcon: true).ShowDialog().GetValueOrDefault())
-				{
-					GitCommandResult gitCommandResult = new AbortMergeGitCommand().Execute(gitModule);
-					if (!gitCommandResult.Succeeded)
-					{
-						new ErrorWindow(repositoryUserControl, gitCommandResult.Error).ShowDialog();
-					}
-					gitModule.Settings.DraftMessage = "";
-					gitModule.Settings.Save();
-					UpdateSubmodulesAndRefresh(repositoryUserControl, submodulesToUpdate, SubDomain.Status | SubDomain.Revisions | SubDomain.References);
-				}
+				case RepositoryState.MergeInProgress:
+					title = "Do you want to abort the merge?";
+					action = "Abort merge";
+					abort = new AbortMergeGitCommand().Execute;
+					break;
+				case RepositoryState.RebaseInProgress:
+					title = "Do you want to abort the rebase?";
+					warning = "Git will return to the original branch and discard changes made during the rebase.";
+					action = "Abort rebase";
+					abort = new AbortRebaseGitCommand().Execute;
+					break;
+				case RepositoryState.CherryPickInProgress:
+				case RepositoryState.SequencerInProgress:
+					// CHERRY_PICK_HEAD can coexist with a sequencer. reset --merge
+					// would leave successful picks from the same sequence on HEAD.
+					title = "Do you want to abort cherry-pick?";
+					warning = "This cancels the entire cherry-pick, including commits already applied in this sequence.";
+					action = "Abort cherry-pick";
+					abort = new AbortCherryPickGitCommand().Execute;
+					break;
+				case RepositoryState.RevertInProgress:
+					title = "Do you want to abort revert?";
+					action = "Abort revert";
+					abort = new AbortRevertGitCommand().Execute;
+					break;
+				case RepositoryState.AmInProgress:
+					title = "Do you want to abort applying patches?";
+					action = "Abort AM";
+					abort = new AbortAmGitCommand().Execute;
+					break;
+				case RepositoryState.UnmergedIndex:
+					title = "Discard conflict resolutions?";
+					action = "Discard changes";
+					abort = new AbortMergeGitCommand().Execute;
+					break;
+				case RepositoryState.SquashInProgress:
+					title = "Abort the squash merge?";
+					action = "Abort merge";
+					abort = new AbortMergeGitCommand().Execute;
+					break;
+				case RepositoryState.BisectInProgress:
+					RepositoryUserControl.Commands.Bisect.Execute(repositoryUserControl, BisectGitCommand.BisectCommand.Reset);
+					return;
+				default:
+					Log.Error($"Abort for repository state '{state?.GetType()}' cannot be handled.");
+					return;
 			}
-			else if (repositoryState is RepositoryState.RebaseInProgress)
+
+			var confirm = new MessageBoxWindow(title, warning, action).AsDestructive();
+			if (confirm.ShowDialog() != true || gitModule != repositoryUserControl.GitModule ||
+				state.GetType() != repositoryUserControl.RepositoryStatus?.RepositoryState?.GetType())
+				return;
+
+			var submodules = repositoryUserControl.SubmodulesToUpdate();
+			var result = abort(gitModule);
+			if (!result.Succeeded)
 			{
-				if (new MessageBoxWindow("Do you want to abort the rebase?", "Undo the rebase and check out the original branch?", "Abort rebase", "Cancel", showCancelButton: true, 600.0, showWarningIcon: true).ShowDialog().GetValueOrDefault())
-				{
-					GitCommandResult gitCommandResult2 = new AbortRebaseGitCommand().Execute(gitModule);
-					if (!gitCommandResult2.Succeeded)
-					{
-						new ErrorWindow(repositoryUserControl, gitCommandResult2.Error).ShowDialog();
-					}
-					if (LeanBranching.IsSyncInProgress(gitModule))
-					{
-						LeanBranching.AbortSync(gitModule);
-					}
-					gitModule.Settings.DraftMessage = "";
-					gitModule.Settings.Save();
-					repositoryUserControl.UncheckAmendCheckBox();
-					UpdateSubmodulesAndRefresh(repositoryUserControl, submodulesToUpdate, SubDomain.Status | SubDomain.Revisions | SubDomain.Head | SubDomain.References);
-				}
+				// A failed abort must not erase the user's draft or start a submodule update.
+				new ErrorWindow(repositoryUserControl, result.Error).ShowDialog();
+				return;
 			}
-			else if (repositoryState is RepositoryState.CherryPickInProgress)
-			{
-				if (new MessageBoxWindow("Do you want to abort cherry-pick?", "All uncommitted changes will be lost.", "Abort cherry-pick", "Cancel", showCancelButton: true, 600.0, showWarningIcon: true).ShowDialog().GetValueOrDefault())
-				{
-					GitCommandResult gitCommandResult3 = new AbortMergeGitCommand().Execute(gitModule);
-					if (!gitCommandResult3.Succeeded)
-					{
-						new ErrorWindow(repositoryUserControl, gitCommandResult3.Error).ShowDialog();
-					}
-					gitModule.Settings.DraftMessage = "";
-					gitModule.Settings.Save();
-					UpdateSubmodulesAndRefresh(repositoryUserControl, submodulesToUpdate, SubDomain.Status | SubDomain.Revisions | SubDomain.References);
-				}
-			}
-			else if (repositoryState is RepositoryState.RevertInProgress)
-			{
-				if (new MessageBoxWindow("Do you want to abort revert?", "All uncommitted changes will be lost.", "Abort revert", "Cancel", showCancelButton: true, 600.0, showWarningIcon: true).ShowDialog().GetValueOrDefault())
-				{
-					GitCommandResult gitCommandResult4 = new AbortRevertGitCommand().Execute(gitModule);
-					if (!gitCommandResult4.Succeeded)
-					{
-						new ErrorWindow(repositoryUserControl, gitCommandResult4.Error).ShowDialog();
-					}
-					gitModule.Settings.DraftMessage = "";
-					gitModule.Settings.Save();
-					UpdateSubmodulesAndRefresh(repositoryUserControl, submodulesToUpdate, SubDomain.Status | SubDomain.Revisions | SubDomain.References);
-				}
-			}
-			else if (repositoryState is RepositoryState.SequencerInProgress)
-			{
-				if (new MessageBoxWindow("Do you want to abort cherry-pick?", "All uncommitted changes will be lost.", "Abort cherry-pick", "Cancel", showCancelButton: true, 600.0, showWarningIcon: true).ShowDialog().GetValueOrDefault())
-				{
-					GitCommandResult gitCommandResult5 = new AbortCherryPickGitCommand().Execute(gitModule);
-					if (!gitCommandResult5.Succeeded)
-					{
-						new ErrorWindow(repositoryUserControl, gitCommandResult5.Error).ShowDialog();
-					}
-					gitModule.Settings.DraftMessage = "";
-					gitModule.Settings.Save();
-					UpdateSubmodulesAndRefresh(repositoryUserControl, submodulesToUpdate, SubDomain.Status | SubDomain.Revisions | SubDomain.References);
-				}
-			}
-			else if (repositoryState is RepositoryState.AmInProgress)
-			{
-				if (new MessageBoxWindow("Do you want to abort applying patches?", "All uncommitted changes will be lost.", "Abort AM", "Cancel", showCancelButton: true, 600.0, showWarningIcon: true).ShowDialog().GetValueOrDefault())
-				{
-					GitCommandResult gitCommandResult6 = new AbortAmGitCommand().Execute(gitModule);
-					if (!gitCommandResult6.Succeeded)
-					{
-						new ErrorWindow(repositoryUserControl, gitCommandResult6.Error).ShowDialog();
-					}
-					gitModule.Settings.DraftMessage = "";
-					gitModule.Settings.Save();
-					UpdateSubmodulesAndRefresh(repositoryUserControl, submodulesToUpdate, SubDomain.All);
-				}
-			}
-			else if (repositoryState is RepositoryState.UnmergedIndex)
-			{
-				if (new MessageBoxWindow("Do you want to abort the merge?", "All uncommitted changes will be lost.", "Abort", "Cancel", showCancelButton: true, 600.0, showWarningIcon: true).ShowDialog().GetValueOrDefault())
-				{
-					GitCommandResult gitCommandResult7 = new AbortMergeGitCommand().Execute(gitModule);
-					if (!gitCommandResult7.Succeeded)
-					{
-						new ErrorWindow(repositoryUserControl, gitCommandResult7.Error).ShowDialog();
-					}
-					gitModule.Settings.DraftMessage = "";
-					gitModule.Settings.Save();
-					UpdateSubmodulesAndRefresh(repositoryUserControl, submodulesToUpdate, SubDomain.Status | SubDomain.Revisions | SubDomain.References);
-				}
-			}
-			else if (repositoryState is RepositoryState.SquashInProgress)
-			{
-				if (new MessageBoxWindow("Do you want to abort the merge?", "All uncommitted changes will be lost.", "Abort merge", "Cancel", showCancelButton: true, 600.0, showWarningIcon: true).ShowDialog().GetValueOrDefault())
-				{
-					GitCommandResult gitCommandResult8 = new AbortMergeGitCommand().Execute(gitModule);
-					if (!gitCommandResult8.Succeeded)
-					{
-						new ErrorWindow(repositoryUserControl, gitCommandResult8.Error).ShowDialog();
-					}
-					gitModule.Settings.DraftMessage = "";
-					gitModule.Settings.Save();
-					UpdateSubmodulesAndRefresh(repositoryUserControl, submodulesToUpdate, SubDomain.Status);
-				}
-			}
-			else if (repositoryState is RepositoryState.BisectInProgress)
-			{
-				RepositoryUserControl.Commands.Bisect.Execute(repositoryUserControl, BisectGitCommand.BisectCommand.Reset);
-			}
-			else
-			{
-				Log.Error($"Abort for repository state '{repositoryState.GetType()}' cannot be handled.");
-			}
+			if (state is RepositoryState.RebaseInProgress && LeanBranching.IsSyncInProgress(gitModule))
+				LeanBranching.AbortSync(gitModule);
+			gitModule.Settings.DraftMessage = "";
+			gitModule.Settings.Save();
+			UpdateSubmodulesAndRefresh(repositoryUserControl, submodules,
+				SubDomain.Status | SubDomain.Revisions | SubDomain.Head | SubDomain.References);
 		}
 
 		private void UpdateSubmodulesAndRefresh(RepositoryUserControl repositoryUserControl, SubmodulesToUpdate submodulesToUpdate, SubDomain subdomainToRefresh)

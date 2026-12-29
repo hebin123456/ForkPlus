@@ -272,7 +272,7 @@ namespace ForkPlus.UI.Dialogs
 				"Resetting your settings will restore all preferences (repositories, appearance, language, etc.) to their defaults. This cannot be undone.",
 				"Reset settings",
 				"Keep settings",
-				showCancelButton: true, 550.0, showWarningIcon: true)
+				showCancelButton: true, 550.0, showWarningIcon: true).AsDestructive()
 				.SetOwnerAndCenter(this)
 				.ShowDialog().GetValueOrDefault();
 		}

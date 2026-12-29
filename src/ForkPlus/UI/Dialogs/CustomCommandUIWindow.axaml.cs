@@ -5,6 +5,9 @@ using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup;
+using Avalonia.Input;
+using Avalonia.Media;
+using ForkPlus.UI.UserControls.Preferences;
 using ForkPlus.UI.Controls;
 using ForkPlus.UI.CustomCommands;
 using ForkPlus.UI.UserControls;
@@ -19,8 +22,6 @@ namespace ForkPlus.UI.Dialogs
 
 		private readonly string _customCommandName;
 
-		private readonly CustomCommandUI _customCommandUI;
-
 		private readonly CustomCommandEnvironment _env;
 
 		private readonly CustomCommandUI.Button button1;
@@ -31,13 +32,14 @@ namespace ForkPlus.UI.Dialogs
 		{
 			_repositoryUserControl = repositoryUserControl;
 			_customCommandName = customCommandName;
-			_customCommandUI = customCommandUI;
 			_env = env;
 			InitializeComponent();
-			base.DialogTitle = _env.ReplaceVariablesWithValues(customCommandUI.Title);
-			base.DialogDescription = _env.ReplaceVariablesWithValues(customCommandUI.Description);
+			base.DialogTitle = _env.ReplaceVariablesWithValues(string.IsNullOrWhiteSpace(customCommandUI.Title) ? customCommandName : customCommandUI.Title);
+			base.DialogDescription = _env.ReplaceVariablesWithValues(customCommandUI.Description ?? string.Empty);
 			base.ShowSubmitButton = false;
-			base.ShowCancelButton = false;
+			base.ShowCancelButton = true;
+			base.CancelButtonTitle = PreferencesLocalization.Current("Close");
+			FieldsPanel.IsVisible = customCommandUI.Controls.Length > 0;
 			if (customCommandUI.Controls.Length != 0)
 			{
 				CreateControls(customCommandUI.Controls);
@@ -52,106 +54,58 @@ namespace ForkPlus.UI.Dialogs
 			{
 				button2 = customCommandUI.Buttons.LastItem();
 				base.CancelButtonTitle = _env.ReplaceVariablesWithValues(button2.Title);
-				base.ShowCancelButton = true;
 			}
 		}
 
-		protected override void OnSubmit()
+		protected override void OnKeyDown(KeyEventArgs e)
 		{
-			if (button1 == null)
+			// The second button can run another user-defined action. Escape is
+			// always dismissal and must never invoke that action.
+			if (e.Key == Key.Escape)
 			{
+				e.Handled = true;
+				base.OnCancel();
 				return;
 			}
-			if (button1.Action is CancelCustomCommandAction)
+			base.OnKeyDown(e);
+		}
+
+		protected override void OnSubmit() => ExecuteButton(button1, true);
+
+		protected override void OnCancel() => ExecuteButton(button2, false);
+
+		private void ExecuteButton(CustomCommandUI.Button button, bool primary)
+		{
+			if (button?.Action == null || button.Action is CancelCustomCommandAction)
 			{
 				base.OnCancel();
 				return;
 			}
-			List<CustomCommandEnvironment.Parameter> list = new List<CustomCommandEnvironment.Parameter>(_env.Parameters);
-			int num = 0;
-			for (int i = 0; i < _customCommandUI.Controls.Length; i++)
-			{
-				CustomCommandUI.Control control = _customCommandUI.Controls[i];
-				if (control is CustomCommandUI.Control.GenericTextBox)
-				{
-					num++;
-					TextBox textBox = ControlsContainer.Children[num] as TextBox;
-					list.Add(new CustomCommandEnvironment.TextParameter(textBox.Text));
-					num++;
-				}
-				else if (control is CustomCommandUI.Control.PathTextBox)
-				{
-					num++;
-					PathTextBoxUserControl pathTextBoxUserControl = ControlsContainer.Children[num] as PathTextBoxUserControl;
-					list.Add(new CustomCommandEnvironment.PathParameter(pathTextBoxUserControl.StringValue));
-					num++;
-				}
-				else if (control is CustomCommandUI.Control.Dropdown)
-				{
-					num++;
-					ReferenceDropdownUserControl referenceDropdownUserControl = ControlsContainer.Children[num] as ReferenceDropdownUserControl;
-					list.Add(new CustomCommandEnvironment.ReferenceParameter(referenceDropdownUserControl.SelectedReference));
-					num++;
-				}
-				else if (control is CustomCommandUI.Control.CheckBox)
-				{
-					CustomCommandCheckBox customCommandCheckBox = ControlsContainer.Children[num] as CustomCommandCheckBox;
-					list.Add(customCommandCheckBox.IsChecked.GetValueOrDefault() ? new CustomCommandEnvironment.OptionalTextParameter(customCommandCheckBox.CheckedValue) : new CustomCommandEnvironment.OptionalTextParameter(customCommandCheckBox.UncheckedValue));
-					num++;
-				}
-			}
-			CustomCommandEnvironment env = new CustomCommandEnvironment(_env.GitModule, list.ToArray());
-			button1.Action.Execute(_repositoryUserControl, _customCommandName, env);
-			base.OnSubmit();
-		}
 
-		protected override void OnCancel()
-		{
-			if (button2 == null)
+			// Fields are added in command order. Labels have no argument of their own.
+			var args = new List<CustomCommandEnvironment.Parameter>(_env.Parameters);
+			foreach (var field in ControlsContainer.Children)
 			{
-				return;
-			}
-			if (button2.Action is CancelCustomCommandAction)
-			{
-				base.OnCancel();
-				return;
-			}
-			List<CustomCommandEnvironment.Parameter> list = new List<CustomCommandEnvironment.Parameter>(_env.Parameters);
-			int num = 0;
-			for (int i = 0; i < _customCommandUI.Controls.Length; i++)
-			{
-				CustomCommandUI.Control control = _customCommandUI.Controls[i];
-				if (control is CustomCommandUI.Control.GenericTextBox)
+				switch (field)
 				{
-					num++;
-					TextBox textBox = ControlsContainer.Children[num] as TextBox;
-					list.Add(new CustomCommandEnvironment.TextParameter(textBox.Text));
-					num++;
-				}
-				else if (control is CustomCommandUI.Control.PathTextBox)
-				{
-					num++;
-					PathTextBoxUserControl pathTextBoxUserControl = ControlsContainer.Children[num] as PathTextBoxUserControl;
-					list.Add(new CustomCommandEnvironment.PathParameter(pathTextBoxUserControl.StringValue));
-					num++;
-				}
-				else if (control is CustomCommandUI.Control.Dropdown)
-				{
-					num++;
-					ReferenceDropdownUserControl referenceDropdownUserControl = ControlsContainer.Children[num] as ReferenceDropdownUserControl;
-					list.Add(new CustomCommandEnvironment.ReferenceParameter(referenceDropdownUserControl.SelectedReference));
-					num++;
-				}
-				else if (control is CustomCommandUI.Control.CheckBox)
-				{
-					CustomCommandCheckBox customCommandCheckBox = ControlsContainer.Children[num] as CustomCommandCheckBox;
-					list.Add(customCommandCheckBox.IsChecked.GetValueOrDefault() ? new CustomCommandEnvironment.OptionalTextParameter(customCommandCheckBox.CheckedValue) : new CustomCommandEnvironment.OptionalTextParameter(customCommandCheckBox.UncheckedValue));
-					num++;
+					case PlaceholderTextBox text:
+						args.Add(new CustomCommandEnvironment.TextParameter(text.Text));
+						break;
+					case PathTextBoxUserControl path:
+						args.Add(new CustomCommandEnvironment.PathParameter(path.StringValue));
+						break;
+					case ReferenceDropdownUserControl reference:
+						args.Add(new CustomCommandEnvironment.ReferenceParameter(reference.SelectedReference));
+						break;
+					case CustomCommandCheckBox check:
+						args.Add(new CustomCommandEnvironment.OptionalTextParameter(
+							check.IsChecked == true ? check.CheckedValue : check.UncheckedValue));
+						break;
 				}
 			}
-			CustomCommandEnvironment env = new CustomCommandEnvironment(_env.GitModule, list.ToArray());
-			button2.Action.Execute(_repositoryUserControl, _customCommandName, env);
-			Close();
+			button.Action.Execute(_repositoryUserControl, _customCommandName, new CustomCommandEnvironment(_env.GitModule, args.ToArray()));
+			if (primary) base.OnSubmit();
+			else base.OnCancel();
 		}
 
 		private void CreateControls(CustomCommandUI.Control[] controls)
@@ -210,7 +164,8 @@ namespace ForkPlus.UI.Dialogs
 			TextBlock obj = new TextBlock
 			{
 				Text = title + ":",
-				TextAlignment = TextAlignment.Right,
+				TextAlignment = TextAlignment.Left,
+				TextWrapping = TextWrapping.Wrap,
 				VerticalAlignment = VerticalAlignment.Center,
 				Margin = new Thickness(0.0, 4.0, 0.0, 4.0),
 				FontSize = 13.0
@@ -229,8 +184,9 @@ namespace ForkPlus.UI.Dialogs
 				HorizontalAlignment = HorizontalAlignment.Stretch,
 				VerticalAlignment = VerticalAlignment.Center,
 				Margin = new Thickness(8.0, 4.0, 0.0, 4.0),
-				Padding = new Thickness(4.0, 2.0, 4.0, 2.0)
+				Padding = new Thickness(8, 4)
 			};
+			obj.Classes.Add("operationInput");
 			Grid.SetColumn(obj, 1);
 			Grid.SetRow(obj, rowIndex);
 			return obj;
@@ -282,6 +238,7 @@ namespace ForkPlus.UI.Dialogs
 		{
 			CustomCommandCheckBox obj = new CustomCommandCheckBox(checkBox)
 			{
+				Classes = { "messageOption" },
 				HorizontalAlignment = HorizontalAlignment.Left,
 				VerticalAlignment = VerticalAlignment.Center,
 				Margin = new Thickness(8.0, 4.0, 0.0, 4.0),

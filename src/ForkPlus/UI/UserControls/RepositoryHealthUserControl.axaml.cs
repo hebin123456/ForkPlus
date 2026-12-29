@@ -501,27 +501,24 @@ namespace ForkPlus.UI.UserControls
 			string[] branchNames = selected.Select((BranchHealthItemViewModel x) => x.Name).ToArray();
 			// 与 RemoveLocalBranchWindow.OnSubmit 同款保护：受保护分支需二次确认才允许删除
 			Window ownerWindow = (TopLevel.GetTopLevel(this) as Window) ?? MainWindow.Instance;
-			// 二次确认（2026-09-30，"批量删除选中分支无确认太危险"）：删除前弹确认窗列出
-			// 将删除的分支名（超 15 个截断省略）。owner 显式挂当前顶层窗口——ForkPlusDialogWindow
-			// 构造默认把 owner 登记为 MainWindow，关闭时主窗口会压到健康窗口上面（同 Reflog
-			// 跳转确认窗 2026-09-30 修复）。
-			const int maxListedBranches = 15;
-			string listedNames = string.Join(", ", branchNames.Take(maxListedBranches))
-				+ (branchNames.Length > maxListedBranches ? ", …" : "");
+			// Every branch must be inspectable before deletion. The message dialog
+			// scrolls long lists while keeping both actions in view.
+			string listedNames = string.Join(Environment.NewLine, branchNames);
+			if (ForkPlusSettings.Default.UndoRedoEnabled)
+				listedNames = Translate("Ctrl+Z restores local branch tips only. It cannot restore worktrees, remotes or branch settings.")
+					+ "\n\n" + listedNames;
 			string confirmMessage = string.Format(
 				CultureInfo.CurrentUICulture,
 				Translate("Delete {0} selected branches?\n\n{1}"),
 				selected.Count,
 				listedNames);
-			if (ForkPlusSettings.Default.UndoRedoEnabled)
-				confirmMessage += "\n\n" + Translate("Ctrl+Z restores local branch tips only. It cannot restore worktrees, remotes or branch settings.");
 			ForkPlus.UI.Dialogs.MessageBoxWindow confirmDialog = new ForkPlus.UI.Dialogs.MessageBoxWindow(
 				Translate("Delete Branches"),
 				confirmMessage,
 				Translate("Delete"),
 				Translate("Cancel"),
 				showCancelButton: true,
-				620.0);
+				620.0).AsDestructive();
 			confirmDialog.SetOwnerCompat(ownerWindow);
 			if (!confirmDialog.ShowDialog().GetValueOrDefault())
 			{

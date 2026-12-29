@@ -223,7 +223,7 @@ namespace ForkPlus.UI.Dialogs
 			if (_workspaceViewModels.Count <= 2 || !_workspaceViewModels.Contains(workspace)) return;
 			if (new MessageBoxWindow(PreferencesLocalization.FormatCurrent("Do you want to delete the workspace '{0}'?", workspace.Name),
 				PreferencesLocalization.Current("You can't undo this action"), PreferencesLocalization.Current("Delete"),
-				PreferencesLocalization.Current("Cancel"), showCancelButton: true, 500.0)
+				PreferencesLocalization.Current("Cancel"), showCancelButton: true, 500.0).AsDestructive()
 				.SetOwnerAndCenter(this).ShowDialog().GetValueOrDefault()) // Migration note：WPF { Owner=.., WindowStartupLocation=CenterOwner } → 链式扩展。
 			{
 				int num = _workspaceViewModels.IndexOf(workspace);

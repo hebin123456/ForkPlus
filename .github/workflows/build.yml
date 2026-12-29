@@ -54,6 +54,13 @@ on:
         required: false
         default: false
         type: boolean
+      macos_ui_arch:
+        description: 'macOS 界面专项测试机架构，ARM64 排队时可选 Intel。不会改变打包架构'
+        type: choice
+        default: arm64
+        options:
+          - arm64
+          - x64
       # 常规 CI(push tag / 默认手动)只跑核心 + E2E 门禁(约 2 分钟)。
       # 仅在显式勾选此开关时,才额外运行 42 个 Manual 截图测试(较耗时,单次 ~30-60min),
       # 用于 UI 变更后重新产生 docs/manual/screenshots/ 插图。
@@ -359,7 +366,7 @@ jobs:
   desktop-macos:
     if: github.event_name == 'workflow_dispatch' && inputs.macos_ui_only
     # Reserve time for the hosted runner queue as well as device-specific tests.
-    runs-on: macos-15
+    runs-on: ${{ inputs.macos_ui_arch == 'x64' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -370,7 +377,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Check preview languages and display scaling on macOS
+      - name: Check preview languages, display scaling and dialogs on macOS
         timeout-minutes: 15
         shell: bash
         run: |
@@ -382,7 +389,7 @@ jobs:
           if [ "$(uname -m)" = arm64 ]; then platform=arm64; fi
           dotnet test src/ForkPlus.Tests/ForkPlus.Tests.csproj -c Release --nologo \
             -p:PlatformTarget="$platform" -p:RunAnalyzers=false \
-            --filter 'FullyQualifiedName~WorkspaceDpiTests|FullyQualifiedName~GitMmReferenceWindowTests|FullyQualifiedName~TitleBarDragSnap' \
+            --filter 'FullyQualifiedName~WorkspaceDpiTests|FullyQualifiedName~GitMmReferenceWindowTests|FullyQualifiedName~TitleBarDragSnap|FullyQualifiedName~MessageDialogTests' \
             --logger 'console;verbosity=normal'
 
   # ── 全量单元 + E2E 测试（发布门禁）──

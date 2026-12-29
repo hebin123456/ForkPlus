@@ -74,7 +74,7 @@ namespace ForkPlus.UI.Dialogs
 			Translate("Cancel"),
 			showCancelButton: true,
 			520.0,
-			showWarningIcon: true);
+			showWarningIcon: true).AsDestructive();
 		confirmDialog.SetOwnerCompat(this);
 		bool confirmed = confirmDialog.ShowDialog().GetValueOrDefault();
 			if (!confirmed)
@@ -141,7 +141,7 @@ namespace ForkPlus.UI.Dialogs
 					string.Format(Translate("The following SSH key files could not be deleted: '{0}'. Please delete them manually."), string.Join("', '", failed)),
 					Translate("OK"),
 					"Cancel",
-					showCancelButton: false).ShowDialog();
+					showCancelButton: false, showWarningIcon: true).ShowDialog();
 			}
 		}
 

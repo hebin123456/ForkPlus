@@ -74,7 +74,7 @@ namespace ForkPlus.UI.Dialogs
 				return true;
 			}
 			bool openPreferences = new MessageBoxWindow(
-				"AI is not configured.",
+				"AI",
 				"AI is not configured. Please configure AI review settings in Preferences first.",
 				"Open Preferences",
 				"Close",

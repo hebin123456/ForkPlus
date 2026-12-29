@@ -1,31 +1,29 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup;
 using Avalonia.Media;
-using ForkPlus.Accounts;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.Jobs;
 using ForkPlus.UI.UserControls;
+using ForkPlus.UI.WpfCompat;
 using ForkPlus.Settings;
 using ForkPlus.Services;
 using ForkPlus.UI.UserControls.Preferences;
 using Avalonia.Layout;
-using Avalonia.Styling;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 
 namespace ForkPlus.UI.Dialogs
 {
 	public partial class ErrorWindow : ForkPlusDialogWindow
 	{
 		[Null]
-		private RepositoryUserControl _repositoryUserControl;
+		private readonly RepositoryUserControl _repositoryUserControl;
+
+		private Action _recover;
 
 		[Null]
 		private GitCommandError GitCommandError { get; }
@@ -44,10 +42,10 @@ namespace ForkPlus.UI.Dialogs
 		public ErrorWindow(string message)
 			: this()
 		{
-			// 兜底：某些调用点可能传入空字符串，导致“Git Error”窗口内容全空（用户反馈）。
-			// 至少给出一个可诊断的提示，避免看起来像 UI 渲染失败。
-			MessageTextBox.Text = string.IsNullOrWhiteSpace(message) ? "[No error output captured]" : message;
-			try { MessageTextBox.CaretIndex = MessageTextBox.Text?.Length ?? 0; } catch { }
+			// File, plugin and external-tool errors do not imply a Git failure.
+			DialogTitle = Translate("Error");
+			DialogDescription = null;
+			SetOutput(message);
 		}
 
 		public ErrorWindow([Null] RepositoryUserControl repositoryUserControl, GitCommandError gitCommandError)
@@ -55,97 +53,80 @@ namespace ForkPlus.UI.Dialogs
 		{
 			_repositoryUserControl = repositoryUserControl;
 			GitCommandError = gitCommandError;
-			string text;
-			if (gitCommandError is GitCommandError.GitError gitError)
+			bool hasRepository = repositoryUserControl?.GitModule != null;
+			string text = gitCommandError?.FriendlyDescription;
+			switch (gitCommandError)
 			{
-				text = gitError.FriendlyDescription;
-				if (gitCommandError is GitCommandError.AutomaticMergeFailed)
-				{
-					base.DialogTitle = Translate("Merge Conflict");
-					base.DialogDescription = Translate("Automatic merge failed. Fix conflicts and then commit the result");
-					base.ShowWarningIcon = false;
-				}
-				else if (gitCommandError is GitCommandError.TagMismatch)
-				{
-					FirstButton.Content = Translate("Force Fetch");
-					FirstButton.Show();
-				}
-				else if (gitCommandError is GitCommandError.RepositoryIsLocked)
-				{
-					FirstButton.Content = Translate("Remove .git/index.lock");
-					FirstButton.Show();
-				}
-				else if (gitCommandError is GitCommandError.LfsFileIsLocked lfsFileIsLocked)
-				{
-					int count = lfsFileIsLocked.Paths.Count;
-					string content = ((count > 1) ? string.Format(Translate("Force Unlock {0} Files"), count) : Translate("Force Unlock"));
-					FirstButton.Content = content;
-					FirstButton.Show();
-				}
-				else if (gitCommandError is GitCommandError.LineEndingSafetyRejected)
-				{
-					// v5.2.4：换行符安全检查（core.safecrlf）拒绝暂存——提供"一次性放行重试"
-					//（-c core.safecrlf=false 重跑本次 git add，不修改用户任何 git 配置）。
-					base.DialogTitle = Translate("Line Ending Check Failed");
-					base.DialogDescription = Translate("Git refused to stage because the files' line endings would be normalized. Staging only normalizes the committed content — your working files are not modified");
-					FirstButton.Content = Translate("Allow Conversion and Stage");
-					FirstButton.Show();
-				}
-				else if (gitCommandError is GitCommandError.PatchDoesNotApply)
-				{
-					text += "\n" + Translate("fork: try to disable 'ignore whitespaces'");
-				}
-				else
-				{
-					GitCommandError.AuthenticationFailed authenticationFailed = GitCommandError.AuthenticationFailed.Test(gitError.Stderr);
-					if (authenticationFailed != null)
+				case GitCommandError.AutomaticMergeFailed:
+					DialogTitle = Translate("Merge Conflict");
+					DialogDescription = Translate("Automatic merge failed. Fix conflicts and then commit the result");
+					ShowWarningIcon = false;
+					break;
+				case GitCommandError.TagMismatch mismatch:
+					if (hasRepository && mismatch.Remote != null)
+						SetRecovery(Translate("Force Fetch"), () => ForceFetch(mismatch.Remote));
+					break;
+				case GitCommandError.RepositoryIsLocked locked:
+					DialogTitle = Translate("Git index locked");
+					DialogDescription = Translate(hasRepository
+						? "Wait for Git to finish. Only remove the lock if no Git process is running."
+						: locked.FriendlyDescription);
+					text = locked.FullOutput;
+					if (hasRepository)
+						SetRecovery(Translate("Remove .git/index.lock"), RemoveLockIndexFile);
+					break;
+				case GitCommandError.LfsFileIsLocked lfs:
+					if (hasRepository && lfs.Paths?.Count > 0)
 					{
-						switch (authenticationFailed.ErrorKind)
-						{
-						case GitCommandError.AuthenticationFailed.Kind.Generic:
-							FirstButton.Content = Translate("Credential Manager");
-							FirstButton.Show();
-							break;
-						case GitCommandError.AuthenticationFailed.Kind.GitHubConnectionError:
-						{
-							text = gitError.FriendlyDescription;
-							int count2 = AccountManager.Current.Accounts.Filter((Account x) => x.ServiceType == RemoteType.Github).Count;
-							if (count2 > 0)
-							{
-								text += "\n" + Translate("fork: * ensure Fork has access to your organization") + "\nfork:   https://github.com/settings/connections/applications/debde513eaa447b74d51";
-							}
-							if (count2 > 1)
-							{
-								text += "\n" + Translate("fork: * ensure Fork uses correct account for the remote") + "\nfork:   (right click on the remote on sidebar and select Edit)";
-							}
-							break;
-						}
-						}
+						string label = lfs.Paths.Count > 1
+							? string.Format(Translate("Force Unlock {0} Files"), lfs.Paths.Count)
+							: Translate("Force Unlock");
+						SetRecovery(label, () => ForceUnlock(lfs.Paths));
 					}
-					else if (gitCommandError is GitCommandError.UnsafeRepository)
+					break;
+				case GitCommandError.LineEndingSafetyRejected rejected:
+					text = rejected.FullOutput;
+					MinHeight = 310;
+					DialogTitle = Translate("Line Ending Check Failed");
+					DialogDescription = Translate("Git refused to stage because the files' line endings would be normalized. Staging only normalizes the committed content — your working files are not modified");
+					if (hasRepository && rejected.Files?.Length > 0)
+						SetRecovery(Translate("Allow Conversion and Stage"), () => RetryStageAllowingConversion(rejected.Files));
+					break;
+				case GitCommandError.PatchDoesNotApply:
+					DialogTitle = Translate("Cannot apply patch");
+					DialogDescription = Translate("Try turning off “Ignore whitespace” and apply the patch again.");
+					break;
+				case GitCommandError.UnsafeRepository unsafeRepo:
+					if (!string.IsNullOrWhiteSpace(unsafeRepo.ProposedRepositoryPath) && !string.IsNullOrWhiteSpace(unsafeRepo.RepositoryPath))
+						SetRecovery(Translate("Mark repository as safe"), () => AddRepositoryToSafeDirectoriesList(unsafeRepo));
+					break;
+				case GitCommandError.MergeUnrelatedHistory merge:
+					if (hasRepository && repositoryUserControl.RepositoryData != null && merge.Source != null)
+						SetRecovery(Translate("Merge unrelated history"), () => MergeUnrelatedHistory(merge.Source, merge.MergeType));
+					break;
+				case GitCommandError.GitError gitError:
+					var auth = gitError as GitCommandError.AuthenticationFailed ?? GitCommandError.AuthenticationFailed.Test(gitError.Stderr);
+					if (auth != null)
 					{
-						FirstButton.Content = Translate("Mark repository as safe");
-						FirstButton.Show();
+						DialogTitle = Translate(auth.ErrorKind == GitCommandError.AuthenticationFailed.Kind.Generic
+							? "Authentication failed" : "Repository not found");
+						DialogDescription = Translate(auth.ErrorKind == GitCommandError.AuthenticationFailed.Kind.Generic
+							? "Check the saved credentials for this host." : "Check the repository address and your account's access.");
+						SetRecovery(Translate("Credentials"), OpenCredentialPreferences);
 					}
-					else if (gitCommandError is GitCommandError.MergeUnrelatedHistory)
+					break;
+				case GitCommandError.CommitFailed commit:
+					DialogTitle = Translate("Commit failed");
+					DialogDescription = null;
+					text = commit.Stderr;
+					if (hasRepository && repositoryUserControl.RepositoryData?.GitConfig is { } config &&
+						HasSkippableHooks(repositoryUserControl.GitModule, config))
 					{
-						FirstButton.Content = Translate("Merge unrelated history");
-						FirstButton.Show();
+						DialogDescription = Translate("Check the output before retrying without verification.");
+						SetRecovery(Translate("Skip pre-commit hooks and commit"),
+							() => CommitWithoutHooksAndClose(commit.Amend, commit.CommitAndPush, commit.Message));
 					}
-				}
-			}
-			else if (gitCommandError is GitCommandError.CommitFailed commitFailed)
-			{
-				text = commitFailed.Stderr;
-				if (ContainsHooks(repositoryUserControl.GitModule, repositoryUserControl.RepositoryData.GitConfig))
-				{
-					FirstButton.Content = Translate("Skip pre-commit hooks and commit");
-					FirstButton.Show();
-				}
-			}
-			else
-			{
-				text = gitCommandError.FriendlyDescription;
+					break;
 			}
 			// 兜底：gitError.FullOutput/StdErr 为空时 FriendlyDescription 也会为空，
 			// 造成“Git Error”窗口完全没有内容。
@@ -158,13 +139,54 @@ namespace ForkPlus.UI.Dialogs
 						(!string.IsNullOrWhiteSpace(ge.Stderr) ? ge.Stderr : null));
 				}
 			}
+			SetOutput(text);
+		}
+
+		private void SetOutput(string text)
+		{
 			if (string.IsNullOrWhiteSpace(text))
 			{
-				// 最后的诊断信息：至少告诉用户错误类型，方便继续排查上游“输出未捕获”的问题。
-				text = "[No error output captured]\n" + gitCommandError?.GetType()?.FullName;
+				text = Translate("No error details were returned.");
+				if (GitCommandError != null) text += Environment.NewLine + GitCommandError.GetType().Name;
 			}
 			MessageTextBox.Text = text;
-			try { MessageTextBox.CaretIndex = MessageTextBox.Text?.Length ?? 0; } catch { }
+			// Start at the first diagnostic line, not the bottom of a long trace.
+			MessageTextBox.CaretIndex = 0;
+			bool plain = GitCommandError == null;
+			if (!FirstButton.IsVisible)
+			{
+				// No recovery action: keep Copy next to Close. This gives even a
+				// one-line error enough space, with no redundant "Details" header.
+				OutputToolbar.Children.Remove(CopyErrorButton);
+				OutputToolbar.IsVisible = false;
+				CopyErrorButton.Content = Translate("Copy");
+				CopyErrorButton.Margin = default;
+				CopyErrorButton.MinWidth = 88;
+				CopyErrorButton.MinHeight = 34;
+				CopyErrorButton.Padding = new Thickness(15, 5);
+				CopyErrorButton.HorizontalAlignment = HorizontalAlignment.Left;
+				FooterAction = CopyErrorButton;
+				MessageTextBox.Background = Brushes.Transparent;
+				MessageTextBox.Padding = default;
+				OutputPanel.Padding = new Thickness(12, 9);
+			}
+			if (plain && text.Length <= 160 && text.AsSpan().Count('\n') <= 2)
+			{
+				MinHeight = 214;
+				Height = text.Length <= 65 && !text.Contains('\n') ? 214 : 250;
+				Width = text.Length <= 65 ? 480 : 560;
+				MessageTextBox.FontFamily = FontFamily;
+				if (text.Length < 32 && !text.Contains('\n')) MessageTextBox.VerticalContentAlignment = VerticalAlignment.Center;
+			}
+			else if (text.Length < 260 && text.AsSpan().Count('\n') < 6)
+			{
+				Height = FirstButton.IsVisible ? 310 : 276;
+				if (FirstButton.IsVisible && text.Length <= 115 && !text.Contains('\n'))
+				{
+					Width = 560;
+					Height = MinHeight;
+				}
+			}
 		}
 
 		private void CopyError_Click(object sender, RoutedEventArgs e)
@@ -174,43 +196,20 @@ namespace ForkPlus.UI.Dialogs
 			CopyErrorButton.Content = Translate("Copied");
 		}
 
+		// Keep the visible label and the actual action together. A detached repository
+		// or an incomplete error must never leave a dead button in the footer.
+		private void SetRecovery(string label, Action recover)
+		{
+			// Leave two lines for translated recovery labels at the minimum width.
+			MinHeight = Math.Max(MinHeight, 280);
+			_recover = recover;
+			FirstButton.Content = label;
+			FirstButton.Show();
+		}
+
 		private void FirstButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (GitCommandError is GitCommandError.GitError gitError)
-			{
-				if (GitCommandError is GitCommandError.TagMismatch tagMismatch)
-				{
-					ForceFetch(tagMismatch.Remote);
-				}
-				else if (GitCommandError is GitCommandError.RepositoryIsLocked)
-				{
-					RemoveLockIndexFile();
-				}
-				else if (GitCommandError is GitCommandError.LfsFileIsLocked lfsFileIsLocked)
-				{
-					ForceUnlock(lfsFileIsLocked.Paths);
-				}
-				else if (GitCommandError is GitCommandError.LineEndingSafetyRejected lineEndingRejected)
-				{
-					RetryStageAllowingConversion(lineEndingRejected.Files);
-				}
-				else if (GitCommandError is GitCommandError.UnsafeRepository unsafeRepositoryError)
-				{
-					AddRepositoryToSafeDirectoriesList(unsafeRepositoryError);
-				}
-				else if (GitCommandError is GitCommandError.MergeUnrelatedHistory mergeUnrelatedHistory)
-				{
-					MergeUnrelatedHistory(mergeUnrelatedHistory.Source, mergeUnrelatedHistory.MergeType);
-				}
-				else if (GitCommandError.AuthenticationFailed.Test(gitError.Stderr) != null)
-				{
-					OpenCredentialManager();
-				}
-			}
-			else if (GitCommandError is GitCommandError.CommitFailed commitFailed)
-			{
-				CommitWithoutHooksAndClose(commitFailed.Amend, commitFailed.CommitAndPush, commitFailed.Message);
-			}
+			_recover?.Invoke();
 		}
 
 		// v5.2.4：换行符安全检查被拒后的"允许转换并暂存"——一次性 -c core.safecrlf=false
@@ -266,29 +265,28 @@ namespace ForkPlus.UI.Dialogs
 				catch (Exception ex)
 				{
 					Log.Warn("Failed to delete 'index.lock' file", ex);
+					SetOutput(ex.Message);
+					CopyErrorButton.Content = Translate("Copy");
+					return;
 				}
 				Close();
 			}
 		}
 
-		private static void OpenCredentialManager()
+		private void OpenCredentialPreferences()
 		{
-			try
+			if (Owner is PreferencesWindow parent)
 			{
-				using Process process = new Process();
-				process.StartInfo = new ProcessStartInfo
-				{
-					FileName = "rundll32.exe",
-					Arguments = "keymgr.dll, KRShowKeyMgr",
-					UseShellExecute = false,
-					ErrorDialog = false
-				};
-				process.Start();
+				parent.SettingsSearch.Text = string.Empty;
+				parent.PreferencesTabControl.SelectedItem = parent.CredentialsTabItem;
+				Close();
+				return;
 			}
-			catch (Exception ex)
-			{
-				Log.Error("Failed to open Windows Credential Manager", ex);
-			}
+
+			var preferences = new PreferencesWindow();
+			preferences.PreferencesTabControl.SelectedItem = preferences.CredentialsTabItem;
+			preferences.SetOwnerCompat(this);
+			preferences.ShowDialog();
 		}
 
 		private void AddRepositoryToSafeDirectoriesList(GitCommandError.UnsafeRepository unsafeRepositoryError)
@@ -297,6 +295,7 @@ namespace ForkPlus.UI.Dialogs
 			if (!gitCommandResult.Succeeded)
 			{
 				new ErrorWindow(null, gitCommandResult.Error).ShowDialog();
+				return;
 			}
 			if (MainWindow.Instance.TabManager.OpenRepository(unsafeRepositoryError.RepositoryPath))
 			{
@@ -431,14 +430,11 @@ namespace ForkPlus.UI.Dialogs
 			Close();
 		}
 
-		private static bool ContainsHooks(GitModule gitModule, GitConfig gitConfig)
+		private static bool HasSkippableHooks(GitModule gitModule, GitConfig gitConfig)
 		{
 			string hooksPath = GetGitConfigHooksPath(gitModule, gitConfig) ?? gitModule.HooksDirectoryPath();
-			if (HookExists(hooksPath, "pre-commit") || HookExists(hooksPath, "commit-msg") || HookExists(hooksPath, "post-commit"))
-			{
-				return true;
-			}
-			return false;
+			// --no-verify bypasses these two hooks only.
+			return HookExists(hooksPath, "pre-commit") || HookExists(hooksPath, "commit-msg");
 		}
 
 		[Null]
