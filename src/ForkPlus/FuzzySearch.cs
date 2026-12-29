@@ -35,50 +35,41 @@ namespace ForkPlus
 			{
 				return entries;
 			}
-			List<KeyValuePair<double, T>> list = new List<KeyValuePair<double, T>>(entries.Count);
-			foreach (T entry in entries)
+			// A score ranks matches. Even a single matching character in the middle
+			// of a path can have a negative score because of the surrounding gaps.
+			var results = new List<(double Score, int Index, T Item)>();
+			for (int index = 0; index < entries.Count; index++)
 			{
-				string target = primarySelector(entry);
-				double num = 0.0;
-				if (target.HasFuzzyMatch(filterString))
-				{
-					double num2 = target.Match(filterString);
-					num += num2;
-				}
-				if (secondarySelector != null)
-				{
-					string target2 = secondarySelector(entry);
-					if (target2.HasFuzzyMatch(filterString))
-					{
-						double num3 = target2.Match(filterString);
-						num += num3;
-					}
-				}
-				if (num > 0.0)
-				{
-					list.Add(new KeyValuePair<double, T>(num, entry));
-				}
+				var item = entries[index];
+				double score = Score(primarySelector(item));
+				if (secondarySelector != null && score != SCORE_MAX)
+					score = Math.Max(score, Score(secondarySelector(item)));
+				if (score != SCORE_MIN)
+					results.Add((score, index, item));
 			}
-			list.Sort((KeyValuePair<double, T> x, KeyValuePair<double, T> y) => -1 * x.Key.CompareTo(y.Key));
-			return list.Map((KeyValuePair<double, T> x) => x.Value);
+			results.Sort(static (a, b) => a.Score == b.Score ? a.Index.CompareTo(b.Index) : b.Score.CompareTo(a.Score));
+			return results.Map(static result => result.Item);
+
+			double Score(string value) => value.HasFuzzyMatch(filterString) ? value.Match(filterString) : SCORE_MIN;
 		}
 
 		public static bool HasFuzzyMatch(this string target, string substring)
 		{
-			int startIndex = 0;
-			foreach (char c in substring)
+			return FindSubsequence(target, substring, null);
+		}
+
+		private static bool FindSubsequence(string target, string query, int[] positions)
+		{
+			if (string.IsNullOrEmpty(query)) return true;
+			if (string.IsNullOrEmpty(target) || query.Length > target.Length) return false;
+			int start = 0;
+			for (int i = 0; i < query.Length; i++)
 			{
-				char[] anyOf = new char[2]
-				{
-					c,
-					char.ToUpper(c)
-				};
-				int num = target.IndexOfAny(anyOf, startIndex);
-				if (num == -1)
-				{
-					return false;
-				}
-				startIndex = num + 1;
+				int offset = target.AsSpan(start).IndexOf(query.AsSpan(i, 1), StringComparison.OrdinalIgnoreCase);
+				if (offset < 0) return false;
+				start += offset;
+				if (positions != null) positions[i] = start;
+				start++;
 			}
 			return true;
 		}
@@ -90,98 +81,77 @@ namespace ForkPlus
 
 		public static double MatchPositions(this string haystack, string needle, int[] positions)
 		{
-			if (string.IsNullOrEmpty(needle))
+			if (string.IsNullOrEmpty(needle) || string.IsNullOrEmpty(haystack) || needle.Length > haystack.Length)
+				return SCORE_MIN;
+			int width = haystack.Length;
+			if (needle.Length == width)
 			{
-				return double.MinValue;
-			}
-			int length = needle.Length;
-			int length2 = haystack.Length;
-			if (length == length2)
-			{
+				if (!haystack.Equals(needle, StringComparison.OrdinalIgnoreCase)) return SCORE_MIN;
 				if (positions != null)
-				{
-					for (int i = 0; i < length; i++)
-					{
-						positions[i] = i;
-					}
-				}
-				return double.MaxValue;
+					for (int i = 0; i < width; i++) positions[i] = i;
+				return SCORE_MAX;
 			}
-			if (length2 > 1024)
+			// Very long paths should still be searchable and have valid highlight
+			// positions without building unbounded scoring matrices.
+			if (width > 1024)
+				return FindSubsequence(haystack, needle, positions) ? width * SCORE_GAP_INNER : SCORE_MIN;
+
+			// Ranking only needs the previous row. Keep all rows only when the
+			// caller needs to trace the best path back for visible highlights.
+			int rows = positions == null ? Math.Min(needle.Length, 2) : needle.Length;
+			int cells = rows * width;
+			Span<double> matched = cells <= 256 ? stackalloc double[cells] : new double[cells];
+			Span<double> best = cells <= 256 ? stackalloc double[cells] : new double[cells];
+			int row = 0;
+			for (int i = 0; i < needle.Length; i++)
 			{
-				return double.MinValue;
-			}
-			string text = needle.ToLower();
-			string text2 = haystack.ToLower();
-			double[] array = new double[length2];
-			double[,] array2 = new double[length, length2];
-			double[,] array3 = new double[length, length2];
-			PrecomputeBonus(haystack, array);
-			for (int j = 0; j < length; j++)
-			{
-				double num = double.MinValue;
-				double num2 = ((j == length - 1) ? (-0.005) : (-0.01));
-				for (int k = 0; k < length2; k++)
+				int previous = row;
+				row = (i % rows) * width;
+				char query = char.ToUpperInvariant(needle[i]);
+				double score = SCORE_MIN;
+				double gap = i == needle.Length - 1 ? SCORE_GAP_TRAILING : SCORE_GAP_INNER;
+				for (int j = 0; j < width; j++)
 				{
-					if (text[j] == text2[k])
+					double exact = SCORE_MIN;
+					if (char.ToUpperInvariant(haystack[j]) == query)
 					{
-						double num3 = double.MinValue;
-						if (j == 0)
-						{
-							num3 = (double)k * -0.005 + array[k];
-						}
-						else if (k != 0)
-						{
-							num3 = Math.Max(array3[j - 1, k - 1] + array[k], array2[j - 1, k - 1] + 1.0);
-						}
-						array2[j, k] = num3;
-						num = (array3[j, k] = Math.Max(num3, num + num2));
+						double bonus = ComputeBonus(j == 0 ? '/' : haystack[j - 1], haystack[j]);
+						if (i == 0)
+							exact = j * SCORE_GAP_LEADING + bonus;
+						else if (j > 0)
+							exact = Math.Max(best[previous + j - 1] + bonus, matched[previous + j - 1] + SCORE_MATCH_CONSECUTIVE);
 					}
-					else
-					{
-						array2[j, k] = double.MinValue;
-						num = (array3[j, k] = num + num2);
-					}
+					matched[row + j] = exact;
+					best[row + j] = score = Math.Max(exact, score + gap);
 				}
 			}
-			if (positions != null)
+			double result = best[row + width - 1];
+			if (positions != null && result != SCORE_MIN)
 			{
-				bool flag = false;
-				int num4 = length - 1;
-				int num5 = length2 - 1;
-				while (num4 >= 0)
+				bool consecutive = false;
+				int j = width - 1;
+				for (int i = needle.Length - 1; i >= 0; i--)
 				{
-					while (num5 >= 0)
+					for (; j >= 0; j--)
 					{
-						if (array2[num4, num5] != double.MinValue && (flag || array2[num4, num5] == array3[num4, num5]))
-						{
-							flag = num4 > 0 && num5 > 0 && array3[num4, num5] == array2[num4 - 1, num5 - 1] + 1.0;
-							positions[num4] = num5--;
-							break;
-						}
-						num5--;
+						int cell = i * width + j;
+						if (matched[cell] == SCORE_MIN || (!consecutive && matched[cell] != best[cell])) continue;
+						consecutive = i > 0 && j > 0 && matched[cell] == matched[cell - width - 1] + SCORE_MATCH_CONSECUTIVE;
+						positions[i] = j--;
+						break;
 					}
-					num4--;
 				}
 			}
-			return array3[length - 1, length2 - 1];
+			return result;
 		}
 
-		private static void PrecomputeBonus(string haystack, double[] matchBonus)
+		private static double ComputeBonus(char previous, char current)
 		{
-			int length = haystack.Length;
-			char last_ch = '/';
-			for (int i = 0; i < length; i++)
-			{
-				char c = haystack[i];
-				matchBonus[i] = ComputeBonus(last_ch, c);
-				last_ch = c;
-			}
-		}
-
-		private static double ComputeBonus(char last_ch, char ch)
-		{
-			return BonusStates[BonusIndex[(byte)ch], (byte)last_ch];
+			// Truncating a CJK character to a byte accidentally treated some
+			// characters as ASCII punctuation or capitals and ignored the rest.
+			int category = current <= 255 ? BonusIndex[current] : 0;
+			if (category == 0 && char.IsLetterOrDigit(current)) category = 1;
+			return previous <= 255 ? BonusStates[category, previous] : 0;
 		}
 
 		private static int[] CreateBonusIndex()

@@ -134,7 +134,11 @@ namespace ForkPlus.UI.Controls
 				return;
 			}
 			int[] array = new int[fuzzySearchString.Length];
-			text.MatchPositions(fuzzySearchString, array);
+			if (text.MatchPositions(fuzzySearchString, array) == FuzzySearch.SCORE_MIN)
+			{
+				RestoreText(textBlock);
+				return;
+			}
 			BeginInlineSegments(textBlock, text);
 			int num = 0;
 			for (int i = 0; i < array.Length; i++)

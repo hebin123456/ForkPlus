@@ -18,7 +18,8 @@ namespace ForkPlus.UI.QuickLaunch
 		public CommandDescriptor Command { get; }
 
 		public PaletteCommandItem(CommandDescriptor command)
-			: base(command, PreferencesLocalization.Translate(command.Name, ForkPlusSettings.Default.UiLanguage), "")
+			: base(command, PreferencesLocalization.Current(command.Name),
+				command.Arguments.Length > 0 ? PreferencesLocalization.Current(command.Arguments[0].Name) : string.Empty)
 		{
 			Command = command;
 		}

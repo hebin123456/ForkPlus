@@ -15,7 +15,13 @@ namespace ForkPlus.UI.QuickLaunch
 
 		public virtual global::Avalonia.Media.IImage SelectedIcon { get; }
 
-		public bool DescriptionVisibility { get; }
+		public bool IsAction => this is not HeaderCommandProviderItem;
+
+		public string Shortcut { get; init; }
+
+		public bool HasShortcut => !string.IsNullOrEmpty(Shortcut);
+
+		public bool DescriptionVisibility => !string.IsNullOrEmpty(SecondaryTitle);
 
 		public string Title { get; }
 
@@ -46,7 +52,6 @@ namespace ForkPlus.UI.QuickLaunch
 			Argument = value;
 			Title = title;
 			SecondaryTitle = secondaryTitle;
-			DescriptionVisibility = (string.IsNullOrEmpty(SecondaryTitle) ? false : true);
 		}
 	}
 }

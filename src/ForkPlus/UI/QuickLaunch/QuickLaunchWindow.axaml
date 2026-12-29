@@ -1,66 +1,105 @@
-<ui:CustomWindow Width="660" Height="440" ShowHeader="False" WindowStartupLocation="CenterOwner" BorderBrush="{DynamicResource WindowBorderBrush}" BorderThickness="1" Background="{DynamicResource BackgroundBrush}" xmlns="https://github.com/avaloniaui" xmlns:local="clr-namespace:ForkPlus.UI.QuickLaunch" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.QuickLaunch.QuickLaunchWindow" xmlns:ui="clr-namespace:ForkPlus.UI" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" CanResize="False">
+<ui:CustomWindow Width="660" Height="432" ShowHeader="False" CanResize="False" WindowStartupLocation="CenterOwner"
+                 BorderBrush="{DynamicResource WindowBorderBrush}" BorderThickness="1" Background="{DynamicResource WorkspaceSurface}"
+                 xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:local="clr-namespace:ForkPlus.UI.QuickLaunch" xmlns:ui="clr-namespace:ForkPlus.UI"
+                 xmlns:controls="clr-namespace:ForkPlus.UI.Controls" x:Class="ForkPlus.UI.QuickLaunch.QuickLaunchWindow">
+  <ui:CustomWindow.Styles>
+    <Style Selector="Border.queryToken">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+    </Style>
+    <Style Selector="Border.queryToken TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+    </Style>
+    <Style Selector="Border.keycap">
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="Padding" Value="6,1"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}"/>
+      <Setter Property="Background" Value="{DynamicResource WorkspaceSurface}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="MinHeight" Value="21"/>
+    </Style>
+    <Style Selector="Border.keycap TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+    </Style>
+  </ui:CustomWindow.Styles>
   <ui:CustomWindow.DataTemplates>
     <DataTemplate DataType="local:HeaderCommandProviderItem">
-      <TextBlock Text="{Binding Title}" Margin="12,10,12,4" FontSize="12" FontWeight="SemiBold"
-                 Foreground="{DynamicResource SecondaryLabelBrush}" IsHitTestVisible="False" />
+      <TextBlock Text="{Binding Title}" Margin="12,8,12,3" FontSize="12" FontWeight="SemiBold"
+                 Foreground="{DynamicResource SecondaryLabelBrush}"/>
     </DataTemplate>
     <DataTemplate DataType="local:CommandProviderItem">
-      <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10" Margin="10,4" MinHeight="30">
-        <Border Background="{DynamicResource WorkspaceTint}" Width="28" Height="28" CornerRadius="7">
-          <Image Width="16" Height="16" Source="{Binding Icon}"/>
-        </Border>
-        <controls:FuzzyHighlightableTextBlock Grid.Column="1" VerticalAlignment="Center" MaxWidth="390"
-            FontSize="14" FontWeight="Medium" Text="{Binding Title}" TextTrimming="CharacterEllipsis"
-            FuzzySearchString="{Binding FuzzySearchString}" />
-        <controls:FuzzyHighlightableTextBlock Grid.Column="2" Margin="4,0" IsVisible="{Binding DescriptionVisibility}"
+      <Grid ColumnDefinitions="20,Auto,*,Auto" ColumnSpacing="9" Margin="12,0" MinHeight="32">
+        <Image Width="16" Height="16" Source="{Binding Icon}"/>
+        <controls:FuzzyHighlightableTextBlock Grid.Column="1" VerticalAlignment="Center" MaxWidth="380"
+            FontSize="14" SourceText="{Binding Title}" TextTrimming="CharacterEllipsis" FuzzySearchString="{Binding FuzzySearchString}"/>
+        <controls:FuzzyHighlightableTextBlock Grid.Column="2" IsVisible="{Binding DescriptionVisibility}"
             VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}" FontSize="12"
-            Text="{Binding SecondaryTitle}" TextTrimming="CharacterEllipsis"
-            FuzzySearchString="{Binding FuzzySearchString}" />
+            SourceText="{Binding SecondaryTitle}" TextTrimming="CharacterEllipsis" FuzzySearchString="{Binding FuzzySearchString}"/>
+        <Border Grid.Column="3" Classes="keycap" IsVisible="{Binding HasShortcut}">
+          <TextBlock Text="{Binding Shortcut}"/>
+        </Border>
       </Grid>
     </DataTemplate>
   </ui:CustomWindow.DataTemplates>
   <ui:CustomWindow.Resources>
     <ControlTheme x:Key="QuickLaunchListBoxItemStyle" TargetType="ListBoxItem">
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="IsHitTestVisible" Value="{Binding IsAction}"/>
+      <Setter Property="Focusable" Value="False"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ListBoxItem">
-            <Border x:Name="Bd" Margin="0,1" CornerRadius="8" Background="{TemplateBinding Background}">
-              <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Stretch" ContentTemplate="{TemplateBinding ContentTemplate}"/>
+            <Border x:Name="Bd" Margin="0,1" CornerRadius="7" Background="Transparent">
+              <Grid>
+                <Border x:Name="Mark" Width="3" Margin="0,7" CornerRadius="2" HorizontalAlignment="Left" IsVisible="False"
+                        Background="{DynamicResource SystemAccentBrush}"/>
+                <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch"
+                                  HorizontalContentAlignment="Stretch" ContentTemplate="{TemplateBinding ContentTemplate}"/>
+              </Grid>
             </Border>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
       <Style Selector="^:pointerover /template/ Border#Bd">
-        <Setter Property="Background" Value="{DynamicResource WorkspaceHover}" />
+        <Setter Property="Background" Value="{DynamicResource WorkspaceHover}"/>
       </Style>
       <Style Selector="^:selected /template/ Border#Bd">
-        <Setter Property="Background" Value="{DynamicResource WorkspaceTint}" />
+        <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+      </Style>
+      <Style Selector="^:selected /template/ Border#Mark">
+        <Setter Property="IsVisible" Value="True"/>
       </Style>
     </ControlTheme>
   </ui:CustomWindow.Resources>
   <Grid RowDefinitions="Auto,*,Auto">
-    <Border Margin="14,14,14,4" Padding="12,7" CornerRadius="10" BorderThickness="1"
-            BorderBrush="{DynamicResource WorkspaceStroke}" Background="{DynamicResource PanelBackgroundBrush}">
+    <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource WorkspaceStroke}" Padding="19,10,16,10">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-        <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource SearchIcon}"/>
-        <controls:CommandTextBox Grid.Column="1" FontSize="16" VerticalAlignment="Center"
-                                 BorderThickness="0" x:Name="CommandTextBox" />
-        <Button Grid.Column="2" Classes="workspaceLink" Click="Dismiss_Click" Content="Esc"
-                FontSize="11" Focusable="False" x:Name="Dismiss" />
+        <Image Width="18" Height="18" IsHitTestVisible="False" Source="{DynamicResource SearchIcon}"/>
+        <controls:CommandTextBox Grid.Column="1" FontSize="16" VerticalAlignment="Center" BorderThickness="0" x:Name="CommandTextBox"/>
+        <Button Grid.Column="2" Classes="workspaceLink" Click="Dismiss_Click" Content="Esc" Padding="7,2"
+                FontSize="11" MinHeight="23" Height="24" Focusable="False" x:Name="Dismiss"/>
       </Grid>
     </Border>
-    <ListBox Grid.Row="1" BorderThickness="0" SelectionMode="Single" Margin="12,0,12,8" Padding="0"
+    <ListBox Grid.Row="1" BorderThickness="0" SelectionMode="Single" Margin="9,2,9,6" Padding="0"
              Background="Transparent" x:Name="RepositoriesListBox" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
              PointerReleased="RepositoriesListBox_PointerReleased" ItemContainerTheme="{DynamicResource QuickLaunchListBoxItemStyle}"/>
-    <TextBlock Grid.Row="1" x:Name="EmptyHint" IsVisible="False" TextWrapping="Wrap" MaxWidth="480"
-               HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}"/>
+    <StackPanel Grid.Row="1" MaxWidth="480" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" IsHitTestVisible="False">
+      <TextBlock x:Name="EmptyHint" IsVisible="False" TextAlignment="Center" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+      <TextBlock x:Name="EmptyHelp" IsVisible="False" TextAlignment="Center" Foreground="{DynamicResource SecondaryLabelBrush}" TextWrapping="Wrap"/>
+    </StackPanel>
     <Border Grid.Row="2" Background="{DynamicResource PanelBackgroundBrush}" BorderThickness="0,1,0,0"
-            BorderBrush="{DynamicResource BorderBrush}" Padding="18,10">
-      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-        <TextBlock Classes="workspaceHint" TextTrimming="CharacterEllipsis" x:Name="ResultSummary"/>
-        <TextBlock Classes="workspaceHint" Grid.Column="1" x:Name="KeyGuide"/>
+            BorderBrush="{DynamicResource WorkspaceStroke}" Padding="18,8">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="5">
+        <TextBlock Classes="workspaceHint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" x:Name="ResultSummary"/>
+        <Border Classes="keycap" Grid.Column="1"><TextBlock Text="↑"/></Border>
+        <Border Classes="keycap" Grid.Column="2"><TextBlock Text="↓"/></Border>
+        <TextBlock Classes="workspaceHint" Grid.Column="3" x:Name="MoveLabel" VerticalAlignment="Center" Margin="1,0,10,0"/>
+        <Border Classes="keycap" Grid.Column="4"><TextBlock Text="Enter"/></Border>
+        <TextBlock Classes="workspaceHint" Grid.Column="5" x:Name="ChooseLabel" VerticalAlignment="Center" Margin="1,0,0,0"/>
       </Grid>
     </Border>
   </Grid>

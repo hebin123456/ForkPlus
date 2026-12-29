@@ -15,7 +15,13 @@ using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Media;
+using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
+using ForkPlus.UI;
+using ForkPlus.UI.Helpers;
 using Avalonia.Threading;
 using ForkPlus.UI.Commands;
 using ForkPlus.UI.Controls;
@@ -65,6 +71,79 @@ namespace ForkPlus.Tests
 						Press(Key.Down);
 						Assert.IsType<WorkspaceItem>(list.SelectedItem);
 						Press(Key.Escape);
+						Assert.False(launch.IsVisible);
+					}
+					finally
+					{
+						if (launch.IsVisible) launch.Close();
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
+		[Fact]
+		public void PointerAndKeyboardShareCommandSelectionAndBackspaceOnlyLeavesAnEmptyArgument()
+		{
+			string repo = TestRepoFactory.CreateWorkingDir();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					E2eMainWindowHarness.OpenRepository(repo, out var window);
+					var launch = new QuickLaunchWindow();
+					try
+					{
+						launch.Show();
+						var list = launch.RepositoriesListBox;
+						var box = launch.CommandTextBox;
+						void KeyStroke(PhysicalKey key)
+						{
+							launch.KeyPressQwerty(key, RawInputModifiers.None);
+							if (launch.IsVisible) launch.KeyReleaseQwerty(key, RawInputModifiers.None);
+							Dispatcher.UIThread.RunJobs();
+						}
+
+						Assert.True(UiClick.WaitFor(() => list.SelectedItem is CommandProviderItem));
+						var commands = list.Items.OfType<PaletteCommandItem>().ToArray();
+						Assert.Equal(MainWindow.Commands.ShowFetchWindow.Shortcut.ToFriendlyString(),
+							commands.Single(c => c.Command.Name == "Fetch...").Shortcut);
+						Assert.False(commands.Single(c => c.Command.Name == "Fetch").HasShortcut);
+						var input = box.GetVisualDescendants().OfType<PlaceholderTextBox>().Single();
+						Assert.True(input.IsFocused);
+						launch.KeyTextInput("switch workspace");
+						Assert.True(UiClick.WaitFor(() => list.SelectedItem is PaletteCommandItem p &&
+							p.Command.Name == "Switch Workspace" && list.Items.OfType<PaletteCommandItem>().Count() == 1));
+						launch.UpdateLayout();
+						var row = Assert.IsType<ListBoxItem>(list.ContainerFromItem(list.SelectedItem));
+						var title = row.GetVisualDescendants().OfType<FuzzyHighlightableTextBlock>().First();
+						if (title.SourceText.Equals("Switch Workspace", StringComparison.OrdinalIgnoreCase))
+							Assert.Contains(title.Inlines.OfType<Run>(), r => r.FontWeight == FontWeight.Bold);
+						var center = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), launch).Value;
+						launch.MouseMove(center);
+						launch.MouseDown(center, MouseButton.Left);
+						launch.MouseUp(center, MouseButton.Left);
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal("Switch Workspace", box.CommandDescriptor?.Name);
+						Assert.True(input.IsFocused);
+						Assert.IsType<WorkspaceItem>(list.SelectedItem);
+						launch.KeyTextInput("a");
+						KeyStroke(PhysicalKey.Home);
+						KeyStroke(PhysicalKey.Backspace);
+						Assert.NotNull(box.CommandDescriptor);
+						Assert.Equal("a", input.Text);
+						KeyStroke(PhysicalKey.End);
+						KeyStroke(PhysicalKey.Backspace);
+						Assert.Empty(input.Text);
+						Assert.NotNull(box.CommandDescriptor);
+						KeyStroke(PhysicalKey.Backspace);
+						Assert.Null(box.CommandDescriptor);
+						Assert.True(input.IsFocused);
+						KeyStroke(PhysicalKey.Escape);
 						Assert.False(launch.IsVisible);
 					}
 					finally

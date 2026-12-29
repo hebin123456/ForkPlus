@@ -41,7 +41,9 @@ namespace ForkPlus.UI.QuickLaunch
 				return;
 			}
 			Title = PreferencesLocalization.Current("Quick Launch");
-			KeyGuide.Text = PreferencesLocalization.Current("↑ ↓  Navigate     Enter  Select     Esc  Close");
+			MoveLabel.Text = PreferencesLocalization.Current("Move");
+			ChooseLabel.Text = PreferencesLocalization.Current("Choose");
+			EmptyHelp.Text = PreferencesLocalization.Current("Try a different command or repository name.");
 			EmptyHint.Text = PreferencesLocalization.Current("No matching results");
 			ToolTip.SetTip(Dismiss, PreferencesLocalization.Current("Close"));
 			this.SetOwnerCompat(MainWindow.Instance); // Migration note：扩展方法不能 base. 调用
@@ -75,7 +77,7 @@ namespace ForkPlus.UI.QuickLaunch
 			});
 			CommandTextBox.TextChanged += delegate
 			{
-				_refreshCommandListAction.InvokeWithDelay(parameter: false);
+				if (!_closing) _refreshCommandListAction.InvokeWithDelay(parameter: false);
 			};
 			CommandTextBox commandTextBox2 = CommandTextBox;
 			commandTextBox2.CommandArgumentChanged = (EventHandler)Delegate.Combine(commandTextBox2.CommandArgumentChanged, (EventHandler)delegate
@@ -87,7 +89,8 @@ namespace ForkPlus.UI.QuickLaunch
 				new RescanUserRepositoriesCommand().Execute(reset: false);
 				base.Dispatcher.Post(delegate
 				{
-					_refreshCommandListAction.InvokeNow(parameter: false);
+					if (!_closing && CommandTextBox.CommandDescriptor == null)
+						_refreshCommandListAction.InvokeNow(parameter: false);
 				});
 			});
 		}
@@ -190,7 +193,6 @@ namespace ForkPlus.UI.QuickLaunch
 					}
 					else if (commandProviderItem is RepositoryInfoItem repositoryInfoItem)
 					{
-						Keyboard.IsKeyDown(Key.LeftCtrl);
 						CloseWindow();
 						RepositoryManagerUserControl.Commands.OpenRepository.Execute(repositoryInfoItem.Repository);
 					}
@@ -225,6 +227,7 @@ namespace ForkPlus.UI.QuickLaunch
 			RepositoriesListBox.ItemsSource = items;
 			int count = items.Count(x => x is not HeaderCommandProviderItem);
 			EmptyHint.IsVisible = count == 0;
+			EmptyHelp.IsVisible = count == 0 && CommandTextBox.CommandDescriptor == null;
 			ResultSummary.Text = PreferencesLocalization.FormatCurrent("{0} results", count);
 			if (_showCheckout)
 			{

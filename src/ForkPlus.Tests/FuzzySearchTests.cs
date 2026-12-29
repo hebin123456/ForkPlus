@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace ForkPlus.Tests
@@ -82,6 +83,44 @@ namespace ForkPlus.Tests
 			Assert.Equal(2, result.Count);
 			Assert.Equal("README.md", result[0]);
 			Assert.Equal("readme.txt", result[1]);
+		}
+
+		[Fact]
+		public void LocalizedSingleCharacterAndNonPositiveScoresAreSearchable()
+		{
+			string[] commands = { "Fetch", "Push...", "Push", "Other" };
+			var result = commands.FuzzyFilter("推", s => s, s => s.StartsWith("Push") ? "推送" + s[4..] : null);
+			Assert.Equal(new[] { "Push", "Push..." }, result);
+			Assert.Equal(new[] { "说明", "提交说明" }, new[] { "提交说明", "说明", "Other" }.FuzzyFilter("明", x => x));
+			Assert.True("repo/FEATURE".HasFuzzyMatch("RePo/fE"));
+			Assert.Equal(FuzzySearch.SCORE_MIN, "abc".Match("xyz"));
+			Assert.Equal(FuzzySearch.SCORE_MIN, "".Match("x"));
+		}
+
+		[Theory]
+		[InlineData("src/view/NewTabControl.cs", "nTc")]
+		[InlineData("工作区/上海分支", "工区分支")]
+		[InlineData("shared/sharp/ShellScript", "shscr")]
+		[InlineData("développer", "DÉV")]
+		[InlineData("docs/gitmm.ja.md", "gitmd")]
+		public void SearchAndHighlightAgree(string target, string query)
+		{
+			var positions = new int[query.Length];
+			double score = target.MatchPositions(query, positions);
+			Assert.NotEqual(FuzzySearch.SCORE_MIN, score);
+			Assert.Equal(target.Match(query), score);
+			Assert.Equal(query.ToUpperInvariant(), new string(positions.Select(i => target[i]).ToArray()).ToUpperInvariant());
+			Assert.Equal(positions.OrderBy(i => i).Distinct(), positions);
+		}
+
+		[Fact]
+		public void VeryLongPathsUseBoundedSearchWithValidHighlights()
+		{
+			var path = new string('q', 1500) + "/分支说明";
+			Assert.Single(new[] { path }.FuzzyFilter("分明", s => s));
+			var positions = new int[2];
+			Assert.NotEqual(FuzzySearch.SCORE_MIN, path.MatchPositions("分明", positions));
+			Assert.Equal(new[] { 1501, 1504 }, positions);
 		}
 
 		[Fact]

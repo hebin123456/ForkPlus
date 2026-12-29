@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -26,7 +27,7 @@ namespace ForkPlus.UI.Controls
 
 		private int _activeArgumentIndex = -1;
 
-		private Stack<object> _completedArguments = new Stack<object>();
+		private readonly Stack<object> _completedArguments = new();
 
 		private StackPanel _labelsStackPanel;
 
@@ -36,7 +37,7 @@ namespace ForkPlus.UI.Controls
 		{
 			get
 			{
-				if (CommandDescriptor != null && _activeArgumentIndex >= 0 && _activeArgumentIndex <= CommandDescriptor.Arguments.Length)
+				if (CommandDescriptor != null && _activeArgumentIndex >= 0 && _activeArgumentIndex < CommandDescriptor.Arguments.Length)
 				{
 					return CommandDescriptor.Arguments[_activeArgumentIndex];
 				}
@@ -73,11 +74,12 @@ namespace ForkPlus.UI.Controls
 			base.OnApplyTemplate(e);
 			_labelsStackPanel = this.GetTemplateChild("PART_LabelsStackPanel") as StackPanel;
 			_textBox = this.GetTemplateChild("PART_PlaceholderTextBox") as PlaceholderTextBox;
-			Placeholder = Translate("Command");
+			Placeholder = Translate(CurrentCommandArgument?.Name ?? "Search commands or repositories");
 			_textBox.AddHandler(global::Avalonia.Input.InputElement.KeyDownEvent,delegate(object s, KeyEventArgs e)
 			{
-				if (e.Key == Key.Back && _textBox.CaretIndex == 0)
+				if (e.Key == Key.Back && CommandDescriptor != null && string.IsNullOrEmpty(_textBox.Text))
 				{
+					e.Handled = true;
 					RemoveArgument();
 				}
 			},global::Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -92,6 +94,7 @@ namespace ForkPlus.UI.Controls
 				{
 					return;
 				}
+				_labelsStackPanel.Children.Clear();
 				_activeArgumentIndex = -1;
 			}
 			else
@@ -104,7 +107,7 @@ namespace ForkPlus.UI.Controls
 				_activeArgumentIndex = 0;
 			}
 			CommandDescriptor = commandDescriptor;
-			Placeholder = Translate(CurrentCommandArgument?.Name ?? "Command");
+			Placeholder = Translate(CurrentCommandArgument?.Name ?? "Search commands or repositories");
 			_completedArguments.Clear();
 			CommandArgumentChanged?.Invoke(this, EventArgs.Empty);
 		}
@@ -116,12 +119,13 @@ namespace ForkPlus.UI.Controls
 				_completedArguments.Push(currentItem.Argument);
 				if (_activeArgumentIndex == CommandDescriptor.Arguments.Length - 1)
 				{
-					CommandArgumentsCompleted?.Invoke(this, _completedArguments.ToArray());
+					CommandArgumentsCompleted?.Invoke(this, _completedArguments.Reverse().ToArray());
 					return;
 				}
 				PushSection(currentItem.Title);
 				_activeArgumentIndex++;
 				Placeholder = Translate(CurrentCommandArgument.Name);
+				CommandArgumentChanged?.Invoke(this, EventArgs.Empty);
 			}
 		}
 
@@ -149,24 +153,28 @@ namespace ForkPlus.UI.Controls
 
 		private void PushSection(string text)
 		{
-			Border border = new Border();
-			border.Padding = new Thickness(6.0, 0.0, 6.0, 2.0);
-			border.Margin = new Thickness(2.0, 0.0, 0.0, 0.0);
-			border.CornerRadius = new CornerRadius(3.0, 3.0, 3.0, 3.0);
-			border.Background = global::ForkPlus.UI.Theme.CommandTextBox.LabelBackgroundBrush;
-			TextBlock child = new TextBlock
+			var border = new Border
 			{
+				Classes = { "queryToken" },
+				Padding = new Thickness(9, 4),
+				Margin = new Thickness(0, 0, 6, 0),
+				CornerRadius = new CornerRadius(6),
 				VerticalAlignment = VerticalAlignment.Center,
-				Text = text,
-				Foreground = global::ForkPlus.UI.Theme.CommandTextBox.LabelForegroundBrush
+				MaxWidth = 248,
+				Child = new TextBlock
+				{
+					Text = text,
+					FontSize = 13,
+					TextTrimming = global::Avalonia.Media.TextTrimming.CharacterEllipsis
+				}
 			};
-			border.Child = child;
 			_labelsStackPanel.Children.Add(border);
 			// Migration note：WPF TextBox.Text 对 null 有 CoerceText(null→"")，Avalonia 12 没有——
 			// 这里写 null 会经模板 TwoWay 绑定上传把外层 CommandTextBox.Text 也变成 null，
 			// 随后 QuickLaunchWindow.RefreshCommandList 的 `.Text.Trim()` 直接 NRE
 			// （Linux 用户实测：快速启动点击"切换工作区"必崩，2026-09-07）。清空请写 string.Empty。
 			_textBox.Text = string.Empty;
+			_textBox.Focus();
 		}
 
 		private void PopSection()

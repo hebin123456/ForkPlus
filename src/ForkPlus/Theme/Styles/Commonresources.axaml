@@ -205,7 +205,9 @@
             <!-- Migration note：TextBox 子类必须有 PART_TextPresenter 模板部件（AVLN2205），
                  CommandTextBox 的文本显示实际由内嵌 PlaceholderTextBox 承担，此处放隐藏占位部件。 -->
             <TextPresenter x:Name="PART_TextPresenter" IsVisible="False" />
-            <controls:PlaceholderTextBox Margin="2,0,0,0" BorderThickness="{TemplateBinding BorderThickness}" FontSize="{TemplateBinding FontSize}" Placeholder="Command" x:Name="PART_PlaceholderTextBox">
+            <controls:PlaceholderTextBox x:Name="PART_PlaceholderTextBox" Background="Transparent"
+                    BorderThickness="0" Padding="2,4" VerticalContentAlignment="Center" MinHeight="32"
+                    FontSize="{TemplateBinding FontSize}">
               <controls:PlaceholderTextBox.Text>
                 <Binding Path="Text">
                   <Binding.RelativeSource>

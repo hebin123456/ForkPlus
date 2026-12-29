@@ -4,6 +4,7 @@ using ForkPlus.Git;
 using ForkPlus.Settings;
 using ForkPlus.UI.Commands;
 using ForkPlus.UI.CustomCommands;
+using ForkPlus.UI.Helpers;
 using ForkPlus.UI.UserControls.Preferences;
 using ForkPlus.UI.UserControls;
 
@@ -25,6 +26,8 @@ namespace ForkPlus.UI.QuickLaunch
 		}
 
 		private readonly CommandDescriptor[] _allCommands;
+
+		private readonly Dictionary<CommandDescriptor, string> _shortcuts = new();
 
 		private readonly CommandDescriptor[] _allCustomCommands;
 
@@ -153,12 +156,22 @@ namespace ForkPlus.UI.QuickLaunch
 		private CommandDescriptor[] GetAllCommands()
 		{
 			List<CommandDescriptor> list = new List<CommandDescriptor>(128);
+
+			// Only the first entry opens the same action as the menu shortcut.
+			// Variants which first ask for a remote or a branch have no direct shortcut.
+			void AddCommands(CommandDescriptor[] descriptors, IUICommand action)
+			{
+				list.AddRange(descriptors);
+				if (descriptors.Length > 0 && action.Shortcut is { } gesture)
+					_shortcuts[descriptors[0]] = gesture.ToFriendlyString();
+			}
+
 			if (_repositoryData != null)
 			{
 				list.AddRange(BisectCommand.PublicCommands);
-				list.AddRange(DecreaseLayoutScaleCommand.PublicCommands);
-				list.AddRange(IncreaseLayoutScaleCommand.PublicCommands);
-				list.AddRange(NewTabCommand.PublicCommands);
+				AddCommands(DecreaseLayoutScaleCommand.PublicCommands, MainWindow.Commands.DecreaseLayoutScale);
+				AddCommands(IncreaseLayoutScaleCommand.PublicCommands, MainWindow.Commands.IncreaseLayoutScale);
+				AddCommands(NewTabCommand.PublicCommands, MainWindow.Commands.NewTab);
 				list.AddRange(ShowWorkspaceOverviewCommand.PublicCommands);
 				list.AddRange(ShowRepositoryHealthWindowCommand.PublicCommands);
 				list.AddRange(ShowBenchmarkWindowCommand.PublicCommands);
@@ -168,23 +181,23 @@ namespace ForkPlus.UI.QuickLaunch
 				list.AddRange(ShowRemoveTagWindowCommand.PublicCommands);
 				list.AddRange(ShowRemoveLocalBranchWindowCommand.PublicCommands);
 				list.AddRange(ShowRenameLocalBranchWindowCommand.PublicCommands);
-				list.AddRange(ShowCreateBranchWindowCommand.PublicCommands);
-				list.AddRange(ShowCreateTagWindowCommand.PublicCommands);
+				AddCommands(ShowCreateBranchWindowCommand.PublicCommands, MainWindow.Commands.ShowCreateBranchWindow);
+				AddCommands(ShowCreateTagWindowCommand.PublicCommands, MainWindow.Commands.ShowCreateTagWindow);
 				list.AddRange(ShowCreateWorktreeWindowCommand.PublicCommands);
-				list.AddRange(ShowCheckoutBranchWindowCommand.PublicCommands);
+				AddCommands(ShowCheckoutBranchWindowCommand.PublicCommands, MainWindow.Commands.ShowQuickLaunchCheckoutWindow);
 				list.AddRange(ShowMergeBranchWindowCommand.PublicCommands);
 				list.AddRange(ShowRebaseBranchWindowCommand.PublicCommands);
 				list.AddRange(ShowFileHistoryWindowCommand.PublicCommands);
 				list.AddRange(ShowBlameWindowCommand.PublicCommands);
-				list.AddRange(ShowFetchWindowCommand.PublicCommands);
-				list.AddRange(ShowPullWindowCommand.PublicCommands);
-				list.AddRange(ShowPushWindowCommand.PublicCommands);
+				AddCommands(ShowFetchWindowCommand.PublicCommands, MainWindow.Commands.ShowFetchWindow);
+				AddCommands(ShowPullWindowCommand.PublicCommands, MainWindow.Commands.ShowPullWindow);
+				AddCommands(ShowPushWindowCommand.PublicCommands, MainWindow.Commands.ShowPushWindow);
 				list.AddRange(FastForwardCommand.PublicCommands);
 				list.AddRange(ApplyPatchCommand.PublicCommands);
-				list.AddRange(ShowSaveStashWindowCommand.PublicCommands);
-				list.AddRange(OpenRepositoryCommand.PublicCommands);
-				list.AddRange(OpenRepositoryInShellToolCommand.PublicCommands);
-				list.AddRange(OpenRepositoryInFileExplorerCommand.PublicCommands);
+				AddCommands(ShowSaveStashWindowCommand.PublicCommands, MainWindow.Commands.ShowSaveStashWindow);
+				AddCommands(OpenRepositoryCommand.PublicCommands, MainWindow.Commands.OpenRepository);
+				AddCommands(OpenRepositoryInShellToolCommand.PublicCommands, MainWindow.Commands.OpenRepositoryInShellTool);
+				AddCommands(OpenRepositoryInFileExplorerCommand.PublicCommands, MainWindow.Commands.OpenRepositoryInFileExplorer);
 				list.AddRange(GetCreatePullRequestCommands(_repositoryData.Remotes.Items));
 				if (_repositoryData.GitFlowSettings != null)
 				{
@@ -335,6 +348,7 @@ namespace ForkPlus.UI.QuickLaunch
 			string language = ForkPlusSettings.Default.UiLanguage;
 			PaletteCommandItem[] array = _allCommands.FuzzyFilter(filterString, (CommandDescriptor x) => x.Name, (CommandDescriptor x) => PreferencesLocalization.Translate(x.Name, language)).Map((CommandDescriptor x) => new PaletteCommandItem(x)
 			{
+				Shortcut = _shortcuts.GetValueOrDefault(x),
 				FuzzySearchString = filterString
 			});
 			CommandProviderItem[] items = array;
