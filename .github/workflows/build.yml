@@ -72,7 +72,9 @@ on:
         type: string
 
 concurrency:
-  group: build-${{ github.ref }}-${{ inputs.macos_ui_only && 'macos-ui' || inputs.tests_only && 'tests' || 'full' }}
+  # GitHub 可能先调度较新的手动构建。7.0 预览按提交和任务类型去重，
+  # 防止排队的旧提交启动时取消新版本。其他分支和正式标签沿用原分组。
+  group: build-${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/7.0-ui' && github.sha || github.ref }}-${{ inputs.macos_ui_only && 'macos-ui' || inputs.tests_only && 'tests' || 'full' }}
   cancel-in-progress: true
 
 jobs:
