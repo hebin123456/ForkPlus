@@ -1,14 +1,14 @@
-<dialogs:ForkPlusDialogWindow Height="150" MaxHeight="250" Width="490" MaxWidth="620" SizeToContent="WidthAndHeight" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.RunSharedCustomCommandConfirmationWindow" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <CheckBox Grid.Column="1" Grid.Row="1" Margin="0,16,0,4" HorizontalAlignment="Left" x:Name="TrustThisRepositoryCheckBox" />
+<dialogs:ForkPlusDialogWindow Classes="messageDialog" Width="580" SizeToContent="Height"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.RunSharedCustomCommandConfirmationWindow" xmlns="https://github.com/avaloniaui">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,Auto,Auto">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" Padding="12,8">
+      <ScrollViewer Classes="operationForm" Margin="0" MaxHeight="128">
+        <CheckBox x:Name="TrustThisRepositoryCheckBox" />
+      </ScrollViewer>
+    </Border>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

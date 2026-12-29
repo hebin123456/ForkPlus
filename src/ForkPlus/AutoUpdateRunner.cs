@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
+using System.Threading.Tasks;
 using ForkPlus.IO.Ipc;
 
 namespace ForkPlus
@@ -148,9 +149,6 @@ namespace ForkPlus
 
 		private bool _disposed;
 
-		/// <summary>Exited 事件只发一次（管道断开与进程看门狗两条路径都触达）。</summary>
-		private int _exitRaised;
-
 		/// <summary>updater 是否仍在运行（已启动且未退出）。</summary>
 		public bool IsRunning => _updaterProcess != null && !_updaterProcess.HasExited;
 
@@ -238,20 +236,9 @@ namespace ForkPlus
 				CreateNoWindow = true,
 				WorkingDirectory = _tempLaunchDir
 			};
-			_updaterProcess = Process.Start(startInfo);
+			_updaterProcess = Process.Start(startInfo) ?? throw new InvalidOperationException("Updater did not start");
 			IsDownloading = true;
-			// 进程退出看门狗：管道从未连上（连接超时/降级）时 Exited 仍需可靠触发
-			System.Threading.Tasks.Task.Run(delegate
-			{
-				try
-				{
-					_updaterProcess.WaitForExit();
-				}
-				catch (Exception)
-				{
-				}
-				RaiseExited();
-			});
+			_ = WatchExitAsync(_updaterProcess);
 			return true;
 		}
 
@@ -350,7 +337,6 @@ namespace ForkPlus
 				// updater 被杀/退出导致管道断开是正常终态（IOException/EndOfStream）
 				Log.Debug("Update progress pipe closed: " + ex.Message);
 			}
-			RaiseExited();
 		}
 
 		private void RaiseProgress(AutoUpdateProgress progress)
@@ -361,18 +347,22 @@ namespace ForkPlus
 			});
 		}
 
-		private void RaiseExited()
+		// The progress pipe can close before the OS has finished terminating
+		// the updater. Do not offer a retry or read ExitCode until it has exited.
+		private async Task WatchExitAsync(Process updater)
 		{
-			// 管道断开与看门狗双路径幂等（Interlocked 保证只发一次）
-			if (System.Threading.Interlocked.Exchange(ref _exitRaised, 1) == 1)
+			try
 			{
-				return;
+				await updater.WaitForExitAsync().ConfigureAwait(false);
+			}
+			catch (Exception ex)
+			{
+				Log.Warn("Failed to wait for AutoUpdater process", ex);
+				if (!updater.HasExited) return;
 			}
 			IsDownloading = false;
-			Post(delegate
-			{
-				Exited?.Invoke();
-			});
+			// Queue even a synchronous early exit so Start finishes first.
+			global::Avalonia.Threading.Dispatcher.UIThread.Post(() => Exited?.Invoke());
 		}
 
 		private static void Post(Action action)

@@ -94,8 +94,11 @@ namespace ForkPlus.UI.Dialogs
 		protected bool ShowLogo { get; set; } = true;
 
 		private bool IsGitOperation => Classes.Contains("gitOperation");
+		private bool IsMessageDialog => Classes.Contains("messageDialog");
+		private bool HasMessageText => IsMessageDialog || Classes.Contains("destructive");
+		private bool UsesCompactLayout => IsGitOperation || IsMessageDialog;
 		private bool IsWorkspaceDialog => Classes.Contains("workspaceDialog");
-		private bool HasFullWidthBody => IsGitOperation || IsWorkspaceDialog || Classes.Contains("fullWidthBody");
+		private bool HasFullWidthBody => UsesCompactLayout || IsWorkspaceDialog || Classes.Contains("fullWidthBody");
 		private Border _commandPanel;
 
 
@@ -485,7 +488,7 @@ namespace ForkPlus.UI.Dialogs
 			}
 			_dialogChromeInitialized = true;
 			RefreshWindowSize();
-			obj.Margin = IsGitOperation ? new Thickness(16, 3, 16, 16) : new Thickness(20, 0, 20, 20);
+			obj.Margin = UsesCompactLayout ? new Thickness(16, 3, 16, 16) : new Thickness(20, 0, 20, 20);
 			obj.Background = global::ForkPlus.UI.Theme.ForkPlusDialogBackgroundBrush;
 			// Bug 修复（2026-09-10，"切换某些主题后弹窗外圈边距颜色与内部不一致"）：
 			// 内容 Grid 设了 20/0/20/20 外边距，边距区域露出窗口自身 Background。该 Background
@@ -506,7 +509,9 @@ namespace ForkPlus.UI.Dialogs
 			}
 			if (ShowFooter)
 			{
-				AddCommandPreview();
+				// Messages have no command. Avoid constructing a hidden preview and copy button.
+				if (!IsMessageDialog)
+					AddCommandPreview();
 				AddFooter();
 				UpdateSubmitButton();
 			}
@@ -517,6 +522,19 @@ namespace ForkPlus.UI.Dialogs
 			double num = (double)ForkPlusSettings.Default.LayoutScaling * 0.01;
 			base.Height *= num;
 			base.Width *= num;
+		}
+
+		private static ScrollViewer MessageViewport(TextBlock text, double maxHeight, string name)
+		{
+			return new ScrollViewer
+			{
+				Name = name,
+				Content = text,
+				MaxHeight = maxHeight,
+				Background = Brushes.Transparent,
+				HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+				VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
+			};
 		}
 
 		private void AddDialogHeader()
@@ -533,36 +551,46 @@ namespace ForkPlus.UI.Dialogs
 				FontSize = 15.0,
 				Text = (string.IsNullOrWhiteSpace(base.Title) ? "[Dialog Title]" : base.Title)
 			};
-			TextBlock textBlock2 = new TextBlock
-			{
-				TextWrapping = TextWrapping.Wrap,
-				FontSize = 13.0,
-				Margin = new Thickness(0.0, 2.0, 0.0, 0.0),
-				Foreground = (Application.Current.TryFindResource("ForkPlusDialogDescriptionForeground") as Brush),
-				Text = dialogDescription,
-				IsVisible = !string.IsNullOrWhiteSpace(dialogDescription)
-			};
+			TextBlock textBlock2 = HasMessageText
+				? new SelectableTextBlock { IsTabStop = false }
+				: new TextBlock();
+			textBlock2.TextWrapping = TextWrapping.Wrap;
+			textBlock2.FontSize = 13;
+			textBlock2.Margin = new Thickness(0, 2, 0, 0);
+			textBlock2.Foreground = Application.Current.TryFindResource("ForkPlusDialogDescriptionForeground") as Brush;
+			textBlock2.Text = dialogDescription;
+			textBlock2.IsVisible = !string.IsNullOrWhiteSpace(dialogDescription);
 			StackPanel stackPanel = new StackPanel();
 			stackPanel.SetValue(Grid.RowProperty, 0);
 			stackPanel.SetValue(Grid.ColumnProperty, 1);
-			stackPanel.Children.Add(textBlock);
-			stackPanel.Children.Add(textBlock2);
+			if (HasMessageText)
+			{
+				// A title can itself contain a long path. Keep short titles and the
+				// footer in place while the user reads a multi-line Git message.
+				stackPanel.Children.Add(MessageViewport(textBlock, 108, "MessageTitleScrollViewer"));
+				stackPanel.Children.Add(MessageViewport(textBlock2, 224, "MessageScrollViewer"));
+			}
+			else
+			{
+				stackPanel.Children.Add(textBlock);
+				stackPanel.Children.Add(textBlock2);
+			}
 			if (HasFullWidthBody)
 			{
 				textBlock.FontWeight = FontWeights.SemiBold;
-				textBlock.FontSize = IsGitOperation ? 18 : 17;
-				if (IsGitOperation)
+				textBlock.FontSize = UsesCompactLayout ? 18 : 17;
+				if (UsesCompactLayout)
 				{
-					textBlock2.FontSize = 12;
-					textBlock2.Margin = new Thickness(0, 3, 0, 0);
+					textBlock2.FontSize = HasMessageText ? 13 : 12;
+					textBlock2.Margin = new Thickness(0, HasMessageText ? 5 : 3, 0, 0);
 				}
-				textBlock2.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryLabelBrush");
+				textBlock2.SetResourceReference(TextBlock.ForegroundProperty, HasMessageText ? "ForegroundBrush" : "SecondaryLabelBrush");
 				textBlock.TextWrapping = TextWrapping.Wrap;
 				stackPanel.VerticalAlignment = VerticalAlignment.Center;
 				var header = new Border
 				{
-					MinHeight = IsWorkspaceDialog || IsGitOperation ? 48 : 64,
-					Margin = new Thickness(0, 0, 0, IsWorkspaceDialog ? 0 : IsGitOperation ? 10 : 12),
+					MinHeight = IsWorkspaceDialog || UsesCompactLayout ? 48 : 64,
+					Margin = new Thickness(0, 0, 0, IsWorkspaceDialog ? 0 : UsesCompactLayout ? 10 : 12),
 					Child = stackPanel
 				};
 				Grid.SetColumn(header, 1);
@@ -573,11 +601,11 @@ namespace ForkPlus.UI.Dialogs
 				obj.Children.Add(stackPanel);
 			}
 			TitleTextBlock = textBlock;
-		DescriptionTextBlock = textBlock2;
-		_pendingTitleCustomization?.Invoke(textBlock);
-		_pendingTitleCustomization = null;
-		_pendingDescriptionCustomization?.Invoke(textBlock2);
-		_pendingDescriptionCustomization = null;
+			DescriptionTextBlock = textBlock2;
+			_pendingTitleCustomization?.Invoke(textBlock);
+			_pendingTitleCustomization = null;
+			_pendingDescriptionCustomization?.Invoke(textBlock2);
+			_pendingDescriptionCustomization = null;
 			if (_pendingDialogTitle != null)
 			{
 				DialogTitle = _pendingDialogTitle;
@@ -873,7 +901,7 @@ namespace ForkPlus.UI.Dialogs
 					OnSubmit();
 			};
 			Footer = forkDialogFooter;
-			if (IsGitOperation)
+			if (UsesCompactLayout)
 			{
 				forkDialogFooter.Margin = new Thickness(0, 2, 0, 0);
 				forkDialogFooter.SubmitButton.Classes.Add("operationSubmit");
@@ -943,9 +971,9 @@ namespace ForkPlus.UI.Dialogs
 			_logoImage = new Image
 			{
 				Source = new global::Avalonia.Media.Imaging.Bitmap(global::Avalonia.Platform.AssetLoader.Open(ForkPlusLogo)),
-				Width = IsGitOperation ? 44 : 64,
-				Height = IsGitOperation ? 44 : 64,
-				Margin = IsGitOperation ? new Thickness(0, 2, 0, 0) : default,
+				Width = UsesCompactLayout ? 44 : 64,
+				Height = UsesCompactLayout ? 44 : 64,
+				Margin = UsesCompactLayout ? new Thickness(0, 2, 0, 0) : default,
 				HorizontalAlignment = HorizontalAlignment.Left,
 				VerticalAlignment = VerticalAlignment.Top,
 				// 作为“底图”放在最底层：警告/错误叠加标记需要压在其上面显示。
@@ -973,15 +1001,15 @@ namespace ForkPlus.UI.Dialogs
 				_warningIcon = new Image
 				{
 					Source = new global::Avalonia.Media.Imaging.Bitmap(global::Avalonia.Platform.AssetLoader.Open(WarningIcon)),
-					Width = IsGitOperation ? 18 : 24,
-					Height = IsGitOperation ? 18 : 24,
+					Width = UsesCompactLayout ? 18 : 24,
+					Height = UsesCompactLayout ? 18 : 24,
 					HorizontalAlignment = HorizontalAlignment.Left,
 					VerticalAlignment = VerticalAlignment.Top,
-					Margin = IsGitOperation ? new Thickness(27, 28, 0, 0) : new Thickness(38, 38, 0, 0),
+					Margin = UsesCompactLayout ? new Thickness(27, 28, 0, 0) : new Thickness(38, 38, 0, 0),
 					// 必须压在 ForkPlusLogo 之上（用户反馈：黄色感叹号被图标遮挡）。
 					ZIndex = 10
 				};
-				_warningIcon.SetValue(Grid.RowSpanProperty, IsGitOperation ? 1 : 2);
+				_warningIcon.SetValue(Grid.RowSpanProperty, UsesCompactLayout ? 1 : 2);
 				obj.Children.Add(_warningIcon);
 			}
 		}

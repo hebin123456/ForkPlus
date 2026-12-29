@@ -27,7 +27,7 @@ namespace ForkPlus.UI.Commands
 			string title = GetTitle(changedFiles, shaString);
 			// v3.4.1：状态栏标题国际化（之前是硬编码英文）
 			string text = ((changedFiles.Length > 1) ? PreferencesLocalization.Current("Reset Files") : PreferencesLocalization.Current("Reset File"));
-			if (!new MessageBoxWindow(title, "The current file changes will be discarded.", text).ShowDialog().GetValueOrDefault())
+			if (!new MessageBoxWindow(title, "The current file changes will be discarded.", text).AsDestructive().ShowDialog().GetValueOrDefault())
 			{
 				return;
 			}

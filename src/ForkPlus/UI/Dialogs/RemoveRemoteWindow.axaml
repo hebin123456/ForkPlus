@@ -1,21 +1,15 @@
-<dialogs:ForkPlusDialogWindow Width="460" SizeToContent="Height" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.RemoveRemoteWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid Grid.Row="1" Grid.Column="1" Margin="0,10,0,0">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition />
-      </Grid.ColumnDefinitions>
-      <TextBlock Grid.Column="0" Text="Remote:" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" />
-      <TextBlock Grid.Column="1" Margin="8,2,0,2" FontSize="13" VerticalAlignment="Center" x:Name="RemoteNameTextBlock" />
-    </Grid>
+<dialogs:ForkPlusDialogWindow Classes="gitOperation destructive" Width="520" SizeToContent="Height"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.RemoveRemoteWindow" xmlns="https://github.com/avaloniaui">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,Auto">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" Padding="14,12">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+        <TextBlock Text="Remote:" Classes="fieldLabel" />
+        <SelectableTextBlock Grid.Column="1" TextWrapping="Wrap" FontWeight="SemiBold" x:Name="RemoteNameTextBlock" />
+      </Grid>
+    </Border>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

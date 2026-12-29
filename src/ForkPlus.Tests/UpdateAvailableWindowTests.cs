@@ -317,6 +317,7 @@ namespace ForkPlus.Tests
 				{
 					ForkPlusSettings.Default.UiLanguage = "zh-Hans";
 					AutoUpdateRunner capturedRunner = null;
+					bool? runningAtExit = null;
 					// 延迟 10s 响应：把 updater 卡在收响应头阶段（下载进行中、可安全取消）
 					using (ZipStubServer server = ZipStubServer.Start(200, _session.ZipPayload, 10000))
 					{
@@ -325,6 +326,7 @@ namespace ForkPlus.Tests
 							capturedRunner = new AutoUpdateRunner(
 								AppContext.BaseDirectory, _session.InstallDir, _session.RestartCommand,
 								_session.WaitPid, noRestart: true);
+							capturedRunner.Exited += () => runningAtExit = capturedRunner.IsRunning;
 							return capturedRunner;
 						}, null);
 						try
@@ -351,6 +353,7 @@ namespace ForkPlus.Tests
 							Assert.True(footer.SubmitButton.IsVisible);
 							Assert.Equal("下载", footer.SubmitButton.Content);
 							Assert.Equal("稍后", footer.CancelButton.Content);
+							Assert.Equal(false, runningAtExit);
 							Assert.False(capturedRunner.IsRunning, "updater 应已被 Kill");
 							Assert.True(footer.StatusMessageTextBlock.IsVisible == false, "取消非失败，不应展示错误状态");
 

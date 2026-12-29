@@ -24,7 +24,7 @@ namespace ForkPlus.UI.Commands
 			{
 				Submodule submodule = submodules.SingleItem();
 				MessageBoxWindow messageBoxWindow = ((submodule == null) ? new MessageBoxWindow(string.Format(Translate("Do you want to discard changes in {0} submodules?"), submodules.Length), Translate("All uncommitted changes will be lost"), Translate("Discard All"), Translate("Cancel"), showCancelButton: true, 550.0) : new MessageBoxWindow(Translate("Do you want to discard changes in the submodule?"), string.Format(Translate("Discard all changes in '{0}'?"), submodule.Path), Translate("Discard"), Translate("Cancel"), showCancelButton: true, 550.0));
-				if (messageBoxWindow.ShowDialog().GetValueOrDefault())
+				if (messageBoxWindow.AsDestructive().ShowDialog().GetValueOrDefault())
 				{
 					DiscardSubmodules(commitUserControl, repositoryUserControl, submodules);
 				}

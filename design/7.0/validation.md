@@ -222,3 +222,11 @@ URL 中的用户信息、常见令牌参数和授权头在命令预览、提示�
 
 - [菜单回归测试](../../src/ForkPlus.Tests/ContextMenuShortcutTests.cs)检查菜单键和 Shift+F10 定位到当前行、Esc 恢复焦点、点击外部关闭、多选不丢失，以及空白处和没有命令的行不再显示旧菜单。
 - 另在[仓库搜索结果](../../src/ForkPlus.Tests/E2e01WelcomeAndRepoManagerTests.cs)和[工作区设置](../../src/ForkPlus.Tests/E2e23SshEnvironmentTests.cs)中测试相同操作。工作区重命名文本框保留编辑行为。
+
+### preview.23 · 确认、提示和错误窗口
+
+- [公共消息框](screens/dialogs/long-light.png)用 28 行文件名验证。旧布局在第 5 行截断，新布局可滚至末行，标题、确认和取消按钮保持在原位。长标题也有独立的滚动区域。
+- [Git 错误](screens/dialogs/error-dark.png)保留只读输出、复制和按错误类型显示的修复入口。凭据输入继续区分明文用户名与掩码密码。测试仓库和输入均为临时样例。
+- [删除分支](screens/dialogs/local-light.png)保留安全检查和实际命令预览。删除与丢弃由调用方明确标记，普通提醒继续使用主题色。[Git MM 推送引导](screens/dialogs/mmpush-dark.png)仍默认选择工作区操作。
+- [交互回归](../../src/ForkPlus.Tests/MessageDialogTests.cs)覆盖末行可见、错误复制、长仓库名与信任选项、Git MM 工作区选项以及删除确认中的命令预览。另在临时仓库实际执行分支、标签、远端、工作树和子模块操作。
+- [取消下载](../../src/ForkPlus.Tests/UpdateAvailableWindowTests.cs)在本地延迟响应的下载服务上验证。更新进度管道先断开时，仍须等待更新进程退出再恢复重试入口。

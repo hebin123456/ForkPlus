@@ -346,7 +346,7 @@ namespace ForkPlus.UI.Dialogs
 				return new RemoveLocalBranchItem(branch, remote, GetRemote(remote, _remotes),
 					DeleteRemoteBranchCheckBox.IsChecked == true, merged == null ? null : safe ?
 						PreferencesLocalization.FormatCurrent("Merged into {0}", baseRef) : Translate("Not merged"),
-					safe ? global::ForkPlus.UI.Theme.ApplicationColors.GreenBrush : global::ForkPlus.UI.Theme.SecondaryLabelBrush);
+					safe ? global::ForkPlus.UI.Theme.FindBrush("WorkspacePositive") : global::ForkPlus.UI.Theme.SecondaryLabelBrush);
 			}).ToArray();
 			BranchesItemsControl.ItemsSource = _branchesSource;
 		}
@@ -400,7 +400,7 @@ namespace ForkPlus.UI.Dialogs
 				labels.Add(PreferencesLocalization.FormatCurrent(names.Length == 1 ? "Unique commits: {0}" :
 					"Commits unique to selection: {0}", unique));
 				BranchSafetyStatusTextBlock.Text = string.Join("  ·  ", labels);
-				BranchSafetyStatusTextBlock.Foreground = unique > 0 ? global::ForkPlus.UI.Theme.ApplicationColors.RedBrush : global::ForkPlus.UI.Theme.SecondaryLabelBrush;
+				BranchSafetyStatusTextBlock.Foreground = unique > 0 ? global::ForkPlus.UI.Theme.FindBrush("WorkspaceNegative") : global::ForkPlus.UI.Theme.SecondaryLabelBrush;
 				BranchSafetyExpanderHeaderTextBlock.Text = Translate(names.Length == 1 ? "Unique commits on this branch" : "Unique commits in selection");
 				BranchSafetyExpander.IsVisible = unique > 0;
 				_checked = true;

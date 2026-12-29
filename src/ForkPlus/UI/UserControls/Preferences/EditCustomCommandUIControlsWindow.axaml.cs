@@ -61,7 +61,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		private void RemoveCustomCommandButton_Click(object sender, RoutedEventArgs e)
 		{
-			if (ControlsListBox.SelectedItem is CustomCommandUIControlViewModel item && new MessageBoxWindow("Do you want to remove the selected control?", "You can't undo this action", "Remove", "Cancel", showCancelButton: true, 550.0)
+			if (ControlsListBox.SelectedItem is CustomCommandUIControlViewModel item && new MessageBoxWindow("Do you want to remove the selected control?", "You can't undo this action", "Remove", "Cancel", showCancelButton: true, 550.0).AsDestructive()
 				.SetOwnerAndCenter(this).ShowDialog().GetValueOrDefault()) // Migration note：WPF { Owner=.., WindowStartupLocation=CenterOwner } → 链式扩展。
 			{
 				int num = _controlViewModels.IndexOf(item) - 1;

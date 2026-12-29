@@ -1,5 +1,5 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Local to Git operation windows. Keep other dialogs and popup menus on their own themes. -->
+  <!-- Shared by Git operation dialogs and messages. Keep other dialogs and popup menus on their own themes. -->
   <Style Selector="Border.operationSurface, Border.operationCommand">
     <Setter Property="Background" Value="{DynamicResource WorkspaceSurface}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}"/>
@@ -103,7 +103,7 @@
   <Style Selector="Expander.advanced > StackPanel">
     <Setter Property="Margin" Value="0,0,0,10"/>
   </Style>
-  <Style Selector="Expander.advanced">
+  <Style Selector="Expander.advanced, Expander.branchPreview">
     <Setter Property="MinHeight" Value="0"/>
     <Setter Property="Template">
       <ControlTemplate>
@@ -152,12 +152,18 @@
       </ControlTemplate>
     </Setter>
   </Style>
-  <Style Selector=":is(Window).operationRisk Button.operationSubmit:not(:disabled)">
+  <!-- Keep the theme's default-button outline even when contrast correction adjusts the fill. -->
+  <Style Selector=":is(Window).messageDialog Button.operationSubmit:not(:disabled) /template/ Border#Border">
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentBrush}"/>
+  </Style>
+  <Style Selector=":is(Window).operationRisk Button.operationSubmit:not(:disabled),
+                   :is(Window).destructive Button.operationSubmit:not(:disabled)">
     <Setter Property="Foreground" Value="White"/>
     <Setter Property="Background" Value="#B32632"/>
     <Setter Property="BorderBrush" Value="#B32632"/>
   </Style>
-  <Style Selector=":is(Window).operationRisk Button.operationSubmit:not(:disabled) /template/ Border#Border">
+  <Style Selector=":is(Window).operationRisk Button.operationSubmit:not(:disabled) /template/ Border#Border,
+                   :is(Window).destructive Button.operationSubmit:not(:disabled) /template/ Border#Border">
     <Setter Property="BorderBrush" Value="#B32632"/>
   </Style>
 </Styles>

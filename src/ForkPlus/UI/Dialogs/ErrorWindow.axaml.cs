@@ -13,6 +13,7 @@ using ForkPlus.Git.Commands;
 using ForkPlus.Jobs;
 using ForkPlus.UI.UserControls;
 using ForkPlus.Settings;
+using ForkPlus.Services;
 using ForkPlus.UI.UserControls.Preferences;
 using Avalonia.Layout;
 using Avalonia.Styling;
@@ -164,6 +165,13 @@ namespace ForkPlus.UI.Dialogs
 			}
 			MessageTextBox.Text = text;
 			try { MessageTextBox.CaretIndex = MessageTextBox.Text?.Length ?? 0; } catch { }
+		}
+
+		private void CopyError_Click(object sender, RoutedEventArgs e)
+		{
+			if (string.IsNullOrEmpty(MessageTextBox.Text)) return;
+			ServiceLocator.Clipboard.SetText(MessageTextBox.Text);
+			CopyErrorButton.Content = Translate("Copied");
 		}
 
 		private void FirstButton_Click(object sender, RoutedEventArgs e)

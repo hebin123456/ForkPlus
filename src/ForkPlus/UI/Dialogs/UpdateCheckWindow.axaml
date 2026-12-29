@@ -1,15 +1,11 @@
-<dialogs:ForkPlusDialogWindow Width="520" MinHeight="160" SizeToContent="Height" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.UpdateCheckWindow" xmlns="https://github.com/avaloniaui" xmlns:fuu="clr-namespace:ForkPlus.UI.UserControls">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,4,0,0">
+<dialogs:ForkPlusDialogWindow Classes="messageDialog" Width="580" SizeToContent="Height"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.UpdateCheckWindow" xmlns="https://github.com/avaloniaui" xmlns:fuu="clr-namespace:ForkPlus.UI.UserControls">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,Auto,Auto">
+    <StackPanel Grid.Row="1" Grid.ColumnSpan="2">
       <!-- 检查中：进度条 + 状态文本 -->
       <DockPanel x:Name="CheckingPanel" Margin="0,4,0,8">
         <ProgressBar IsIndeterminate="True" Height="3" DockPanel.Dock="Top" Foreground="{DynamicResource AccentColorBrush}" />
@@ -20,8 +16,8 @@
         <TextBlock x:Name="VersionInfoTextBlock" FontSize="13" FontWeight="Medium" Margin="0,0,0,6" TextWrapping="Wrap" />
         <TextBlock x:Name="ReleaseNotesLabel" Text="Release Notes" FontWeight="Medium" FontSize="13" Margin="0,4,0,4" />
         <!-- 2026-09-17：markdown 渲染替代只读 TextBox 源码显示（与 ReleaseNotesWindow / UpdateAvailableWindow 同款） -->
-        <Border x:Name="ReleaseNotesBox" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="2" Padding="6" MaxHeight="220">
-          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Border x:Name="ReleaseNotesBox" Classes="operationSurface" Padding="10" MaxHeight="220">
+          <ScrollViewer Background="Transparent" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel x:Name="ReleaseNotesPanel" Margin="2" />
           </ScrollViewer>
         </Border>
