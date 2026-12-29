@@ -2,6 +2,11 @@
   "code": "fr-FR",
   "name": "Français",
   "translations": {
+    "Show in Finder": "Afficher dans le Finder",
+    "Show in File Manager": "Afficher dans le gestionnaire de fichiers",
+    "Description (optional)": "Description (facultatif)",
+    "Staged changes": "Modifications indexées",
+    "{0} characters, {1} recommended": "{0} caractères, limite conseillée de {1}",
     "Search commands or repositories": "Rechercher une commande ou un dépôt",
     "Choose": "Choisir",
     "Try a different command or repository name.": "Essayez une autre commande ou un autre nom de dépôt.",

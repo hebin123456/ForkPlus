@@ -6,14 +6,7 @@
   <controls:MenuHeaderTextConverter x:Key="MenuHeaderTextConverter" />
   <controls:NullToVisibilityConverter x:Key="NullToVisibility" />
   <ControlTheme x:Key="MenuShadowBorderStyle" TargetType="Border">
-    <Setter Property="Background" Value="#00FFFFFF" />
     <Setter Property="Padding" Value="8" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Effect">
-      <Setter.Value>
-        <DropShadowEffect BlurRadius="6" Color="{DynamicResource DropShadowColor}" Opacity="0.14" OffsetY="1" />
-      </Setter.Value>
-    </Setter>
   </ControlTheme>
   <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu">
     
@@ -51,15 +44,13 @@
   </ControlTheme>
   <ControlTheme x:Key="SeparatorStyleKey" TargetType="Separator">
     <Setter Property="Background" Value="{DynamicResource Menu.Static.Separator}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Menu.Static.Separator}" />
-    <Setter Property="BorderThickness" Value="0,0,0,1" />
-    <Setter Property="MinHeight" Value="5" />
-    <Setter Property="Margin" Value="5,0,5,4" />
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Margin" Value="7,4" />
     
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Separator">
-          <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" Margin="0,1,0,1" />
+          <Border Background="{TemplateBinding Background}" Height="1"/>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
@@ -122,7 +113,7 @@
             <Binding ElementName="TemplateRoot" />
           </Popup.PlacementTarget>
           <Border x:Name="ShadowBorder" Theme="{DynamicResource MenuShadowBorderStyle}">
-            <Border BorderBrush="{DynamicResource WorkspaceStroke}" BorderThickness="1" Background="{DynamicResource WorkspaceSurface}" Padding="5" CornerRadius="10" x:Name="SubMenuBorder">
+            <Border BorderBrush="{DynamicResource WorkspaceStroke}" BorderThickness="1" Background="{DynamicResource WorkspaceSurface}" Padding="5" CornerRadius="10" BoxShadow="0 3 10 0 #23000000" x:Name="SubMenuBorder">
               <ScrollViewer x:Name="SubMenuScrollViewer" Theme="{DynamicResource MenuScrollViewer}">
                 <Grid x:Name="Grid1">
                   <Canvas HorizontalAlignment="Left" Height="0" VerticalAlignment="Top" Width="0" x:Name="Canvas">
@@ -212,7 +203,7 @@
             <Binding ElementName="TemplateRoot" />
           </Popup.PlacementTarget>
           <Border x:Name="ShadowBorder" Theme="{DynamicResource MenuShadowBorderStyle}">
-            <Border BorderBrush="{DynamicResource WorkspaceStroke}" BorderThickness="1" Background="{DynamicResource WorkspaceSurface}" Padding="5" CornerRadius="10" x:Name="SubMenuBorder">
+            <Border BorderBrush="{DynamicResource WorkspaceStroke}" BorderThickness="1" Background="{DynamicResource WorkspaceSurface}" Padding="5" CornerRadius="10" BoxShadow="0 3 10 0 #23000000" x:Name="SubMenuBorder">
               <!-- Grid 两行：第 0 行搜索框置顶不滚动，第 1 行分支列表可滚动 -->
               <Grid>
                 <Grid.RowDefinitions>

@@ -2,6 +2,11 @@
   "code": "de-DE",
   "name": "Deutsch",
   "translations": {
+    "Show in Finder": "Im Finder anzeigen",
+    "Show in File Manager": "Im Dateimanager anzeigen",
+    "Description (optional)": "Beschreibung (optional)",
+    "Staged changes": "Vorgemerkte Änderungen",
+    "{0} characters, {1} recommended": "{0} Zeichen, empfohlen sind höchstens {1}",
     "Search commands or repositories": "Befehle oder Repositorys suchen",
     "Choose": "Auswählen",
     "Try a different command or repository name.": "Versuche einen anderen Befehl oder Repositorynamen.",

@@ -2,6 +2,11 @@
   "code": "ja-JP",
   "name": "日本語",
   "translations": {
+    "Show in Finder": "Finder に表示",
+    "Show in File Manager": "ファイルマネージャーで表示",
+    "Description (optional)": "説明（任意）",
+    "Staged changes": "ステージ済みの変更",
+    "{0} characters, {1} recommended": "{0} 文字（推奨は {1} 文字以内）",
     "Search commands or repositories": "コマンドまたはリポジトリを検索",
     "Choose": "選択",
     "Try a different command or repository name.": "別のコマンド名またはリポジトリ名を入力してください。",

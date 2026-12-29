@@ -14,6 +14,30 @@
     <Style Selector="Button#CommitButton /template/ Border#ShadowBorder">
       <Setter Property="IsVisible" Value="False"/>
     </Style>
+    <Style Selector="Border.messageEditor">
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}"/>
+    </Style>
+    <Style Selector="Border.messageEditor:focus-within">
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceAccent}"/>
+    </Style>
+    <Style Selector="Button#ClearCommitMessageButton:pointerover /template/ Border#MessageAction,
+                     controls|DropDownButton#RecentCommitMessagesDropDownButton:pointerover /template/ Border#MessageAction,
+                     controls|DropDownButton#RecentCommitMessagesDropDownButton:checked /template/ Border#MessageAction">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceHover}"/>
+    </Style>
+    <Style Selector="controls|DropDownButton#CommitDropdownButton">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceSurface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}"/>
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}"/>
+    </Style>
+    <Style Selector="controls|DropDownButton#CommitDropdownButton.ready">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceAccent}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceAccent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceOnAccent}"/>
+    </Style>
+    <Style Selector="controls|DropDownButton#CommitDropdownButton:pointerover, controls|DropDownButton#CommitDropdownButton:checked">
+      <Setter Property="Opacity" Value="0.84"/>
+    </Style>
   </UserControl.Styles>
   <Grid Background="{DynamicResource BackgroundBrush}" x:Name="CommitGrid" RowDefinitions="*,Auto">
     <Grid.ColumnDefinitions>
@@ -34,58 +58,88 @@
       <local:StageFileUserControl Grid.Row="2" TabIndex="1" x:Name="StageFileUserControl" />
     </Grid>
     <controls:CommitFileDiffControl Grid.Column="2" Background="{DynamicResource HeaderToolbarBackgroundBrush}" x:Name="FileDiffControl" />
-    <Border x:Name="Composer" Grid.Row="1" Grid.Column="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBackgroundBrush}" Padding="12">
-      <Grid>
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" MinHeight="34" />
-          <RowDefinition Height="Auto" />
-          <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-        <controls:SpellingPlaceholderTextBox TextChanged="CommitSubjectTextBox_TextChanged" GotFocus="CommitTextBox_GotFocus" LostFocus="CommitTextBox_LostFocus" KeyDown="CommitSubjectTextBox_PreviewKeyDown" Grid.Row="0" HorizontalAlignment="Stretch" Padding="12,7,92,7" FontWeight="Medium" CornerRadius="9,9,0,0" VerticalContentAlignment="Center" BorderThickness="1,1,1,0" Placeholder="Commit subject" TabIndex="2" x:Name="CommitSubjectTextBox" Theme="{DynamicResource CommitPlaceholderTextBox}" />
-        <TextBlock Grid.Row="0" Margin="1,0,58,0" VerticalAlignment="Center" HorizontalAlignment="Right" FontSize="12" x:Name="SubjectLengthLimitTextBlock" />
-        <Button Grid.Row="0" Background="#00FFFFFF" Height="24" Width="24" VerticalAlignment="Center" Margin="0,0,30,0" Padding="0" BorderThickness="0" HorizontalAlignment="Right" Focusable="False" ToolTip.Tip="Clear commit message" Click="ClearCommitMessageButton_Click" x:Name="ClearCommitMessageButton">
-<!-- Migration note：WPF Button.FocusVisualStyle 块已删（Avalonia 无 FocusVisualStyle） -->
-
-          <Button.Template>
-            <ControlTemplate TargetType="Button">
-              <Border Background="{TemplateBinding Background}">
-                <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"  ContentTemplate="{TemplateBinding ContentTemplate}"/>
-              </Border>
-            </ControlTemplate>
-          </Button.Template>
-          <Grid Width="12" Height="12" IsHitTestVisible="False">
-            <!-- Migration note（2026-09-15 v4.1.4，"清除按钮 X 与 WPF 样式有差异"）：
-                 WPF 原版两条 Line 带 StrokeStartLineCap/StrokeEndLineCap=Round（圆头线帽，
-                 12x12 内 3→9 的斜线末端是半圆，X 笔画柔和）；迁移时漏掉线帽，Avalonia 用
-                 单一 StrokeLineCap（SHAPE 两端同时生效，等价于 WPF 两端 Round），补齐。 -->
-            <Line Stroke="{DynamicResource SecondaryLabelBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StartPoint="3,3" EndPoint="9,9"/>
-            <Line Stroke="{DynamicResource SecondaryLabelBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StartPoint="9,3" EndPoint="3,9"/>
+    <Border x:Name="Composer" Grid.Row="1" Grid.Column="2" BorderThickness="0,1,0,0"
+            BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PanelBackgroundBrush}" Padding="10">
+      <Grid RowDefinitions="Auto,Auto">
+        <Border x:Name="MessageEditor" Classes="messageEditor" CornerRadius="10" BorderThickness="1"
+                Background="{DynamicResource WorkspaceSurface}">
+          <Grid RowDefinitions="Auto,1,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" MinHeight="36" Margin="0,0,5,0">
+              <controls:SpellingPlaceholderTextBox x:Name="CommitSubjectTextBox" TabIndex="2" Placeholder="Commit subject"
+                  TextChanged="CommitSubjectTextBox_TextChanged" GotFocus="CommitTextBox_GotFocus" LostFocus="CommitTextBox_LostFocus"
+                  KeyDown="CommitSubjectTextBox_PreviewKeyDown" Background="Transparent" BorderThickness="0" Padding="11,6,4,6"
+                  VerticalContentAlignment="Center" HorizontalAlignment="Stretch" FontWeight="SemiBold" Theme="{DynamicResource CommitPlaceholderTextBox}"/>
+              <TextBlock x:Name="SubjectLengthLimitTextBlock" Grid.Column="1" FontSize="11" VerticalAlignment="Center" Margin="4,0,5,0"/>
+              <Button x:Name="ClearCommitMessageButton" Grid.Column="2" Width="26" Height="26" Padding="0" Focusable="False"
+                      ToolTip.Tip="Clear commit message" Click="ClearCommitMessageButton_Click" VerticalAlignment="Center">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="MessageAction" CornerRadius="6" Background="Transparent">
+                      <Grid Width="12" Height="12" IsHitTestVisible="False">
+                        <Line Stroke="{DynamicResource SecondaryLabelBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StartPoint="3,3" EndPoint="9,9"/>
+                        <Line Stroke="{DynamicResource SecondaryLabelBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StartPoint="9,3" EndPoint="3,9"/>
+                      </Grid>
+                    </Border>
+                  </ControlTemplate>
+                </Button.Template>
+              </Button>
+              <controls:DropDownButton x:Name="RecentCommitMessagesDropDownButton" Grid.Column="3" Width="26" Height="26" Focusable="False"
+                    VerticalAlignment="Center" ClickMode="Press" ToolTip.Tip="Recent Commit Messages">
+                <controls:DropDownButton.Template>
+                  <ControlTemplate TargetType="controls:DropDownButton">
+                    <Border x:Name="MessageAction" Background="Transparent" CornerRadius="6">
+                      <Image Source="{DynamicResource ListIcon}" Width="16" Height="16"/>
+                    </Border>
+                  </ControlTemplate>
+                </controls:DropDownButton.Template>
+                <controls:DropDownButton.ContextMenu>
+                  <ContextMenu Opened="RecentCommitMessagesContextMenu_Opened"/>
+                </controls:DropDownButton.ContextMenu>
+              </controls:DropDownButton>
+            </Grid>
+            <Border Grid.Row="1" Background="{DynamicResource BorderBrush}" Margin="10,0"/>
+            <controls:CommitDescriptionTextBox x:Name="CommitDescriptionTextBox" Grid.Row="2" TabIndex="3"
+                TextChanged="CommitDescriptionTextBox_TextChanged" KeyDown="CommitDescriptionTextBox_PreviewKeyDown"
+                GotFocus="CommitTextBox_GotFocus" LostFocus="CommitTextBox_LostFocus" MinHeight="48" Padding="11,8"
+                Background="Transparent" BorderThickness="0" HorizontalAlignment="Stretch" TextWrapping="Wrap" AcceptsReturn="True"
+                Placeholder="Description (optional)"/>
           </Grid>
-        </Button>
-        <controls:DropDownButton Grid.Row="0" Background="#00FFFFFF" Height="24" Width="24" VerticalAlignment="Center" Margin="0,0,4,0" BorderThickness="0" ClickMode="Press" HorizontalAlignment="Right" Focusable="False" ToolTip.Tip="Recent Commit Messages" x:Name="RecentCommitMessagesDropDownButton">
-<!-- Migration note：WPF controls:DropDownButton.FocusVisualStyle 块已删（Avalonia 无 FocusVisualStyle） -->
-
-          <controls:DropDownButton.ContextMenu>
-            <ContextMenu Opened="RecentCommitMessagesContextMenu_Opened" />
-          </controls:DropDownButton.ContextMenu>
-          <Image Source="{DynamicResource ListIcon}" Margin="2" />
-        </controls:DropDownButton>
-        <controls:CommitDescriptionTextBox TextChanged="CommitDescriptionTextBox_TextChanged" KeyDown="CommitDescriptionTextBox_PreviewKeyDown" GotFocus="CommitTextBox_GotFocus" LostFocus="CommitTextBox_LostFocus" Grid.Row="1" MinHeight="48" Padding="12,7" CornerRadius="0,0,9,9" BorderThickness="1,0,1,1" HorizontalAlignment="Stretch" TextWrapping="Wrap" AcceptsReturn="True" Placeholder="Description" TabIndex="3" x:Name="CommitDescriptionTextBox" />
-        <Border Grid.Row="0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Height="1" VerticalAlignment="Bottom" Margin="1,0,1,0" />
-        <Grid Grid.Row="2" x:Name="ComposerFooter" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" Margin="0,7,0,0">
+        </Border>
+        <Grid Grid.Row="1" x:Name="ComposerFooter" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto" Margin="0,6,0,0">
           <WrapPanel x:Name="CommitOptions" VerticalAlignment="Center">
-            <CheckBox IsThreeState="False" Content="Amend" Margin="0,4,12,4" VerticalAlignment="Center" IsCheckedChanged="AmendCheckBox_Changed" x:Name="CheckBoxAmend" />
-            <CheckBox IsThreeState="False" Content="Skip Commit Hooks" Margin="0,4,12,4" VerticalAlignment="Center" ToolTip.Tip="Commit with --no-verify" x:Name="CheckBoxNoVerify" />
-            <CheckBox IsThreeState="False" Content="Allow Empty Commit" Margin="0,4,12,4" VerticalAlignment="Center" ToolTip.Tip="Commit with --allow-empty" IsCheckedChanged="AllowEmptyCheckBox_Changed" x:Name="CheckBoxAllowEmpty" />
+            <CheckBox IsThreeState="False" Content="Amend" Margin="0,4,10,4" VerticalAlignment="Center" IsCheckedChanged="AmendCheckBox_Changed" x:Name="CheckBoxAmend" />
+            <CheckBox IsThreeState="False" Content="Skip Commit Hooks" Margin="0,4,10,4" VerticalAlignment="Center" ToolTip.Tip="Commit with --no-verify" x:Name="CheckBoxNoVerify" />
+            <CheckBox IsThreeState="False" Content="Allow Empty Commit" Margin="0,4,10,4" VerticalAlignment="Center" ToolTip.Tip="Commit with --allow-empty" IsCheckedChanged="AllowEmptyCheckBox_Changed" x:Name="CheckBoxAllowEmpty" />
           </WrapPanel>
           <Grid x:Name="SubmitRow" ColumnDefinitions="Auto,*,Auto" Grid.Column="1" VerticalAlignment="Center">
-            <StackPanel Margin="0,0,10,0" VerticalAlignment="Center" Orientation="Horizontal" x:Name="StagedDiffStatsContainer">
-              <TextBlock FontSize="12" Foreground="{DynamicResource Diff.Added.Foreground}" x:Name="StagedDiffAddedRun" />
-              <TextBlock Text=" " FontSize="12" />
-              <TextBlock FontSize="12" Foreground="{DynamicResource Diff.Removed.Foreground}" x:Name="StagedDiffDeletedRun" />
+            <StackPanel Margin="0,0,9,0" VerticalAlignment="Center" Orientation="Horizontal" Spacing="5" MaxWidth="106"
+                        ToolTip.Tip="Staged changes" x:Name="StagedDiffStatsContainer" IsVisible="False">
+              <TextBlock FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Diff.Added.Foreground}" x:Name="StagedDiffAddedRun"/>
+              <TextBlock FontSize="12" FontWeight="Medium" Foreground="{DynamicResource Diff.Removed.Foreground}" x:Name="StagedDiffDeletedRun"/>
             </StackPanel>
-            <Button Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" MinHeight="34" Padding="12,5" FontWeight="SemiBold" Margin="0" BorderThickness="1,1,1,1" x:Name="CommitButton" Theme="{DynamicResource CommitButtonVisibleDropdownStyle}" />
-            <controls:DropDownButton Grid.Column="2" Height="34" Width="30" CornerRadius="0,8,8,0" Margin="0" HorizontalAlignment="Right" ToolTip.Tip="Commit Settings" x:Name="CommitDropdownButton" Theme="{DynamicResource CommitDropDownButtonStyle}">
+            <Button Grid.Column="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MinHeight="34" Padding="12,5"
+                    FontWeight="SemiBold" Margin="0" BorderThickness="1" MinWidth="140" x:Name="CommitButton"
+                    Theme="{DynamicResource CommitButtonVisibleDropdownStyle}">
+              <Button.ContentTemplate>
+                <DataTemplate>
+                  <TextBlock VerticalAlignment="Center" TextAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding}"/>
+                </DataTemplate>
+              </Button.ContentTemplate>
+            </Button>
+            <controls:DropDownButton Grid.Column="2" Height="34" Width="32" Margin="0" HorizontalAlignment="Right"
+                                     ToolTip.Tip="Commit Settings" x:Name="CommitDropdownButton">
+              <controls:DropDownButton.Template>
+                <ControlTemplate TargetType="controls:DropDownButton">
+                  <Border CornerRadius="0,8,8,0" BorderThickness="0,1,1,1" Background="{TemplateBinding Background}"
+                          BorderBrush="{TemplateBinding BorderBrush}">
+                    <Grid>
+                      <Border Width="1" HorizontalAlignment="Left" Margin="0,5" Background="{TemplateBinding Foreground}" Opacity="0.32"/>
+                      <Path HorizontalAlignment="Center" VerticalAlignment="Center" Data="{DynamicResource ArrowGeometry}"
+                            Fill="{TemplateBinding Foreground}" Width="9" Height="5" Stretch="Uniform"/>
+                    </Grid>
+                  </Border>
+                </ControlTemplate>
+              </controls:DropDownButton.Template>
               <controls:DropDownButton.IsEnabled>
                 <Binding Path="IsEnabled" />
               </controls:DropDownButton.IsEnabled>
@@ -94,12 +148,15 @@
               </controls:DropDownButton.ContextMenu>
             </controls:DropDownButton>
           </Grid>
-          <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" Margin="0,6,0,0" x:Name="WarningMessageContainer" IsVisible="False">
+          <Border Grid.Row="2" Grid.ColumnSpan="2" CornerRadius="7" Background="{DynamicResource WorkspaceSurface}" Padding="8,5"
+                  Margin="0,6,0,0" x:Name="WarningMessageContainer" IsVisible="False">
+            <Grid ColumnDefinitions="Auto,*">
             <Image Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,6,0" Source="avares://ForkPlus/Assets/Warning.png" />
             <ScrollViewer Grid.Column="1" MaxHeight="54" HorizontalScrollBarVisibility="Disabled">
               <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" x:Name="WarningTextBlock" />
             </ScrollViewer>
-          </Grid>
+            </Grid>
+          </Border>
         </Grid>
       </Grid>
     </Border>

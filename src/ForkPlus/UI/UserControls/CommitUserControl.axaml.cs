@@ -479,6 +479,7 @@ namespace ForkPlus.UI.UserControls
 		{
 			PreferencesLocalization.ApplyCurrent(this);
 			RefreshSubjectLengthLimitToolTip();
+			UpdateSubjectLengthLimit();
 			StageFileUserControl.ApplyLocalization();
 			StageFileUserControl.RefreshStageAllButton();
 			StageFileUserControl.RefreshStageButtons();
@@ -1773,19 +1774,18 @@ namespace ForkPlus.UI.UserControls
 
 		private async void UpdateStagedDiffStats()
 		{
+			int requestId = ++_stagedDiffStatsRequestId;
 			try
 			{
-				int requestId = ++_stagedDiffStatsRequestId;
 				bool amendMode = AmendMode;
 				if ((!amendMode && StageFileUserControl.StagedItemsCount == 0) || GitModule == null)
 				{
 					ClearStagedDiffStats();
 					return;
 				}
-			string repositoryPath = GitModule.Path;
-			// 修复（2026-09-14）：重新计算前不再清空 "+N/-N"（requestId 已提供并发保护）——
-			// 保留旧值直到新值就绪，避免每次状态刷新统计指示都灭一次再亮（提交区域闪烁来源之一）。
-			(int added, int deleted)? stats = await Task.Run(() => GetStagedDiffStats(repositoryPath, amendMode));
+				string repositoryPath = GitModule.Path;
+				// Keep the last counts visible until the newest request completes.
+				var stats = await Task.Run(() => GetStagedDiffStats(repositoryPath, amendMode));
 				if (requestId != _stagedDiffStatsRequestId)
 				{
 					return;
@@ -1794,16 +1794,23 @@ namespace ForkPlus.UI.UserControls
 				{
 					StagedDiffAddedRun.Text = $"+{stats.Value.added}";
 					StagedDiffDeletedRun.Text = $"-{stats.Value.deleted}";
+					StagedDiffStatsContainer.IsVisible = true;
+				}
+				else
+				{
+					ClearStagedDiffStats();
 				}
 			}
 			catch (Exception ex)
 			{
+				if (requestId == _stagedDiffStatsRequestId) ClearStagedDiffStats();
 				Log.Error("UpdateStagedDiffStats failed", ex);
 			}
 		}
 
 		private void ClearStagedDiffStats()
 		{
+			StagedDiffStatsContainer.IsVisible = false;
 			StagedDiffAddedRun.Text = "";
 			StagedDiffDeletedRun.Text = "";
 		}
@@ -2160,6 +2167,7 @@ namespace ForkPlus.UI.UserControls
 				CommitButton.Content = PreferencesLocalization.FormatCurrent("{0} and Push", CommitButton.Content);
 				ShowCommitDropdown();
 			}
+			ToolTip.SetTip(CommitButton, $"{CommitButton.Content}  ·  {Commands.Commit.SecondaryShortcut.ToFriendlyString()}");
 		}
 
 		private void ShowCommitDropdown()
@@ -2177,6 +2185,7 @@ namespace ForkPlus.UI.UserControls
 		private void UpdateCommitButtonState()
 		{
 			CommitButton.IsEnabled = IsCommitAllowed;
+			CommitDropdownButton.Classes.Set("ready", CommitButton.IsEnabled);
 		}
 
 		private readonly CommitMessageRule _commitRule = new();
@@ -2282,9 +2291,10 @@ namespace ForkPlus.UI.UserControls
 			{
 				SubjectLengthLimitTextBlock.Foreground = Application.Current.TryFindResource("CommitSublectLength.OK.ForegroundBrush") as Brush;
 			}
-			int num = commitSubjectLowLimit - length;
 			SubjectLengthLimitTextBlock.Show();
-			SubjectLengthLimitTextBlock.Text = num.ToString();
+			SubjectLengthLimitTextBlock.Text = $"{length} / {commitSubjectLowLimit}";
+			ToolTip.SetTip(SubjectLengthLimitTextBlock,
+				PreferencesLocalization.FormatCurrent("{0} characters, {1} recommended", length, commitSubjectLowLimit));
 		}
 
 		private bool TestMergeConflictsResolved(ChangedFile[] changedFiles)

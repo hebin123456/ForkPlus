@@ -2,6 +2,11 @@
   "code": "es-ES",
   "name": "Español",
   "translations": {
+    "Show in Finder": "Mostrar en Finder",
+    "Show in File Manager": "Mostrar en el gestor de archivos",
+    "Description (optional)": "Descripción (opcional)",
+    "Staged changes": "Cambios preparados",
+    "{0} characters, {1} recommended": "{0} caracteres, se recomiendan hasta {1}",
     "Search commands or repositories": "Buscar comandos o repositorios",
     "Choose": "Elegir",
     "Try a different command or repository name.": "Prueba otro comando o nombre de repositorio.",

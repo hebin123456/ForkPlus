@@ -345,6 +345,7 @@ namespace ForkPlus.Tests
 							Assert.True(commit.Composer.Bounds.Right <= commit.FileDiffControl.Bounds.Left);
 							Assert.True(commit.FileGroups.Bounds.Bottom <= commit.Composer.Bounds.Top);
 							Assert.True(commit.CommitButton.Bounds.Width > 185);
+							CheckComposer(commit);
 							SaveWorkspace(window, "atlas-changes-" + mode);
 							control.ActivateRevisionView();
 							Dispatcher.UIThread.RunJobs();
@@ -450,6 +451,23 @@ namespace ForkPlus.Tests
 			finally { TestRepoFactory.Cleanup(repo); }
 		}
 
+		private static void CheckComposer(CommitUserControl commit)
+		{
+			var subject = commit.CommitSubjectTextBox;
+			var counter = commit.SubjectLengthLimitTextBlock;
+			var clear = commit.ClearCommitMessageButton;
+			var history = commit.RecentCommitMessagesDropDownButton;
+			Assert.True(counter.IsVisible);
+			Assert.Equal($"{subject.Text.Length} / {ForkPlusSettings.Default.CommitSubjectLowLimit}", counter.Text);
+			Assert.True(subject.Bounds.Width > 96);
+			Assert.True(subject.Bounds.Right <= counter.Bounds.Left);
+			Assert.True(counter.Bounds.Right <= clear.Bounds.Left);
+			Assert.True(clear.Bounds.Right <= history.Bounds.Left);
+			Assert.True(commit.CommitButton.Bounds.Right <= commit.CommitDropdownButton.Bounds.Left);
+			Assert.Contains("Ctrl+Enter", ToolTip.GetTip(commit.CommitButton)?.ToString());
+			Assert.Equal(commit.CommitButton.IsEnabled, commit.CommitDropdownButton.Classes.Contains("ready"));
+		}
+
 		[Fact]
 		public void CommitWorkspace_SelectedPathIsReadable_AndToolbarAndActionsFit()
 		{
@@ -490,9 +508,18 @@ namespace ForkPlus.Tests
 						Assert.True(commit.CommitButton.Bounds.Height >= 32);
 						Assert.True(commit.FileDiffControl.Bounds.Bottom <= commit.Composer.Bounds.Top);
 						Assert.True(commit.CommitButton.Bounds.Width >= 140);
+						CheckComposer(commit);
 						Assert.True(stage.FilterTextBox.Opacity == 1 && stage.FilterTextBox.Bounds.Width > 100);
 						SaveWorkspace(window, "commit-narrow");
 						SaveWorkspace(window, "commit", wide: true);
+						commit.FullCommitMessage = new string('x', 128) + "\n\nKeep this body";
+						Dispatcher.UIThread.RunJobs();
+						window.UpdateLayout();
+						CheckComposer(commit);
+						Assert.Equal("Keep this body", commit.CommitDescriptionTextBox.Text);
+						UiClick.Click(commit.ClearCommitMessageButton);
+						Assert.True(UiClick.WaitFor(() => string.IsNullOrEmpty(commit.FullCommitMessage?.Trim()) &&
+							!commit.SubjectLengthLimitTextBlock.IsVisible));
 					}
 					finally { E2eMainWindowHarness.CloseRepositoryTab(window, repo); }
 				});
