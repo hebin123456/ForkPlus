@@ -298,6 +298,9 @@ namespace ForkPlus.Tests
 							Assert.InRange(status.ActivityManagerUserControl.Bounds.Width, 120, window.ClientSize.Width);
 							var manager = status.ActivityManagerUserControl;
 							Assert.True(UiClick.WaitFor(() => manager.JobListBox.ItemCount > 0));
+							var center = manager.TranslatePoint(new Point(manager.Bounds.Width / 2, 0), window)!.Value;
+							Assert.InRange(Math.Abs(center.X - window.ClientSize.Width / 2), 0, 1);
+							Assert.InRange(center.Y - activity.TranslatePoint(new Point(0, activity.Bounds.Height), window)!.Value.Y, 0, 10);
 							foreach (var label in UiClick.FindAll<TextBlock>(manager).Where(label =>
 								label.Name == "FinishTimeTextBlock" && label.IsVisible && !string.IsNullOrEmpty(label.Text)))
 								Assert.Matches(@"^\d{2}:\d{2}:\d{2}$", label.Text);

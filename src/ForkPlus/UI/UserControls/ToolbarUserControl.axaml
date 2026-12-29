@@ -11,17 +11,17 @@
       <p:Setter Property="Background" Value="{DynamicResource Toolbar.PullPushBadgeDivergedBrush}" />
     </p:Style>
   </p:UserControl.Styles>
-  <p:Grid RowDefinitions="Auto,Auto" Margin="0" MinHeight="48">
+  <p:Grid x:Name="ActionGrid" Grid.IsSharedSizeScope="True" RowDefinitions="Auto,Auto" Margin="0" MinHeight="48">
     <p:Grid.Background>
       <p:DynamicResource ResourceKey="ToolbarBackgroundBrush" />
     </p:Grid.Background>
     <p:Grid.ColumnDefinitions>
-      <p:ColumnDefinition Width="Auto" />
+      <p:ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
       <p:ColumnDefinition Width="*" />
-      <p:ColumnDefinition Width="Auto" />
+      <p:ColumnDefinition Width="Auto" SharedSizeGroup="Actions" />
     </p:Grid.ColumnDefinitions>
     <p:Grid.Children>
-      <p:StackPanel Orientation="Horizontal" Grid.Column="0" VerticalAlignment="Center" Margin="0,3">
+      <p:StackPanel HorizontalAlignment="Left" Orientation="Horizontal" Grid.Column="0" VerticalAlignment="Center" Margin="0,3">
         <p:StackPanel.Children>
           <fuc:ToolbarButton Margin="10,3,0,3" Classes="launcher" Title="Quick Launch" x:Name="OpenQuicklyToolbarButton">
             <fuc:ToolbarButton.Theme>
@@ -80,6 +80,68 @@
               </fuc:DropDownButton>
             </p:StackPanel.Children>
           </p:StackPanel>
+          <p:StackPanel Orientation="Horizontal" Margin="0,3,0,3">
+            <p:StackPanel.Children>
+              <fuc:ToolbarButton Title="Branch" Padding="4,0,4,0" x:Name="BranchToolbarButton">
+                <fuc:ToolbarButton.Theme>
+                  <p:DynamicResource ResourceKey="BranchToolbarButtonStyle" />
+                </fuc:ToolbarButton.Theme>
+                <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource CreateBranchIcon}"/>
+              </fuc:ToolbarButton>
+              <fuc:DropDownButton p:Grid.Row="0" Margin="0" Padding="0" Width="14" VerticalAlignment="Center" x:Name="BranchToolbarDropdownButton">
+                <fuc:DropDownButton.Theme>
+                  <p:DynamicResource ResourceKey="BranchToolbarDropdownButtonStyle" />
+                </fuc:DropDownButton.Theme>
+                <fuc:DropDownButton.ContextMenu>
+                  <p:ContextMenu Theme="{DynamicResource ToolbarFlyout}" Classes="toolbarFlyout" MaxWidth="500" Opened="BranchToolbarDropdownButtonContextMenu_Opened" />
+                </fuc:DropDownButton.ContextMenu>
+                <p:Path HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center">
+                  <p:Path.Fill>
+                    <p:DynamicResource ResourceKey="ToolbarForeground" />
+                  </p:Path.Fill>
+                  <p:Path.Data>
+                    <p:DynamicResource ResourceKey="ArrowGeometry" />
+                  </p:Path.Data>
+                </p:Path>
+              </fuc:DropDownButton>
+            </p:StackPanel.Children>
+          </p:StackPanel>
+        </p:StackPanel.Children>
+      </p:StackPanel>
+      <p:Canvas Grid.Column="0" IsHitTestVisible="False" x:Name="BadgesCanvas">
+        <p:Canvas.Children>
+          <!-- Migration note（2026-09-03，badge 不显眼的根因）：原版经 Border.Style 引用
+               PullPushBadge 样式（灰底 #A0A0A0/#606060、圆角 6、高 12、MinWidth 12、
+               Padding 4,0,4,1），迁移时 Style 块被注释化后这些视觉属性全部丢失，
+               badge 只剩 8px 白字无背景——浅色主题下几乎不可见。此处按原版样式值内联。
+               注意 TextBlock 原版 VerticalAlignment=Bottom + Border.Padding 底边 1px 一起生效。 -->
+          <p:Border x:Name="PullBadge" Classes="pullPushBadge" Height="12" MinWidth="12" CornerRadius="6" Padding="4,0,4,1">
+            <p:Border.IsVisible>False</p:Border.IsVisible>
+            <p:Border.Child>
+              <p:TextBlock Margin="0" HorizontalAlignment="Center" VerticalAlignment="Bottom" FontSize="8" x:Name="PullBadgeText">
+                <p:TextBlock.Foreground>
+                  <p:SolidColorBrush>#FFFFFFFF</p:SolidColorBrush>
+                </p:TextBlock.Foreground>
+                <p:TextBlock.FontWeight>Medium</p:TextBlock.FontWeight>
+              </p:TextBlock>
+            </p:Border.Child>
+          </p:Border>
+          <p:Border x:Name="PushBadge" Classes="pullPushBadge" Height="12" MinWidth="12" CornerRadius="6" Padding="4,0,4,1">
+            <p:Border.IsVisible>False</p:Border.IsVisible>
+            <p:Border.Child>
+              <p:TextBlock Margin="0" HorizontalAlignment="Center" VerticalAlignment="Bottom" FontSize="8" x:Name="PushBadgeText">
+                <p:TextBlock.Foreground>
+                  <p:SolidColorBrush>#FFFFFFFF</p:SolidColorBrush>
+                </p:TextBlock.Foreground>
+                <p:TextBlock.FontWeight>Medium</p:TextBlock.FontWeight>
+              </p:TextBlock>
+            </p:Border.Child>
+          </p:Border>
+        </p:Canvas.Children>
+      </p:Canvas>
+      <userControls:StatusUserControl p:Grid.Column="1" Margin="8,0" Height="36" MaxWidth="320" VerticalAlignment="Center" x:Name="StatusUserControl" />
+      <p:DockPanel HorizontalAlignment="Right" Grid.Column="2" VerticalAlignment="Center" LastChildFill="False">
+        <p:DockPanel.Children>
           <p:StackPanel Orientation="Horizontal" Margin="2,3,0,3">
             <p:StackPanel.Children>
               <fuc:ToolbarButton Title="Undo" Padding="4,0,4,0" x:Name="UndoToolbarButton">
@@ -132,74 +194,14 @@
               </fuc:DropDownButton>
             </p:StackPanel.Children>
           </p:StackPanel>
-          <fuc:ToolbarButton Margin="2,3,0,3" Title="Reflog" x:Name="ReflogToolbarButton">
+          <fuc:ToolbarButton Margin="2,3,0,3" Title="Reflog" Padding="4,0" x:Name="ReflogToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
             <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource RevisionListIcon}"/>
           </fuc:ToolbarButton>
-        </p:StackPanel.Children>
-      </p:StackPanel>
-      <p:Canvas Grid.Column="0" IsHitTestVisible="False" x:Name="BadgesCanvas">
-        <p:Canvas.Children>
-          <!-- Migration note（2026-09-03，badge 不显眼的根因）：原版经 Border.Style 引用
-               PullPushBadge 样式（灰底 #A0A0A0/#606060、圆角 6、高 12、MinWidth 12、
-               Padding 4,0,4,1），迁移时 Style 块被注释化后这些视觉属性全部丢失，
-               badge 只剩 8px 白字无背景——浅色主题下几乎不可见。此处按原版样式值内联。
-               注意 TextBlock 原版 VerticalAlignment=Bottom + Border.Padding 底边 1px 一起生效。 -->
-          <p:Border x:Name="PullBadge" Classes="pullPushBadge" Height="12" MinWidth="12" CornerRadius="6" Padding="4,0,4,1">
-            <p:Border.IsVisible>False</p:Border.IsVisible>
-            <p:Border.Child>
-              <p:TextBlock Margin="0" HorizontalAlignment="Center" VerticalAlignment="Bottom" FontSize="8" x:Name="PullBadgeText">
-                <p:TextBlock.Foreground>
-                  <p:SolidColorBrush>#FFFFFFFF</p:SolidColorBrush>
-                </p:TextBlock.Foreground>
-                <p:TextBlock.FontWeight>Medium</p:TextBlock.FontWeight>
-              </p:TextBlock>
-            </p:Border.Child>
-          </p:Border>
-          <p:Border x:Name="PushBadge" Classes="pullPushBadge" Height="12" MinWidth="12" CornerRadius="6" Padding="4,0,4,1">
-            <p:Border.IsVisible>False</p:Border.IsVisible>
-            <p:Border.Child>
-              <p:TextBlock Margin="0" HorizontalAlignment="Center" VerticalAlignment="Bottom" FontSize="8" x:Name="PushBadgeText">
-                <p:TextBlock.Foreground>
-                  <p:SolidColorBrush>#FFFFFFFF</p:SolidColorBrush>
-                </p:TextBlock.Foreground>
-                <p:TextBlock.FontWeight>Medium</p:TextBlock.FontWeight>
-              </p:TextBlock>
-            </p:Border.Child>
-          </p:Border>
-        </p:Canvas.Children>
-      </p:Canvas>
-      <userControls:StatusUserControl p:Grid.Column="1" Margin="6,0" Height="36" MaxWidth="320" VerticalAlignment="Center" x:Name="StatusUserControl" />
-      <p:DockPanel Grid.Column="2" VerticalAlignment="Center" LastChildFill="False">
-        <p:DockPanel.Children>
-          <p:StackPanel Orientation="Horizontal" Margin="0,3,0,3">
-            <p:StackPanel.Children>
-              <fuc:ToolbarButton Title="Branch" Padding="4,0,4,0" x:Name="BranchToolbarButton">
-                <fuc:ToolbarButton.Theme>
-                  <p:DynamicResource ResourceKey="BranchToolbarButtonStyle" />
-                </fuc:ToolbarButton.Theme>
-                <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource CreateBranchIcon}"/>
-              </fuc:ToolbarButton>
-              <fuc:DropDownButton p:Grid.Row="0" Margin="0" Padding="0" Width="14" VerticalAlignment="Center" x:Name="BranchToolbarDropdownButton">
-                <fuc:DropDownButton.Theme>
-                  <p:DynamicResource ResourceKey="BranchToolbarDropdownButtonStyle" />
-                </fuc:DropDownButton.Theme>
-                <fuc:DropDownButton.ContextMenu>
-                  <p:ContextMenu Theme="{DynamicResource ToolbarFlyout}" Classes="toolbarFlyout" MaxWidth="500" Opened="BranchToolbarDropdownButtonContextMenu_Opened" />
-                </fuc:DropDownButton.ContextMenu>
-                <p:Path HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center">
-                  <p:Path.Fill>
-                    <p:DynamicResource ResourceKey="ToolbarForeground" />
-                  </p:Path.Fill>
-                  <p:Path.Data>
-                    <p:DynamicResource ResourceKey="ArrowGeometry" />
-                  </p:Path.Data>
-                </p:Path>
-              </fuc:DropDownButton>
-            </p:StackPanel.Children>
-          </p:StackPanel>
+          <Border Width="1" Height="16" Margin="5,0" VerticalAlignment="Center"
+                  Background="{DynamicResource WorkspaceStroke}" />
           <fuc:ToolbarDropDownButton p:DockPanel.Dock="Right" Margin="0,3,4,3" Title="Workspaces" x:Name="WorkspacesToolbarDropdownButton">
             <fuc:ToolbarDropDownButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarDropdownButton" />
@@ -218,19 +220,19 @@
             </fuc:ToolbarDropDownButton.ContextMenu>
             <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource LayoutVerticalIcon}"/>
           </fuc:ToolbarDropDownButton>
-          <fuc:ToolbarButton Margin="0,3,0,3" p:DockPanel.Dock="Right" x:Name="OpenInConsoleToolbarButton">
+          <fuc:ToolbarButton Margin="0,3,0,3" p:DockPanel.Dock="Right" Padding="4,0" x:Name="OpenInConsoleToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
             <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource ConsoleIcon}"/>
           </fuc:ToolbarButton>
-          <fuc:ToolbarButton Margin="0,3,0,3" p:DockPanel.Dock="Right" Title="AI-Assisted Development" x:Name="AiDevelopmentToolbarButton">
+          <fuc:ToolbarButton Margin="0,3,0,3" p:DockPanel.Dock="Right" Title="AI-Assisted Development" Padding="4,0" x:Name="AiDevelopmentToolbarButton">
             <fuc:ToolbarButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarButton" />
             </fuc:ToolbarButton.Theme>
             <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource AiIcon}"/>
           </fuc:ToolbarButton>
-          <fuc:ToolbarDropDownButton p:DockPanel.Dock="Right" Margin="4,3,4,3" Title="Open in" x:Name="OpenInDropDownButton">
+          <fuc:ToolbarDropDownButton p:DockPanel.Dock="Right" Margin="0,3,2,3" Title="Open in" x:Name="OpenInDropDownButton">
             <fuc:ToolbarDropDownButton.Theme>
               <p:DynamicResource ResourceKey="ToolbarDropdownButton" />
             </fuc:ToolbarDropDownButton.Theme>

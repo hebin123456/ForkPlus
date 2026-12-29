@@ -1,4 +1,6 @@
+using System;
 using System.Linq;
+using Avalonia.Headless;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -34,7 +36,7 @@ namespace ForkPlus.Tests
 					{
 						ForkPlusSettings.Default.UiLanguage = option.Code;
 						toolbar.ApplyLocalization();
-						foreach (var width in new[] { 650, 809, 810, 944, 1010, 1240, 1490, 1800 })
+						foreach (var width in new[] { 650, 809, 810, 944, 1010, 1240, 1320, 1490, 1600, 1800 })
 						{
 							window.Width = width;
 							Dispatcher.UIThread.RunJobs();
@@ -71,6 +73,7 @@ namespace ForkPlus.Tests
 									failures.Add($"{option.Code} at {width}: {btn.Name} {origin} {btn.Bounds.Size}");
 								Assert.NotNull(ToolTip.GetTip(btn));
 							}
+							CheckActivityLayout(window, toolbar, option.Code, failures);
 							if (toolbar.StatusUserControl.Bounds.Width < 150)
 								failures.Add($"{option.Code} at {width}: status width {toolbar.StatusUserControl.Bounds.Width}");
 						}
@@ -82,6 +85,51 @@ namespace ForkPlus.Tests
 					ForkPlusSettings.Default.UiLanguage = language;
 					window.Close();
 				}
+			});
+		}
+
+		private static void CheckActivityLayout(Window window, ToolbarUserControl toolbar, string language,
+			System.Collections.Generic.List<string> failures)
+		{
+			Rect Box(Control control) => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
+			var activity = Box(toolbar.StatusUserControl);
+			var name = $"{language} at {window.ClientSize.Width} × {window.RenderScaling}";
+			if (Math.Abs(activity.Center.X - window.ClientSize.Width / 2) > 1)
+				failures.Add($"{name}: activity center {activity.Center.X}");
+			foreach (var action in toolbar.GetVisualDescendants().OfType<Control>()
+				.Where(x => x is ToolbarButton or ForkPlus.UI.Controls.DropDownButton))
+			{
+				if (action.IsEffectivelyVisible && activity.Intersects(Box(action)))
+					failures.Add($"{name}: activity overlaps {action.Name}");
+			}
+		}
+
+		[Fact]
+		public void ActivityKeepsItsCenterAcrossDpiAndLayoutChanges()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var toolbar = new ToolbarUserControl();
+				var window = new Window { Height = 115, Width = 1320, Content = toolbar };
+				var failures = new System.Collections.Generic.List<string>();
+				try
+				{
+					window.Show();
+					toolbar.ApplyLocalization();
+					foreach (var scale in new[] { 1.0, 1.25, 1.5, 2.0 })
+					{
+						window.SetRenderScaling(scale);
+						foreach (var width in new[] { 1440, 1321, 1140, 912, 760, 1280, 1920 })
+						{
+							window.Width = width;
+							Dispatcher.UIThread.RunJobs();
+							window.UpdateLayout();
+							CheckActivityLayout(window, toolbar, ForkPlusSettings.Default.UiLanguage, failures);
+						}
+					}
+					Assert.True(failures.Count == 0, string.Join("; ", failures));
+				}
+				finally { window.Close(); }
 			});
 		}
 

@@ -303,7 +303,7 @@
       <Setter.Value>
         <ControlTemplate TargetType="controls:ToolbarDropDownButton">
           <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}" x:Name="Border">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0">
               <ContentPresenter Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" x:Name="contentPresenter" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/>
               <TextBlock x:Name="Caption" Text="{TemplateBinding controls:ToolbarDropDownButton.Title}" MaxWidth="88"
                          TextTrimming="CharacterEllipsis" Theme="{DynamicResource ToolbarButtonTitle}" />

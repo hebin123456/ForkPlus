@@ -48,34 +48,37 @@ namespace ForkPlus.UI.UserControls
 		WeakEventManager<NotificationCenter, EventArgs<TabBarLayout>>.AddHandler(NotificationCenter.Current, "TabBarLayoutChanged", TabBarLayoutChanged);
 	}
 
-		// Reserve the icon buttons, dropdown arrows and a useful status field.
-		// Measure localized captions only when their text changes, never on resize.
-		private double _networkThreshold = 890, _historyThreshold = 1040, _launcherThreshold = 1160, _fullThreshold = 1540;
+		// The grid keeps both outer columns equally wide. Check the caption budget of
+		// each side independently, reserving 160 for the status and 8 for each gap.
+		private const double RepositoryIcons = 244, WorkspaceIcons = 326, StatusSpace = 176;
+		private double _networkWidth = 340, _historyWidth = 470, _primaryWidth = 510, _fullWidth = 690;
 
 		private void MeasureCaptions()
 		{
 			var typeface = new Typeface(FontFamily, global::Avalonia.Media.FontStyle.Normal, global::Avalonia.Media.FontWeight.Normal);
 			double Label(string text) => 6 + Math.Min(88, Math.Ceiling(new FormattedText(text ?? string.Empty,
 				System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, typeface, 11, Brushes.Black).Width));
-			_networkThreshold = 790 + Label(FetchToolbarButton.Title) + Label(PullToolbarButton.Title) + Label(PushToolbarButton.Title);
-			_historyThreshold = _networkThreshold + Label(StashToolbarButton.Title) + Label(UndoToolbarButton.Title)
-				+ Label(RedoToolbarButton.Title) + Label(ReflogToolbarButton.Title);
-			_launcherThreshold = _historyThreshold + Label(OpenQuicklyToolbarButton.Title) + Label(BranchToolbarButton.Title);
-			_fullThreshold = _launcherThreshold + Label(OpenInDropDownButton.Title) + Label(AiDevelopmentToolbarButton.Title)
+			_networkWidth = RepositoryIcons + Label(FetchToolbarButton.Title) + Label(PullToolbarButton.Title) + Label(PushToolbarButton.Title);
+			double left = _networkWidth + Label(StashToolbarButton.Title);
+			double right = WorkspaceIcons + Label(UndoToolbarButton.Title) + Label(RedoToolbarButton.Title) + Label(ReflogToolbarButton.Title);
+			_historyWidth = Math.Max(left, right);
+			left += Label(OpenQuicklyToolbarButton.Title) + Label(BranchToolbarButton.Title);
+			_primaryWidth = Math.Max(left, right);
+			right += Label(OpenInDropDownButton.Title) + Label(AiDevelopmentToolbarButton.Title)
 				+ Label(OpenInConsoleToolbarButton.Title) + Label(AppearanceToolbarDropdownButton.Title)
 				+ Label(WorkspacesToolbarDropdownButton.Title);
+			_fullWidth = Math.Max(left, right);
 			AdaptToolbar(Bounds.Width > 0 ? Bounds.Width : 1000);
 		}
 
 		private void AdaptToolbar(double width)
 		{
-			bool narrow = width < 810;
-			// With the status field on its own row the command groups can use the extra space.
-			double available = narrow ? width + 180 : width;
-			bool networkIcons = available < _networkThreshold;
-			bool historyIcons = available < _historyThreshold;
-			bool large = available >= Math.Max(1600, _fullThreshold);
-			OpenQuicklyToolbarButton.Classes.Set("compact", available < _launcherThreshold);
+			bool narrow = width < WorkspaceIcons * 2 + StatusSpace;
+			double available = (width - StatusSpace) / 2;
+			bool networkIcons = narrow ? width < _networkWidth + WorkspaceIcons + 8 : available < _networkWidth;
+			bool historyIcons = narrow || available < _historyWidth;
+			bool large = width >= Math.Max(1600, 2 * _fullWidth + 296);
+			OpenQuicklyToolbarButton.Classes.Set("compact", available < _primaryWidth);
 			FetchToolbarButton.Classes.Set("compact", networkIcons);
 			PullToolbarButton.Classes.Set("compact", networkIcons);
 			PushToolbarButton.Classes.Set("compact", networkIcons);
@@ -83,17 +86,21 @@ namespace ForkPlus.UI.UserControls
 			UndoToolbarButton.Classes.Set("compact", historyIcons);
 			RedoToolbarButton.Classes.Set("compact", historyIcons);
 			ReflogToolbarButton.Classes.Set("compact", historyIcons);
-			BranchToolbarButton.Classes.Set("compact", available < _launcherThreshold);
+			BranchToolbarButton.Classes.Set("compact", available < _primaryWidth);
 			OpenInDropDownButton.Classes.Set("compact", !large);
 			AiDevelopmentToolbarButton.Classes.Set("compact", !large);
 			OpenInConsoleToolbarButton.Classes.Set("compact", !large);
 			AppearanceToolbarDropdownButton.Classes.Set("compact", !large);
 			WorkspacesToolbarDropdownButton.Classes.Set("compact", !large);
+			// Only the single-row layout needs symmetric columns. A narrow window gives
+			// the status a full row so that every command remains reachable.
+			ActionGrid.ColumnDefinitions[0].SharedSizeGroup = narrow ? null : "Actions";
+			ActionGrid.ColumnDefinitions[2].SharedSizeGroup = narrow ? null : "Actions";
 			Grid.SetColumn(StatusUserControl, narrow ? 0 : 1);
 			Grid.SetColumnSpan(StatusUserControl, narrow ? 3 : 1);
 			Grid.SetRow(StatusUserControl, narrow ? 1 : 0);
 			StatusUserControl.MaxWidth = narrow ? double.PositiveInfinity : 320;
-			StatusUserControl.Margin = narrow ? new Thickness(10, 0, 10, 6) : new Thickness(6, 0);
+			StatusUserControl.Margin = narrow ? new Thickness(10, 0, 10, 6) : new Thickness(8, 0);
 		}
 
 		protected override Size ArrangeOverride(Size finalSize)
