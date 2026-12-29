@@ -421,20 +421,12 @@ namespace ForkPlus.UI.UserControls.Preferences
 
 		private void RemoveSrcDir(string path)
 		{
-			if (new MessageBoxWindow("Do you want to remove the selected source directory?", "ForkPlus will not look for repositories in this folder automatically", "Remove", "Cancel", showCancelButton: true, 550.0)
-				.SetOwnerAndCenter(_parentWindow).ShowDialog().GetValueOrDefault()) // Migration note：WPF { Owner=.., WindowStartupLocation=CenterOwner } → 链式扩展。
+			var dialog = new MessageBoxWindow("Do you want to remove the selected source directory?",
+				"Only repositories no longer covered by a source directory will leave the list. Files will stay on disk.",
+				"Remove", width: 550).WithTargets(path).SetOwnerAndCenter(_parentWindow);
+			if (dialog.ShowDialog().GetValueOrDefault() && RepositoryManager.Instance.RemoveSourceDirectory(path))
 			{
-				List<string> list = new List<string>(RepositoryManager.Instance.SourceDirs);
-				list.Remove(path);
-				RepositoryManager.Instance.SetSourceDirs(list.ToArray());
 				RefreshSourceDirs();
-				string prefix = path;
-				if (!prefix.EndsWith("\\"))
-				{
-					prefix += "\\";
-				}
-				string[] repositoriesToDelete = RepositoryManager.Instance.Repositories.Filter((RepositoryManager.Repository x) => x.Path.StartsWith(prefix)).Map((RepositoryManager.Repository x) => x.Path);
-				RepositoryManager.Instance.DeleteRepositories(repositoriesToDelete, addToIgnore: false);
 				RepositoryManager.Instance.Save();
 			}
 		}

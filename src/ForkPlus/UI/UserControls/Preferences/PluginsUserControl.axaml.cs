@@ -606,7 +606,7 @@ namespace ForkPlus.UI.UserControls.Preferences
 				"Uninstall",
 				"Cancel",
 				showCancelButton: true,
-				showWarningIcon: true).AsDestructive().ShowDialog();
+				showWarningIcon: true).WithTargets(pluginIds).AsDestructive().ShowDialog();
 			if (confirmed != true)
 			{
 				return;

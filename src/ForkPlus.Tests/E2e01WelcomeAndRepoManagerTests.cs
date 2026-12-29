@@ -121,6 +121,39 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void RemoveSourceDirectory_OnlyDropsRowsNoLongerCoveredAndNeverIgnoresThem()
+		{
+			string root = Path.Combine(Path.GetTempPath(), "team");
+			string nested = Path.Combine(root, "tools");
+			string sibling = root + "-archive";
+			string repo = Path.Combine(root, "client");
+			string tool = Path.Combine(nested, "parser");
+			string other = Path.Combine(sibling, "service");
+			string manual = Path.Combine(Path.GetTempPath(), "external", "design");
+			var manager = new RepositoryManager(new[] { root, nested, sibling }, 4,
+				new[] { "ignored" }, Array.Empty<RepositoryManager.Repository>());
+			manager.AddRepositories(new[] { repo, tool, other, manual });
+			manager.RenameRepository(tool, "my-parser");
+			Assert.False(manager.RemoveSourceDirectory(manual));
+			Assert.True(manager.RemoveSourceDirectory(manager.SourceDirs[0]));
+			Assert.Null(manager.FindRepository(repo));
+			Assert.Equal("my-parser", manager.FindRepository(tool)?.Name());
+			Assert.NotNull(manager.FindRepository(other));
+			Assert.NotNull(manager.FindRepository(manual));
+			Assert.Equal(2, manager.SourceDirs.Length);
+			Assert.Equal("ignored", Assert.Single(manager.Ignore));
+			Assert.False(manager.RemoveSourceDirectory(root));
+			Assert.True(manager.RemoveSourceDirectory(nested));
+			Assert.Null(manager.FindRepository(tool));
+			Assert.Equal(2, manager.Repositories.Length);
+
+			manager.SetSourceDirs(new[] { root, nested });
+			manager.AddRepositories(new[] { tool });
+			Assert.True(manager.RemoveSourceDirectory(nested));
+			Assert.NotNull(manager.FindRepository(tool));
+		}
+
+		[Fact]
 		public void RepositoryManager_GroupsByClosestSourceAndRemovesOnlyThatGroup()
 		{
 			string left = Path.Combine(Path.GetTempPath(), "team");

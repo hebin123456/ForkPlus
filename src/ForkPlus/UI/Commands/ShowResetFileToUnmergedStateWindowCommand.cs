@@ -16,7 +16,11 @@ namespace ForkPlus.UI.Commands
 
 		public void Execute(RepositoryUserControl repositoryUserControl, GitModule gitModule, [Null] ChangedFile selectedFile)
 		{
-			if (selectedFile != null && new MessageBoxWindow("Do you want reset file to unmerged state?", "This will reset conflict resolution and return the file to the unmerged state.", "Unmerge", "Cancel", showCancelButton: true, 500.0).AsDestructive().ShowDialog().GetValueOrDefault())
+			if (selectedFile == null || gitModule == null || repositoryUserControl.GitModule != gitModule) return;
+			var dialog = new MessageBoxWindow("Restore the conflict in this file?",
+				"The current resolution will be discarded. Other files will stay unchanged.",
+				"Restore conflict", width: 520).WithTargets(selectedFile.Path).AsDestructive();
+			if (dialog.ShowDialog().GetValueOrDefault() && repositoryUserControl.GitModule == gitModule)
 			{
 				GitCommandResult gitCommandResult = new ResetFileToUnmergedStateGitCommand().Execute(gitModule, selectedFile);
 				if (!gitCommandResult.Succeeded)

@@ -38,6 +38,7 @@ namespace ForkPlus.UI.Dialogs
 		public bool IsActive => _workspace != null && _workspace.Id == ForkPlusSettings.Default.Workspaces.ActiveWorkspace?.Id;
 		public string CurrentLabel => PreferencesLocalization.Current("Current");
 		public string MembersLabel => PreferencesLocalization.FormatCurrent("{0} repositories", _workspace?.Members.Length ?? 0);
+		internal string[] MemberPaths => _workspace?.Members ?? System.Array.Empty<string>();
 
 		public string DisplayName
 		{

@@ -109,7 +109,9 @@ namespace ForkPlus.UI.Commands
 			bool noHead = ForkPlusSettings.Default.UndoRedoEnabled && !repositoryData.References.HeadSha.HasValue;
 			if (noHead && !new MessageBoxWindow(Translate("Discard Changes"),
 				Translate("This branch has no commits. Discard without an undo snapshot?"),
-				Translate("Discard"), Translate("Cancel"), showCancelButton: true).AsDestructive().ShowDialog().GetValueOrDefault()) return;
+				Translate("Discard"), Translate("Cancel"), showCancelButton: true)
+				.WithTargets(changedFiles.Select(x => x.Path).Concat(submodules.Select(x => x.Path)).ToArray())
+				.AsDestructive().ShowDialog().GetValueOrDefault()) return;
 			void Unlock(GitCommandError error)
 			{
 				commitUserControl.Dispatcher.Post(() =>

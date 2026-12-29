@@ -20,14 +20,17 @@ namespace ForkPlus.UI.Commands
 		public void Execute(RepositoryUserControl repositoryUserControl, ChangedFile[] changedFiles, string shaString)
 		{
 			GitModule gitModule = repositoryUserControl.GitModule;
-			if (gitModule == null)
+			if (gitModule == null || changedFiles == null || changedFiles.Length == 0 || string.IsNullOrEmpty(shaString))
 			{
 				return;
 			}
 			string title = GetTitle(changedFiles, shaString);
 			// v3.4.1：状态栏标题国际化（之前是硬编码英文）
 			string text = ((changedFiles.Length > 1) ? PreferencesLocalization.Current("Reset Files") : PreferencesLocalization.Current("Reset File"));
-			if (!new MessageBoxWindow(title, "The current file changes will be discarded.", text).AsDestructive().ShowDialog().GetValueOrDefault())
+			var dialog = new MessageBoxWindow(title,
+				PreferencesLocalization.FormatCurrent("Current changes to these files will be discarded. Target revision: {0}", shaString),
+				text).WithTargets(changedFiles.Map(x => x.Path)).AsDestructive();
+			if (!dialog.ShowDialog().GetValueOrDefault() || repositoryUserControl.GitModule != gitModule)
 			{
 				return;
 			}
@@ -53,13 +56,13 @@ namespace ForkPlus.UI.Commands
 				{
 					return "Do you want to reset the file to the state it was before the commit?";
 				}
-				return $"Do you want to reset {changedFiles.Length} files to the state they were before the commit?";
+				return PreferencesLocalization.FormatCurrent("Do you want to reset {0} files to the state they were before the commit?", changedFiles.Length);
 			}
 			if (changedFiles.Length <= 1)
 			{
 				return "Do you want to reset the file to the state it is at the commit?";
 			}
-			return $"Do you want to reset {changedFiles.Length} files to the state they are at the commit?";
+			return PreferencesLocalization.FormatCurrent("Do you want to reset {0} files to the state they are at the commit?", changedFiles.Length);
 		}
 	}
 }

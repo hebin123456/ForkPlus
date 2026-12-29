@@ -277,6 +277,21 @@ namespace ForkPlus
 			SourceDirs = NormalizeSourceDirs(sourceDirs);
 		}
 
+		internal bool RemoveSourceDirectory(string path)
+		{
+			string source = NormalizeSourceDirs(new[] { path }).FirstOrDefault();
+			int index = Array.FindIndex(SourceDirs, item => WorkspaceScanner.PathComparer.Equals(item, source));
+			if (index < 0) return false;
+			var removed = new[] { SourceDirs[index] };
+			var remaining = SourceDirs.Where((_, i) => i != index).ToArray();
+			// Follow the same path boundaries as the tree. A parent or nested
+			// source that still covers a repository keeps the existing row.
+			Repositories = Repositories.Where(repo => Locate(repo.Path, removed).Source == null ||
+				Locate(repo.Path, remaining).Source != null).ToArray();
+			SourceDirs = remaining;
+			return true;
+		}
+
 		public void RemoveAll()
 		{
 			Ignore = new string[0];

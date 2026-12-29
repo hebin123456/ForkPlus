@@ -31,7 +31,7 @@ namespace ForkPlus.UI.Commands
 			{
 				string[] paths = patch.Diffs.Map((Diff x) => x.OldFilepath ?? x.NewFilepath);
 				string submitTitle = ((num > 1) ? string.Format(Translate("Discard {0} Lines"), num) : Translate("Discard Line"));
-				if (new MessageBoxWindow("Discard changes", "Do you want to discard all your changes in the selected lines?", submitTitle, "Cancel", showCancelButton: true, 550.0).AsDestructive().ShowDialog().GetValueOrDefault())
+				if (new MessageBoxWindow("Discard changes", "Do you want to discard all your changes in the selected lines?", submitTitle, "Cancel", showCancelButton: true, 550.0).WithTargets(paths).AsDestructive().ShowDialog().GetValueOrDefault())
 				{
 					DiscardChunk(commitUserControl, repositoryUserControl, paths, array, editorIsNewOrUntracked);
 				}

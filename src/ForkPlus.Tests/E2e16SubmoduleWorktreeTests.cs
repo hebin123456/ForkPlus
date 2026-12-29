@@ -434,17 +434,20 @@ namespace ForkPlus.Tests
 						}), "分支与 worktree 数据应装配（15s 超时）");
 
 						// 1) 已占用分支（feature/one 已检出为 wt-one）→ IsSubmitAllowed 拦截 → 禁用
-						//    （路径已预填，预览仍生成——反映将执行的命令形态）
+						//    只显示实际占用目录。此时没有可执行的新建命令。
 						var occupied = new CheckoutBranchAsWorktreeWindow(repoControl, featureOne);
 						occupied.Show();
 						Dispatcher.UIThread.RunJobs();
 						ForkPlusDialogFooter occupiedFooter = FooterOf(occupied);
 						Assert.False(occupiedFooter.SubmitButton.IsEnabled,
 							"分支已被 worktree 占用应禁用提交");
-						string occupiedPath = Path.Combine(root, "parent-worktrees", "feature-one");
-						Assert.Equal(occupiedPath, occupied.PathTextBox.Text);
-						Assert.Equal("git worktree add " + occupiedPath + " feature/one",
-							CommandPreviewOf(occupied));
+						string occupiedPath = Path.Combine(root, "parent-worktrees", "wt-one");
+						Assert.Equal(PathHelper.NormalizeUnix(occupiedPath), PathHelper.NormalizeUnix(occupied.PathTextBox.Text));
+						Assert.True(Directory.Exists(occupied.PathTextBox.Text));
+						Assert.True(occupied.PathTextBox.IsReadOnly);
+						Assert.False(occupied.BrowseButton.IsVisible);
+						Assert.False(occupied.LocationHint.IsVisible);
+						Assert.Empty(CommandPreviewOf(occupied));
 						occupied.Close();
 						Dispatcher.UIThread.RunJobs();
 
@@ -456,7 +459,9 @@ namespace ForkPlus.Tests
 						Assert.True(footer.SubmitButton.IsEnabled, "空闲分支 + 路径预填应启用提交");
 						string expectedPath = Path.Combine(root, "parent-worktrees", "feature-two");
 						Assert.Equal(expectedPath, dialog.PathTextBox.Text);
-						Assert.Equal("git worktree add " + expectedPath + " feature/two",
+						Assert.False(dialog.PathTextBox.IsReadOnly);
+						Assert.True(dialog.BrowseButton.IsVisible);
+						Assert.Equal("git worktree add \"" + PathHelper.NormalizeUnix(expectedPath) + "\" feature/two",
 							CommandPreviewOf(dialog));
 						ScreenshotHelper.Snap(dialog, "05-checkoutasworktree", ModuleDir);
 

@@ -30,6 +30,22 @@
 | --- | --- |
 | [![自定义命令](screens/dialogs/custom-light.png)](screens/dialogs/custom-light.png) | [![日志复制](screens/dialogs/output-dark.png)](screens/dialogs/output-dark.png) |
 
+## 确认前看清影响范围
+
+标题说明动作，下面紧跟操作后果。文件、分支、目录或插件名称放入独立清单。清单可以选中文本和滚动，滚到最后一行时仍能看到风险说明和底部操作。左下角的“复制”取出全部原始名称，每项一行。只含长日志的提示仍复制完整正文。
+
+| 批量删除分支 | 只恢复一个文件的冲突 |
+| --- | --- |
+| [![保留撤销范围说明](screens/dialogs/branches-light.png)](screens/dialogs/branches-light.png) | [![恢复冲突](screens/dialogs/resolve-again-light.png)](screens/dialogs/resolve-again-light.png) |
+
+| 丢弃子模块改动 | 删除工作区 |
+| --- | --- |
+| [![未跟踪文件风险](screens/dialogs/discard-submodules-dark.png)](screens/dialogs/discard-submodules-dark.png) | [![工作区成员仍保留在磁盘上](screens/dialogs/remove-workspace-dark.png)](screens/dialogs/remove-workspace-dark.png) |
+
+- [重置文件](screens/dialogs/reset-files-light.png)显示目标提交及文件清单。选择“提交前”时保留父提交标记。
+- [移除源代码目录](screens/dialogs/forget-source-light.png)只移除已不属于其他源代码目录的仓库记录，不写入忽略列表，也不会移除磁盘上的文件。
+- 用户命名的[控件](screens/dialogs/remove-control-light.png)、规则和命令直接显示原名。即使名称刚好匹配界面翻译词条，也应保持原样。
+
 ## 进度与结果
 
 远端同步检查把本地分支和目标分支并排显示。对当前分支执行预检时，拉取窗口沿用该目标。检查其他分支时只显示结果，并提示切换分支。补丁生成时显示目标文件，已知文件总数后显示实际进度。
@@ -104,7 +120,7 @@
 
 ## 如何检查
 
-按 C# 语法树统计，preview.30 的生产代码中有 74 处直接创建通用消息框，213 处直接创建错误窗口。preview.24 时分别为 82 和 223 处，之后合并了中止、撤销、补丁导出等重复处理逻辑。这里统计的是代码中的调用位置，同一位置可能出现多种消息。
+按 C# 语法树统计，preview.31 的生产代码中有 73 处直接创建通用消息框，213 处直接创建错误窗口。preview.24 时分别为 82 和 223 处，之后合并了中止、撤销、补丁导出、丢弃子模块等重复处理逻辑。这里统计的是代码中的调用位置，同一位置可能出现多种消息。
 
 - 按调用点的标题、说明、按钮和分支条件整理布局样例。动态仓库、路径、日志与插件名使用测试数据。在八种界面语言下检查按钮是否相交、标题与正文是否可见，以及滚动到末行时操作区是否移动。
 - 对可缩放的错误窗口分别检查默认和最小尺寸。重点看长按钮换行、复制位置、无仓库时的可用操作。截图取自 Avalonia 无头窗口。

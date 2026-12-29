@@ -437,6 +437,74 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void ANameMatchingAnInterfaceLabelStaysLiteralAfterLocalization()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				const string name = "Branch name";
+				var dialog = new MessageBoxWindow("Remove", "You can't undo this action", "Remove")
+					.WithTargets(name).AsDestructive();
+				try
+				{
+					dialog.Show();
+					Dispatcher.UIThread.RunJobs();
+					PreferencesLocalization.Apply(dialog, "zh-Hans");
+					var targets = UiClick.Find<ScrollViewer>(dialog, "MessageTargetsScrollViewer");
+					Assert.NotEqual(name, PreferencesLocalization.Translate(name, "zh-Hans"));
+					Assert.Equal(name, Assert.IsType<SelectableTextBlock>(targets.Content).Text);
+					UiClick.Click(dialog.CopyDetailsButton);
+					Assert.Equal(name, ServiceLocator.Clipboard.GetText());
+				}
+				finally { if (dialog.IsVisible) dialog.Close(); }
+			});
+		}
+
+		[Fact]
+		public void AffectedNamesScrollIndependentlyAndCopyExactlyWithoutTranslatingThem()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var names = Enumerable.Range(1, 31).Select(i => $"feature/desktop/{i}").ToArray();
+				names[0] = "Delete";
+				names[1] = "tabs_&_spaces/路径 with spaces.cs";
+				names[2] = "a\nb";
+				string warning = E2eMainWindowHarness.Tr("You can't undo this action");
+				var dialog = new MessageBoxWindow("Delete Branches", warning, "Delete", width: 460)
+					.WithTargets(names).AsDestructive();
+				try
+				{
+					dialog.Show();
+					Dispatcher.UIThread.RunJobs();
+					dialog.UpdateLayout();
+					var targets = UiClick.Find<ScrollViewer>(dialog, "MessageTargetsScrollViewer");
+					var body = UiClick.Find<ScrollViewer>(dialog, "MessageScrollViewer");
+					var text = Assert.IsType<SelectableTextBlock>(targets.Content);
+					Assert.Equal(warning, Assert.IsType<SelectableTextBlock>(body.Content).Text);
+					Assert.StartsWith("Delete" + Environment.NewLine + names[1] + Environment.NewLine + "a\\nb", text.Text);
+					Assert.EndsWith(names[^1], text.Text);
+					var footer = UiClick.Find<ForkPlusDialogFooter>(dialog);
+					var bodyPosition = body.TranslatePoint(default, dialog).Value;
+					var submitPosition = footer.SubmitButton.TranslatePoint(default, dialog).Value;
+					Assert.True(bodyPosition.Y + body.Bounds.Height <= targets.TranslatePoint(default, dialog).Value.Y);
+					Assert.True(targets.TranslatePoint(default, dialog).Value.Y + targets.Bounds.Height < submitPosition.Y);
+					targets.Offset = new Vector(0, targets.Extent.Height);
+					Dispatcher.UIThread.RunJobs();
+					dialog.UpdateLayout();
+					Assert.True(targets.Offset.Y > 0);
+					Assert.True(text.TranslatePoint(new Point(0, text.Bounds.Height), targets).Value.Y <= targets.Bounds.Height + 1);
+					Assert.Equal(bodyPosition, body.TranslatePoint(default, dialog).Value);
+					Assert.Equal(submitPosition, footer.SubmitButton.TranslatePoint(default, dialog).Value);
+					UiClick.Click(dialog.CopyDetailsButton);
+					Assert.Equal(string.Join(Environment.NewLine, names), ServiceLocator.Clipboard.GetText());
+					Assert.True(dialog.IsVisible);
+					UiClick.Click(footer.CancelButton);
+					Assert.False(dialog.IsVisible);
+				}
+				finally { if (dialog.IsVisible) dialog.Close(); }
+			});
+		}
+
+		[Fact]
 		public void ErrorCopyUsesTheDisplayedTextAndKeepsTheWindowOpen()
 		{
 			HeadlessAppBootstrap.Run(() =>

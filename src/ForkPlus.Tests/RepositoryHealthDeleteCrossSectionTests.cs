@@ -94,6 +94,8 @@ namespace ForkPlus.Tests
 								try
 								{
 									boxSeen = true;
+									var list = UiClick.Find<ScrollViewer>(box, "MessageTargetsScrollViewer");
+									Assert.Equal("feature", Assert.IsType<SelectableTextBlock>(list.Content).Text);
 									footer.SubmitButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 								}
 								catch (Exception e)

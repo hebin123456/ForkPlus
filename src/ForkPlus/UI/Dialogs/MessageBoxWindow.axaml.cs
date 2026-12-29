@@ -1,7 +1,10 @@
 using System;
+using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using ForkPlus.Services;
 using ForkPlus.Settings;
 using ForkPlus.UI.UserControls.Preferences;
@@ -10,10 +13,13 @@ namespace ForkPlus.UI.Dialogs
 {
 	public partial class MessageBoxWindow : ForkPlusDialogWindow
 	{
+		private readonly double _preferredWidth;
+		private string _targetText;
 
 		public MessageBoxWindow(string title, string description, string submitTitle, string cancelTitle = "Cancel", bool showCancelButton = true, double width = 600.0, bool showWarningIcon = false)
 		{
 			InitializeComponent();
+			_preferredWidth = width;
 			base.DialogTitle = Translate(title);
 			base.DialogDescription = Translate(description);
 			base.SubmitButtonTitle = Translate(submitTitle);
@@ -45,7 +51,42 @@ namespace ForkPlus.UI.Dialogs
 			return this;
 		}
 
-		protected override ContentControl MessageBodyHost => DetailsPanel.IsVisible ? DetailsContent : null;
+		protected override ContentControl MessageBodyHost => DetailsPanel.IsVisible && _targetText == null ? DetailsContent : null;
+
+		// Keep the consequence next to the title. Only the affected names scroll.
+		// Paths and user-entered labels are data and must never pass through Translate.
+		internal MessageBoxWindow WithTargets(params string[] targets)
+		{
+			if (targets == null || targets.Length == 0) return this;
+			var names = targets.Where(x => !string.IsNullOrEmpty(x)).ToArray();
+			if (names.Length == 0) return this;
+
+			_targetText = string.Join(Environment.NewLine, names);
+			string display = names.Any(x => x.Contains('\r') || x.Contains('\n'))
+				? string.Join(Environment.NewLine, names.Select(x => x.Replace("\r", "\\r").Replace("\n", "\\n")))
+				: _targetText;
+			var list = new SelectableTextBlock
+			{
+				Text = display,
+				TextWrapping = TextWrapping.Wrap,
+				FontSize = 13,
+				LineHeight = 19,
+				IsTabStop = false
+			};
+			PreferencesLocalization.PreserveText(list);
+			Width = Math.Min(_preferredWidth, Math.Max(Width, display.Length > 64 ? 560 : 500));
+			DetailsContent.Content = new ScrollViewer
+			{
+				Name = "MessageTargetsScrollViewer",
+				HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+				VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+				MaxHeight = 204,
+				Background = Brushes.Transparent,
+				Content = list
+			};
+			DetailsPanel.IsVisible = CopyDetailsButton.IsVisible = true;
+			return this;
+		}
 
 		private string _defaultAction;
 		private string _optionAction;
@@ -75,7 +116,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void CopyDetails_Click(object sender, RoutedEventArgs e)
 		{
-			ServiceLocator.Clipboard.SetText(DialogDescriptionText);
+			ServiceLocator.Clipboard.SetText(_targetText ?? DialogDescriptionText);
 			CopyDetailsButton.Content = Translate("Copied");
 		}
 

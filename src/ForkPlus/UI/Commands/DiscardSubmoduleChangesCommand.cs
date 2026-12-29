@@ -22,9 +22,14 @@ namespace ForkPlus.UI.Commands
 		{
 			if (submodules.Length != 0)
 			{
-				Submodule submodule = submodules.SingleItem();
-				MessageBoxWindow messageBoxWindow = ((submodule == null) ? new MessageBoxWindow(string.Format(Translate("Do you want to discard changes in {0} submodules?"), submodules.Length), Translate("All uncommitted changes will be lost"), Translate("Discard All"), Translate("Cancel"), showCancelButton: true, 550.0) : new MessageBoxWindow(Translate("Do you want to discard changes in the submodule?"), string.Format(Translate("Discard all changes in '{0}'?"), submodule.Path), Translate("Discard"), Translate("Cancel"), showCancelButton: true, 550.0));
-				if (messageBoxWindow.AsDestructive().ShowDialog().GetValueOrDefault())
+				bool single = submodules.Length == 1;
+				var dialog = new MessageBoxWindow(
+					single ? Translate("Do you want to discard changes in the submodule?")
+						: string.Format(Translate("Do you want to discard changes in {0} submodules?"), submodules.Length),
+					"Submodules will return to their recorded commits. Tracked changes will be lost and untracked files may be deleted.",
+					single ? "Discard" : "Discard All", width: 550)
+					.WithTargets(submodules.Map(x => x.Path)).AsDestructive();
+				if (dialog.ShowDialog().GetValueOrDefault())
 				{
 					DiscardSubmodules(commitUserControl, repositoryUserControl, submodules);
 				}
@@ -44,6 +49,7 @@ namespace ForkPlus.UI.Commands
 				Submodule[] array = submodules;
 				foreach (Submodule submodule in array)
 				{
+					if (monitor.IsCanceled) break;
 					discardResult = new DiscardAllSubmoduleChangesGitCommand().Execute(gitModule, submodule);
 					if (!discardResult.Succeeded)
 					{

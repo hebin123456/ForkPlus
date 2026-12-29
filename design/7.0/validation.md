@@ -280,3 +280,9 @@ URL 中的用户信息、常见令牌参数和授权头在命令预览、提示�
 - [确认窗口测试](../../src/ForkPlus.Tests/HistoryConfirmationTests.cs)检查上游缺失时的恢复操作、已检出分支的占用位置、取消丢弃与关闭弹窗的返回值。用两个同时存在的标签说明文件验证内容和清理互不影响。
 - [标签测试](../../src/ForkPlus.Tests/E2e12TagOperationsTests.cs)验证无远端时保留推送偏好、标签正文不出现在预览中、附注和目标提交正确，以及向本地临时远端推送标签。
 - [快照测试](../../src/ForkPlus.Tests/E2e19PatchSnapshotTests.cs)核对预览和真实的 `stash create`、`stash store`，检查工作区文件、暂存状态和贮藏条目。另在干净工作区验证不会生成空快照。
+
+### preview.31 · 消息清单与原始名称
+
+- 检查[操作对象清单](message-dialogs.md#确认前看清影响范围)。73 处通用消息入口整理为 108 组样例，另有 20 类错误分别检查默认尺寸和最小尺寸。八种语言、浅色和深色主题合计 2,368 次布局检查。覆盖按钮边界、标题和正文、长列表滚动及名称是否保留原文。
+- [消息窗口测试](../../src/ForkPlus.Tests/MessageDialogTests.cs)让长列表滚到底，检查提醒和操作区的位置。名称包含空格、换行或可翻译词条时，核对复制结果和显示内容。[仓库健康测试](../../src/ForkPlus.Tests/RepositoryHealthDeleteCrossSectionTests.cs)确认窗口中列出的名称与真正删除的分支一致。
+- [仓库管理测试](../../src/ForkPlus.Tests/E2e01WelcomeAndRepoManagerTests.cs)覆盖父子目录、同名前缀目录、手动添加的仓库和忽略记录。[工作树测试](../../src/ForkPlus.Tests/E2e16SubmoduleWorktreeTests.cs)验证占用分支显示现有目录并隐藏无效操作，空闲分支可在新路径实际检出。
