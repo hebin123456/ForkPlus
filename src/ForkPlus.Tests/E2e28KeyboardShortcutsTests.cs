@@ -17,7 +17,7 @@
 //   ① 清单完整性（01）：反射枚举 4 容器全部 IUICommand 的 Shortcut/SecondaryShortcut，
 //      逐一断言手势已注册为 CommandBinding（读 CommandRouter._bindings 反射表）——
 //      捕获"定义了快捷键但绑定丢失"的迁移 bug；FileHistoryWindow 独立 TopLevel 单独验证。
-//   ② 行为验证（02-23）：真实 RaiseEvent(KeyDown) 走生产路由（Tunnel 消费 →
+//   ② 行为验证（02-23）：通过 Headless 键盘设备走生产路由（Tunnel 消费 →
 //      CommandRouter 冒泡翻译），按可观察副作用断言：ViewMode/tab/设置/git 终态/
 //      剪贴板/窗口出现。模态弹窗用看门狗 DispatcherTimer 自动关闭（PushFrame
 //      泵消息期间 timer 正常触发，与 HeadlessAppBootstrap 错误看门狗同机制）。
@@ -33,6 +33,7 @@ using System.Text;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
+using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using ForkPlus.Git;
@@ -53,52 +54,83 @@ namespace ForkPlus.Tests
 
 		// ============================ 基建：按键模拟 ============================
 
-		/// <summary>复位 Keyboard shim 的全局修饰键状态（进程级单例，用例间残留会污染
-		/// KeyboardHelper.IsCtrlDown 等消费者——如提交主题框 Enter 跳焦点的 !IsCtrlDown 判断）。
-		/// KeyUp 事件带 KeyModifiers=None，清除尚未松开的修饰键。</summary>
-		private static void ResetKeyboardModifiers(InputElement target)
-		{
-			foreach (Key mod in new[] { Key.LeftCtrl, Key.LeftShift, Key.LeftAlt, Key.LWin })
-			{
-				target.RaiseEvent(new KeyEventArgs
-				{
-					RoutedEvent = InputElement.KeyUpEvent,
-					Key = mod,
-					KeyModifiers = KeyModifiers.None
-				});
-			}
-			Dispatcher.UIThread.RunJobs();
-		}
-
-		/// <summary>模拟真实按键：RaiseEvent(KeyDown) 走完整生产路由——Tunnel 阶段
-		/// TopLevel 的 Keyboard shim tracker 更新全局修饰键状态、控件级 Tunnel 消费器
-		/// （修订列表 Ctrl+A、搜索框 Enter）有机会消费；随后 CommandRouter（TopLevel
-		/// Bubble）按"精确修饰键匹配 + 事件源在宿主子树内"翻译手势执行命令。
-		/// 收尾 KeyUp 复位全局键盘状态（防跨用例污染，见 ResetKeyboardModifiers）。</summary>
+		// Drive Avalonia's keyboard device. Directly raising KeyDown on a parent
+		// bypasses focused rows and text boxes that can consume the gesture first.
 		private static void PressKey(InputElement target, Key key, KeyModifiers modifiers = KeyModifiers.None)
 		{
-			ResetKeyboardModifiers(target);
-			target.RaiseEvent(new KeyEventArgs
+			var window = Assert.IsAssignableFrom<Window>(TopLevel.GetTopLevel(target));
+			if (target is FileListUserControl list)
+				list.FocusSelectedElement();
+			else if (target is RevisionListViewUserControl graph)
+				graph.FocusSelectedItem();
+			else if (target is RepositoryUserControl repository)
 			{
-				RoutedEvent = InputElement.KeyDownEvent,
-				Key = key,
-				KeyModifiers = modifiers
-			});
+				// Repository undo is distinct from undoing text in the commit editor.
+				PressKeyOnFocused(window, Key.D0, KeyModifiers.Control);
+				var revisions = repository.Content.RevisionListViewUserControl;
+				Assert.True(UiClick.WaitFor(() => revisions.SelectedRevision != null));
+				revisions.FocusSelectedItem();
+			}
+			else target.Focus();
 			Dispatcher.UIThread.RunJobs();
-			ResetKeyboardModifiers(target);
+			Assert.True(target.IsKeyboardFocusWithin, $"Unable to focus {target.GetType().Name}");
+			PressKeyOnFocused(window, key, modifiers);
 		}
 
-		/// <summary>在焦点控件上按键（比直接 window 上 Raise 更保真：事件源是真实焦点元素，
-		/// 控件级手势的作用域判定走生产路径）。无真实焦点时回退到 window 自身。</summary>
 		private static void PressKeyOnFocused(Window window, Key key, KeyModifiers modifiers = KeyModifiers.None)
 		{
-			InputElement focused = window.FocusManager?.GetFocusedElement() as InputElement;
-			if (focused == null)
+			RawInputModifiers raw = RawInputModifiers.None;
+			if (modifiers.HasFlag(KeyModifiers.Control)) raw |= RawInputModifiers.Control;
+			if (modifiers.HasFlag(KeyModifiers.Shift)) raw |= RawInputModifiers.Shift;
+			if (modifiers.HasFlag(KeyModifiers.Alt)) raw |= RawInputModifiers.Alt;
+			if (modifiers.HasFlag(KeyModifiers.Meta)) raw |= RawInputModifiers.Meta;
+			Enum.TryParse<PhysicalKey>(key.ToString(), out var physical);
+			window.KeyPress(key, raw, physical, null);
+			Dispatcher.UIThread.RunJobs();
+			window.KeyRelease(key, RawInputModifiers.None, physical, null);
+			Dispatcher.UIThread.RunJobs();
+		}
+
+		[Fact]
+		public void FindInActiveView_WorksWithoutFocusedRow_AndFilterEnterDoesNotStageFiles()
+		{
+			string repo = TestRepoFactory.CreateWorkingDir();
+			try
 			{
-				// headless 下焦点可能未建立：把焦点给 window 内容根，保证事件源在子树内
-				focused = window;
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var repository = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						var modifier = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+						var search = repository.Content.RevisionListViewUserControl.RevisionSearchPanelUserControl;
+						window.FocusManager.Focus(null);
+						PressKeyOnFocused(window, Key.F, modifier);
+						Assert.True(search.IsSearchBarVisible);
+						PressKeyOnFocused(window, Key.Escape);
+						Assert.False(search.IsSearchBarVisible);
+						PressKeyOnFocused(window, Key.D1, KeyModifiers.Control);
+						var stage = repository.Content.CommitUserControl.StageFileUserControl;
+						Assert.True(UiClick.WaitFor(() => stage.AllUnstagedFiles.Any()));
+						stage.UnstagedFilesFileListUserControl.SelectFile("a.txt");
+						window.FocusManager.Focus(null);
+						PressKeyOnFocused(window, Key.F, modifier);
+						Assert.True(stage.FilterTextBox.IsKeyboardFocusWithin);
+						string stagedBefore = Git(repo, "diff --cached --name-only");
+						PressKeyOnFocused(window, Key.Return);
+						E2eMainWindowHarness.WaitForRepositoryJobs(repository);
+						Assert.Equal(stagedBefore, Git(repo, "diff --cached --name-only"));
+					}
+					finally
+					{
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
 			}
-			PressKey(focused, key, modifiers);
+			finally
+			{
+				TestRepoFactory.Cleanup(repo);
+			}
 		}
 
 		// ============================ 基建：模态弹窗看门狗 ============================

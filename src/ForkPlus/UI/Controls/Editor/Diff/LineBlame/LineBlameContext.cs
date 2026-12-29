@@ -170,7 +170,12 @@ namespace ForkPlus.UI.Controls.Editor.Diff.LineBlame
 		/// <summary>查询单行历史（git log -L line,line:path），按行号缓存。</summary>
 		public void RequestHistory(string path, int line, [Null] Sha? startSha, Action<GitCommandResult<(RevisionWithFiles[], string[])>> callback)
 		{
-			string key = path + "\n" + line + "\n" + (startSha.HasValue ? startSha.Value.ToString() : "HEAD");
+			RequestHistoryAtRevision(path, line, startSha?.ToString(), callback);
+		}
+
+		internal void RequestHistoryAtRevision(string path, int line, string revisionSpec, Action<GitCommandResult<(RevisionWithFiles[], string[])>> callback)
+		{
+			string key = path + "\n" + line + "\n" + (revisionSpec ?? "HEAD");
 			bool startRequest = false;
 			lock (_cacheLock)
 			{
@@ -203,7 +208,7 @@ namespace ForkPlus.UI.Controls.Editor.Diff.LineBlame
 				GitCommandResult<(RevisionWithFiles[], string[])> result;
 				try
 				{
-					result = new GetFileHistoryGitCommand().Execute(GitModule, path, new Range(line, line), startSha);
+					result = new GetFileHistoryGitCommand().ExecuteAtRevision(GitModule, path, new Range(line, line), revisionSpec);
 				}
 				catch (Exception ex)
 				{

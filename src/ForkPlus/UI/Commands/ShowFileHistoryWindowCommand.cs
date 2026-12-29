@@ -32,10 +32,13 @@ namespace ForkPlus.UI.Commands
 			{
 				public Range LineRange { get; }
 
-				public Hunk(string path, Range lineRange)
+				internal string RevisionSpec { get; }
+
+				public Hunk(string path, Range lineRange, string revisionSpec = null)
 					: base(path)
 				{
 					LineRange = lineRange;
+					RevisionSpec = revisionSpec;
 				}
 			}
 
@@ -77,6 +80,13 @@ namespace ForkPlus.UI.Commands
 			RepositoryData repositoryData = repositoryUserControl.RepositoryData;
 			if (repositoryData == null)
 			{
+				return;
+			}
+			// Line numbers belong to exactly one snapshot. Looking up a containing
+			// branch tip can change the path and the line being queried after a rename.
+			if (mode is Mode.Hunk)
+			{
+				new FileHistoryWindow(repositoryUserControl, mode, sha, null).ShowAtOwnerScreen();
 				return;
 			}
 			CommitGraphCache commitGraphCache = repositoryUserControl.CommitGraphCache;

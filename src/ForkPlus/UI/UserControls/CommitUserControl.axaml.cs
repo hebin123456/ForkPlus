@@ -299,14 +299,22 @@ namespace ForkPlus.UI.UserControls
 				ChangedFile changedFile2 = StageFileUserControl.SelectedUnstagedFiles.FirstItem();
 				_updateDiffAction.InvokeNow(new ChangedFileArgs(changedFile2, loadLargeUntrackedFiles: true));
 			});
-			StageFileUserControl.KeyDown += delegate(object s, KeyEventArgs e)
+			// Avalonia ListBox consumes Enter on a focused item before the window's
+			// bubbling command router sees it. Only take it inside the two file lists.
+			void FileListKeyDown(object sender, KeyEventArgs e)
 			{
-				if (e.Key == Key.S && KeyboardHelper.IsCtrlDown && !KeyboardHelper.IsAltDown)
+				if (e.Handled || e.Source is TextBox) return;
+				if ((e.Key == Key.Return && e.KeyModifiers == KeyModifiers.None) ||
+					(e.Key == Key.S && e.KeyModifiers == KeyModifiers.Control))
 				{
-					ToggleStageForSelectedFiles();
 					e.Handled = true;
+					ToggleStageForSelectedFiles();
 				}
-			};
+			}
+			foreach (var list in new[] { StageFileUserControl.UnstagedFilesFileListUserControl, StageFileUserControl.StagedFilesFileListUserControl })
+			{
+				list.AddHandler(InputElement.KeyDownEvent, FileListKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+			}
 			StageFileUserControl stageFileUserControl = StageFileUserControl;
 			stageFileUserControl.ShowDiffPopup = (EventHandler<EventArgs>)Delegate.Combine(stageFileUserControl.ShowDiffPopup, new EventHandler<EventArgs>(StageFileUserControl_ShowDiffPopupChanged));
 			StageFileUserControl stageFileUserControl2 = StageFileUserControl;
@@ -385,7 +393,7 @@ namespace ForkPlus.UI.UserControls
 			}));
 			StageFileUserControl.AddCommandBinding(Commands.ToggleFileStage.CreateShortcutCommandBinding(delegate
 			{
-				ToggleStageForSelectedFiles();
+				if (!StageFileUserControl.FilterTextBox.IsKeyboardFocusWithin) ToggleStageForSelectedFiles();
 			}));
 			StageFileUserControl.AddCommandBinding(Commands.DiscardChangedFilesCommand.CreateShortcutCommandBinding(delegate
 			{

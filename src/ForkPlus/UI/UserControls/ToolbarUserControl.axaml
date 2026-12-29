@@ -187,7 +187,7 @@
                   <p:DynamicResource ResourceKey="BranchToolbarDropdownButtonStyle" />
                 </fuc:DropDownButton.Theme>
                 <fuc:DropDownButton.ContextMenu>
-                  <p:ContextMenu MaxWidth="500" Opened="BranchToolbarDropdownButtonContextMenu_Opened" />
+                  <p:ContextMenu Theme="{DynamicResource ToolbarFlyout}" Classes="toolbarFlyout" MaxWidth="500" Opened="BranchToolbarDropdownButtonContextMenu_Opened" />
                 </fuc:DropDownButton.ContextMenu>
                 <p:Path HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center">
                   <p:Path.Fill>
@@ -205,7 +205,7 @@
               <p:DynamicResource ResourceKey="ToolbarDropdownButton" />
             </fuc:ToolbarDropDownButton.Theme>
             <fuc:ToolbarDropDownButton.ContextMenu>
-              <p:ContextMenu />
+              <p:ContextMenu Theme="{DynamicResource ToolbarFlyout}" Classes="toolbarFlyout" />
             </fuc:ToolbarDropDownButton.ContextMenu>
             <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource WorkspaceIcon}"/>
           </fuc:ToolbarDropDownButton>
@@ -214,7 +214,7 @@
               <p:DynamicResource ResourceKey="ToolbarDropdownButton" />
             </fuc:ToolbarDropDownButton.Theme>
             <fuc:ToolbarDropDownButton.ContextMenu>
-              <p:ContextMenu />
+              <p:ContextMenu Theme="{DynamicResource ToolbarFlyout}" Classes="toolbarFlyout" />
             </fuc:ToolbarDropDownButton.ContextMenu>
             <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource LayoutVerticalIcon}"/>
           </fuc:ToolbarDropDownButton>
@@ -235,7 +235,7 @@
               <p:DynamicResource ResourceKey="ToolbarDropdownButton" />
             </fuc:ToolbarDropDownButton.Theme>
             <fuc:ToolbarDropDownButton.ContextMenu>
-              <p:ContextMenu Opened="OpenInDropDownButtonContextMenu_Opened" />
+              <p:ContextMenu Theme="{DynamicResource ToolbarFlyout}" Classes="toolbarFlyout" Opened="OpenInDropDownButtonContextMenu_Opened" />
             </fuc:ToolbarDropDownButton.ContextMenu>
             <Image Width="20" Height="20" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource OpenInIcon}"/>
           </fuc:ToolbarDropDownButton>

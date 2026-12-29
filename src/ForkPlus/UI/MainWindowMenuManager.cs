@@ -5,6 +5,7 @@ using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
@@ -143,6 +144,10 @@ namespace ForkPlus.UI
 		{
 			if (!_expanded || source == null || source == _toggle || _toggle.IsVisualAncestorOf(source) ||
 				source == _mainMenu || _mainMenu.IsVisualAncestorOf(source)) return;
+			// A submenu is rendered in a separate popup host. Its logical owner
+			// still receives the press, and the item needs the release to execute.
+			if (_mainMenu.IsLogicalAncestorOf(source) || (_overflow != null &&
+				(source == _overflow || _overflow.IsVisualAncestorOf(source) || _overflow.IsLogicalAncestorOf(source)))) return;
 			Dismiss();
 		}
 

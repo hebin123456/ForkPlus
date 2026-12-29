@@ -33,9 +33,13 @@ namespace ForkPlus.UI.Dialogs
 			base.ShowSubmitButton = false;
 			base.CancelButtonTitle = PreferencesLocalization.Current("Close");
 			WorkspacesListBox.ItemsSource = _workspaceViewModels;
-			WorkspacesListBox.SelectedIndex = 0;
-			WorkspacesListBox.ContextRequested += (_, e) => e.Handled = true;
-			WorkspacesListBox.AddHandler(InputElement.PointerPressedEvent, new EventHandler<PointerPressedEventArgs>(WorkspacesListBox_ContextMenuPointerPressed), RoutingStrategies.Tunnel | RoutingStrategies.Bubble, handledEventsToo: true);
+			WorkspacesListBox.SelectedItem = _workspaceViewModels.FirstOrDefault(x => x.IsActive) ?? _workspaceViewModels.FirstOrDefault();
+			ToolTip.SetTip(AddWorkspaceButton, PreferencesLocalization.Current("Add New Workspace"));
+			ToolTip.SetTip(RemoveWorkspaceButton, PreferencesLocalization.Current("Remove Workspace"));
+			PreferencesLocalization.Apply(this, ForkPlusSettings.Default.UiLanguage);
+			WorkspacesListBox.ContextRequested += WorkspacesListBox_ContextMenuOpening;
+			AddHandler(InputElement.KeyDownEvent, WorkspaceKeyDown, RoutingStrategies.Tunnel);
+			WorkspacesListBox.AddHandler(InputElement.PointerPressedEvent, new EventHandler<PointerPressedEventArgs>(WorkspacesListBox_ContextMenuPointerPressed), RoutingStrategies.Tunnel, handledEventsToo: true);
 			UpdateDeleteButtonState();
 			ShowWorkspaceInTitleCheckBox.IsChecked = ForkPlusSettings.Default.Workspaces.ShowInTitle;
 		}
@@ -44,8 +48,14 @@ namespace ForkPlus.UI.Dialogs
 		{
 			if (_workspaceViewModels.Count > 1)
 			{
+				foreach (var editor in global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(WorkspacesListBox).OfType<TextBox>())
+				{
+					if (editor.DataContext is WorkspaceViewModel { IsInEditMode: true } editing)
+						CommitWorkspaceNameEdit(editing, editor.Text, save: true);
+				}
+				Workspace previous = ForkPlusSettings.Default.Workspaces.ActiveWorkspace;
 				Workspace[] array = _workspaceViewModels.Map((WorkspaceViewModel x) => x.CreateWorkspace());
-				Workspace activeWorkspace = IReadOnlyListExtensions.FirstItem(array, (Workspace x) => x.Id == ForkPlusSettings.Default.Workspaces.ActiveWorkspace.Id) ?? array.FirstItem();
+				Workspace activeWorkspace = array.FirstOrDefault(x => x.Id == previous?.Id) ?? array.FirstItem();
 				bool valueOrDefault = ShowWorkspaceInTitleCheckBox.IsChecked.GetValueOrDefault();
 				ForkPlusSettings.Default.Workspaces.Update(array, activeWorkspace, valueOrDefault);
 				ForkPlusSettings.Default.Save();
@@ -53,7 +63,9 @@ namespace ForkPlus.UI.Dialogs
 				// 避免 MainWindow.Instance 空引用崩溃。
 				if (MainWindow.Instance != null)
 				{
-					MainWindow.Instance.TabManager.RestoreSession();
+					// RestoreSession clears every live tab. Only the removal of the active
+					// workspace requires switching sessions, not a rename or a title change.
+					if (previous?.Id != activeWorkspace.Id) MainWindow.Instance.TabManager.RestoreSession();
 					MainWindow.Instance.Toolbar.RefreshWorkspacesButton();
 					MainWindow.Instance.RefreshTitle();
 				}
@@ -63,12 +75,12 @@ namespace ForkPlus.UI.Dialogs
 
 		private void WorkspacesListBox_ContextMenuOpening(object sender, global::Avalonia.Input.ContextRequestedEventArgs e)
 		{
-			Point point;
-			if (!SetWorkspaceContextMenu(e.Source, e.TryGetPosition(WorkspacesListBox, out point) ? point : (Point?)null))
-			{
-				e.Handled = true;
-				WorkspacesListBox.ContextMenu?.Close();
-			}
+			e.Handled = true;
+			// Pointer requests are handled on press. Keyboard requests have no position.
+			if (e.TryGetPosition(WorkspacesListBox, out _) || WorkspacesListBox.SelectedItem is not WorkspaceViewModel item) return;
+			var anchor = WorkspacesListBox.ContainerFromItem(item);
+			if (anchor != null && SetWorkspaceContextMenu(anchor, null))
+				WorkspacesListBox.ContextMenu.Open(anchor);
 		}
 
 		private void WorkspacesListBox_ContextMenuPointerPressed(object sender, PointerPressedEventArgs e)
@@ -86,7 +98,7 @@ namespace ForkPlus.UI.Dialogs
 				return;
 			}
 			global::ForkPlus.UI.WpfCompat.ContextMenuCompat.AttachAutoDismiss(WorkspacesListBox.ContextMenu, WorkspacesListBox);
-			WorkspacesListBox.ContextMenu.Open();
+			WorkspacesListBox.ContextMenu.Open(WorkspacesListBox);
 		}
 
 		private bool SetWorkspaceContextMenu(object source, Point? position)
@@ -115,12 +127,18 @@ namespace ForkPlus.UI.Dialogs
 			return WorkspacesListBox.ContextMenu.Items.Count > 0;
 		}
 
-		private void WorkspacesListBox_KeyDown(object sender, KeyEventArgs e)
+		private void WorkspaceKeyDown(object sender, KeyEventArgs e)
 		{
-			if (e.Key == Key.F2 && (sender as ListBox)?.ContainerFromElement(e.Source as global::Avalonia.Visual) /* Migration note：WPF 双参静态方法 → 扩展方法实例调用 */ is ListBoxItem { DataContext: WorkspaceViewModel dataContext })
+			if (e.Key == Key.F2 && e.KeyModifiers == KeyModifiers.None && WorkspacesListBox.SelectedItem is WorkspaceViewModel { IsInEditMode: false } item)
 			{
-				BeginEditWorkspace(dataContext);
+				BeginEditWorkspace(item);
+				e.Handled = true;
 			}
+		}
+
+		private void RenameWorkspaceButton_Click(object sender, RoutedEventArgs e)
+		{
+			BeginEditWorkspace(WorkspacesListBox.SelectedItem as WorkspaceViewModel);
 		}
 
 		private void AddWorkspaceButton_Click(object sender, RoutedEventArgs e)
@@ -168,7 +186,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void AddNewWorkspace()
 		{
-			WorkspaceViewModel workspaceViewModel = new WorkspaceViewModel();
+			WorkspaceViewModel workspaceViewModel = new WorkspaceViewModel(PreferencesLocalization.Current("New Workspace"));
 			_workspaceViewModels.Add(workspaceViewModel);
 			UpdateDeleteButtonState();
 			SelectAndFocusWorkspace(workspaceViewModel);
@@ -187,7 +205,7 @@ namespace ForkPlus.UI.Dialogs
 			{
 				foreach (TextBox textBox in global::Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(WorkspacesListBox).OfType<TextBox>())
 				{
-					if (textBox.DataContext == workspaceViewModel)
+					if (workspaceViewModel.IsInEditMode && textBox.DataContext == workspaceViewModel)
 					{
 						textBox.Text = workspaceViewModel.Name;
 						textBox.Focus();
@@ -204,7 +222,12 @@ namespace ForkPlus.UI.Dialogs
 			{
 				return;
 			}
-			if (e.Key == Key.Escape)
+			if (e.Key == Key.Enter)
+			{
+				CommitWorkspaceNameEdit(workspaceViewModel, textBox.Text, save: true);
+				e.Handled = true;
+			}
+			else if (e.Key == Key.Escape)
 			{
 				CommitWorkspaceNameEdit(workspaceViewModel, textBox.Text, save: false);
 				e.Handled = true;
@@ -217,7 +240,7 @@ namespace ForkPlus.UI.Dialogs
 			{
 				return;
 			}
-			if (e.Key == Key.Return || e.Key == Key.Enter)
+			if (e.Key == Key.Enter && workspaceViewModel.IsInEditMode)
 			{
 				CommitWorkspaceNameEdit(workspaceViewModel, textBox.Text, save: true);
 				e.Handled = true;
@@ -234,17 +257,22 @@ namespace ForkPlus.UI.Dialogs
 
 		private void CommitWorkspaceNameEdit(WorkspaceViewModel workspaceViewModel, string text, bool save)
 		{
-			if (save)
+			if (!workspaceViewModel.IsInEditMode) return;
+			if (save && !string.IsNullOrWhiteSpace(text))
 			{
-				workspaceViewModel.DisplayName = text;
+				workspaceViewModel.DisplayName = text.Trim();
 			}
 			workspaceViewModel.IsInEditMode = false;
-			WorkspacesListBox.Focus();
+			if (WorkspacesListBox.SelectedItem == workspaceViewModel)
+				WorkspacesListBox.ContainerFromItem(workspaceViewModel)?.Focus();
 		}
 
 		private void RemoveWorkspace(WorkspaceViewModel workspace)
 		{
-			if (new MessageBoxWindow("Do you want to delete the workspace '" + workspace.Name + "'?", "You can't undo this action", "Delete", "Cancel", showCancelButton: true, 500.0)
+			if (_workspaceViewModels.Count <= 2 || !_workspaceViewModels.Contains(workspace)) return;
+			if (new MessageBoxWindow(PreferencesLocalization.FormatCurrent("Do you want to delete the workspace '{0}'?", workspace.Name),
+				PreferencesLocalization.Current("You can't undo this action"), PreferencesLocalization.Current("Delete"),
+				PreferencesLocalization.Current("Cancel"), showCancelButton: true, 500.0)
 				.SetOwnerAndCenter(this).ShowDialog().GetValueOrDefault()) // Migration note：WPF { Owner=.., WindowStartupLocation=CenterOwner } → 链式扩展。
 			{
 				int num = _workspaceViewModels.IndexOf(workspace);
@@ -257,13 +285,15 @@ namespace ForkPlus.UI.Dialogs
 
 		private void UpdateDeleteButtonState()
 		{
+			WorkspaceCount.Text = _workspaceViewModels.Count.ToString();
 			RemoveWorkspaceButton.IsEnabled = _workspaceViewModels.Count > 2;
 		}
 
 		private void SelectAndFocusWorkspace(WorkspaceViewModel workspaceViewModel)
 		{
 			WorkspacesListBox.SelectedItem = workspaceViewModel;
-			WorkspacesListBox.Focus();
+			WorkspacesListBox.ScrollIntoView(workspaceViewModel);
+			WorkspacesListBox.ContainerFromItem(workspaceViewModel)?.Focus();
 		}
 
 		private void ShowWorkspaceInTitleCheckBox_Changed(object sender, RoutedEventArgs e)

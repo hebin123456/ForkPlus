@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Input;
+using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -18,6 +19,74 @@ namespace ForkPlus.Tests
 	[Collection("HeadlessAvalonia")]
 	public class MenuAndSpacingTests
 	{
+		[Theory]
+		[InlineData(100)]
+		[InlineData(125)]
+		[InlineData(150)]
+		public void ToolbarFlyoutsStayNextToButtonAndSubmenuInvokesOnce(int zoom)
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var settings = ForkPlusSettings.Default;
+				var original = (settings.LayoutScaling, settings.TabBarLayout, settings.UiLanguage);
+				string root = TestRepoFactory.CreateBasic();
+				E2eMainWindowHarness.OpenRepository(root, out var window);
+				try
+				{
+					settings.LayoutScaling = zoom;
+					settings.UiLanguage = "zh-Hans";
+					Application.Current.RefreshLayoutScaling();
+					window.ApplyLocalization();
+					window.Width = 1740;
+					window.Height = 1000;
+					Dispatcher.UIThread.RunJobs();
+					void Click(Control target)
+					{
+						var point = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window).Value;
+						window.MouseMove(point);
+						window.MouseDown(point, MouseButton.Left);
+						window.MouseUp(point, MouseButton.Left);
+						Dispatcher.UIThread.RunJobs();
+						window.UpdateLayout();
+					}
+					var toolbar = window.Toolbar;
+					foreach (var button in new Control[] { toolbar.BranchToolbarDropdownButton, toolbar.WorkspacesToolbarDropdownButton,
+						toolbar.OpenInDropDownButton, toolbar.AppearanceToolbarDropdownButton })
+					{
+						Click(button);
+						var popup = button.ContextMenu;
+						Assert.True(popup.IsOpen, button.Name);
+						var menuTop = popup.GetVisualDescendants().OfType<Border>().First(x => x.CornerRadius.TopLeft == 10)
+							.TranslatePoint(default, window).Value.Y;
+						var anchor = button.TranslatePoint(new Point(0, button.Bounds.Height), window).Value.Y;
+						Assert.True(menuTop - anchor is >= 0 and <= 10, $"{button.Name} {zoom}% gap {menuTop - anchor}, top {menuTop}, anchor {anchor}");
+						if (button == toolbar.AppearanceToolbarDropdownButton)
+						{
+							var tabs = popup.Items.OfType<MenuItem>().Single(i => i.Header as string == E2eMainWindowHarness.Tr("Tab Layout"));
+							Click(tabs);
+							Assert.True(tabs.IsSubMenuOpen);
+							var right = tabs.Items.OfType<MenuItem>().Last();
+							int count = 0;
+							right.Click += (_, _) => count++;
+							Click(right);
+							Assert.Equal(1, count);
+							Assert.False(popup.IsOpen);
+							Assert.Equal(TabBarLayout.Right, settings.TabBarLayout);
+						}
+						else popup.Close();
+						Dispatcher.UIThread.RunJobs();
+					}
+				}
+				finally
+				{
+					(settings.LayoutScaling, settings.TabBarLayout, settings.UiLanguage) = original;
+					Application.Current.RefreshLayoutScaling();
+					E2eMainWindowHarness.CloseRepositoryTab(window, root);
+					TestRepoFactory.Cleanup(root);
+				}
+			});
+		}
+
 		[Fact]
 		public void OpenMenusAndShortcutsRespectFontAndZoom()
 		{

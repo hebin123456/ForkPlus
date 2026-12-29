@@ -202,7 +202,7 @@
       <controls:FilePathTextBlock FontSize="13" VerticalAlignment="Center" x:Name="FileNameTextBlock" />
       </DockPanel>
     </Border>
-    <Border Grid.Row="1" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Height="16" VerticalAlignment="Top" CornerRadius="4" />
+    <Border Grid.Row="1" x:Name="TimelineTrack" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}" Height="16" VerticalAlignment="Top" CornerRadius="4" />
     <controls:RevisionTimeLine Grid.Row="1" Height="44" Margin="1,1,1,0" x:Name="RevisionTimeLine" />
     <Grid Grid.Row="2" Background="{DynamicResource BackgroundBrush}">
       <Grid.ColumnDefinitions>

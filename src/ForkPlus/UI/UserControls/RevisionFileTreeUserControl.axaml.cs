@@ -170,6 +170,7 @@ namespace ForkPlus.UI.UserControls
 					}
 					if (FilesTreeView.SelectedItems.Count > 0 && FilesTreeView.SelectedItems[0] == fileTreeItem)
 					{
+						FileContentControl.ContentRevision = sha;
 						FileContentControl.Content = getFileContentTask.Result;
 					}
 				});

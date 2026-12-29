@@ -52,7 +52,7 @@ namespace ForkPlus.UI.Controls.Editor.Diff.LineBlame
 		public int HistoryLine { get; set; }
 
 		[Null]
-		public Sha? HistoryStartSha { get; set; }
+		public string HistoryRevisionSpec { get; set; }
 
 		/// <summary>该文件在工作区中的路径（sha 跳转后定位文件使用）。</summary>
 		public string FilePath { get; set; }

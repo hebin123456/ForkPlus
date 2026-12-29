@@ -1,81 +1,93 @@
-<dialogs:ForkPlusDialogWindow Height="370" Width="330" MinHeight="300" MinWidth="250" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.ConfigureWorkspacesWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui" CanResize="True">
+<dialogs:ForkPlusDialogWindow Classes="workspaceDialog" Height="456" Width="540" MinHeight="336" MinWidth="432"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.ConfigureWorkspacesWindow" xmlns="https://github.com/avaloniaui" CanResize="True">
   <dialogs:ForkPlusDialogWindow.Resources>
-    <ResourceDictionary>
-      <ControlTheme x:Key="{x:Type controls:RepositoryManagerEditableTextBlock}" TargetType="controls:RepositoryManagerEditableTextBlock" BasedOn="{StaticResource {x:Type controls:EditableTextBlock}}" />
-      <controls:BooleanToVisibilityConverter x:Key="BooleanToVisibility" />
-      <controls:InverseBooleanToVisibilityConverter x:Key="InverseBooleanToVisibility" />
-    </ResourceDictionary>
+    <ControlTheme x:Key="WorkspaceSettingsRow" TargetType="ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template">
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Row" CornerRadius="7" Background="Transparent" Padding="10,4" Margin="0,1" MinHeight="42">
+            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ Border#Row">
+        <Setter Property="Background" Value="{DynamicResource WorkspaceHover}"/>
+      </Style>
+      <Style Selector="^:selected /template/ Border#Row">
+        <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+      </Style>
+    </ControlTheme>
   </dialogs:ForkPlusDialogWindow.Resources>
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="0" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid Grid.Row="1" Margin="0,6,0,0" Grid.Column="1">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="*" />
-        <RowDefinition Height="23" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <ListBox VerticalAlignment="Stretch" BorderBrush="{DynamicResource BorderBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" KeyDown="WorkspacesListBox_KeyDown" x:Name="WorkspacesListBox">
-        <ListBox.ContextMenu>
-          <ContextMenu />
-        </ListBox.ContextMenu>
-        <ListBox.ItemTemplate>
-          <DataTemplate>
-            <Grid Height="22">
-              <TextBlock Margin="2,0,2,0" VerticalAlignment="Center" FontSize="13" Text="{Binding DisplayName}" IsVisible="{Binding IsInEditMode, Converter={StaticResource InverseBooleanToVisibility}}" />
-              <TextBox Margin="-1,0,0,0" Padding="3,1,3,1" FontSize="13" Text="{Binding DisplayName, Mode=TwoWay}" IsVisible="{Binding IsInEditMode, Converter={StaticResource BooleanToVisibility}}" KeyDown="WorkspaceNameTextBox_KeyDown" KeyUp="WorkspaceNameTextBox_KeyUp" LostFocus="WorkspaceNameTextBox_LostFocus" />
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <Style Selector="Button.workspaceAction">
+      <Setter Property="MinHeight" Value="30"/>
+      <Setter Property="Padding" Value="10,4"/>
+      <Setter Property="CornerRadius" Value="7"/>
+    </Style>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="0,*" RowDefinitions="Auto,*,Auto">
+    <Grid Grid.Column="1" Grid.Row="1" RowDefinitions="*,Auto" RowSpacing="10" Margin="0,9,0,0">
+      <Border Background="{DynamicResource WorkspaceSurface}" BorderBrush="{DynamicResource WorkspaceStroke}"
+              BorderThickness="1" CornerRadius="10" ClipToBounds="True">
+        <Grid RowDefinitions="Auto,*">
+          <Border BorderBrush="{DynamicResource WorkspaceStroke}" BorderThickness="0,0,0,1" Padding="12,8">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                <TextBlock Text="Workspaces" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Border CornerRadius="8" Background="{DynamicResource WorkspaceTint}" Padding="6,1">
+                  <TextBlock x:Name="WorkspaceCount" FontSize="12" Foreground="{DynamicResource WorkspaceTintText}"/>
+                </Border>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                <Button Classes="workspaceAction" Click="AddWorkspaceButton_Click" x:Name="AddWorkspaceButton">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <Image Source="{DynamicResource AddIcon}" Width="14" Height="14"/>
+                    <TextBlock Text="Add" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+                <Button Classes="workspaceAction" Click="RenameWorkspaceButton_Click" x:Name="RenameWorkspaceButton" Content="Rename" ToolTip.Tip="F2"/>
+                <Button Classes="workspaceAction" Click="RemoveWorkspaceButton_Click" x:Name="RemoveWorkspaceButton">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <Image Source="{DynamicResource RemoveIcon}" Width="14" Height="14"/>
+                    <TextBlock Text="Delete" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </StackPanel>
             </Grid>
-            
-          
-    <!--
-      WPF migration note: DataTemplate.Triggers 内非 DataTrigger 触发器需人工改写。
-      原始片段：
-      <MultiDataTrigger xmlns="https://github.com/avaloniaui">
-                      <MultiDataTrigger.Conditions>
-                        <Condition>
-                          <Condition.Binding>
-                            <Binding Path="IsSelected">
-                              <Binding.RelativeSource>
-                                <RelativeSource Mode="FindAncestor" AncestorType="{x:Type ListBoxItem}" />
-                              </Binding.RelativeSource>
-                            </Binding>
-                          </Condition.Binding>
-                        </Condition>
-                        <Condition>
-                          <Condition.Binding>
-                            <Binding Path="IsFocused">
-                              <Binding.RelativeSource>
-                                <RelativeSource Mode="FindAncestor" AncestorType="{x:Type ListBoxItem}" />
-                              </Binding.RelativeSource>
-                            </Binding>
-                          </Condition.Binding>
-                        </Condition>
-                      </MultiDataTrigger.Conditions>
-                      <MultiDataTrigger.Setters>
-                        <Setter TargetName="NameTextBlock" Value="{DynamicResource ForegroundBrush.Light}" Property="Foreground" />
-                      </MultiDataTrigger.Setters>
-                    </MultiDataTrigger>
-    --></DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-      <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" Margin="0,-1,0,0" BorderThickness="1" Background="{DynamicResource BackgroundBrush}">
-        <StackPanel Orientation="Horizontal">
-          <Button Margin="-1,-1,0,-1" Click="AddWorkspaceButton_Click" x:Name="AddWorkspaceButton" Theme="{DynamicResource InlineButton}">
-            <Image Source="{DynamicResource AddIcon}" Width="16" Height="16" VerticalAlignment="Center" />
-          </Button>
-          <Button Margin="0,-1,0,-1" Click="RemoveWorkspaceButton_Click" x:Name="RemoveWorkspaceButton" Theme="{DynamicResource InlineButton}">
-            <Image Source="{DynamicResource RemoveIcon}" Width="16" Height="16" VerticalAlignment="Center" />
-          </Button>
-        </StackPanel>
+          </Border>
+          <ListBox Grid.Row="1" Background="Transparent" BorderThickness="0" Margin="5" Padding="0"
+                   ItemContainerTheme="{StaticResource WorkspaceSettingsRow}"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   x:Name="WorkspacesListBox">
+            <ListBox.ContextMenu>
+              <ContextMenu/>
+            </ListBox.ContextMenu>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="18,*,Auto,Auto" ColumnSpacing="10">
+                  <Image Source="{DynamicResource WorkspaceIcon}" Width="16" Height="16"/>
+                  <TextBlock Grid.Column="1" Text="{Binding DisplayName}" ToolTip.Tip="{Binding DisplayName}" FontWeight="Medium"
+                             TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsVisible="{Binding !IsInEditMode}"/>
+                  <TextBox Grid.Column="1" Grid.ColumnSpan="3" Padding="8,3" VerticalContentAlignment="Center"
+                           MinHeight="30" CornerRadius="6" Text="{Binding DisplayName, Mode=OneWay}" IsVisible="{Binding IsInEditMode}"
+                           KeyDown="WorkspaceNameTextBox_KeyDown" KeyUp="WorkspaceNameTextBox_KeyUp" LostFocus="WorkspaceNameTextBox_LostFocus" />
+                  <StackPanel Grid.Column="2" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="10"
+                              IsVisible="{Binding !IsInEditMode}" VerticalAlignment="Center">
+                    <Border IsVisible="{Binding IsActive}" CornerRadius="6" Padding="7,2" Background="{DynamicResource WorkspaceSurface}">
+                      <TextBlock Text="{Binding CurrentLabel}" FontSize="12" Foreground="{DynamicResource WorkspaceTintText}"/>
+                    </Border>
+                    <TextBlock Text="{Binding MembersLabel}" FontSize="12" Foreground="{DynamicResource SecondaryLabelBrush}"
+                               VerticalAlignment="Center" MinWidth="54" TextAlignment="Right"/>
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
       </Border>
-      <CheckBox Grid.Row="2" Margin="0,8,0,0" Content="Show workspace name in title bar" IsCheckedChanged="ShowWorkspaceInTitleCheckBox_Changed" x:Name="ShowWorkspaceInTitleCheckBox" />
+      <CheckBox Grid.Row="1" Margin="1,0,0,0" Content="Show workspace name in title bar" IsCheckedChanged="ShowWorkspaceInTitleCheckBox_Changed" x:Name="ShowWorkspaceInTitleCheckBox"/>
     </Grid>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

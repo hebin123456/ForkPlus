@@ -706,7 +706,7 @@ namespace ForkPlus.UI.Controls.Editor.Diff.LineBlame
 			{
 				data.HistoryPath = primaryItem.Path;
 				data.HistoryLine = primaryItem.Line;
-				data.HistoryStartSha = TryParseSha(primaryItem.RevisionSpec);
+				data.HistoryRevisionSpec = primaryItem.RevisionSpec;
 			}
 			else if (hit.OldLine > 0)
 			{
@@ -714,13 +714,13 @@ namespace ForkPlus.UI.Controls.Editor.Diff.LineBlame
 				// 文件路径同样取旧一侧路径，兼容重命名。
 				data.HistoryPath = _context.GetBlamePath(oldSide: true);
 				data.HistoryLine = hit.OldLine;
-				data.HistoryStartSha = TryParseSha(_context.Info.OldRevisionSpec);
+				data.HistoryRevisionSpec = _context.Info.OldRevisionSpec;
 			}
 			else
 			{
 				data.HistoryPath = primaryItem.Path;
 				data.HistoryLine = primaryItem.Line;
-				data.HistoryStartSha = null;
+				data.HistoryRevisionSpec = null;
 			}
 			return data;
 		}
@@ -836,8 +836,7 @@ namespace ForkPlus.UI.Controls.Editor.Diff.LineBlame
 			}
 			string historyPath = data.HistoryPath;
 			int historyLine = data.HistoryLine;
-			Sha? historyStartSha = data.HistoryStartSha;
-			_context.RequestHistory(historyPath, historyLine, historyStartSha, delegate(GitCommandResult<(RevisionWithFiles[], string[])> result)
+			_context.RequestHistoryAtRevision(historyPath, historyLine, data.HistoryRevisionSpec, delegate(GitCommandResult<(RevisionWithFiles[], string[])> result)
 			{
 				if (_disposed || generation != _generation || _content == null)
 				{
@@ -860,7 +859,7 @@ namespace ForkPlus.UI.Controls.Editor.Diff.LineBlame
 				return;
 			}
 			global::ForkPlus.UI.Commands.ShowFileHistoryWindowCommand.Mode.Hunk mode =
-				new global::ForkPlus.UI.Commands.ShowFileHistoryWindowCommand.Mode.Hunk(data.HistoryPath, new Range(data.HistoryLine, data.HistoryLine));
+				new global::ForkPlus.UI.Commands.ShowFileHistoryWindowCommand.Mode.Hunk(data.HistoryPath, new Range(data.HistoryLine, data.HistoryLine), data.HistoryRevisionSpec);
 			global::ForkPlus.UI.UserControls.RepositoryUserControl repositoryUserControl =
 				_context.RepositoryUserControl ?? global::ForkPlus.UI.MainWindow.ActiveRepositoryUserControl;
 			if (repositoryUserControl == null)
@@ -868,7 +867,7 @@ namespace ForkPlus.UI.Controls.Editor.Diff.LineBlame
 				return;
 			}
 			ClosePopup();
-			new global::ForkPlus.UI.Commands.ShowFileHistoryWindowCommand().Execute(repositoryUserControl, mode, data.HistoryStartSha);
+			new global::ForkPlus.UI.Commands.ShowFileHistoryWindowCommand().Execute(repositoryUserControl, mode, null);
 		}
 
 		private void RevealRevision(Sha sha, string path)
@@ -880,16 +879,6 @@ namespace ForkPlus.UI.Controls.Editor.Diff.LineBlame
 			}
 			global::ForkPlus.UI.MainWindow.ActiveRepositoryUserControl?.ActivateRevisionView();
 			global::ForkPlus.UI.MainWindow.ActiveRepositoryUserControl?.SelectRevision(sha, path);
-		}
-
-		[Null]
-		private static Sha? TryParseSha([Null] string spec)
-		{
-			if (string.IsNullOrEmpty(spec))
-			{
-				return null;
-			}
-			return Sha.Parse(spec);
 		}
 
 		private static string GetErrorMessage(GitCommandError error)

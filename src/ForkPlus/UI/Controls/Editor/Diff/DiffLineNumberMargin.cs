@@ -212,6 +212,12 @@ namespace ForkPlus.UI.Controls.Editor.Diff
 			_lineBlameHoverController?.OnMarginDetached();
 		}
 
+		// Reuse the rendered sides. Headers, alignment rows and EOF markers have no file line.
+		internal (int? From, int? To) FileLines(int documentLine)
+		{
+			return _lineNumbers.TryGetValue(documentLine - 1, out LineNumber line) ? (line.From, line.To) : default;
+		}
+
 		public void UpdateLineNumbersData([Null] VisualPatch visualPatch)
 		{
 			_lineNumbers.Clear();

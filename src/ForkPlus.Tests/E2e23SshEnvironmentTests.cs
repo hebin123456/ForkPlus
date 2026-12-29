@@ -37,6 +37,7 @@ using System.Linq;
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -686,6 +687,11 @@ namespace ForkPlus.Tests
 					var repoControl = E2eMainWindowHarness.OpenRepository(repo, out var mainWindow);
 					try
 					{
+						var activeWorkspace = ForkPlusSettings.Default.Workspaces.ActiveWorkspace;
+						var selected = mainWindow.TabControl.SelectedTab;
+						repoControl.ActivateCommitView();
+						var commit = repoControl.Content.CommitUserControl;
+						commit.FullCommitMessage = "work in progress";
 						var window = new ConfigureWorkspacesWindow();
 						window.Show();
 						RunJobs();
@@ -702,7 +708,7 @@ namespace ForkPlus.Tests
 							RunJobs();
 							var afterAdd = window.WorkspacesListBox.Items.OfType<WorkspaceViewModel>().ToList();
 							Assert.Equal(initialCount + 1, afterAdd.Count);
-							WorkspaceViewModel added = afterAdd.First(vm => vm.Name == "New Workspace");
+							WorkspaceViewModel added = afterAdd.First(vm => vm.Name == Tr("New Workspace"));
 							Assert.True(added.IsInEditMode, "添加后应进入编辑模式");
 							Assert.True(window.RemoveWorkspaceButton.IsEnabled, "count>2 后删除应启用");
 							// 等编辑 TextBox 进视觉树（Post Background）
@@ -713,7 +719,7 @@ namespace ForkPlus.Tests
 									.FirstOrDefault(t => t.DataContext == added);
 								return editBox != null;
 							}), "编辑模式 TextBox 未出现");
-							Assert.Equal("New Workspace", editBox.Text);
+							Assert.Equal(Tr("New Workspace"), editBox.Text);
 
 							// —— 改名：KeyUp Enter 生产管线（CommitWorkspaceNameEdit save:true）——
 							editBox.Text = "E2E Space";
@@ -721,6 +727,17 @@ namespace ForkPlus.Tests
 							editBox.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Enter });
 							RunJobs();
 							Assert.False(added.IsInEditMode, "Enter 应提交改名退出编辑模式");
+							Assert.Equal("E2E Space", added.Name);
+							window.KeyPressQwerty(PhysicalKey.F2, RawInputModifiers.None);
+							window.KeyReleaseQwerty(PhysicalKey.F2, RawInputModifiers.None);
+							Assert.True(UiClick.WaitFor(() => added.IsInEditMode && editBox.IsFocused, 3000),
+								$"F2 editing={added.IsInEditMode}, selected={window.WorkspacesListBox.SelectedItem == added}, focus={window.FocusManager.GetFocusedElement()?.GetType().Name}");
+							editBox.Text = "must not be saved";
+							window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+							window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+							RunJobs();
+							Assert.True(window.IsVisible);
+							Assert.False(added.IsInEditMode);
 							Assert.Equal("E2E Space", added.Name);
 
 							ScreenshotHelper.Snap(window, "05-workspaces", ModuleDir);
@@ -778,6 +795,9 @@ namespace ForkPlus.Tests
 							// —— Close → OnClosing → Workspaces Update（按名排序）+ Save 落盘 ——
 							window.Close();
 							RunJobs();
+							Assert.Same(selected, mainWindow.TabControl.SelectedTab);
+							Assert.Same(activeWorkspace, ForkPlusSettings.Default.Workspaces.ActiveWorkspace);
+							Assert.Equal("work in progress", commit.FullCommitMessage.Trim());
 							string[] names = ForkPlusSettings.Default.Workspaces.All.Map((Workspace w) => w.Name);
 							Assert.Equal(names.OrderBy(n => n).ToArray(), names); // Update 按名排序
 							Assert.True(ForkPlusSettings.Default.Workspaces.ShowInTitle);

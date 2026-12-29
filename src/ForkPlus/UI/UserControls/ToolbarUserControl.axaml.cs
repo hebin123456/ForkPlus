@@ -550,134 +550,81 @@ namespace ForkPlus.UI.UserControls
 		window.ShowAtOwnerScreen(); // 修复链 23：跟随主窗口所在屏幕
 	}
 
+		private static HeaderMenuItem MenuGroup(string title, string value = null)
+			=> new HeaderMenuItem(title) { Tag = value, IsEnabled = false };
+
+		private static MenuItem MenuCategory(string title)
+			=> new MenuItem { Header = Preferences.PreferencesLocalization.MenuHeader(title), Classes = { "hasValue" } };
+
 		private void InitializeAppearanceToolBarButtonContextMenu()
 		{
-			string language = ForkPlusSettings.Default.UiLanguage;
-			ContextMenu contextMenu = AppearanceToolbarDropdownButton.ContextMenu;
-			contextMenu.Items.Clear();
-			contextMenu.Items.Add(new HeaderMenuItem(Preferences.PreferencesLocalization.Translate("Theme", language)));
-			// v3.1.1：菜单分两段——非纯色主题直接列在主菜单，纯色主题（红/橙/黄/绿/青/蓝/紫）
-			// 收拢到"纯色"二级菜单，按彩虹色排序。
-			// 启用自定义颜色时所有主题项都不勾选（互斥语义），勾选自定义颜色项。
-		bool useCustom = ForkPlusSettings.Default.UseCustomColors;
-		ThemeType currentTheme = ForkPlusSettings.Default.Theme;
-		foreach (ThemeType theme in ThemeTypeExtensions.AllThemes)
-		{
-			// 纯色主题不直接显示在主菜单，统一进"纯色"二级菜单
-			if (theme.IsSolidColor()) continue;
-			ThemeType themeCopy = theme;
-			MenuItem themeMenuItem = MainWindow.Commands.SwitchApplicationTheme.CreateMenuItem(
-				Preferences.PreferencesLocalization.Translate(theme.SkinName(), language), delegate
+			var settings = ForkPlusSettings.Default;
+			var menu = AppearanceToolbarDropdownButton.ContextMenu;
+			menu.Items.Clear();
+			menu.Items.Add(MenuGroup("Theme"));
+			var more = MenuCategory("More themes");
+			var solid = MenuCategory("Solid Colors");
+			void AddTheme(ItemCollection items, ThemeType theme, MenuItem group = null)
 			{
-				MainWindow.Commands.SwitchApplicationTheme.Execute(themeCopy);
-			});
-			themeMenuItem.IsChecked = !useCustom && currentTheme == theme;
-			themeMenuItem.ToggleType= global::Avalonia.Controls.MenuItemToggleType.CheckBox;
-			contextMenu.Items.Add(themeMenuItem);
-		}
-		// v3.1.1："纯色"二级菜单：父项作为子菜单容器（不设 IsCheckable，否则 WPF 会把 Click 当作
-	// toggle IsChecked 而不是展开子菜单，且 TopLevelHeader 模板无右箭头提示，用户看不到入口）。
-	// v3.4.1：移除父项 IsCheckable/IsChecked，与 Git LFS / Git Flow 等二级菜单写法一致。
-	// 当前是否处于某个纯色主题，由子项的 IsChecked 反映。
-	MenuItem solidColorsParent = new MenuItem
-	{
-		Header = Preferences.PreferencesLocalization.Translate("Solid Colors", language)
-	};
-		foreach (ThemeType solidTheme in ThemeTypeExtensions.SolidColorThemes)
-		{
-			ThemeType solidCopy = solidTheme;
-			MenuItem subItem = MainWindow.Commands.SwitchApplicationTheme.CreateMenuItem(
-				Preferences.PreferencesLocalization.Translate(solidTheme.SkinName(), language), delegate
-			{
-				MainWindow.Commands.SwitchApplicationTheme.Execute(solidCopy);
-			});
-			subItem.IsChecked = !useCustom && currentTheme == solidTheme;
-			subItem.ToggleType= global::Avalonia.Controls.MenuItemToggleType.CheckBox;
-			solidColorsParent.Items.Add(subItem);
-		}
-		contextMenu.Items.Add(solidColorsParent);
-		// "自定义颜色"单一入口：点击打开编辑对话框，IsChecked 反映是否已启用自定义颜色覆盖。
-		// 只要用户在对话框里改动过任意颜色并确认，UseCustomColors 即被置 true，此项自动勾选；
-		// 与上方主题项互斥——启用自定义颜色时所有主题项不勾选。再次点击只是重新打开编辑对话框。
-		MenuItem customColorsItem = new MenuItem
-		{
-			Header = Preferences.PreferencesLocalization.Translate("Custom Colors...", language),
-			ToggleType = global::Avalonia.Controls.MenuItemToggleType.CheckBox,
-			IsChecked = useCustom
-		};
-		customColorsItem.Click += delegate
-		{
-			var dialog = new ForkPlus.UI.Dialogs.CustomColorsDialog();
-			dialog.SetOwnerAndCenter(global::Avalonia.Controls.TopLevel.GetTopLevel(this) as global::Avalonia.Controls.Window); // Migration note：WPF { Owner=TopLevel } → 链式扩展。
-			dialog.ShowDialog();
-			// 对话框关闭后刷新主题菜单（IsChecked 状态可能因 OK/Cancel 变化）
-			InitializeAppearanceToolBarButtonContextMenu();
-		};
-		contextMenu.Items.Add(customColorsItem);
-		var background = new MenuItem { Header = Preferences.PreferencesLocalization.Translate("Background image", language) + "…" };
-		background.Click += (_, _) =>
-		{
-			var dialog = new ForkPlus.UI.Dialogs.WorkspaceBackgroundDialog();
-			dialog.SetOwnerAndCenter(TopLevel.GetTopLevel(this) as Window);
-			dialog.ShowDialog();
-		};
-		contextMenu.Items.Add(background);
-		var compactMenu = new MenuItem
-		{
-			Header = Preferences.PreferencesLocalization.Translate("Compact menu bar", language),
-			ToggleType = global::Avalonia.Controls.MenuItemToggleType.CheckBox,
-			IsChecked = ForkPlusSettings.Default.CompactMenu
-		};
-		compactMenu.Click += (_, _) =>
-		{
-			ForkPlusSettings.Default.CompactMenu = compactMenu.IsChecked;
-			ForkPlusSettings.Default.Save();
-			_mainWindow?.UpdateMenuLayout();
-		};
-		contextMenu.Items.Add(compactMenu);
-		var navigation = new MenuItem
-		{
-			Header = Preferences.PreferencesLocalization.Translate("Show navigation rail", language),
-			ToggleType = global::Avalonia.Controls.MenuItemToggleType.CheckBox,
-			IsChecked = ForkPlusSettings.Default.ShowNavigationRail
-		};
-		navigation.Click += (_, _) =>
-		{
-			ForkPlusSettings.Default.ShowNavigationRail = navigation.IsChecked;
-			ForkPlusSettings.Default.Save();
-			_mainWindow?.UpdateRailVisibility();
-		};
-		contextMenu.Items.Add(navigation);
-			// WPF 版用负 Margin 让分隔线“向左延伸”；Avalonia 下会被菜单边框裁剪导致看不到。
-			// 这里用普通 Separator，保证各分组（Theme / Language / Tab Layout / Commit List Layout）有清晰分隔。
-			contextMenu.Items.Add(new Separator());
-			contextMenu.Items.Add(new HeaderMenuItem(Preferences.PreferencesLocalization.Translate("Language", language)));
-			foreach (Preferences.PreferencesLocalization.LanguageOption languageOption in Preferences.PreferencesLocalization.GetLanguages())
-			{
-				AddLanguageMenuItem(contextMenu.Items, languageOption.Code, languageOption.DisplayName);
-			}
-			contextMenu.Items.Add(new Separator());
-			// v4.x："标签布局"组（主窗口仓库标签条 顶部/左侧/右侧），置于 Language 与
-			// Commit List Layout 两组之间。勾选态由设置驱动，切换后经 TabBarLayoutChanged
-			// 事件重建本菜单同步。
-			contextMenu.Items.Add(new HeaderMenuItem(Preferences.PreferencesLocalization.Translate("Tab Layout", language)));
-			foreach (TabBarLayout tabLayout in new TabBarLayout[] { TabBarLayout.Top, TabBarLayout.Left, TabBarLayout.Right })
-			{
-				TabBarLayout layoutCopy = tabLayout;
-				MenuItem layoutItem = MainWindow.Commands.SwitchApplicationTheme.CreateMenuItem(Preferences.PreferencesLocalization.Translate(layoutCopy.LocalizeKey(), language), delegate
+				string name = Preferences.PreferencesLocalization.Current(theme.SkinName());
+				var item = MainWindow.Commands.SwitchApplicationTheme.CreateMenuItem(name, delegate
 				{
-					MainWindow.Commands.SwitchTabBarLayout.Execute(layoutCopy);
+					MainWindow.Commands.SwitchApplicationTheme.Execute(theme);
 				});
-				layoutItem.IsChecked = ForkPlusSettings.Default.TabBarLayout == layoutCopy;
-				layoutItem.ToggleType = global::Avalonia.Controls.MenuItemToggleType.CheckBox;
-				contextMenu.Items.Add(layoutItem);
+				item.IsChecked = !settings.UseCustomColors && settings.Theme == theme;
+				item.ToggleType = MenuItemToggleType.CheckBox;
+				items.Add(item);
+				if (item.IsChecked && group != null) group.Tag = name;
 			}
-			contextMenu.Items.Add(new Separator());
-			contextMenu.Items.Add(new HeaderMenuItem(Preferences.PreferencesLocalization.Translate("Commit List Layout", language)));
-			// Migration note（2026-09-03，同 RefreshToolbar 根因）：_mainWindow/TabManager 在
-			// MainWindow 构造完成前可能为 null（ApplicationThemeChanged 早于 Initialize 到达），
-			// 对齐下一行的 _mainWindow?. 写法加空守卫，初始化前不构建"Commit List Layout"段。
-			bool isEnabled = _mainWindow?.TabManager.ActiveRepositoryUserControl != null;
+			foreach (var theme in ThemeTypeExtensions.AllThemes)
+			{
+				if (theme.IsSolidColor()) continue;
+				if (theme == ThemeType.Light || theme == ThemeType.Dark) AddTheme(menu.Items, theme);
+				else AddTheme(more.Items, theme, more);
+			}
+			foreach (var theme in ThemeTypeExtensions.SolidColorThemes) AddTheme(solid.Items, theme, solid);
+			menu.Items.Add(more);
+			menu.Items.Add(solid);
+			var custom = new MenuItem
+			{
+				Header = Preferences.PreferencesLocalization.MenuHeader("Custom Colors..."),
+				ToggleType = MenuItemToggleType.CheckBox,
+				IsChecked = settings.UseCustomColors
+			};
+			custom.Click += delegate
+			{
+				var dialog = new ForkPlus.UI.Dialogs.CustomColorsDialog();
+				dialog.SetOwnerAndCenter(TopLevel.GetTopLevel(this) as Window);
+				dialog.ShowDialog();
+				InitializeAppearanceToolBarButtonContextMenu();
+			};
+			menu.Items.Add(custom);
+			var background = new MenuItem { Header = Preferences.PreferencesLocalization.MenuHeader("Background image") + "…" };
+			background.Click += (_, _) =>
+			{
+				var dialog = new ForkPlus.UI.Dialogs.WorkspaceBackgroundDialog();
+				dialog.SetOwnerAndCenter(TopLevel.GetTopLevel(this) as Window);
+				dialog.ShowDialog();
+			};
+			menu.Items.Add(background);
+			menu.Items.Add(new Separator());
+			menu.Items.Add(MenuGroup("Layout"));
+			var tabs = MenuCategory("Tab Layout");
+			foreach (var layout in new[] { TabBarLayout.Top, TabBarLayout.Left, TabBarLayout.Right })
+			{
+				var item = new MenuItem
+				{
+					Header = Preferences.PreferencesLocalization.MenuHeader(layout.LocalizeKey()),
+					IsChecked = settings.TabBarLayout == layout,
+					ToggleType = MenuItemToggleType.Radio
+				};
+				item.Click += (_, _) => MainWindow.Commands.SwitchTabBarLayout.Execute(layout);
+				if (item.IsChecked) tabs.Tag = item.Header;
+				tabs.Items.Add(item);
+			}
+			menu.Items.Add(tabs);
+			var details = MenuCategory("Commit List Layout");
+			details.IsEnabled = _mainWindow?.TabManager.ActiveRepositoryUserControl != null;
 			foreach (var (mode, label) in new[]
 			{
 				(RevisionListOrientation.Automatic, "Fit to window"),
@@ -685,17 +632,52 @@ namespace ForkPlus.UI.UserControls
 				(RevisionListOrientation.Vertical, "Details on the right")
 			})
 			{
-				var option = new MenuItem
+				var item = new MenuItem
 				{
-					Header = Preferences.PreferencesLocalization.Translate(label, language),
-					IsEnabled = isEnabled,
+					Header = Preferences.PreferencesLocalization.MenuHeader(label),
 					ToggleType = MenuItemToggleType.Radio,
-					IsChecked = ForkPlusSettings.Default.RevisionListOrientation == mode
+					IsChecked = settings.RevisionListOrientation == mode
 				};
-				option.Click += (_, _) => MainWindow.Commands.SwitchRevisionListOrientation.Execute(mode);
-				contextMenu.Items.Add(option);
+				item.Click += (_, _) => MainWindow.Commands.SwitchRevisionListOrientation.Execute(mode);
+				if (item.IsChecked) details.Tag = item.Header;
+				details.Items.Add(item);
 			}
-			contextMenu.AttachCloseOnLeafItemClick();
+			menu.Items.Add(details);
+			var compact = new MenuItem
+			{
+				Header = Preferences.PreferencesLocalization.MenuHeader("Compact menu bar"),
+				ToggleType = MenuItemToggleType.CheckBox,
+				IsChecked = settings.CompactMenu
+			};
+			compact.Click += (_, _) =>
+			{
+				settings.CompactMenu = compact.IsChecked;
+				settings.Save();
+				_mainWindow?.UpdateMenuLayout();
+			};
+			menu.Items.Add(compact);
+			var navigation = new MenuItem
+			{
+				Header = Preferences.PreferencesLocalization.MenuHeader("Show navigation rail"),
+				ToggleType = MenuItemToggleType.CheckBox,
+				IsChecked = settings.ShowNavigationRail
+			};
+			navigation.Click += (_, _) =>
+			{
+				settings.ShowNavigationRail = navigation.IsChecked;
+				settings.Save();
+				_mainWindow?.UpdateRailVisibility();
+			};
+			menu.Items.Add(navigation);
+			menu.Items.Add(new Separator());
+			var languages = MenuCategory("Language");
+			foreach (var language in Preferences.PreferencesLocalization.GetLanguages())
+			{
+				AddLanguageMenuItem(languages.Items, language.Code, language.DisplayName);
+				if (settings.UiLanguage == language.Code) languages.Tag = language.DisplayName;
+			}
+			menu.Items.Add(languages);
+			menu.AttachCloseOnLeafItemClick();
 		}
 
 		private static void AddLanguageMenuItem(ItemCollection items, string language, string title)
@@ -781,6 +763,7 @@ namespace ForkPlus.UI.UserControls
 			RepositoryReferences references = repositoryData.References;
 			LocalBranch activeBranch = references.ActiveBranch;
 			string language = ForkPlusSettings.Default.UiLanguage;
+			contextMenu.Items.Add(MenuGroup("Branch", activeBranch?.Name));
 			contextMenu.Items.Add(MainWindow.Commands.ShowCreateBranchWindow.CreateMenuItem(delegate
 			{
 				RepositoryUserControl.Commands.ShowCreateBranchWindow.Execute(repositoryUserControl, null);
@@ -800,7 +783,7 @@ namespace ForkPlus.UI.UserControls
 			if (repositoryData.GitFlowSettings != null)
 			{
 				contextMenu.Items.Add(new Separator());
-				contextMenu.Items.Add(new HeaderMenuItem(Preferences.PreferencesLocalization.Translate("Git Flow", language)));
+				contextMenu.Items.Add(MenuGroup("Git Flow"));
 				contextMenu.Items.Add(RepositoryUserControl.Commands.ShowGitFlowStartFeatureWindow.CreateMenuItem(delegate
 				{
 					RepositoryUserControl.Commands.ShowGitFlowStartFeatureWindow.Execute(repositoryUserControl, gitModule);
@@ -885,7 +868,7 @@ namespace ForkPlus.UI.UserControls
 				if (work.IsCancellationRequested || entries.Count < 2) return;
 				string T(string text) => Preferences.PreferencesLocalization.Current(text);
 				menu.Items.Add(new Separator());
-				menu.Items.Add(new HeaderMenuItem(T("Switch worktree")));
+				menu.Items.Add(MenuGroup("Switch worktree"));
 				var labels = new Dictionary<string, TextBlock>(WorkspaceScanner.PathComparer);
 				foreach (var entry in entries)
 				{
@@ -939,6 +922,7 @@ namespace ForkPlus.UI.UserControls
 			{
 				return;
 			}
+			contextMenu.Items.Add(MenuGroup("Open in", System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(gitModule.Path))));
 			global::Avalonia.Media.IImage consoleIcon = global::ForkPlus.UI.Theme.ConsoleIcon;
 			if (!(ForkPlusSettings.Default.ShellTool is ShellTool.Default))
 			{
@@ -980,18 +964,20 @@ namespace ForkPlus.UI.UserControls
 			}
 			if (filteredProjectEditors.Count != 0)
 			{
-				contextMenu.Items.Add(new Separator());
+				bool hasProjects = false;
 				foreach (ExternalProjectEditor editor2 in filteredProjectEditors)
 				{
 					string[] projectFilePaths = editor2.GetProjectFilePaths(gitModule.Path);
 					foreach (string absoluteProjectFilePath in projectFilePaths)
 					{
+						if (!hasProjects) contextMenu.AddSeparatorIfNeeded();
+						hasProjects = true;
 						string text = PathHelper.RelativePathOrFileName(gitModule.Path, absoluteProjectFilePath);
 						Image icon2 = new Image
 						{
 							Source = editor2.Icon
 						};
-						contextMenu.Items.Add(MainWindow.Commands.OpenRepositoryInExternalEditor.CreateMenuItem("Open '" + text + "' in " + editor2.Name, delegate
+						contextMenu.Items.Add(MainWindow.Commands.OpenRepositoryInExternalEditor.CreateMenuItem(Preferences.PreferencesLocalization.FormatCurrent("Open '{0}' in {1}", text, editor2.Name), delegate
 						{
 							editor2.OpenProject(absoluteProjectFilePath);
 						}, isEnabled: true, icon2));
@@ -1017,7 +1003,7 @@ namespace ForkPlus.UI.UserControls
 					{
 						Source = editor.Icon
 					};
-					contextMenu.Items.Add(MainWindow.Commands.OpenRepositoryInExternalEditor.CreateMenuItem("Open in " + editor.Name, delegate
+					contextMenu.Items.Add(MainWindow.Commands.OpenRepositoryInExternalEditor.CreateMenuItem(Preferences.PreferencesLocalization.FormatCurrent("Open in {0}", editor.Name), delegate
 					{
 						MainWindow.Commands.OpenRepositoryInExternalEditor.Execute(gitModule, editor);
 					}, isEnabled: true, icon3));
@@ -1026,7 +1012,7 @@ namespace ForkPlus.UI.UserControls
 			Remote[] array3 = activeRepositoryUserControl.RepositoryData?.Remotes.Items.ToSortedArray(Remote.ComparerIgnoreCaseNumeric);
 			if (array3 != null && array3.Length != 0)
 			{
-				contextMenu.Items.Add(new Separator());
+				bool hasRemote = false;
 				foreach (Remote remote in array3)
 				{
 					string text2 = remote.RemoteType.FriendlyName();
@@ -1037,7 +1023,11 @@ namespace ForkPlus.UI.UserControls
 					string repositoryWebpageUrl = new RepositoryUrlBuilder(remote).RepositoryWebpageUrl;
 					if (repositoryWebpageUrl != null)
 					{
-						string header = ((array3.Length > 1) ? ("View " + remote.Name + " on " + text2) : ("View on " + text2));
+						if (!hasRemote) contextMenu.AddSeparatorIfNeeded();
+						hasRemote = true;
+						string header = array3.Length > 1
+							? Preferences.PreferencesLocalization.FormatCurrent("View {0} on {1}", remote.Name, text2)
+							: Preferences.PreferencesLocalization.FormatCurrent("View on {0}", text2);
 						contextMenu.Items.Add(MainWindow.Commands.OpenUrl.CreateMenuItem(header, delegate
 						{
 							MainWindow.Commands.OpenUrl.Execute(repositoryWebpageUrl);
@@ -1053,13 +1043,17 @@ namespace ForkPlus.UI.UserControls
 			{
 				return;
 			}
-			contextMenu.Items.Add(new Separator());
 			int count = contextMenu.Items.Count;
 			CustomCommand[] array4 = customCommands;
 			foreach (CustomCommand customCommand in array4)
 			{
 				if (customCommand.OS.IsSupported())
 				{
+					if (contextMenu.Items.Count == count)
+					{
+						contextMenu.AddSeparatorIfNeeded();
+						count = contextMenu.Items.Count;
+					}
 					CustomCommandEnvironment env = new CustomCommandEnvironment(gitModule);
 					customCommand.AddCustomCommandItem(activeRepositoryUserControl, env, customCommand.Name.Split(Consts.Chars.Slash), 0, contextMenu.Items, count);
 				}
@@ -1068,10 +1062,9 @@ namespace ForkPlus.UI.UserControls
 
 		private void InitializeWorkspacesToolbarDropdownButtonContextMenu()
 		{
-			string language = ForkPlusSettings.Default.UiLanguage;
 			ContextMenu contextMenu = WorkspacesToolbarDropdownButton.ContextMenu;
 			contextMenu.Items.Clear();
-			contextMenu.Items.Add(new HeaderMenuItem(Preferences.PreferencesLocalization.Translate("Workspaces", language)));
+			contextMenu.Items.Add(MenuGroup("Workspaces"));
 			ForkPlusSettings.WorkspacesSettings workspaces = ForkPlusSettings.Default.Workspaces;
 			Workspace activeWorkspace = workspaces.ActiveWorkspace;
 			Workspace[] all = workspaces.All;

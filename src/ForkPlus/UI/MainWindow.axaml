@@ -2,17 +2,17 @@
   <ui:CustomWindow.Resources>
     <ResourceDictionary>
       <ControlTheme x:Key="MenuToggle" TargetType="ToggleButton">
-        <Setter Property="Height" Value="28"/>
-        <Setter Property="Width" Value="44"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Width" Value="30"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Template">
           <ControlTemplate TargetType="ToggleButton">
-            <Border x:Name="Plate" Background="{DynamicResource WorkspaceSurface}" CornerRadius="7"
-                    BorderBrush="{DynamicResource WorkspaceStroke}" BorderThickness="1">
-              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="5" Orientation="Horizontal" IsHitTestVisible="False">
-                <Image Source="{DynamicResource ListIcon}" Height="17" Width="17" VerticalAlignment="Center"/>
+            <Border x:Name="Plate" Background="Transparent" CornerRadius="6"
+                    BorderBrush="Transparent" BorderThickness="1">
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2" Orientation="Horizontal" IsHitTestVisible="False">
+                <Image Source="{DynamicResource ListIcon}" Height="15" Width="15" VerticalAlignment="Center"/>
                 <Path x:Name="Arrow" Data="{DynamicResource MenuArrowGeometry}" Fill="{DynamicResource SecondaryLabelBrush}"
-                      Stretch="Uniform" Width="6" Height="9" VerticalAlignment="Center"/>
+                      Stretch="Uniform" Width="4" Height="7" VerticalAlignment="Center"/>
               </StackPanel>
             </Border>
           </ControlTemplate>
@@ -22,6 +22,7 @@
         </Style>
         <Style Selector="^:checked /template/ Border#Plate">
           <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+          <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}"/>
         </Style>
         <Style Selector="^:checked /template/ Path#Arrow">
           <Setter Property="RenderTransform" Value="rotate(180deg)"/>
@@ -35,6 +36,8 @@
         <Setter Property="Template">
           <Setter.Value>
             <ControlTemplate TargetType="ui:CustomWindow">
+              <!-- Popups use window coordinates. Keep their host outside the header offset and UI zoom. -->
+              <VisualLayerManager x:Name="PART_VisualLayerManager">
               <Border BorderThickness="{TemplateBinding ui:CustomWindow.WindowResizeBorderThickness}">
                 <Border BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}">
                   <!-- 窗口菜单"放大/缩小"（Zoom In/Out，Ctrl+= / Ctrl+-）：
@@ -95,19 +98,13 @@
                         </Border>
                       </DockPanel>
                     </Border>
-                    <!-- Bug 修复（2026-09-04，同 CustomWindow/DialogWindow 模板）：补 VisualLayerManager
-                         且命名 PART_VisualLayerManager——TopLevel.OnApplyTemplate 经该名取回它，
-                         Window.OnApplyTemplate 的 EnableVisualLayerManagerLayers 会启用 internal 的
-                         EnablePopupOverlayLayer，模板内 NotificationManagerPopup 及窗口内所有 Popup
-                         （颜色选择器等）才能在无平台 IPopupImpl 的环境下经 OverlayLayer 回退打开。 -->
-                    <VisualLayerManager x:Name="PART_VisualLayerManager" Grid.Row="1">
-                      <ContentPresenter Content="{TemplateBinding Content}" ClipToBounds="True"  ContentTemplate="{TemplateBinding ContentTemplate}"/>
-                    </VisualLayerManager>
+                    <ContentPresenter Grid.Row="1" Content="{TemplateBinding Content}" ClipToBounds="True"  ContentTemplate="{TemplateBinding ContentTemplate}"/>
     <!-- Migration note：WPF ResizeGrip 已删（Avalonia 窗口缩放由系统边框处理；自绘 chrome 需 CustomWindow 自己实现） -->
                   </Grid>
                   </LayoutTransformControl>
                 </Border>
               </Border>
+              </VisualLayerManager>
             </ControlTemplate>
           </Setter.Value>
         </Setter>

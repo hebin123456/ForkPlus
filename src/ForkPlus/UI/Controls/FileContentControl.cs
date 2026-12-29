@@ -21,6 +21,8 @@ namespace ForkPlus.UI.Controls
 
 		private global::Avalonia.Controls.Control _subView;
 
+		internal Sha? ContentRevision { get; set; }
+
 		private readonly CodeEditorScrollPositionCache _positionCache = new CodeEditorScrollPositionCache();
 
 		public static readonly TextContentControlCommands Commands = new TextContentControlCommands();
@@ -188,7 +190,7 @@ namespace ForkPlus.UI.Controls
 						contextMenu.Items.Clear();
 						Commands.OpenFileInExternalEditor.AddMenuItems(RepositoryUserControl, textContentControl, contextMenu, textContent.Path);
 						contextMenu.AddSeparatorIfNeeded();
-						Commands.HunkHistory.AddMenuItems(RepositoryUserControl, c, textContent.Path, contextMenu);
+						Commands.HunkHistory.AddMenuItems(RepositoryUserControl, c, textContent.Path, contextMenu, ContentRevision);
 						contextMenu.Items.Add(new Separator());
 						Commands.Copy.AddMenuItems(textContentControl, contextMenu);
 					}

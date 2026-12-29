@@ -21,6 +21,9 @@ namespace ForkPlus.UI.Controls
 			AutomationProperties.SetName(button, label);
 		}
 
+		internal static void LabelFoldButton(Button button, bool collapsed)
+			=> Label(button, collapsed ? "Expand tab bar" : "Collapse tab bar");
+
 		internal static void ApplyLocalization(TemplatedControl tabs)
 		{
 			// Only visit this template, never a nested repository or its contents.
@@ -29,6 +32,7 @@ namespace ForkPlus.UI.Controls
 				if (child is not Button button) continue;
 				if (button.Name == "PART_ScrollLeft") Label(button, "Scroll tabs left");
 				if (button.Name == "PART_ScrollRight") Label(button, "Scroll tabs right");
+				if (button.Name == "PART_TabStripToggle") LabelFoldButton(button, tabs.Classes.Contains("tabbar-collapsed"));
 			}
 		}
 

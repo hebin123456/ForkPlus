@@ -203,11 +203,7 @@
     <Style Selector="^:pressed /template/ Path#plus">
         <Setter Value="{DynamicResource CloseButton.Pressed.Foreground}" Property="Fill" />
     </Style></ControlTheme>
-  <!-- v4.x：垂直标签条收拢/展开切换按钮主题。结构同 AddButtonStyle（透明底 + 悬停高亮），
-       但 glyph 为描边箭头 Path#chevron。方向由 ClosableTabControl 在按钮上维护 point-right
-       class 切换（左侧布局展开 ◶ / 收拢 ◷…默认 = 朝左，point-right = 朝右；
-       几何资源 TabStripChevronLeft/Right 见上方）——与 AddButtonStyle 的
-       ^:pointerover /template/ Path#plus 同款机制，不依赖嵌套模板代码查找。 -->
+  <!-- Horizontal overflow controls in the top bar and Git MM. -->
   <StreamGeometry x:Key="TabStripChevronLeft">M 7.6,2.6 L 4.2,6 L 7.6,9.4</StreamGeometry>
   <StreamGeometry x:Key="TabStripChevronRight">M 4.4,2.6 L 7.8,6 L 4.4,9.4</StreamGeometry>
   <ControlTheme x:Key="TabStripToggleStyle" TargetType="Button">
@@ -238,6 +234,42 @@
     </Style>
     <Style Selector="^.point-right /template/ Path#chevron">
       <Setter Property="Data" Value="{DynamicResource TabStripChevronRight}" />
+    </Style>
+  </ControlTheme>
+  <!-- The vertical rail has its own grip. Retain the horizontal overflow affordance above. -->
+  <ControlTheme x:Key="TabStripFoldStyle" TargetType="Button">
+    <Setter Property="Width" Value="24"/>
+    <Setter Property="Height" Value="40"/>
+    <Setter Property="Margin" Value="-11,0"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="HorizontalAlignment" Value="Center"/>
+    <Setter Property="Focusable" Value="False"/>
+    <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="Template">
+      <ControlTemplate TargetType="Button">
+        <Border Background="Transparent">
+          <Border x:Name="Grip" Width="18" Height="34" CornerRadius="9"
+                  BorderThickness="1" BorderBrush="{DynamicResource WorkspaceStroke}"
+                  Background="{DynamicResource WorkspaceSurface}" BoxShadow="0 1 3 0 #16000000"
+                  VerticalAlignment="Center" HorizontalAlignment="Center">
+            <Path x:Name="Arrow" Width="5" Height="9" Stretch="Uniform" Data="{DynamicResource MenuArrowGeometry}"
+                  Fill="{DynamicResource SecondaryLabelBrush}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+          </Border>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+    <Style Selector="^:not(.point-right) /template/ Path#Arrow">
+      <Setter Property="RenderTransform" Value="rotate(180deg)"/>
+    </Style>
+    <Style Selector="^:pointerover /template/ Border#Grip">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceTint}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceAccent}"/>
+    </Style>
+    <Style Selector="^:pointerover /template/ Path#Arrow">
+      <Setter Property="Fill" Value="{DynamicResource WorkspaceTintText}"/>
+    </Style>
+    <Style Selector="^:pressed /template/ Border#Grip">
+      <Setter Property="Height" Value="30"/>
     </Style>
   </ControlTheme>
   <!-- 为避免隐式 Theme 查找失败，提供具名 key + x:Type 别名两种访问方式。 -->
@@ -309,7 +341,7 @@
                    视觉横跨分隔线两侧、不挤占标签条与内容区；声明在最后 = 绘制在两侧面板之上。
                    箭头方向 = 按钮上的 point-right class（ClosableTabControl 维护）。
                    Focusable=False：不抢标签切换的键盘焦点。 -->
-              <Button Grid.Column="1" Width="18" Height="18" Margin="-8,0" VerticalAlignment="Center" HorizontalAlignment="Center" Focusable="False" x:Name="PART_TabStripToggle" Theme="{DynamicResource TabStripToggleStyle}" />
+              <Button Grid.Column="1" x:Name="PART_TabStripToggle" Theme="{DynamicResource TabStripFoldStyle}" />
             </Grid>
           </ControlTemplate>
         </Setter.Value>
@@ -338,7 +370,7 @@
               </DockPanel>
               <!-- 同 tabbar-left：切换按钮悬浮在分隔线上（GridSplitter 与按钮同处 column 1，
                    按钮后声明 = 绘制在两侧面板之上）。 -->
-              <Button Grid.Column="1" Width="18" Height="18" Margin="-8,0" VerticalAlignment="Center" HorizontalAlignment="Center" Focusable="False" x:Name="PART_TabStripToggle" Theme="{DynamicResource TabStripToggleStyle}" />
+              <Button Grid.Column="1" x:Name="PART_TabStripToggle" Theme="{DynamicResource TabStripFoldStyle}" />
             </Grid>
           </ControlTemplate>
         </Setter.Value>
@@ -346,7 +378,7 @@
     </Style>
     <!-- v4.x：垂直标签条收拢态（ClosableTabControl 附加 tabbar-collapsed class）。
          收拢 = 标签条列宽压到 0（宽度由代码管理，因列 MinWidth=120 需同步放开），
-         隐藏"+"按钮/标签列表/拖拽条；分隔列只剩切换按钮（边距归零 → 18px 展开条）。 -->
+         隐藏"+"按钮/标签列表/拖拽条；分隔列只剩展开按钮，保证整个点击区域都在窗口内。 -->
     <Style Selector="^.tabbar-collapsed /template/ Button#PART_Add">
       <Setter Property="IsVisible" Value="False" />
     </Style>
@@ -357,6 +389,7 @@
       <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector="^.tabbar-collapsed /template/ Button#PART_TabStripToggle">
+      <Setter Property="Width" Value="20" />
       <Setter Property="Margin" Value="0" />
     </Style>
   </ControlTheme>

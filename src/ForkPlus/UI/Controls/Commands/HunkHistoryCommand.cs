@@ -1,9 +1,11 @@
 using Avalonia.Controls;
+using ForkPlus.Git;
 using ForkPlus.Git.Diff.Presentation;
 using ForkPlus.UI.Commands;
+using ForkPlus.UI.Controls.Editor;
 using ForkPlus.UI.Controls.Editor.Diff;
+using ForkPlus.UI.Controls.Editor.Diff.LineBlame;
 using ForkPlus.UI.UserControls;
-using AvaloniaEdit.Document;
 
 namespace ForkPlus.UI.Controls.Commands
 {
@@ -11,73 +13,82 @@ namespace ForkPlus.UI.Controls.Commands
 	{
 		public void AddMenuItems(RepositoryUserControl repositoryUserControl, DiffCodeEditor editor, string path, ContextMenu menu)
 		{
-			(Range, VisualPatch)? selection = GetCharSelection(editor);
+			var selection = GetHistorySelection(editor, path);
 			menu.AddMenuItem("History for Selected Lines", delegate
 			{
-				Range item = selection.Value.Item1;
-				VisualPatch item2 = selection.Value.Item2;
-				int? visualLineNumber = item2.GetVisualLineNumber(item.Start);
-				if (visualLineNumber.HasValue)
+				if (selection != null)
 				{
-					int valueOrDefault = visualLineNumber.GetValueOrDefault();
-					visualLineNumber = item2.GetVisualLineNumber(item.End);
-					if (visualLineNumber.HasValue)
-					{
-						int valueOrDefault2 = visualLineNumber.GetValueOrDefault();
-						RepositoryUserControl.Commands.ShowFileHistoryWindow.Execute(repositoryUserControl, new ShowFileHistoryWindowCommand.Mode.Hunk(path, new Range(valueOrDefault, valueOrDefault2)), null);
-					}
-					else
-					{
-						Log.Error($"Failed to find end line at {item.End}");
-					}
+					RepositoryUserControl.Commands.ShowFileHistoryWindow.Execute(repositoryUserControl, selection, null);
 				}
-				else
-				{
-					Log.Error($"Failed to find start line at {item.Start}");
-				}
-			}, null, null, selection.HasValue);
+			}, null, null, selection != null);
 		}
 
-		public void AddMenuItems(RepositoryUserControl repositoryUserControl, TextContentControl editor, string path, ContextMenu menu)
+		public void AddMenuItems(RepositoryUserControl repositoryUserControl, TextContentControl editor, string path, ContextMenu menu, Sha? revision = null)
 		{
 			Range? selection = GetLineSelection(editor);
 			menu.AddMenuItem("History for Selected Lines", delegate
 			{
 				if (selection.HasValue)
 				{
-					Range valueOrDefault = selection.GetValueOrDefault();
-					RepositoryUserControl.Commands.ShowFileHistoryWindow.Execute(repositoryUserControl, new ShowFileHistoryWindowCommand.Mode.Hunk(path, valueOrDefault), null);
+					RepositoryUserControl.Commands.ShowFileHistoryWindow.Execute(repositoryUserControl,
+						new ShowFileHistoryWindowCommand.Mode.Hunk(path, selection.Value), revision);
 				}
 			}, null, null, selection.HasValue);
 		}
 
-		private (Range, VisualPatch)? GetCharSelection(DiffCodeEditor editor)
+		internal static ShowFileHistoryWindowCommand.Mode.Hunk GetHistorySelection(DiffCodeEditor editor, string path)
 		{
-			VisualPatch visualPatch = editor.VisualPatch;
-			if (visualPatch == null)
+			var context = editor.LineContext;
+			if (editor.VisualPatch == null || context == null || context.Info.Mode == LineBlameMode.Disabled ||
+				GetLineSelection(editor) is not Range selection)
 			{
 				return null;
 			}
-			Range item = new Range(editor.SelectionStart, editor.SelectionStart + editor.SelectionLength);
-			if (item.Length == 0)
+
+			int? oldStart = null, oldEnd = null, newStart = null, newEnd = null;
+			bool hasDeleted = false, hasAdded = false;
+			for (int i = selection.Start; i <= selection.End; i++)
 			{
-				return null;
+				var (from, to) = editor.FileLines(i);
+				if (from > 0)
+				{
+					oldStart ??= from;
+					oldEnd = from;
+					hasDeleted |= !to.HasValue;
+				}
+				if (to > 0)
+				{
+					newStart ??= to;
+					newEnd = to;
+					hasAdded |= !from.HasValue;
+				}
 			}
-			return (item, visualPatch);
+			if (oldStart == null && newStart == null) return null;
+
+			// Only the base side is committed for staged/unstaged changes. An added
+			// line can have the same number as an unrelated line in HEAD.
+			bool worktree = context.Info.Mode == LineBlameMode.WorkingTree;
+			if (worktree && (oldStart == null || context.Info.IsUntracked))
+			{
+				return new ShowFileHistoryWindowCommand.Mode.Hunk(path, Range.Zero);
+			}
+			bool oldSide = worktree || editor.DiffViewMode == DiffViewMode.SideBySideOld ||
+				newStart == null || (hasDeleted && !hasAdded);
+			if (oldSide && oldStart.HasValue)
+			{
+				return new ShowFileHistoryWindowCommand.Mode.Hunk(context.GetBlamePath(oldSide: true),
+					new Range(oldStart.Value, oldEnd.Value), worktree ? context.Info.OldRevisionSpec : context.GetOldRevisionSpec());
+			}
+			return new ShowFileHistoryWindowCommand.Mode.Hunk(path, new Range(newStart.Value, newEnd.Value), context.Info.NewRevisionSpec);
 		}
 
-		private Range? GetLineSelection(TextContentControl editor)
+		internal static Range? GetLineSelection(CodeEditor editor)
 		{
-			int selectionStart = editor.SelectionStart;
-			int offset = editor.SelectionStart + editor.SelectionLength;
-			DocumentLine lineByOffset = editor.Document.GetLineByOffset(selectionStart);
-			DocumentLine lineByOffset2 = editor.Document.GetLineByOffset(offset);
-			Range value = new Range(lineByOffset.LineNumber, lineByOffset2.LineNumber);
-			if (value.Length == 0)
-			{
-				return null;
-			}
-			return value;
+			if (editor.SelectionLength == 0) return null;
+			// SelectionEnd is exclusive. Selecting through a newline must not add the next line.
+			int start = editor.SelectionStart;
+			return new Range(editor.Document.GetLineByOffset(start).LineNumber,
+				editor.Document.GetLineByOffset(start + editor.SelectionLength - 1).LineNumber);
 		}
 	}
 }

@@ -214,13 +214,25 @@ namespace ForkPlus.UI.Dialogs
 				ShowFileHistoryWindowCommand.Mode.Hunk hunk = mode as ShowFileHistoryWindowCommand.Mode.Hunk;
 				if (hunk != null)
 				{
+					if (hunk.LineRange.Start < 1 || (!repositoryData.References.HeadSha.HasValue && hunk.RevisionSpec == null && !_revisionToSelect.HasValue))
+					{
+						ShowEmptyHistory("These lines have not been committed yet.");
+						return;
+					}
+					var module = GitModule;
+					string revisionSpec = hunk.RevisionSpec ?? _revisionToSelect?.ToString() ?? _targetReference?.Sha.ToString() ?? repositoryData.References.HeadSha?.ToString();
 					BusyIndicator.Show();
-					GitCommandResult<(RevisionWithFiles[], string[])> gitCommandResult = await Task.Run(() => new GetFileHistoryGitCommand().Execute(GitModule, hunk.Path, hunk.LineRange, _targetReference?.Sha));
+					GitCommandResult<(RevisionWithFiles[], string[])> gitCommandResult = await Task.Run(() => new GetFileHistoryGitCommand().ExecuteAtRevision(module, hunk.Path, hunk.LineRange, revisionSpec));
 					if (_closed) return;
 					BusyIndicator.Hide();
 					if (!gitCommandResult.Succeeded)
 					{
 						ShowErrorFallback(gitCommandResult.Error);
+						return;
+					}
+					if (gitCommandResult.Result.Item1.Length == 0)
+					{
+						ShowEmptyHistory("No matching lines in this revision.");
 						return;
 					}
 					_revisions = gitCommandResult.Result.Item1;
@@ -243,6 +255,11 @@ namespace ForkPlus.UI.Dialogs
 					if (!gitCommandResult2.Succeeded)
 					{
 						ShowErrorFallback(gitCommandResult2.Error);
+						return;
+					}
+					if (gitCommandResult2.Result.Length == 0)
+					{
+						ShowEmptyHistory("No commits found for this path.");
 						return;
 					}
 					_revisions = gitCommandResult2.Result;
@@ -281,7 +298,12 @@ namespace ForkPlus.UI.Dialogs
 			}
 			catch (Exception ex)
 			{
-				Log.Error("OnInitialized failed", ex);
+				Log.Error("Loading file history failed", ex);
+				if (!_closed)
+				{
+					BusyIndicator.Hide();
+					ShowErrorFallback(ex.Message);
+				}
 			}
 		}
 
@@ -684,13 +706,29 @@ namespace ForkPlus.UI.Dialogs
 			MainWindow.ActiveRepositoryUserControl?.SelectRevision(sha, filePath);
 		}
 
+		private void ShowEmptyHistory(string message)
+		{
+			BusyIndicator.Hide();
+			TimelineTrack.Hide();
+			RevisionTimeLine.Hide();
+			CodeEditorFallbackUserControl.Show();
+			CodeEditorFallbackUserControl.FallbackTitle = Translate("No commit history yet");
+			CodeEditorFallbackUserControl.FallbackMessage = Translate(message);
+		}
+
 		private void ShowErrorFallback(GitCommandError error)
 		{
-			ShowErrorFallback(error.ToString());
+			string message = error.FriendlyDescription ?? error.ToString();
+			// Git tracing can surround the useful error with full command lines.
+			string fatal = message.Split('\n').FirstOrDefault(line => line.StartsWith("fatal: ", StringComparison.Ordinal));
+			ShowErrorFallback(fatal?.Trim() ?? message);
 		}
 
 		private void ShowErrorFallback(string errorString)
 		{
+			BusyIndicator.Hide();
+			TimelineTrack.Hide();
+			RevisionTimeLine.Hide();
 			CodeEditorFallbackUserControl.Show();
 			CodeEditorFallbackUserControl.FallbackTitle = Translate("Error");
 			CodeEditorFallbackUserControl.FallbackMessage = errorString;

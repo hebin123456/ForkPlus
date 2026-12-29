@@ -1,13 +1,12 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using ForkPlus.Settings;
+using ForkPlus.UI.UserControls.Preferences;
 
 namespace ForkPlus.UI.Dialogs
 {
 	public class WorkspaceViewModel : INotifyPropertyChanged
 	{
-		private const string DefaultName = "New Workspace";
-
 		[Null]
 		private readonly Workspace _workspace;
 
@@ -35,6 +34,10 @@ namespace ForkPlus.UI.Dialogs
 				NotifyPropertyChanged("DisplayName");
 			}
 		}
+
+		public bool IsActive => _workspace != null && _workspace.Id == ForkPlusSettings.Default.Workspaces.ActiveWorkspace?.Id;
+		public string CurrentLabel => PreferencesLocalization.Current("Current");
+		public string MembersLabel => PreferencesLocalization.FormatCurrent("{0} repositories", _workspace?.Members.Length ?? 0);
 
 		public string DisplayName
 		{
@@ -79,14 +82,10 @@ namespace ForkPlus.UI.Dialogs
 
 		public Workspace CreateWorkspace()
 		{
-			string[] array = _workspace?.Repositories ?? new string[0];
-			string activeRepository = _workspace?.ActiveRepository ?? array.FirstItem();
-			return _workspace == null ? new Workspace(Name, array, activeRepository)
-				: new Workspace(Name, array, activeRepository, _workspace.Id, _workspace.Members)
-				{
-					OverviewOpen = _workspace.OverviewOpen,
-					OverviewSelected = _workspace.OverviewSelected
-				};
+			if (_workspace == null) return new Workspace(Name, System.Array.Empty<string>(), null);
+			// An open overview keeps this workspace and its session-only fetch state.
+			_workspace.Name = Name;
+			return _workspace;
 		}
 
 		private void NotifyPropertyChanged([CallerMemberName] string propertyName = "")

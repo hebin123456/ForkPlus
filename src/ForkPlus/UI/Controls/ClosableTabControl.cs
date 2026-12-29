@@ -133,7 +133,7 @@ namespace ForkPlus.UI.Controls
 			// 收拢 class 仅在垂直布局下有意义（顶部模板无切换按钮，收拢态遗留 class 会让
 			// 切回垂直时模板隐藏逻辑误触发）→ Top 一律移除，Left/Right 且已收拢才补回。
 			// 模板 class 变化触发重新套模板 → OnApplyTemplate 里 ApplyTabStripCollapseState
-			// 会按收拢态恢复列宽（18px）或持久化宽度。
+			// 会按收拢态恢复列宽（0）或持久化宽度。
 			Classes.Remove("tabbar-collapsed");
 			if (layout != TabBarLayout.Top && _tabStripCollapsed)
 			{
@@ -248,7 +248,7 @@ namespace ForkPlus.UI.Controls
 				toggle.Click -= TabStripToggle_Clicked;
 				toggle.Click += TabStripToggle_Clicked;
 			}
-			// 按收拢态恢复列宽（收拢 → 18px 且放开 MinWidth；展开 → 持久化宽度）+ 箭头方向。
+			// 按收拢态恢复列宽（收拢 → 0 且放开 MinWidth；展开 → 持久化宽度）+ 箭头方向。
 			// 布局切换（Left↔Right）重建模板后由此统一收敛，避免旧模板列宽残留。
 			ApplyTabStripCollapseState();
 		}
@@ -257,7 +257,7 @@ namespace ForkPlus.UI.Controls
 		/// v4.x：把当前收拢态同步到 UI——1) tabbar-collapsed class（模板侧隐藏 + 按钮/标签
 		/// 列表/Splitter）；2) 标签条列宽（收拢 = CollapsedStripWidth 且 MinWidth 放开到 0，
 		/// 展开 = 持久化的 TabStripWidth 且 MinWidth 恢复 120——模板 XAML 的 MinWidth=120
-		/// 会钳住 18px，必须代码同步放开）；3) 箭头方向（见 UpdateTabStripToggleGlyph）。
+		/// 会钳住收拢列宽，必须代码同步放开）；3) 箭头方向（见 UpdateTabStripToggleGlyph）。
 		/// 幂等：OnApplyTemplate / toggle 点击 / 布局切换均调用。
 		/// </summary>
 		private void ApplyTabStripCollapseState()
@@ -302,21 +302,15 @@ namespace ForkPlus.UI.Controls
 		/// <summary>
 		/// 箭头指向 = 收拢动作方向：展开态箭头指向即将收拢的一侧（Left 布局 ◀ / Right 布局 ▶），
 		/// 收拢态指向即将展开的一侧（Left 布局 ▶ / Right 布局 ◀）——即 (layout==Left) XOR collapsed。
-		/// 实现方式 = 切换按钮上的 point-right class（TabStripToggleStyle 内
-		/// ^.point-right /template/ Path#chevron 换几何资源；默认朝左）。不用代码直接改
-		/// Path.Data：嵌套模板内容查找不可靠（右侧布局箭头停留在默认左箭头的实际缺陷），
-		/// class + 主题样式与 AddButtonStyle 的 plus 同款机制。
+		/// 复用菜单箭头，由 TabStripFoldStyle 按 point-right 类旋转。
 		/// </summary>
 		private void UpdateTabStripToggleGlyph()
 		{
 			if (this.GetTemplateChild(TabStripToggle) is Button toggle)
 			{
 				bool pointLeft = (_tabBarLayout == TabBarLayout.Left) != _tabStripCollapsed;
-				toggle.Classes.Remove("point-right");
-				if (!pointLeft)
-				{
-					toggle.Classes.Add("point-right");
-				}
+				toggle.Classes.Set("point-right", !pointLeft);
+				TabStripNavigation.LabelFoldButton(toggle, _tabStripCollapsed);
 			}
 		}
 
@@ -339,7 +333,7 @@ namespace ForkPlus.UI.Controls
 		// 原 global::Avalonia.Layout 编译报 CS0234）。
 		private void TabStripHost_SizeChanged(object sender, global::Avalonia.Controls.SizeChangedEventArgs e)
 		{
-			// 收拢态：列宽由代码压到 18px，此变化不属于用户拖拽，不能写回 TabStripWidth
+			// 收拢态：列宽由代码压到 0，此变化不属于用户拖拽，不能写回 TabStripWidth
 			//（展开时恢复的正是该持久化值）。
 			if (_restoringStripWidth || _tabStripCollapsed)
 			{

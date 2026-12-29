@@ -53,9 +53,10 @@ namespace ForkPlus.UI.Controls
 			}
 			// 兼容 WPF 行为：下拉菜单宽度至少与触发按钮等宽（原版不会因某个长文本把菜单撑得很宽）。
 			// 这里用 MinWidth，既保证等宽，又避免某些菜单需要更宽时被硬裁剪。
-			contextMenu.MinWidth = Math.Max(contextMenu.MinWidth, Bounds.Width);
+			if (!contextMenu.Classes.Contains("toolbarFlyout"))
+				contextMenu.MinWidth = Math.Max(contextMenu.MinWidth, Bounds.Width);
 			contextMenu.PlacementTarget = this;
-			contextMenu.Placement = PlacementMode.Bottom;
+			contextMenu.Placement = contextMenu.Classes.Contains("toolbarFlyout") ? PlacementMode.BottomEdgeAlignedRight : PlacementMode.Bottom;
 
 			global::ForkPlus.UI.WpfCompat.ContextMenuCompat.AttachAutoDismiss(contextMenu, this);
 			contextMenu.Closed -= ContextMenu_Closed;

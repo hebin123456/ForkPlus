@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -128,6 +129,30 @@ namespace ForkPlus.Tests
 						Assert.Same(items[0], tabs.SelectedTab);
 						Assert.True(items[0].Bounds.Width >= 119);
 						Assert.Equal(layout != TabBarLayout.Top, items[0].Classes.Contains("vertical"));
+						if (layout == TabBarLayout.Top) continue;
+						var fold = UiClick.Find<Button>(tabs, "PART_TabStripToggle");
+						var width = settings.TabStripWidth;
+						var label = Avalonia.Automation.AutomationProperties.GetName(fold);
+						Assert.False(string.IsNullOrWhiteSpace(label));
+						for (int pass = 0; pass < 2; pass++)
+						{
+							bool collapsed = pass == 1;
+							Assert.Equal(collapsed, tabs.Classes.Contains("tabbar-collapsed"));
+							Assert.Equal((layout == TabBarLayout.Right) != collapsed, fold.Classes.Contains("point-right"));
+							Assert.InRange(fold.Bounds.Height, 34, 44);
+							Assert.InRange(fold.Bounds.Width, 18, 26);
+							var start = fold.TranslatePoint(default, window).Value;
+							Assert.InRange(start.X, 0, window.ClientSize.Width - fold.Bounds.Width);
+							if (collapsed) Assert.NotEqual(label, Avalonia.Automation.AutomationProperties.GetName(fold));
+							var point = start + new Point(fold.Bounds.Width / 2, fold.Bounds.Height / 2);
+							window.MouseMove(point);
+							window.MouseDown(point, Avalonia.Input.MouseButton.Left);
+							window.MouseUp(point, Avalonia.Input.MouseButton.Left);
+							Dispatcher.UIThread.RunJobs();
+							Assert.Equal(!collapsed, settings.TabStripCollapsed);
+							Assert.Equal(width, settings.TabStripWidth);
+							Assert.Same(items[0], tabs.SelectedTab);
+						}
 					}
 				}
 				finally

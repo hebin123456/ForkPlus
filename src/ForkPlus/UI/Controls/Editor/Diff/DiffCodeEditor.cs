@@ -95,9 +95,14 @@ namespace ForkPlus.UI.Controls.Editor.Diff
 			RefreshScrollbarMap();
 		}
 
+		internal LineBlameContext LineContext { get; private set; }
+
+		internal (int? From, int? To) FileLines(int documentLine) => _diffLineNumberMargin.FileLines(documentLine);
+
 		/// <summary>给左侧行号 margin 注入 blame 上下文（供 FileDiffControl 按当前 diff 来源设置）。</summary>
 		public void SetLineBlameContext([Null] LineBlameContext context)
 		{
+			LineContext = context;
 			_diffLineNumberMargin.SetLineBlameContext(context);
 		}
 

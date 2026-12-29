@@ -398,12 +398,26 @@ namespace ForkPlus.UI
 				e.Handled = true;
 				return;
 			}
-			if (!e.Handled && e.Key == Key.F && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control) &&
-				TabManager?.ActiveRepositoryManager is { } manager)
+			// The view may have no focused row just after opening or changing tabs.
+			// Give focused editors and their own search handlers first refusal.
+			if (!e.Handled && e.Key == Key.F && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control))
 			{
-				manager.FocusFilter();
-				e.Handled = true;
-				return;
+				if (TabManager?.ActiveRepositoryManager is { } manager)
+				{
+					manager.FocusFilter();
+					e.Handled = true;
+					return;
+				}
+				if (TabManager?.ActiveRepositoryUserControl is { } repository && e.Source is not TextBox)
+				{
+					if (repository.ViewMode == RepositoryViewMode.RevisionViewMode)
+						repository.Content.RevisionListViewUserControl.RevisionSearchPanelUserControl.ShowSearchBar();
+					else if (repository.ViewMode == RepositoryViewMode.CommitViewMode)
+						repository.Content.CommitUserControl.StageFileUserControl.FilterTextBox.FocusAndSelectAllText();
+					else return;
+					e.Handled = true;
+					return;
+				}
 			}
 			if (e.Key == Key.O && Keyboard.IsKeyDown(Key.LeftCtrl) && Keyboard.IsKeyDown(Key.LeftAlt))
 			{

@@ -16,6 +16,7 @@ namespace ForkPlus.UI.Controls
 			// 作为“只读分组标题”展示：必须可见但不可交互。
 			// Avalonia 在某些菜单主题/平台下 Disabled 的 MenuItem 可能会变得不明显；
 			// 因此保持 Enabled，但禁用命中测试 + 禁用聚焦，达到 WPF HeaderMenuItem 的效果。
+			Classes.Add("menuGroup");
 			base.Header = PreferencesLocalization.MenuHeader(title);
 			base.Focusable = false;
 			base.IsHitTestVisible = false;

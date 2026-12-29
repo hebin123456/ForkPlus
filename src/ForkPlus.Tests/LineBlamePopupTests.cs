@@ -12,6 +12,7 @@ using ForkPlus.Git.Commands;
 using ForkPlus.Git.Diff;
 using ForkPlus.Git.Diff.Presentation;
 using ForkPlus.UI.Controls;
+using ForkPlus.UI.Controls.Commands;
 using ForkPlus.UI.Controls.Editor.Diff;
 using ForkPlus.UI.Controls.Editor.Diff.LineBlame;
 using ForkPlus.UI.UserControls;
@@ -64,7 +65,7 @@ namespace ForkPlus.Tests
 						HasHistory = true,
 						HistoryPath = "a.txt",
 						HistoryLine = 12,
-						HistoryStartSha = revision.Sha,
+						HistoryRevisionSpec = revision.Sha.ToString(),
 						FilePath = "a.txt"
 					});
 					Assert.True(popup.PrimaryPanel.IsVisible);
@@ -101,6 +102,53 @@ namespace ForkPlus.Tests
 				}
 			});
 			Assert.True(crash == null, "行号 blame 浮窗渲染异常：\n" + crash);
+		}
+
+		[Fact]
+		public void HistorySelection_UsesCommittedSideAndInclusiveLineNumbers()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				const string sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+				var diff = new Diff("old.txt", "new.txt", null, null, "111", "222",
+					new[] { "context\n", "deleted\n", "added\n", "more\n", "tail\n" },
+					new[] { new Chunk(7, 3, 12, 4, null, new[]
+					{
+						new SubChunk(new Range(0, 1), new Range(1, 2), new Range(2, 4), new Range(4, 5), NoNewLineAtEndOfFile.None)
+					}) }, null, Diff.FileType.Text, false);
+				var editor = new DiffCodeEditor(DiffViewMode.Split);
+				editor.VisualPatch = VisualPatch.CreateVisualPatch(diff, false, DiffLocation.Staged);
+				void SetContext(LineBlameInfo info) => editor.SetLineBlameContext(new LineBlameContext(null, null, "new.txt", "old.txt", info));
+				void Select(string line, int count = 1)
+				{
+					int offset = editor.Text.IndexOf(line, StringComparison.Ordinal);
+					Assert.True(offset >= 0);
+					var last = editor.Document.GetLineByNumber(editor.Document.GetLineByOffset(offset).LineNumber + count - 1);
+					editor.Select(offset, last.Offset + last.TotalLength - offset);
+				}
+				SetContext(LineBlameInfo.WorkingTree(true, false, null));
+				Assert.Null(HunkHistoryCommand.GetHistorySelection(editor, "new.txt"));
+				Select("added", 2);
+				Assert.Equal(0, HunkHistoryCommand.GetHistorySelection(editor, "new.txt").LineRange.Start);
+				Select("tail");
+				var previous = HunkHistoryCommand.GetHistorySelection(editor, "new.txt");
+				Assert.Equal("old.txt", previous.Path);
+				Assert.Equal(new Range(9, 9), previous.LineRange);
+				SetContext(LineBlameInfo.Revision(sha, null));
+				Select("deleted");
+				var removed = HunkHistoryCommand.GetHistorySelection(editor, "new.txt");
+				Assert.Equal(sha + "~1", removed.RevisionSpec);
+				Assert.Equal("old.txt", removed.Path);
+				Assert.Equal(new Range(8, 8), removed.LineRange);
+				Select("added", 2);
+				var added = HunkHistoryCommand.GetHistorySelection(editor, "new.txt");
+				Assert.Equal(sha, added.RevisionSpec);
+				Assert.Equal("new.txt", added.Path);
+				Assert.Equal(new Range(13, 14), added.LineRange);
+				var file = new TextContentControl { Text = "one\ntwo\n" };
+				file.Select(1, 3);
+				Assert.Equal(new Range(1, 1), HunkHistoryCommand.GetLineSelection(file));
+			});
 		}
 
 		[Fact]

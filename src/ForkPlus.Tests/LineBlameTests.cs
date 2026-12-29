@@ -110,6 +110,71 @@ namespace ForkPlus.Tests
 			}
 		}
 
+		[Fact]
+		public void MissingLineHistory_IsEmptyButInvalidRevisionsAreErrors()
+		{
+			string repo = TestRepoFactory.CreateWorkingDir();
+			try
+			{
+				var module = new GitModule(repo, Path.Combine(repo, ".git"), null, null);
+				var query = new GetFileHistoryGitCommand();
+				const string path = "publish/win-x64/Docs/gitmm.ja.md";
+				Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(repo, path)));
+				File.WriteAllText(Path.Combine(repo, path), "new file");
+				foreach (var item in new[] { (path, new Range(42, 56)), ("a.txt", new Range(5, 5)), ("a.txt", Range.Zero) })
+				{
+					var history = query.Execute(module, item.Item1, item.Item2, null);
+					Assert.True(history.Succeeded, history.Error?.ToString());
+					Assert.Empty(history.Result.Item1);
+					Assert.Empty(history.Result.Item2);
+				}
+				var file = query.Execute(module, Array.Empty<Submodule>(), path, null);
+				Assert.True(file.Succeeded, file.Error?.ToString());
+				Assert.Empty(file.Result);
+				Assert.False(query.Execute(module, "a.txt", new Range(1, 1), Sha.Zero).Succeeded);
+				Assert.False(query.ExecuteAtRevision(module, "a.txt", new Range(1, 1), "--all").Succeeded);
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
+		[Fact]
+		public void HistoryBeforeRenameOrDelete_UsesParentAndOriginalPath()
+		{
+			string repo = TestRepoFactory.CreateClean();
+			try
+			{
+				const string oldPath = "original [1].txt";
+				File.WriteAllText(Path.Combine(repo, oldPath), "first\nsecond\n");
+				TestRepoFactory.GitOutput(repo, "add -- .");
+				TestRepoFactory.GitOutput(repo, "commit -m original");
+				string original = TestRepoFactory.GitOutput(repo, "rev-parse HEAD").Trim();
+				TestRepoFactory.GitOutput(repo, "mv \"original [1].txt\" new.txt");
+				TestRepoFactory.GitOutput(repo, "commit -m renamed");
+				string renamed = TestRepoFactory.GitOutput(repo, "rev-parse HEAD").Trim();
+				TestRepoFactory.GitOutput(repo, "rm new.txt");
+				TestRepoFactory.GitOutput(repo, "commit -m deleted");
+				var module = new GitModule(repo, Path.Combine(repo, ".git"), null, null);
+				var query = new GetFileHistoryGitCommand();
+				var history = query.ExecuteAtRevision(module, oldPath, new Range(2, 2), renamed + "~1");
+				Assert.True(history.Succeeded, history.Error?.ToString());
+				Assert.Equal(original, Assert.Single(history.Result.Item1).Sha.ToString());
+				Assert.Contains("second", Assert.Single(history.Result.Item2));
+				var deleted = query.ExecuteAtRevision(module, "new.txt", new Range(1, 1), "HEAD~1");
+				Assert.True(deleted.Succeeded, deleted.Error?.ToString());
+				Assert.NotEmpty(deleted.Result.Item1);
+				var file = query.Execute(module, Array.Empty<Submodule>(), oldPath, ParseSha(original));
+				Assert.True(file.Succeeded, file.Error?.ToString());
+				Assert.Equal(original, Assert.Single(file.Result).Sha.ToString());
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
 		private static GetBlameGitCommand.BlameChunk CreateChunk(int lineNumber, int lineCount, Sha sha)
 		{
 			Revision revision = new Revision(sha, new RevisionHeader(new UserIdentity("Test", "test@example.com"), DateTime.Now, "subject", hasBody: false));

@@ -209,6 +209,80 @@ namespace ForkPlus.Tests
 			});
 		}
 
+		[Theory]
+		[InlineData(true, false)]
+		[InlineData(false, false)]
+		[InlineData(true, true)]
+		public void TitleMenu_FileCommandSurvivesPointerPressAndRunsExactlyOnce(bool compact, bool narrow)
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var settings = ForkPlusSettings.Default;
+				var previous = settings.CompactMenu;
+				var root = TestRepoFactory.CreateClean();
+				E2eMainWindowHarness.OpenRepository(root, out var window);
+				try
+				{
+					settings.CompactMenu = compact;
+					window.Width = 1180;
+					var area = UiClick.Find<Grid>(window, "PART_MenuArea");
+					if (narrow) area.MaxWidth = 135;
+					window.UpdateMenuLayout();
+					Dispatcher.UIThread.RunJobs();
+					var toggle = UiClick.Find<Avalonia.Controls.Primitives.ToggleButton>(window, "PART_MenuToggle");
+					var menu = UiClick.Find<Menu>(window, "PART_MainMenu");
+					var strip = UiClick.Find<StackPanel>(window, "PART_MenuStrip");
+					void Click(Control target, Action afterPress = null)
+					{
+						window.UpdateLayout();
+						var point = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window).Value;
+						window.MouseMove(point);
+						window.MouseDown(point, Avalonia.Input.MouseButton.Left);
+						Dispatcher.UIThread.RunJobs();
+						afterPress?.Invoke();
+						window.MouseUp(point, Avalonia.Input.MouseButton.Left);
+						Dispatcher.UIThread.RunJobs();
+					}
+					if (compact || narrow)
+					{
+						Assert.InRange(toggle.Bounds.Width, 24, 34);
+						Click(toggle);
+					}
+					MenuItem file;
+					if (narrow)
+					{
+						var overflow = window.GetVisualDescendants().OfType<ContextMenu>().Single(x => x.IsOpen);
+						file = (MenuItem)overflow.Items[0];
+					}
+					else
+					{
+						Assert.True(UiClick.WaitFor(() =>
+						{
+							using var frame = window.CaptureRenderedFrame();
+							return strip.Bounds.Width >= menu.Bounds.Width && strip.Opacity >= 0.99;
+						}, 3000));
+						file = (MenuItem)menu.Items[0];
+					}
+					Click(file);
+					Assert.True(file.IsSubMenuOpen);
+					var newTab = file.Items.OfType<MenuItem>().Single(x => x.InputGesture?.Key == Avalonia.Input.Key.T);
+					int invoked = 0;
+					newTab.Click += (_, _) => invoked++;
+					// A submenu can live in a separate popup host outside the title bar visual tree.
+					Click(newTab, () => Assert.True(file.IsSubMenuOpen));
+					Assert.Equal(1, invoked);
+					Assert.NotNull(window.TabManager.ActiveRepositoryManager);
+					Assert.False(file.IsSubMenuOpen);
+				}
+				finally
+				{
+					settings.CompactMenu = previous;
+					E2eMainWindowHarness.CloseRepositoryTab(window, root);
+					TestRepoFactory.Cleanup(root);
+				}
+			});
+		}
+
 		private static void CheckManual()
 		{
 			var window = new GitMmReferenceWindow { Width = 560, Height = 420 };

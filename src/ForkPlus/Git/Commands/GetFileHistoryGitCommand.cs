@@ -8,7 +8,7 @@ namespace ForkPlus.Git.Commands
 	{
 		public GitCommandResult<RevisionWithFiles[]> Execute(GitModule gitModule, Submodule[] submodules, string filePath, Sha? parentSha)
 		{
-			GitCommand gitCommand = new GitCommand("-c", "core.quotePath=false", "log", "--no-show-signature", "--name-status", "--follow", "--pretty=format:" + RevisionParser.Format);
+			GitCommand gitCommand = new GitCommand("-c", "core.quotePath=false", "--literal-pathspecs", "log", "--no-show-signature", "--name-status", "--follow", "--pretty=format:" + RevisionParser.Format);
 			if (parentSha.HasValue)
 			{
 				gitCommand.Add(parentSha.Value.ToString());
@@ -19,6 +19,10 @@ namespace ForkPlus.Git.Commands
 			if (!gitRequestResult.Success)
 			{
 				return GitCommandResult<RevisionWithFiles[]>.Failure(new GitCommandError.GitError(gitRequestResult.Stderr));
+			}
+			if (string.IsNullOrWhiteSpace(gitRequestResult.Stdout))
+			{
+				return GitCommandResult<RevisionWithFiles[]>.Success(Array.Empty<RevisionWithFiles>());
 			}
 			// Windows 上 git 输出使用 \r\n 行尾，需统一为 \n，否则 Sha.TryParse 会因行尾残留 \r
 			// 而失败（40 字符 sha 变成 41 字符），导致 "Cannot parse revision" 错误。
@@ -38,18 +42,46 @@ namespace ForkPlus.Git.Commands
 
 		public GitCommandResult<(RevisionWithFiles[], string[])> Execute(GitModule gitModule, string filePath, Range lineRange, Sha? sha)
 		{
+			return ExecuteAtRevision(gitModule, filePath, lineRange, sha?.ToString());
+		}
+
+		internal GitCommandResult<(RevisionWithFiles[], string[])> ExecuteAtRevision(GitModule gitModule, string filePath, Range lineRange, string revisionSpec)
+		{
+			// Line numbers are one-based and inclusive. A selection without committed
+			// lines has no valid -L argument, including a new file starting at @@ -0,0.
+			if (lineRange.Start < 1 || lineRange.End < lineRange.Start)
+			{
+				return EmptyLineHistory();
+			}
 			// -L 语法为 start,end:file。GitRequest 以参数数组传给子进程（不经 shell），
 			// 参数内的引号会被 git 当作路径的一部分（"There is no path \"a.txt\" in the commit"），
 			// 因此这里直接传原始路径，含空格的路径由参数数组天然保留为一个参数。
 			string file = filePath ?? "";
 			GitCommand gitCommand = new GitCommand("-c", "core.quotepath=false", "log", "--no-show-signature", "--pretty=format:--ForkRevisionHeaderStart--%n" + RevisionParser.Format + "%n--ForkRevisionHeaderEnd--", "-L", $"{lineRange.Start},{lineRange.End}:{file}");
-			if (sha.HasValue)
+			if (!string.IsNullOrEmpty(revisionSpec))
 			{
-				gitCommand.Add(sha.Value.ToString());
+				// Old sides can refer to the first parent. Do not silently use HEAD for SHA~1.
+				string basis = revisionSpec.EndsWith("~1", StringComparison.Ordinal) ? revisionSpec[..^2] : revisionSpec;
+				if (basis != "HEAD" && (basis.Length != 40 || !Sha.TryParse(basis, out _)))
+				{
+					return GitCommandResult<(RevisionWithFiles[], string[])>.Failure(new GitCommandError.ParseError("Invalid history revision"));
+				}
+				gitCommand.Add(revisionSpec);
 			}
 			GitRequestResult gitRequestResult = new GitRequest(gitModule).Command(gitCommand).ExecuteBt();
 			if (!gitRequestResult.Success)
 			{
+				// A file may have been deleted, moved or shortened since the diff was
+				// displayed. Only classify these specific Git diagnostics as an empty result.
+				foreach (string message in gitRequestResult.Stderr.Split('\n'))
+				{
+					if ((message.StartsWith("fatal: There is no path ", StringComparison.Ordinal) &&
+						message.TrimEnd().EndsWith(" in the commit", StringComparison.Ordinal)) ||
+						(message.StartsWith("fatal: file ", StringComparison.Ordinal) && message.Contains(" has only ", StringComparison.Ordinal)))
+					{
+						return EmptyLineHistory();
+					}
+				}
 				return GitCommandResult<(RevisionWithFiles[], string[])>.Failure(gitRequestResult.ToGitCommandError());
 			}
 			// Windows 上 git 输出使用 \r\n 行尾，需统一为 \n，否则 IndexOf 查找标记
@@ -92,5 +124,8 @@ namespace ForkPlus.Git.Commands
 			}
 			return GitCommandResult<(RevisionWithFiles[], string[])>.Success((list.ToArray(), list2.ToArray()));
 		}
+
+		private static GitCommandResult<(RevisionWithFiles[], string[])> EmptyLineHistory()
+			=> GitCommandResult<(RevisionWithFiles[], string[])>.Success((Array.Empty<RevisionWithFiles>(), Array.Empty<string>()));
 	}
 }

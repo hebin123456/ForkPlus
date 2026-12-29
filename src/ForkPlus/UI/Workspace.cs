@@ -8,7 +8,7 @@ namespace ForkPlus.UI
 {
 	public class Workspace
 	{
-		public string Name { get; }
+		public string Name { get; internal set; }
 		internal Guid Id { get; }
 		// Per-session outcomes only. No remote names, URLs or command output in settings.
 		internal Dictionary<string, WorkspaceFetchState> LastFetch { get; } = new(WorkspaceScanner.PathComparer);
