@@ -9,7 +9,7 @@
     <Setter Property="Padding" Value="8" />
   </ControlTheme>
   <ControlTheme x:Key="{x:Type ContextMenu}" TargetType="ContextMenu">
-    
+    <Setter Property="Focusable" Value="True"/>
     <Setter Property="FontSize" Value="{DynamicResource InterfaceMenuFontSize}" />
     <Setter Property="FontWeight" Value="Normal" />
     <Setter Property="FontFamily" Value="Segoe UI" />

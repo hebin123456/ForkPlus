@@ -10,7 +10,12 @@
 // 菜单项用生产链路构造：IUICommandExtension.CreateMenuItem（InputGesture 即 command.Shortcut）。
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.VisualTree;
+using ForkPlus.UI.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -46,6 +51,132 @@ namespace ForkPlus.Tests
 			menu.PlacementTarget = button;
 			menu.SetItems(items);
 			return menu;
+		}
+
+		[Fact]
+		public void EscapeClosesTheActualChangedFileMenuWithoutChangingTheStagedSelection()
+		{
+			string repo = TestRepoFactory.CreateWorkingDir();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					try
+					{
+						window.Width = 1320;
+						window.Height = 780;
+						control.ActivateCommitView();
+						var stage = control.Content.CommitUserControl.StageFileUserControl;
+						Assert.True(UiClick.WaitFor(() => stage.AllUnstagedFiles.Length == 3));
+						var files = stage.UnstagedFilesFileListUserControl;
+						files.SelectFile("a.txt");
+						RunJobs();
+						window.UpdateLayout();
+						var row = files.TreeView.GetVisualDescendants().OfType<TreeViewControlItem>().First(item => item.IsSelected);
+						var position = row.TranslatePoint(new Point(75, row.Bounds.Height / 2), window).Value;
+						window.MouseMove(position);
+						window.MouseDown(position, MouseButton.Right);
+						window.MouseUp(position, MouseButton.Right);
+						Assert.True(UiClick.WaitFor(() => files.ContextMenu.IsOpen));
+						RunJobs();
+						Assert.True(files.ContextMenu.IsKeyboardFocusWithin);
+						window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+						window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+						RunJobs();
+						Assert.False(files.ContextMenu.IsOpen, $"Focus after Escape: {window.FocusManager?.GetFocusedElement()?.GetType().Name}");
+						Assert.Contains(stage.AllUnstagedFiles, file => file.Path == "a.txt");
+					}
+					finally
+					{
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
+		[Fact]
+		public void EnterFollowsTheHighlightedRowAndEscapeClosesOnlyOneLevel()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var button = new Button { Content = "Open" };
+				var window = new Window { Width = 740, Height = 500, Content = button };
+				window.Show();
+				try
+				{
+					int chosen = 0, staged = 0;
+					var stage = new MenuItem { Header = "Stage", InputGesture = new KeyGesture(Key.Enter) };
+					stage.Click += (_, _) => staged++;
+					var other = new MenuItem { Header = "Other" };
+					other.Click += (_, _) => chosen++;
+					var sub = new MenuItem { Header = "Submenu" };
+					var nested = new MenuItem { Header = "Nested" };
+					sub.Items.Add(nested);
+					var menu = SetupMenu(window, button, new List<Control> { other, stage, sub });
+					void Press(PhysicalKey key)
+					{
+						window.KeyPressQwerty(key, RawInputModifiers.None);
+						window.KeyReleaseQwerty(key, RawInputModifiers.None);
+						RunJobs();
+					}
+
+					button.Focus();
+					RunJobs();
+					menu.Open(button);
+					RunJobs();
+					Assert.True(menu.IsKeyboardFocusWithin, $"Focus={window.FocusManager?.GetFocusedElement()?.GetType().Name}, can focus={menu.Focusable}, open={menu.IsOpen}");
+					Press(PhysicalKey.ArrowDown);
+					Assert.True(other.IsFocused, $"Focused after Down: {window.FocusManager?.GetFocusedElement()?.GetType().Name} {stage.IsFocused}");
+					Press(PhysicalKey.Enter);
+					Assert.Equal(1, chosen);
+					Assert.Equal(0, staged);
+					Assert.False(menu.IsOpen);
+					menu.Open(button);
+					RunJobs();
+					sub.IsSubMenuOpen = true;
+					RunJobs();
+					Assert.True(nested.Focus());
+					Press(PhysicalKey.Escape);
+					Assert.False(sub.IsSubMenuOpen);
+					Assert.True(menu.IsOpen);
+					Press(PhysicalKey.Escape);
+					Assert.False(menu.IsOpen);
+				}
+				finally { window.Close(); }
+			});
+		}
+
+		[Fact]
+		public void HiddenCommandsAndDisabledGroupsNeverReceiveDelete()
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var button = new Button();
+				var window = new Window { Content = button };
+				window.Show();
+				try
+				{
+					int count = 0;
+					var hidden = NewDeleteItem(() => count++);
+					hidden.IsVisible = false;
+					var parent = new MenuItem { Header = "Group", IsEnabled = false };
+					parent.Items.Add(NewDeleteItem(() => count++));
+					var menu = SetupMenu(window, button, new List<Control> { hidden, parent });
+					menu.Open(button);
+					RunJobs();
+					window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+					window.KeyReleaseQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+					RunJobs();
+					Assert.Equal(0, count);
+					Assert.True(menu.IsOpen);
+				}
+				finally { window.Close(); }
+			});
 		}
 
 		// ===== 1) 弹层路径：菜单打开时按键路由进 ContextMenu 自身 =====

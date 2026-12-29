@@ -908,13 +908,21 @@ namespace ForkPlus.UI.WpfCompat
             public void AttachForOpen()
             {
                 Detach();
-
+                // Opened posts this callback so the opening press can finish.
+                // A dismissed menu must not reattach handlers to its old window.
+                if (!_contextMenu.IsOpen) return;
                 Control ownerControl = OwnerControl ?? _contextMenu.PlacementTarget as Control;
                 _ownerWindow = TopLevel.GetTopLevel(ownerControl) as Window;
                 if (_ownerWindow == null)
                 {
                     return;
                 }
+
+                // The overlay may not have a focus scope while the menu opens.
+                // Let it receive arrows and Enter once attached. Never take focus
+                // back from a search field inside an already open submenu.
+                if (!_contextMenu.IsKeyboardFocusWithin && !_contextMenu.Items.OfType<MenuItem>().Any(x => x.IsSubMenuOpen))
+                    _contextMenu.Focus();
 
                 _ownerWindowDeactivatedHandler = (_, _) => _contextMenu.Close();
                 _ownerWindowPointerPressedHandler = (_, _) => _contextMenu.Close();
@@ -1024,6 +1032,22 @@ namespace ForkPlus.UI.WpfCompat
             {
                 return;
             }
+            // Let Avalonia handle menu navigation, including closing just the
+            // active submenu. When focus remained in the owner, Escape would
+            // otherwise never reach the popup.
+            if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+            {
+                if (!contextMenu.IsKeyboardFocusWithin && e.Source is not MenuItem)
+                {
+                    e.Handled = true;
+                    contextMenu.Close();
+                }
+                return;
+            }
+            // Enter activates the highlighted row, not a different row advertising
+            // Enter (e.g. Stage). A submenu search field owns its editing keys.
+            if (e.Source is TextBox || (e.Source is MenuItem && e.Key == Key.Return && e.KeyModifiers == KeyModifiers.None))
+                return;
             MenuItem match = FindGestureMatch(contextMenu.Items, e);
             if (match == null)
             {
@@ -1043,7 +1067,7 @@ namespace ForkPlus.UI.WpfCompat
             }
             foreach (object item in items)
             {
-                if (item is not MenuItem menuItem)
+                if (item is not MenuItem menuItem || !menuItem.IsEnabled || !menuItem.IsVisible)
                 {
                     continue;
                 }
@@ -1055,7 +1079,7 @@ namespace ForkPlus.UI.WpfCompat
                         return nested;
                     }
                 }
-                else if (menuItem.IsEnabled && menuItem.InputGesture is KeyGesture gesture
+                else if (menuItem.InputGesture is KeyGesture gesture
                     && gesture.Key == e.Key && gesture.KeyModifiers == e.KeyModifiers)
                 {
                     return menuItem;
