@@ -34,6 +34,8 @@ using Avalonia.Threading;
 
 namespace ForkPlus.UI.UserControls
 {
+	internal sealed record GitMmFilterCount(string Label, int Count);
+
 	public partial class GitMmUserControl : UserControl, ForkPlus.UI.ILocalizableControl
 	{
 		private const int SubrepoScanDepth = 4;
@@ -328,6 +330,8 @@ namespace ForkPlus.UI.UserControls
 		public GitMmUserControl(string workspacePath)
 		{
 			InitializeComponent();
+			SizeChanged += (_, _) => HeaderSurface.Margin = Bounds.Width < 1100
+				? new Thickness(5, 2, 5, 1) : new Thickness(10, 2, 10, 1);
 			_workspace = new GitMmWorkspaceItem(workspacePath);
 			_workspace.PropertyChanged += Workspace_PropertyChanged;
 			WeakEventManager<NotificationCenter, EventArgs<string>>.AddHandler(NotificationCenter.Current, "RepositoryNameChanged", RepositoryNameChanged);
@@ -702,28 +706,39 @@ namespace ForkPlus.UI.UserControls
 			SubrepoFilterText.Text = PreferencesLocalization.FormatCurrent("{0}/{1} shown", visibleCount, totalCount);
 			AutomationProperties.SetName(SubrepoFilterButton, SubrepoFilterText.Text);
 			ClearFilterButton.IsVisible = hiddenCount > 0 || _activeSummaryFilterMode != null;
+			NoSelectionMessage.Text = Translate(_activeSummaryFilterMode != null
+				? "No matching repositories" : "No sub repository is selected. Please select one from the top right.");
+			ClearEmptyFilterButton.IsVisible = ClearFilterButton.IsVisible;
 			if (ClearFilterButton.IsVisible)
 			{
 				ClearFilterButton.Content = Translate("Show all");
 				ToolTip.SetTip(ClearFilterButton, Translate("Clear repository filter"));
 			}
 
-			string hint = Translate("Click to show matching repositories");
-			UpdateCount(ConflictsButton, "Conflicts: {0}", conflictCount);
-			UpdateCount(NonDefaultButton, "Non-default: {0}", nonDefaultBranchCount);
-			UpdateCount(AheadButton, "Ahead: {0}", aheadCount);
-			UpdateCount(BehindButton, "Behind: {0}", behindCount);
-			UpdateCount(LoadedButton, "Loaded: {0}", loadedCount);
-			UpdateCount(HiddenButton, "Hidden: {0}", hiddenCount);
+			// These are counts of repositories, not the per-tab commit/file counts.
+			UpdateCount(ConflictsButton, "Conflicts", conflictCount, "Show repositories with conflicts");
+			UpdateCount(NonDefaultButton, "Non-default branch", nonDefaultBranchCount, "Show repositories on a non-default branch");
+			UpdateCount(AheadButton, "Ahead", aheadCount, "Show repositories ahead of their upstream");
+			UpdateCount(BehindButton, "Behind", behindCount, "Show repositories behind their upstream");
+			UpdateCount(LoadedButton, "Loaded", loadedCount, "Show loaded repositories");
+			UpdateCount(HiddenButton, "Hidden", hiddenCount, "Show hidden repositories instead");
 
-			void UpdateCount(Button button, string format, int value)
+			void UpdateCount(Button button, string key, int value, string action)
 			{
-				button.IsVisible = value > 0;
-				if (!button.IsVisible) return;
 				bool active = (string)button.Tag == _activeSummaryFilterMode;
 				button.Classes.Set("activeFilter", active);
-				button.Content = PreferencesLocalization.FormatCurrent(format, value);
-				ToolTip.SetTip(button, active ? Translate("Clear repository filter") : hint);
+				button.IsVisible = value > 0 || active;
+				if (!button.IsVisible) return;
+
+				string label = Translate(key);
+				if (button.Content is not GitMmFilterCount count || count.Count != value || count.Label != label)
+					button.Content = new GitMmFilterCount(label, value);
+
+				string name = label + " · " + PreferencesLocalization.FormatCurrent("{0} sub repositories", value);
+				string hint = Translate(active ? "Clear repository filter" : action);
+				AutomationProperties.SetName(button, name);
+				AutomationProperties.SetHelpText(button, hint);
+				ToolTip.SetTip(button, name + Environment.NewLine + hint);
 			}
 		}
 
@@ -742,7 +757,9 @@ namespace ForkPlus.UI.UserControls
 				.Select(item => item.NormalizedPath)
 				.Where(path => !string.IsNullOrWhiteSpace(path))
 				.ToHashSet(StringComparer.OrdinalIgnoreCase);
-			if (matching.Count == 0) return false;
+			// A status filter can lose its last match after a fetch or conflict resolution.
+			// Keep it active with an empty list so a stale tab never masquerades as a match.
+			if (matching.Count == 0 && filterMode == null) return false;
 
 			// A background status refresh should not recreate an unchanged tab strip,
 			// dismiss an open menu or reset horizontal scrolling.

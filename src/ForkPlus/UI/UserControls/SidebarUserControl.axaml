@@ -14,7 +14,7 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
     <StackPanel Grid.Row="0">
-      <DockPanel MinHeight="40" Margin="15,7,10,6">
+      <DockPanel MinHeight="30" Margin="15,4,10,4">
         <Border DockPanel.Dock="Left" VerticalAlignment="Center" CornerRadius="7" Margin="0,0,8,0"
                 Width="26" Height="26" Background="{DynamicResource WorkspaceTint}">
           <Image Width="16" Height="16" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource RepositoryIcon}"/>
@@ -58,7 +58,7 @@
           <TextBlock Grid.Column="1" Text="All Commits" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{Binding Foreground, ElementName=AllCommitsRadioButton}" FontSize="{DynamicResource InterfaceSidebarFontSize}" TextTrimming="CharacterEllipsis" x:Name="AllCommitsTextBlock" />
         </Grid>
       </RadioButton>
-      <Border Margin="10,8,10,0" Padding="0,5,0,0" HorizontalAlignment="Stretch" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}">
+      <Border Margin="10,5,10,0" Padding="0,4,0,0" HorizontalAlignment="Stretch" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}">
         <Grid ColumnDefinitions="*,*,Auto" Margin="0,2,0,0">
           <RadioButton ToolTip.Tip="Branches" Content="{DynamicResource SidebarBranchGeometry}" x:Name="BranchesRadioButton" Theme="{DynamicResource SidebarPathImageRadioButtonStyle}">
             <RadioButton.IsChecked>

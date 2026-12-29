@@ -38,8 +38,8 @@
     <Setter Property="Background" Value="{DynamicResource ListBox.Static.Background}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
     <Setter Property="BorderThickness" Value="0,0,0,1"/>
-    <Setter Property="Padding" Value="10,7,14,7"/>
-    <Setter Property="MinHeight" Value="48"/>
+    <Setter Property="Padding" Value="8,3,10,3"/>
+    <Setter Property="MinHeight" Value="38"/>
   </Style>
   <Style Selector="TextBlock.workspaceHint">
     <Setter Property="FontSize" Value="12"/>

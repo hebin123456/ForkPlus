@@ -23,7 +23,7 @@
           <Button Classes="workspaceLink quiet" Padding="5" Click="ToggleNavigation_Click" x:Name="ToggleNavigation">
             <Image Width="16" Height="16" VerticalAlignment="Center" IsHitTestVisible="False" Source="{DynamicResource LayoutVerticalIcon}"/>
           </Button>
-          <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="17"
+          <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="15"
                      TextTrimming="CharacterEllipsis" MaxWidth="195" x:Name="WorkspaceTitle"/>
           <Grid Grid.Column="2" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
             <TextBlock Classes="workspaceHint" x:Name="BranchKind" IsVisible="False"/>

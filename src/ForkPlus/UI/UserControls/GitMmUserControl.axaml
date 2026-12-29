@@ -1,26 +1,58 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.GitMmUserControl">
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:local="clr-namespace:ForkPlus.UI.UserControls" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.UserControls.GitMmUserControl">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="local:GitMmFilterCount">
+      <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+        <Border Classes="gitMmBadge" MinWidth="18" Height="17" Padding="4,0" CornerRadius="6" VerticalAlignment="Center">
+          <TextBlock Classes="gitMmValue" Text="{Binding Count}" HorizontalAlignment="Center"
+                     VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" />
+        </Border>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
   <UserControl.Styles>
     <Style Selector="Button.gitMmCount">
       <Setter Property="MinHeight" Value="26" />
-      <Setter Property="Padding" Value="7,0" />
-      <Setter Property="Margin" Value="0,1,3,1" />
+      <Setter Property="Padding" Value="4,0" />
+      <Setter Property="Margin" Value="0,0,1,0" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="BorderBrush" Value="Transparent" />
-      <Setter Property="Background" Value="{DynamicResource WorkspaceHover}" />
+      <Setter Property="Background" Value="{DynamicResource WorkspaceSurface}" />
       <Setter Property="Foreground" Value="{DynamicResource SecondaryLabelBrush}" />
+    </Style>
+    <Style Selector="Button.gitMmTool">
+      <Setter Property="MinHeight" Value="26" />
+      <Setter Property="Padding" Value="7,0" />
+      <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="Border.gitMmBadge">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceTint}" />
+    </Style>
+    <Style Selector="TextBlock.gitMmValue">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}" />
     </Style>
     <Style Selector="Button.gitMmCount.conflicts">
       <Setter Property="Foreground" Value="{DynamicResource WorkspaceNegative}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-    <Style Selector="Button.gitMmCount.clear, Button.gitMmCount:pointerover">
-      <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}" />
+    <Style Selector="Button.conflicts TextBlock.gitMmValue">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceNegative}" />
+    </Style>
+    <Style Selector="Button.conflicts Border.gitMmBadge">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceNegativeTint}" />
+    </Style>
+    <Style Selector="Button.gitMmCount:pointerover, Button.gitMmCount.clear">
       <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}" />
       <Setter Property="Background" Value="{DynamicResource WorkspaceTint}" />
     </Style>
     <Style Selector="Button.gitMmCount.activeFilter">
       <Setter Property="Background" Value="{DynamicResource WorkspaceAccent}" />
       <Setter Property="Foreground" Value="{DynamicResource WorkspaceOnAccent}" />
+    </Style>
+    <Style Selector="Button.gitMmCount:pointerover Border.gitMmBadge, Button.gitMmCount.activeFilter Border.gitMmBadge">
+      <Setter Property="Background" Value="{DynamicResource WorkspaceSurface}" />
+    </Style>
+    <Style Selector="Button.gitMmCount:pointerover TextBlock.gitMmValue, Button.gitMmCount.activeFilter TextBlock.gitMmValue">
+      <Setter Property="Foreground" Value="{DynamicResource WorkspaceAccent}" />
     </Style>
     <Style Selector="Ellipse.mainRepository">
       <Setter Property="Fill" Value="{DynamicResource WorkspaceAccent}" />
@@ -29,20 +61,20 @@
   </UserControl.Styles>
   <UserControl.Resources>
     <ControlTheme x:Key="GitMmSubrepoTabItemStyle" TargetType="TabItem">
-      <Setter Property="Height" Value="30" />
-      <Setter Property="MinWidth" Value="84" />
+      <Setter Property="Height" Value="28" />
+      <Setter Property="MinWidth" Value="52" />
       <Setter Property="MaxWidth" Value="228" />
-      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Padding" Value="6,0" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TabItem">
-            <Grid Margin="0,0,3,0" Background="Transparent">
-              <Border x:Name="TabSurface" CornerRadius="7" BorderThickness="1" />
+            <Grid Margin="0,0,2,0" Background="Transparent">
+              <Border x:Name="TabSurface" CornerRadius="6" />
               <ContentPresenter x:Name="contentPresenter" Content="{TemplateBinding Header}"
                                 Margin="{TemplateBinding Padding}" Focusable="False"
                                 HorizontalAlignment="Center" VerticalAlignment="Center"
-                                Foreground="{DynamicResource TabItem.Static.Foreground}" />
-              <Border x:Name="SelectionMark" IsVisible="False" Height="3" Margin="8,0"
+                                Foreground="{DynamicResource SecondaryLabelBrush}" />
+              <Border x:Name="SelectionMark" IsVisible="False" Height="2" Margin="7,0"
                       VerticalAlignment="Bottom" CornerRadius="1.5" Background="{DynamicResource WorkspaceAccent}" />
             </Grid>
           </ControlTemplate>
@@ -52,11 +84,10 @@
         <Setter Property="Background" Value="{DynamicResource WorkspaceHover}" />
       </Style>
       <Style Selector="^:selected /template/ Border#TabSurface">
-        <Setter Property="Background" Value="{DynamicResource WorkspaceSurface}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource WorkspaceStroke}" />
+        <Setter Property="Background" Value="{DynamicResource WorkspaceTint}" />
       </Style>
       <Style Selector="^:selected /template/ ContentPresenter#contentPresenter">
-        <Setter Property="Foreground" Value="{DynamicResource WorkspaceAccent}" />
+        <Setter Property="Foreground" Value="{DynamicResource WorkspaceTintText}" />
         <Setter Property="FontWeight" Value="SemiBold" />
       </Style>
       <Style Selector="^:selected /template/ Border#SelectionMark">
@@ -76,20 +107,15 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="controls:ModernTabControl">
-            <Grid RowDefinitions="Auto,*" ClipToBounds="True" KeyboardNavigation.TabNavigation="Local" Background="{DynamicResource WorkspaceCanvas}">
-              <DockPanel Margin="10,4,10,2">
-                <StackPanel x:Name="PART_TabNavigation" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="False">
-                  <Button x:Name="PART_ScrollLeft" Theme="{DynamicResource TabStripToggleStyle}" Width="24" Height="24" />
-                  <Button x:Name="PART_ScrollRight" Classes="point-right" Theme="{DynamicResource TabStripToggleStyle}" Width="24" Height="24" />
-                </StackPanel>
-                <ScrollViewer x:Name="PART_TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Background="Transparent">
-                  <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
-                </ScrollViewer>
-              </DockPanel>
-              <Border Grid.Row="1" KeyboardNavigation.TabNavigation="Local" TabIndex="2">
-                <ContentPresenter x:Name="PART_SelectedContentHost" Margin="{TemplateBinding Padding}" />
-              </Border>
-            </Grid>
+            <DockPanel ClipToBounds="True" KeyboardNavigation.TabNavigation="Local" Background="Transparent">
+              <StackPanel x:Name="PART_TabNavigation" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="False">
+                <Button x:Name="PART_ScrollLeft" Theme="{DynamicResource TabStripToggleStyle}" Width="24" Height="24" />
+                <Button x:Name="PART_ScrollRight" Classes="point-right" Theme="{DynamicResource TabStripToggleStyle}" Width="24" Height="24" />
+              </StackPanel>
+              <ScrollViewer x:Name="PART_TabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Background="Transparent">
+                <ItemsPresenter x:Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+              </ScrollViewer>
+            </DockPanel>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
@@ -98,9 +124,9 @@
 
   <Grid x:Name="RootGrid" MinHeight="160" Background="{DynamicResource WorkspaceCanvas}">
     <DockPanel>
-      <Border DockPanel.Dock="Top" Background="{DynamicResource WorkspaceSurface}" CornerRadius="10" Margin="10,2,10,0" Padding="6,4">
+      <Border x:Name="HeaderSurface" DockPanel.Dock="Top" Background="{DynamicResource WorkspaceSurface}" CornerRadius="8" Margin="10,2,10,1" Padding="4,3">
         <controls:GitMmHeaderPanel x:Name="WorkspaceHeader">
-          <Border CornerRadius="7" BorderBrush="{DynamicResource WorkspaceStroke}" BorderThickness="1">
+          <Border CornerRadius="6" Background="{DynamicResource WorkspaceHover}">
             <StackPanel Orientation="Horizontal">
               <controls:ToolbarButton x:Name="StartButton" Classes="network" Height="28" Theme="{DynamicResource ToolbarButton}" Title="Start" Click="StartButton_Click">
                 <Image Width="20" Height="20" IsHitTestVisible="False" Source="{DynamicResource BranchIcon}" />
@@ -115,47 +141,48 @@
               </controls:ToolbarButton>
             </StackPanel>
           </Border>
+          <controls:ModernTabControl x:Name="SubreposTabControl" Height="28" Padding="0" BorderThickness="0"
+                                     Theme="{StaticResource GitMmSubrepoTabControlStyle}" />
           <WrapPanel x:Name="SubrepoSummaryPanel">
-            <TextBlock x:Name="SubreposTitleTextBlock" Text="Sub repositories" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="2,0,9,0" />
+            <!-- Temporary actions grow to the left of the right-aligned filters. -->
+            <Button x:Name="HiddenButton" Classes="workspaceLink gitMmCount" Tag="hidden" Click="SummaryButton_Click" IsVisible="False" />
+            <Button x:Name="ClearFilterButton" Classes="workspaceLink gitMmCount clear" Padding="7,0" Margin="0,0,5,0" Tag="clear" Click="SummaryButton_Click" IsVisible="False" />
             <Button x:Name="ConflictsButton" Classes="workspaceLink gitMmCount conflicts" Tag="conflicts" Click="SummaryButton_Click" IsVisible="False" />
             <Button x:Name="NonDefaultButton" Classes="workspaceLink gitMmCount" Tag="nonDefault" Click="SummaryButton_Click" IsVisible="False" />
             <Button x:Name="AheadButton" Classes="workspaceLink gitMmCount" Tag="ahead" Click="SummaryButton_Click" IsVisible="False" />
             <Button x:Name="BehindButton" Classes="workspaceLink gitMmCount" Tag="behind" Click="SummaryButton_Click" IsVisible="False" />
             <Button x:Name="LoadedButton" Classes="workspaceLink gitMmCount" Tag="loaded" Click="SummaryButton_Click" IsVisible="False" />
-            <Button x:Name="HiddenButton" Classes="workspaceLink gitMmCount" Tag="hidden" Click="SummaryButton_Click" IsVisible="False" />
-            <Button x:Name="ClearFilterButton" Classes="workspaceLink gitMmCount clear" Tag="clear" Click="SummaryButton_Click" IsVisible="False" />
           </WrapPanel>
           <WrapPanel>
-            <Button x:Name="SyncReportButton" Classes="workspaceLink quiet" IsVisible="False" Click="SyncReport_Click" />
-            <Button x:Name="WorkspaceOverviewButton" Classes="workspaceLink locate" Content="Overview" Click="WorkspaceOverview_Click" />
-            <Button x:Name="SubrepoFilterButton" Classes="workspaceLink quiet" Click="SubrepoFilterButton_Click">
+            <Button x:Name="SyncReportButton" Classes="workspaceLink gitMmTool quiet" IsVisible="False" Click="SyncReport_Click" />
+            <Button x:Name="WorkspaceOverviewButton" Classes="workspaceLink gitMmTool locate" Content="Overview" Click="WorkspaceOverview_Click" />
+            <Button x:Name="SubrepoFilterButton" Classes="workspaceLink gitMmTool quiet" Click="SubrepoFilterButton_Click">
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <TextBlock x:Name="SubrepoFilterText" VerticalAlignment="Center" />
                 <Path VerticalAlignment="Center" Fill="{DynamicResource WorkspaceTintText}" Data="{DynamicResource ArrowGeometry}" />
               </StackPanel>
             </Button>
-            <Button x:Name="GitMmHelpButton" Classes="workspaceLink quiet" Width="30" Padding="0" Content="?" FontWeight="SemiBold" ToolTip.Tip="git mm help" Click="GitMmHelpButton_Click" />
+            <Button x:Name="GitMmHelpButton" Classes="workspaceLink gitMmTool quiet" Width="26" Padding="0" Content="?" FontWeight="SemiBold" ToolTip.Tip="git mm help" Click="GitMmHelpButton_Click" />
           </WrapPanel>
         </controls:GitMmHeaderPanel>
       </Border>
 
-      <!-- 子仓 tab（获得全部剩余高度）。
-           v4.0.12：外层包 Grid 挂 0 子仓空状态覆盖层——git mm 刚 init 结束、尚未 sync 出
-           子仓时，tab 区域完全空白，给出居中引导文案（下方 Sync→Start 两步流程）。 -->
+      <!-- Only the tab headers share the toolbar. The selected repository always fills the workspace. -->
       <Grid>
-        <controls:ModernTabControl BorderThickness="0" Padding="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" x:Name="SubreposTabControl" Theme="{StaticResource GitMmSubrepoTabControlStyle}" />
+        <ContentPresenter x:Name="RepositoryHost" Content="{Binding #SubreposTabControl.SelectedContent}" />
         <!-- 0 子仓空状态（代码后置 RefreshCommandButtonStates 按子仓数驱动显隐）：
              不透明背景盖住空 tab 条；文案居中、自动换行、限宽长句不拉满。
              Text 为英文 key（无绑定），PreferencesLocalization.Apply 走树翻译并记忆原文。 -->
         <Border x:Name="SubrepoEmptyStateBorder" IsVisible="False" Margin="10,6,10,10" CornerRadius="10" Background="{DynamicResource WorkspaceSurface}">
           <TextBlock Text="No sub repositories. Click the Sync button first, then click the Start button to begin git mm development." Foreground="{DynamicResource SecondaryLabelBrush}" FontSize="14" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" />
         </Border>
-        <!-- 有子仓但未选中任何子仓（无内容可显示）空状态：
-             v4.0.12 同款覆盖层，代码后置 RefreshCommandButtonStates 按
-             hasSubrepos && SelectedSubrepo==null 驱动显隐（子仓被筛选全部隐藏 / 列表
-             刚建未选中时内容区空白，引导用户去右上角筛选入口选中子仓）。 -->
         <Border x:Name="SubrepoNoSelectionBorder" IsVisible="False" Margin="10,6,10,10" CornerRadius="10" Background="{DynamicResource WorkspaceSurface}">
-          <TextBlock Text="No sub repository is selected. Please select one from the top right." Foreground="{DynamicResource SecondaryLabelBrush}" FontSize="14" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16" />
+          <StackPanel Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
+            <TextBlock x:Name="NoSelectionMessage" Foreground="{DynamicResource SecondaryLabelBrush}" FontSize="14"
+                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="560" />
+            <Button x:Name="ClearEmptyFilterButton" Classes="workspaceLink locate" HorizontalAlignment="Center"
+                    Content="Show all repositories" Click="ShowAllButton_Click" />
+          </StackPanel>
         </Border>
       </Grid>
     </DockPanel>
@@ -165,6 +192,7 @@
       <Border Width="348" Padding="10" CornerRadius="10" Background="{DynamicResource WorkspaceSurface}"
               BorderBrush="{DynamicResource WorkspaceStroke}" BorderThickness="1">
         <StackPanel Spacing="6">
+          <TextBlock x:Name="SubreposTitleTextBlock" Text="Sub repositories" FontWeight="SemiBold" FontSize="13" Margin="2,0" />
           <DockPanel>
             <Button x:Name="ShowAllButton" DockPanel.Dock="Right" Classes="workspaceLink quiet" Width="30"
                     Padding="0" ToolTip.Tip="Show all repositories" Click="ShowAllButton_Click">

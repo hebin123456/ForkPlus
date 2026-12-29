@@ -114,7 +114,10 @@ namespace ForkPlus.UI
 			Brush("WorkspaceHover", Mix(background, accent, dark ? 0.13 : 0.055));
 			Brush("WorkspaceStroke", Mix(background, accent, dark ? 0.54 : 0.3));
 			Brush("WorkspacePositive", Readable(dark ? Color.FromRgb(97, 215, 169) : Color.FromRgb(8, 126, 90), background));
-			Brush("WorkspaceNegative", Readable(dark ? Color.FromRgb(255, 142, 149) : Color.FromRgb(191, 53, 80), background));
+			Color negative = dark ? Color.FromRgb(255, 142, 149) : Color.FromRgb(191, 53, 80);
+			Color negativeTint = Mix(background, negative, dark ? 0.15 : 0.08);
+			Brush("WorkspaceNegativeTint", negativeTint);
+			Brush("WorkspaceNegative", Readable(negative, background, negativeTint));
 			Add("ForegroundBrush", "ForegroundColor", common);
 			Add("LabelBrush", "LabelColor", common);
 			Add("SecondaryLabelBrush", "SecondaryLabelColor", common);

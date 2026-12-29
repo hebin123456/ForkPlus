@@ -1,13 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ForkPlus.Git.Commands;
 using ForkPlus.Settings;
 using ForkPlus.UI;
 using ForkPlus.UI.Controls;
@@ -79,6 +82,59 @@ namespace ForkPlus.Tests
 			});
 		}
 
+		private static void AssertVisibleRepository(MainWindow window, GitMmUserControl mm)
+		{
+			window.UpdateLayout();
+			var current = Assert.IsType<RepositoryUserControl>(mm.RepositoryHost.Child);
+			Assert.Same(mm.ActiveRepositoryUserControl, current);
+			Assert.Contains(mm, current.GetVisualAncestors());
+			Assert.True(current.IsEffectivelyVisible && current.Bounds.Width > 0 && current.Bounds.Height > 0);
+		}
+
+		[Fact]
+		public void StatusCounts_ShowRepositoriesNotCommitsAndFollowTheLastMatch()
+		{
+			WithWorkspace((window, mm) =>
+			{
+				var repo = (GitMmSubrepoItem)((TabItem)mm.SubreposTabControl.Items[0]).Tag;
+				void Refresh(int ahead)
+				{
+					var updated = new WorkspaceStatus(new WorkspaceEntry(repo.Path));
+					updated.Accept("# branch.head main");
+					updated.Accept($"# branch.ab +{ahead} -0");
+					mm.InvalidateFetchedRepositories(new HashSet<string> { repo.Path },
+						new Dictionary<string, WorkspaceStatus> { [repo.Path] = updated });
+					Assert.True(UiClick.WaitFor(() => repo.AheadCount == ahead));
+					window.UpdateLayout();
+				}
+				Refresh(8);
+				Assert.Equal(new GitMmFilterCount("领先", 1), mm.AheadButton.Content);
+				Assert.Contains("1 个子仓库", AutomationProperties.GetName(mm.AheadButton));
+				Assert.Contains("上游分支", AutomationProperties.GetHelpText(mm.AheadButton));
+				UiClick.Click(mm.AheadButton);
+				Assert.Contains("activeFilter", mm.AheadButton.Classes);
+				Assert.Equal(1, mm.SubreposTabControl.ItemCount);
+				AssertVisibleRepository(window, mm);
+
+				Refresh(0);
+				Assert.Equal(0, mm.SubreposTabControl.ItemCount);
+				Assert.Equal(new GitMmFilterCount("领先", 0), mm.AheadButton.Content);
+				Assert.True(mm.AheadButton.IsVisible && mm.SubrepoNoSelectionBorder.IsVisible);
+				Assert.Null(mm.RepositoryHost.Child);
+				Assert.True(mm.ClearEmptyFilterButton.IsEffectivelyVisible);
+
+				Refresh(3);
+				Assert.False(mm.SubrepoNoSelectionBorder.IsVisible);
+				Assert.Equal(1, mm.SubreposTabControl.ItemCount);
+				AssertVisibleRepository(window, mm);
+				Refresh(0);
+				UiClick.Click(mm.ClearEmptyFilterButton);
+				Assert.False(mm.AheadButton.IsVisible || mm.ClearFilterButton.IsVisible);
+				Assert.Equal(2, mm.SubreposTabControl.ItemCount);
+				AssertVisibleRepository(window, mm);
+			});
+		}
+
 		[Fact]
 		public void Summary_RemainsReadableAcrossThemeChangesAndCanClearTheActiveFilter()
 		{
@@ -88,7 +144,13 @@ namespace ForkPlus.Tests
 				Assert.Equal(2, mm.SubreposTabControl.ItemCount);
 				Assert.InRange(mm.WorkspaceHeader.Bounds.Height, 28, 32);
 				Assert.Equal("repoA", mm.SelectedSubrepoTitle);
+				AssertVisibleRepository(window, mm);
+				var before = mm.NonDefaultButton.TranslatePoint(default, window).Value;
 				UiClick.Click(mm.NonDefaultButton);
+				AssertVisibleRepository(window, mm);
+				var after = mm.NonDefaultButton.TranslatePoint(default, window).Value;
+				Assert.InRange(Math.Abs(before.X - after.X), 0, 4);
+				Assert.Equal(before.Y, after.Y);
 				Assert.Equal(1, mm.SubreposTabControl.ItemCount);
 				Assert.Equal(feature, mm.SelectedRepositoryPath);
 				Assert.Contains("activeFilter", mm.NonDefaultButton.Classes);
@@ -106,6 +168,15 @@ namespace ForkPlus.Tests
 						Assert.True(button.IsEffectivelyVisible);
 						var text = Assert.IsAssignableFrom<ISolidColorBrush>(button.Foreground).Color;
 						var background = Assert.IsAssignableFrom<ISolidColorBrush>(button.Background).Color;
+						if (button.Content is GitMmFilterCount count)
+						{
+							var badge = button.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("gitMmBadge"));
+							var number = UiClick.Find<TextBlock>(badge);
+							Assert.Equal(count.Count.ToString(), number.Text);
+							var value = Assert.IsAssignableFrom<ISolidColorBrush>(number.Foreground).Color;
+							var fill = Assert.IsAssignableFrom<ISolidColorBrush>(badge.Background).Color;
+							Assert.True(ThemeContrast.Ratio(value, fill) >= 4.5, $"{theme} {button.Name} badge: {value} on {fill}");
+						}
 						Assert.Equal(255, text.A);
 						Assert.True(ThemeContrast.Ratio(text, background) >= 4.5, $"{theme} {button.Name}: {text} on {background}");
 					}
@@ -116,6 +187,12 @@ namespace ForkPlus.Tests
 				Assert.False(mm.ClearFilterButton.IsVisible || mm.HiddenButton.IsVisible);
 				Assert.DoesNotContain("activeFilter", mm.NonDefaultButton.Classes);
 				Assert.Equal(feature, mm.SelectedRepositoryPath);
+				UiClick.Click(mm.NonDefaultButton);
+				UiClick.Click(mm.HiddenButton);
+				Assert.Equal(1, mm.SubreposTabControl.ItemCount);
+				Assert.Equal("repoA", mm.SelectedSubrepoTitle);
+				Assert.DoesNotContain("activeFilter", mm.NonDefaultButton.Classes);
+				AssertVisibleRepository(window, mm);
 				UiClick.Click(mm.NonDefaultButton);
 				UiClick.Click(mm.ClearFilterButton);
 				Assert.Equal(2, mm.SubreposTabControl.ItemCount);
@@ -196,9 +273,17 @@ namespace ForkPlus.Tests
 					settings.UiLanguage = language.Code;
 					mm.ApplyLocalization();
 					Assert.Same(warning, UiClick.Find<Image>(first));
+					Assert.Equal(new GitMmFilterCount(PreferencesLocalization.Current("Conflicts"), 1), mm.ConflictsButton.Content);
+					Assert.Equal(new GitMmFilterCount(PreferencesLocalization.Current("Ahead"), 1), mm.AheadButton.Content);
+					Assert.Equal(new GitMmFilterCount(PreferencesLocalization.Current("Behind"), 1), mm.BehindButton.Content);
+					Assert.Equal(PreferencesLocalization.Current("Show repositories with conflicts"),
+						AutomationProperties.GetHelpText(mm.ConflictsButton));
 					Assert.Equal(PreferencesLocalization.Current("Scroll tabs right"),
 						ToolTip.GetTip(UiClick.Find<Button>(mm.SubreposTabControl, "PART_ScrollRight")));
 					Assert.Equal(PreferencesLocalization.Current("Search repositories"), mm.SubrepoSearch.Placeholder);
+					// Exercise longer counters without creating a thousand repositories.
+					var loaded = Assert.IsType<GitMmFilterCount>(mm.LoadedButton.Content);
+					mm.LoadedButton.Content = loaded with { Count = 1234 };
 					mm.SyncReportButton.IsVisible = true;
 					mm.SyncReportButton.Content = PreferencesLocalization.Current("Sync report") + " · 10/12";
 					foreach (var width in new[] { 410, 650, 960, 1440 })
@@ -220,6 +305,9 @@ namespace ForkPlus.Tests
 							Assert.InRange(p.X + button.Bounds.Width, 1, width + 1);
 							Assert.InRange(p.Y + button.Bounds.Height, 1, header.Bounds.Height + 1);
 						}
+						var value = mm.LoadedButton.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("gitMmValue"));
+						Assert.Equal("1234", value.Text);
+						Assert.True(value.Bounds.Width >= value.DesiredSize.Width - 1);
 						if (width == 410) Assert.True(groups[1].Top >= groups[0].Bottom);
 						if (width == 1440) Assert.InRange(header.Bounds.Height, 28, 32);
 					}
@@ -237,18 +325,22 @@ namespace ForkPlus.Tests
 				var navigation = UiClick.Find<StackPanel>(tabs, "PART_TabNavigation");
 				var left = UiClick.Find<Button>(tabs, "PART_ScrollLeft");
 				var right = UiClick.Find<Button>(tabs, "PART_ScrollRight");
-				mm.MaxWidth = 1120;
 				void Layout()
 				{
 					Dispatcher.UIThread.RunJobs();
 					window.UpdateLayout();
 				}
 				Layout();
+				Assert.InRange(mm.WorkspaceHeader.Bounds.Height, 28, 30);
+				AssertVisibleRepository(window, mm);
+				mm.MaxWidth = 1120;
+				Layout();
+				Assert.InRange(mm.WorkspaceHeader.Bounds.Height, 56, 60);
 				Assert.False(navigation.IsVisible);
 				Assert.True(scroll.Extent.Width <= scroll.Viewport.Width + 0.5);
 				var first = (TabItem)tabs.Items[0];
 				var last = (TabItem)tabs.Items[tabs.ItemCount - 1];
-				Assert.InRange(first.Bounds.Width, 70, 120);
+				Assert.InRange(first.Bounds.Width, 52, 86);
 				var title = UiClick.Find<EditableTextBlock>(last);
 				string label = title.Value;
 				title.Value = new string('x', 200);
@@ -260,7 +352,7 @@ namespace ForkPlus.Tests
 				Assert.True(UiClick.Find<Border>(first, "SelectionMark").IsVisible);
 				Assert.False(UiClick.Find<Border>(last, "SelectionMark").IsVisible);
 
-				mm.MaxWidth = 700;
+				mm.MaxWidth = 500;
 				Layout();
 				Assert.True(navigation.IsVisible && right.IsEnabled && !left.IsEnabled);
 				var point = first.TranslatePoint(new Point(12, 12), window).Value;
@@ -273,6 +365,7 @@ namespace ForkPlus.Tests
 				Assert.InRange(scroll.Offset.X, 0, 0.5);
 				Assert.True(mm.SelectOverviewEntry(((GitMmSubrepoItem)last.Tag).Path));
 				Layout();
+				AssertVisibleRepository(window, mm);
 				Assert.True(UiClick.Find<Border>(last, "SelectionMark").IsVisible);
 				Assert.False(UiClick.Find<Border>(first, "SelectionMark").IsVisible);
 				Assert.InRange(last.TranslatePoint(default, scroll).Value.X, 0, scroll.Viewport.Width - last.Bounds.Width + 1);
@@ -285,7 +378,7 @@ namespace ForkPlus.Tests
 				Layout();
 				Assert.False(navigation.IsVisible);
 				Assert.Equal(0, scroll.Offset.X);
-				mm.MaxWidth = 650;
+				mm.MaxWidth = 568;
 				Layout();
 				Assert.True(navigation.IsVisible);
 				Assert.InRange(last.TranslatePoint(default, scroll).Value.X, 0, scroll.Viewport.Width - last.Bounds.Width + 1);
