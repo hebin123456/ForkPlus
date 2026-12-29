@@ -50,6 +50,7 @@ using Avalonia.VisualTree;
 using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.Git.Commands.LeanBranching;
+using ForkPlus.UI;
 using ForkPlus.UI.Commands;
 using ForkPlus.UI.Dialogs;
 using ForkPlus.UI.UserControls;
@@ -161,7 +162,7 @@ namespace ForkPlus.Tests
 						Assert.Equal("release/", dialog.ReleasePrefixTextBox.Text);
 						Assert.Equal("hotfix/", dialog.HotfixPrefixTextBox.Text);
 						Assert.True(footer.SubmitButton.IsEnabled, "预填齐备应启用提交");
-						Assert.Equal("git flow init", CommandPreviewOf(dialog));
+						Assert.Equal("git flow init -d", CommandPreviewOf(dialog));
 
 						// 2) 空 master → 禁用 + 警告（格式键经 TrFormat 断言本地化）
 						dialog.MasterBranchTextBox.Text = string.Empty;
@@ -170,6 +171,13 @@ namespace ForkPlus.Tests
 						Assert.Equal(E2eMainWindowHarness.TrFormat("Production branch name can't be empty"),
 							footer.StatusMessageTextBlock.Text);
 						ScreenshotHelper.Snap(dialog, "01-gitflow-init-warning", ModuleDir);
+
+						dialog.MasterBranchTextBox.Text = "develop";
+						Dispatcher.UIThread.RunJobs();
+						Assert.False(footer.SubmitButton.IsEnabled);
+						Assert.Empty(CommandPreviewOf(dialog));
+						Assert.Equal(E2eMainWindowHarness.TrFormat("Use different production and development branches."),
+							footer.StatusMessageTextBlock.Text);
 
 						// 3) 恢复 + 真实初始化：develop 分支 + gitflow config 全量 + flow init -d 保留 master=main
 						dialog.MasterBranchTextBox.Text = "main";
@@ -204,6 +212,54 @@ namespace ForkPlus.Tests
 		// ============================ 2) GitFlowStartFeature ============================
 
 		[Fact]
+		public void GitFlowStartUsesTheInvokingRepositoryAfterATabChange()
+		{
+			string source = TestRepoFactory.CreateGitFlow();
+			string other = TestRepoFactory.CreateBasic();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var original = E2eMainWindowHarness.OpenRepository(source, out var window);
+					try
+					{
+						WaitForLoaded(original, 2);
+						WaitForGitFlowSettings(original);
+						Assert.True(window.TabManager.OpenRepository(other));
+						Assert.True(UiClick.WaitFor(() => MainWindow.ActiveRepositoryUserControl != original
+							&& MainWindow.ActiveRepositoryUserControl?.RepositoryData?.References?.ActiveBranch != null));
+						var dialog = new GitFlowStartFeatureWindow(original, original.GitModule);
+						try
+						{
+							dialog.Show();
+							dialog.FeatureNameTextBox.Text = "original-only";
+							Dispatcher.UIThread.RunJobs();
+							Assert.Equal("git flow feature start original-only develop", CommandPreviewOf(dialog));
+							SubmitAndWaitClose(dialog, "Git Flow start in original repository");
+							Assert.True(dialog.GitResult?.Succeeded);
+							Assert.Equal("feature/original-only", Head(source));
+							Assert.False(BranchExists(other, "feature/original-only"));
+						}
+						finally
+						{
+							if (dialog.IsVisible) dialog.Close();
+						}
+					}
+					finally
+					{
+						E2eMainWindowHarness.CloseRepositoryTab(window, other);
+						E2eMainWindowHarness.CloseRepositoryTab(window, source);
+					}
+				});
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(other);
+				TestRepoFactory.Cleanup(source);
+			}
+		}
+
+		[Fact]
 		public void GitFlowStartFeature_ValidationPreviewAndRealStart()
 		{
 			string repo = TestRepoFactory.CreateGitFlow();
@@ -217,8 +273,8 @@ namespace ForkPlus.Tests
 					try
 					{
 						WaitForLoaded(repoControl, 3); // main + develop + feature/f1
-					WaitForGitFlowSettings(repoControl);
-					var dialog = new GitFlowStartFeatureWindow(repoControl.GitModule);
+						WaitForGitFlowSettings(repoControl);
+						var dialog = new GitFlowStartFeatureWindow(repoControl.GitModule);
 						dialog.Show();
 						Dispatcher.UIThread.RunJobs();
 						ForkPlusDialogFooter footer = FooterOf(dialog);
@@ -231,13 +287,22 @@ namespace ForkPlus.Tests
 						// 2) 空名 → 禁用
 						Assert.False(footer.SubmitButton.IsEnabled, "空名应禁用提交");
 
-						// 3) 重复名（feature/f1 已存在）→ 禁用 + 警告（拼串直传 SetStatus，但 Translate
-					//    内置格式键回退命中 "Branch '{0}' already exists" → zh-Hans 输出，按 TrFormat 断言）
-					dialog.FeatureNameTextBox.Text = "f1";
-					Dispatcher.UIThread.RunJobs();
-					Assert.False(footer.SubmitButton.IsEnabled, "重复名应禁用提交");
-					Assert.Equal(E2eMainWindowHarness.TrFormat("Branch '{0}' already exists", "feature/f1"),
-						footer.StatusMessageTextBlock.Text);
+						foreach (var invalid in new[] { "trailing/", "-option" })
+						{
+							dialog.FeatureNameTextBox.Text = invalid;
+							Dispatcher.UIThread.RunJobs();
+							Assert.False(footer.SubmitButton.IsEnabled);
+							Assert.Empty(CommandPreviewOf(dialog));
+							Assert.Equal(E2eMainWindowHarness.TrFormat(ReferenceNameValidator.Validate(invalid)),
+								footer.StatusMessageTextBlock.Text);
+						}
+
+						// 3) 重复名（feature/f1 已存在）→ 禁用 + 本地化警告
+						dialog.FeatureNameTextBox.Text = "f1";
+						Dispatcher.UIThread.RunJobs();
+						Assert.False(footer.SubmitButton.IsEnabled, "重复名应禁用提交");
+						Assert.Equal(E2eMainWindowHarness.TrFormat("Branch '{0}' already exists", "feature/f1"),
+							footer.StatusMessageTextBlock.Text);
 						ScreenshotHelper.Snap(dialog, "03-gitflow-start-feature-dup", ModuleDir);
 
 						// 4) 合法名 → 启用 + 完整预览（含起点分支名）
@@ -276,6 +341,7 @@ namespace ForkPlus.Tests
 			{
 				// 前置：feature/f1 建支切支 + 一笔提交（供 finish 合并）
 				TestRepoFactory.GitOutput(repo, "flow feature start f1");
+				TestRepoFactory.GitOutput(repo, "branch feature/-invalid");
 				File.WriteAllText(Path.Combine(repo, "f1.txt"), "feature work\n");
 				TestRepoFactory.GitOutput(repo, "add f1.txt");
 				TestRepoFactory.GitOutput(repo, "commit -q -m f1-work");
@@ -285,7 +351,7 @@ namespace ForkPlus.Tests
 					RepositoryUserControl repoControl = E2eMainWindowHarness.OpenRepository(repo, out var window);
 					try
 					{
-						RepositoryReferences references = WaitForLoaded(repoControl, 3); // main + develop + feature/f1
+						RepositoryReferences references = WaitForLoaded(repoControl, 4); // main + develop + feature/f1 + feature/-invalid
 						LocalBranch featureBranch = references.LocalBranches.FirstOrDefault(x => x.Name == "feature/f1");
 						Assert.NotNull(featureBranch);
 						var dialog = new GitFlowFinishFeatureWindow(repoControl.GitModule,
@@ -298,21 +364,39 @@ namespace ForkPlus.Tests
 						Assert.True(dialog.BranchesComboBox.SelectedItem is LocalBranch sel && sel.Name == "feature/f1",
 							"应选中传入的 feature 分支");
 						var items = dialog.BranchesComboBox.ItemsSource.OfType<LocalBranch>().ToArray();
-						Assert.True(items.Length == 1 && items[0].Name == "feature/f1",
-							"下拉应只列 feature/* 分支（实际 " + items.Length + " 项）");
+						Assert.Equal(2, items.Length);
+						Assert.All(items, branch => Assert.StartsWith("feature/", branch.Name));
+						dialog.BranchesComboBox.SelectedItem = items.Single(x => x.Name == "feature/-invalid");
+						Dispatcher.UIThread.RunJobs();
+						Assert.False(footer.SubmitButton.IsEnabled);
+						Assert.Empty(CommandPreviewOf(dialog));
+						Assert.True(footer.StatusMessageTextBlock.IsVisible);
+						dialog.BranchesComboBox.SelectedItem = featureBranch;
 
-						// 2) 选项组合预览：-r 与 --no-ff 依序追加
+						// 2) 检查删除提示、取消选择和真实的保留分支参数。
 						dialog.RebaseInsteadOfMergeCheckBox.IsChecked = false;
 						dialog.NoFastForwardCheckBox.IsChecked = false;
+						dialog.DeleteBranchesCheckBox.IsChecked = true;
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(dialog.Classes.Contains("operationRisk"));
+						Assert.Equal("git flow feature finish f1", CommandPreviewOf(dialog));
+						dialog.BranchesComboBox.SelectedItem = null;
+						Dispatcher.UIThread.RunJobs();
+						Assert.False(footer.SubmitButton.IsEnabled);
+						Assert.Empty(CommandPreviewOf(dialog));
+						Assert.False(dialog.Classes.Contains("operationRisk"));
+						dialog.BranchesComboBox.SelectedItem = featureBranch;
 						dialog.DeleteBranchesCheckBox.IsChecked = false;
 						Dispatcher.UIThread.RunJobs();
-						Assert.Equal("git flow feature finish f1", CommandPreviewOf(dialog));
+						Assert.True(footer.SubmitButton.IsEnabled);
+						Assert.False(dialog.Classes.Contains("operationRisk"));
+						Assert.Equal("git flow feature finish -k f1", CommandPreviewOf(dialog));
 						dialog.RebaseInsteadOfMergeCheckBox.IsChecked = true;
 						Dispatcher.UIThread.RunJobs();
-						Assert.Equal("git flow feature finish -r f1", CommandPreviewOf(dialog));
+						Assert.Equal("git flow feature finish -r -k f1", CommandPreviewOf(dialog));
 						dialog.NoFastForwardCheckBox.IsChecked = true;
 						Dispatcher.UIThread.RunJobs();
-						Assert.Equal("git flow feature finish -r --no-ff f1", CommandPreviewOf(dialog));
+						Assert.Equal("git flow feature finish -r -k --no-ff f1", CommandPreviewOf(dialog));
 						ScreenshotHelper.Snap(dialog, "05-gitflow-finish-feature-ready", ModuleDir);
 
 						// 3) 真实 finish（保持分支 -k；不 rebase/不 no-ff 以走普通合并路径）
@@ -383,10 +467,22 @@ namespace ForkPlus.Tests
 						finish.Show();
 						Dispatcher.UIThread.RunJobs();
 						ForkPlusDialogFooter finishFooter = FooterOf(finish);
-						Assert.Equal("git flow release finish 1.0", CommandPreviewOf(finish));
+						finish.DeleteBranchesCheckBox.IsChecked = true;
+						finish.BackMergeMasterCheckBox.IsChecked = true;
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(finish.Classes.Contains("operationRisk"));
+						Assert.Contains("main", finish.BackMergeMasterCheckBox.Content.ToString());
+						Assert.Contains("develop", finish.BackMergeMasterCheckBox.Content.ToString());
+						Assert.Equal("git flow release finish -f fork-tagMessage.txt 1.0", CommandPreviewOf(finish));
 						finish.TagMessageTextBox.Text = "release 1.0 tag";
 						finish.DeleteBranchesCheckBox.IsChecked = false; // -k 保留 release/1.0
+						finish.BackMergeMasterCheckBox.IsChecked = false;
 						Dispatcher.UIThread.RunJobs();
+						Assert.False(finish.Classes.Contains("operationRisk"));
+						Assert.Equal("git flow release finish -f fork-tagMessage.txt -k -b 1.0", CommandPreviewOf(finish));
+						finish.BackMergeMasterCheckBox.IsChecked = true;
+						Dispatcher.UIThread.RunJobs();
+						Assert.Equal("git flow release finish -f fork-tagMessage.txt -k 1.0", CommandPreviewOf(finish));
 						ScreenshotHelper.Snap(finish, "07-gitflow-finish-release-ready", ModuleDir);
 						SubmitAndWaitClose(finish, "Git Flow release finish");
 						Assert.True(finish.GitResult != null && finish.GitResult.Succeeded,
@@ -396,6 +492,7 @@ namespace ForkPlus.Tests
 						// + HEAD 停在 develop（gitflow-avh release finish 链路：merge master → tag →
 						//   checkout develop → merge，最后一步留在 develop——2026-09-06 沙箱实证）
 						Assert.Contains("1.0", GitOf(repo, "tag --list 1.0"));
+						Assert.Equal("release 1.0 tag", GitOf(repo, "tag --list --format=%(contents) 1.0"));
 						Assert.Contains("rel.txt", GitOf(repo, "log main --name-only --format="));
 						Assert.Contains("rel.txt", GitOf(repo, "log develop --name-only --format="));
 						Assert.True(BranchExists(repo, "release/1.0"), "不勾删除时应保留 release/1.0 分支");
@@ -461,10 +558,15 @@ namespace ForkPlus.Tests
 						finish.Show();
 						Dispatcher.UIThread.RunJobs();
 						ForkPlusDialogFooter finishFooter = FooterOf(finish);
-						Assert.Equal("git flow hotfix finish h1", CommandPreviewOf(finish));
+						finish.DeleteBranchesCheckBox.IsChecked = true;
+						Dispatcher.UIThread.RunJobs();
+						Assert.True(finish.Classes.Contains("operationRisk"));
+						Assert.Equal("git flow hotfix finish -f fork-tagMessage.txt h1", CommandPreviewOf(finish));
 						finish.TagMessageTextBox.Text = "hotfix h1 tag";
 						finish.DeleteBranchesCheckBox.IsChecked = false;
 						Dispatcher.UIThread.RunJobs();
+						Assert.False(finish.Classes.Contains("operationRisk"));
+						Assert.Equal("git flow hotfix finish -f fork-tagMessage.txt -k h1", CommandPreviewOf(finish));
 						ScreenshotHelper.Snap(finish, "09-gitflow-finish-hotfix-ready", ModuleDir);
 						SubmitAndWaitClose(finish, "Git Flow hotfix finish");
 						Assert.True(finish.GitResult != null && finish.GitResult.Succeeded,
@@ -474,6 +576,7 @@ namespace ForkPlus.Tests
 						//（gitflow-avh hotfix finish 链路：merge master → tag → checkout develop →
 						//  merge，最后一步留在 develop——与 release finish 同款收尾，沙箱实证）
 						Assert.Contains("h1", GitOf(repo, "tag --list h1"));
+						Assert.Equal("hotfix h1 tag", GitOf(repo, "tag --list --format=%(contents) h1"));
 						Assert.Contains("hfix.txt", GitOf(repo, "log main --name-only --format="));
 						Assert.Equal("develop", Head(repo));
 					}

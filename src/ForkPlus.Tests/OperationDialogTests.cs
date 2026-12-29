@@ -36,6 +36,59 @@ namespace ForkPlus.Tests
 		}
 
 		[Fact]
+		public void GitFlowValidationWrapsBesideTheActionsAtMinimumWidth()
+		{
+			string repo = TestRepoFactory.CreateBasic();
+			try
+			{
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var control = E2eMainWindowHarness.OpenRepository(repo, out var window);
+					string previous = ForkPlusSettings.Default.UiLanguage;
+					try
+					{
+						ForkPlusSettings.Default.UiLanguage = "de-DE";
+						var dialog = new GitFlowInitWindow(control, control.GitModule);
+						try
+						{
+							dialog.Width = dialog.MinWidth;
+							dialog.Show();
+							dialog.DevelopBranchTextBox.Text = dialog.MasterBranchTextBox.Text;
+							Dispatcher.UIThread.RunJobs();
+							var footer = UiClick.Find<ForkPlusDialogFooter>(dialog);
+							var warning = footer.StatusMessageTextBlock;
+							Assert.True(UiClick.WaitFor(() => warning.IsVisible && warning.Bounds.Height > 0));
+							Assert.False(footer.SubmitButton.IsEnabled);
+							Assert.True(warning.TextLayout.TextLines.Count > 1);
+							Assert.DoesNotContain(warning.TextLayout.TextLines, line => line.HasCollapsed);
+							Assert.True(warning.TextLayout.Height <= warning.Bounds.Height + 1);
+							var messageEnd = warning.TranslatePoint(new Point(warning.Bounds.Width, 0), footer);
+							var buttonStart = footer.SubmitButton.TranslatePoint(default, footer);
+							Assert.True(messageEnd.Value.X <= buttonStart.Value.X);
+							dialog.DevelopBranchTextBox.Text = "integration";
+							Dispatcher.UIThread.RunJobs();
+							Assert.False(warning.IsVisible);
+							Assert.True(footer.SubmitButton.IsEnabled);
+						}
+						finally
+						{
+							dialog.Close();
+						}
+					}
+					finally
+					{
+						ForkPlusSettings.Default.UiLanguage = previous;
+						E2eMainWindowHarness.CloseRepositoryTab(window, repo);
+					}
+				});
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(repo);
+			}
+		}
+
+		[Fact]
 		public void NetworkDialogsUseTheInvokingRepositoryEvenAfterAnotherTabBecomesActive()
 		{
 			string first = TestRepoFactory.CreateBasic();

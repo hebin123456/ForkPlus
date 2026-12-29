@@ -26,6 +26,8 @@ namespace ForkPlus.UI.Dialogs
 
 		private readonly RepositoryUserControl _repositoryUserControl;
 
+		private readonly GitModule _module;
+
 		private readonly Branch _mainBranch;
 
 		private readonly LocalBranch[] _localBranches;
@@ -37,7 +39,7 @@ namespace ForkPlus.UI.Dialogs
 			get
 			{
 				SetStatus(ForkPlusDialogStatus.None, string.Empty);
-				string branchName = BranchNameTextBox.Text.ToLower();
+				string branchName = BranchNameTextBox.Text;
 				if (string.IsNullOrEmpty(branchName))
 				{
 					return false;
@@ -48,7 +50,7 @@ namespace ForkPlus.UI.Dialogs
 					SetStatus(ForkPlusDialogStatus.Warning, text);
 					return false;
 				}
-				if (_localBranches.AnyItem((LocalBranch x) => x.Name.ToLower() == branchName))
+				if (_localBranches.AnyItem((LocalBranch x) => string.Equals(x.Name, branchName, StringComparison.OrdinalIgnoreCase)))
 				{
 					SetStatus(ForkPlusDialogStatus.Warning, string.Format(Translate("Branch '{0}' already exists"), BranchNameTextBox.Text));
 					return false;
@@ -63,6 +65,7 @@ namespace ForkPlus.UI.Dialogs
 			base.DialogTitle = Translate("Start Branch");
 			base.DialogDescription = Translate("Use '/' as a path separator to create folders");
 			_repositoryUserControl = repositoryUserControl;
+			_module = repositoryUserControl.GitModule;
 			_repositoryReferences = repositoryUserControl.RepositoryData.References;
 			_localBranches = _repositoryReferences.LocalBranches;
 			_mainBranch = mainBranch;
@@ -117,6 +120,10 @@ namespace ForkPlus.UI.Dialogs
 			RefreshCommandPreview();
 		}
 
+		protected override string OperationWarning => DiscardRadioButton?.IsChecked == true
+			? PreferencesLocalization.Current("Forced checkout discards local changes to tracked files.")
+			: null;
+
 		protected override string GetCommandPreview()
 		{
 			// LeanBranchingStartWindow 固定 checkout=true，对应 git checkout -b <branch> <mainBranch>
@@ -131,6 +138,9 @@ namespace ForkPlus.UI.Dialogs
 			{
 				parts.Add(startPoint);
 			}
+			parts.Add("--no-track");
+			if (DiscardRadioButton.IsChecked == true)
+				parts.Add("--force");
 			string command = string.Join(" ", parts);
 			if (_repositoryUserControl.RepositoryStatus.WorkingDirectoryIsDirty() && StashAndReapplyRadioButton.IsChecked.GetValueOrDefault())
 			{
@@ -141,9 +151,11 @@ namespace ForkPlus.UI.Dialogs
 
 		protected override void OnSubmit()
 		{
+			if (!IsSubmitAllowed) return;
 			GitModule gitModule = _repositoryUserControl.GitModule;
-			if (gitModule == null)
+			if (gitModule == null || gitModule != _module)
 			{
+				SetStatus(ForkPlusDialogStatus.Warning, "Repository changed. Reopen the dialog.");
 				return;
 			}
 			SubmodulesToUpdate submodulesToUpdate = _repositoryUserControl.SubmodulesToUpdate();
@@ -190,7 +202,7 @@ namespace ForkPlus.UI.Dialogs
 			DisableEditableControls();
 			_repositoryUserControl.JobQueue.Add(string.Format(Translate("Creating branch '{0}'"), branchName), delegate(JobMonitor monitor)
 			{
-				if (checkout && leaveAsStash)
+				if (!monitor.IsCanceled && checkout && leaveAsStash)
 				{
 					GitCommandResult<bool> stashResult = new SaveStashGitCommand().Execute(gitModule, $"Autostash. Switch from '{sourceString}' to '{branchName}' {DateTime.Now}", stageNewFiles: false, monitor);
 					if (!stashResult.Succeeded)
@@ -203,17 +215,7 @@ namespace ForkPlus.UI.Dialogs
 					}
 				}
 				GitCommandResult result = PerformCreateBranch(checkout, gitModule, mainBranch, branchName, checkoutStashAndReapply, checkoutDiscard, sourceString, submodulesToUpdate, monitor);
-				if (monitor.IsCanceled)
-				{
-					Close(GitCommandResult.Success());
-				}
-				else
-				{
-					base.Dispatcher.Post(delegate
-					{
-						Close(result);
-					});
-				}
+				Dispatcher.Post(() => Close(result));
 			}, JobFlags.SaveToLog);
 		}
 
@@ -225,14 +227,6 @@ namespace ForkPlus.UI.Dialogs
 
 		private void LocalChangesOption_Changed(object sender, RoutedEventArgs e)
 		{
-			if (DiscardRadioButton.IsChecked.GetValueOrDefault())
-			{
-				DiscardWarningImage.Show();
-			}
-			else
-			{
-				DiscardWarningImage.Hide();
-			}
 			RefreshCommandPreview();
 		}
 
@@ -254,6 +248,7 @@ namespace ForkPlus.UI.Dialogs
 		private GitCommandResult PerformCreateBranch(bool checkout, GitModule gitModule, Branch mainBranch, string branchName, StashAndReapply stashAndReapply, bool discardLocalChanges, string sourceString, SubmodulesToUpdate submodulesToUpdate, JobMonitor monitor)
 		{
 			monitor.SetState(JobMonitorState.InProgress);
+			bool createdStash = false;
 			if (stashAndReapply == StashAndReapply.Required)
 			{
 				base.Dispatcher.Post(delegate
@@ -269,6 +264,7 @@ namespace ForkPlus.UI.Dialogs
 				{
 					return GitCommandResult.Failure(gitCommandResult.Error);
 				}
+				createdStash = gitCommandResult.Result;
 			}
 			if (monitor.IsCanceled)
 			{
@@ -301,7 +297,7 @@ namespace ForkPlus.UI.Dialogs
 				ClearUnfinishedBranchName();
 				SaveRecentNewBranchPrefix(gitModule, branchName);
 			});
-			if (stashAndReapply == StashAndReapply.Required)
+			if (createdStash)
 			{
 				if (monitor.IsCanceled)
 				{

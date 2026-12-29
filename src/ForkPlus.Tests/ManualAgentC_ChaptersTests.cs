@@ -189,7 +189,7 @@ namespace ForkPlus.Tests
 						Assert.Equal("main", init.MasterBranchTextBox.Text);
 						Assert.Equal("develop", init.DevelopBranchTextBox.Text);
 						Assert.Equal("feature/", init.FeaturePrefixTextBox.Text);
-						Assert.Equal("git flow init", CommandPreviewOf(init));
+						Assert.Equal("git flow init -d", CommandPreviewOf(init));
 						ManualScreenshotHelper.Snap(init, "01-gitflow-init", "17-gitflow");
 						init.Close();
 					}

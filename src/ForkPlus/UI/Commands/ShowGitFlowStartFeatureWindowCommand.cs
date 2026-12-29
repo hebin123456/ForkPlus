@@ -31,7 +31,7 @@ namespace ForkPlus.UI.Commands
 			{
 				return;
 			}
-			GitFlowStartFeatureWindow gitFlowStartFeatureWindow = new GitFlowStartFeatureWindow(gitModule);
+			GitFlowStartFeatureWindow gitFlowStartFeatureWindow = new GitFlowStartFeatureWindow(repositoryUserControl, gitModule);
 			if (gitFlowStartFeatureWindow.ShowDialog().GetValueOrDefault())
 			{
 				if (!gitFlowStartFeatureWindow.GitResult.Succeeded)

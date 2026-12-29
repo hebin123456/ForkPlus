@@ -681,7 +681,7 @@ namespace ForkPlus.Tests
 						start.BranchNameTextBox.Text = "lean-feature";
 						Dispatcher.UIThread.RunJobs();
 						Assert.True(startFooter.SubmitButton.IsEnabled, "合法名应启用提交");
-						Assert.Contains("git checkout -b lean-feature", CommandPreviewOf(start));
+						Assert.Contains("git checkout -b lean-feature main --no-track", CommandPreviewOf(start));
 						ScreenshotHelper.Snap(start, "11-lean-branching-start", ModuleDir);
 
 						SubmitAndWaitClose(start, "Lean 建支");
@@ -709,6 +709,9 @@ namespace ForkPlus.Tests
 
 						Assert.True(finishFooter.SubmitButton.IsEnabled,
 							"main 已同步 + lean-feature 超前 1 提交 → Finish 应启用");
+						Assert.DoesNotContain("git fetch", CommandPreviewOf(finish));
+						Assert.StartsWith("git checkout main\ngit merge ", CommandPreviewOf(finish));
+						Assert.EndsWith(" lean-feature", CommandPreviewOf(finish));
 						ScreenshotHelper.Snap(finish, "12-lean-branching-finish", ModuleDir);
 
 						SubmitAndWaitClose(finish, "Lean 完结合并");

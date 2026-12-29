@@ -38,7 +38,7 @@ namespace ForkPlus.UI.Commands
 			{
 				return;
 			}
-			GitFlowFinishHotfixWindow gitFlowFinishHotfixWindow = new GitFlowFinishHotfixWindow(gitModule, repositoryData, hotfixBranch);
+			GitFlowFinishHotfixWindow gitFlowFinishHotfixWindow = new GitFlowFinishHotfixWindow(repositoryUserControl, gitModule, repositoryData, hotfixBranch);
 			if (gitFlowFinishHotfixWindow.ShowDialog().GetValueOrDefault())
 			{
 				repositoryUserControl.InvalidateAndRefresh(SubDomain.Status | SubDomain.Revisions | SubDomain.Head | SubDomain.References, new RevisionSelector.Head());

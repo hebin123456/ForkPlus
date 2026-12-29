@@ -40,6 +40,13 @@
     <Setter Property="FontSize" Value="12"/>
     <Setter Property="Margin" Value="1,1,0,4"/>
   </Style>
+  <!-- Reserve the button widths first. A translated warning may need several lines
+       at minimum width. Keep the full tooltip for unusually long paths and errors. -->
+  <Style Selector="TextBlock#StatusMessageTextBlock">
+    <Setter Property="TextWrapping" Value="Wrap"/>
+    <Setter Property="MaxLines" Value="5"/>
+    <Setter Property="Margin" Value="0,1,8,1"/>
+  </Style>
   <Style Selector="RadioButton.checkoutOption">
     <Setter Property="Padding" Value="8,0,0,0"/>
     <Setter Property="Margin" Value="12,2"/>

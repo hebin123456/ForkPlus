@@ -31,7 +31,7 @@ namespace ForkPlus.UI.Commands
 			{
 				return;
 			}
-			GitFlowStartHotfixWindow gitFlowStartHotfixWindow = new GitFlowStartHotfixWindow(gitModule);
+			GitFlowStartHotfixWindow gitFlowStartHotfixWindow = new GitFlowStartHotfixWindow(repositoryUserControl, gitModule);
 			if (gitFlowStartHotfixWindow.ShowDialog().GetValueOrDefault())
 			{
 				if (!gitFlowStartHotfixWindow.GitResult.Succeeded)

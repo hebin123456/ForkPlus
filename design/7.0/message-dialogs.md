@@ -60,6 +60,22 @@
 | --- | --- |
 | [![命令使用 -m 1](screens/dialogs/pick-parent-light.png)](screens/dialogs/pick-parent-light.png) | [![命令使用 -m 2](screens/dialogs/pick-parent-conflict-light.png)](screens/dialogs/pick-parent-conflict-light.png) |
 
+### Git Flow 与精简分支
+
+开始分支时，固定前缀和可编辑的名称分开显示。起点取自打开弹窗的仓库。输入有误时，保留输入内容并显示修正提示，隐藏不能执行的命令。
+
+| 填写名称 | 名称校验 |
+| --- | --- |
+| [![前缀与分支名](screens/dialogs/flow-feature-start-light.png)](screens/dialogs/flow-feature-start-light.png) | [![分支名不能以斜杠结尾](screens/dialogs/flow-branch-check-dark.png)](screens/dialogs/flow-branch-check-dark.png) |
+
+完成分支时，选择保留会在预览中显示 `-k`。选择删除才显示受影响的分支、远端风险和“完成并删除”。发布窗口用仓库里实际配置的生产和开发分支说明合并方向，标签说明可以换行。
+
+| 删除前确认 | 保留发布分支 |
+| --- | --- |
+| [![完成功能分支并删除](screens/dialogs/flow-feature-delete-light.png)](screens/dialogs/flow-feature-delete-light.png) | [![发布说明和回合并方向](screens/dialogs/flow-release-dark.png)](screens/dialogs/flow-release-dark.png) |
+
+[精简分支](screens/dialogs/lean-start-light.png)只在有本地变更时询问如何处理。完成前先检查目标和上游分支，缺少上游时给出原因，无法合并时不展示可执行的命令。
+
 ## 如何检查
 
 从 preview.24 的 C# 语法树统计，生产代码中有 82 处直接创建通用消息框，223 处直接创建错误框，其中 49 处传入普通文本。合并中止操作、撤销和错误处理的重复路径后，分别保留 74 和 216 处。这是调用位置的数量，同一位置可能出现多种消息。

@@ -7,6 +7,7 @@ using ForkPlus.Git;
 using ForkPlus.Git.Commands;
 using ForkPlus.Jobs;
 using ForkPlus.UI.Controls;
+using ForkPlus.UI.UserControls;
 using ForkPlus.UI.UserControls.Preferences;
 using Avalonia.Layout;
 using Avalonia.Styling;
@@ -21,6 +22,7 @@ namespace ForkPlus.UI.Dialogs
 		private static string UnfinishedBranchName;
 
 		private readonly GitModule _gitModule;
+		private readonly RepositoryUserControl _repository;
 
 		private LocalBranch[] _localBranches;
 
@@ -30,6 +32,7 @@ namespace ForkPlus.UI.Dialogs
 		{
 			get
 			{
+				if (_gitFlowSettings == null) return false;
 				SetStatus(ForkPlusDialogStatus.None, string.Empty);
 				if (!(BranchesComboBox.SelectedItem is LocalBranch))
 				{
@@ -40,16 +43,16 @@ namespace ForkPlus.UI.Dialogs
 				{
 					return false;
 				}
-				string text2 = ReferenceNameValidator.ValidateGitFlow(text);
+				string text2 = ReferenceNameValidator.Validate(text);
 				if (text2 != null)
 				{
 					SetStatus(ForkPlusDialogStatus.Warning, text2);
 					return false;
 				}
-				string branchName = (_gitFlowSettings.FeaturePrefix + text).ToLower();
-				if (_localBranches.AnyItem((LocalBranch x) => x.Name.ToLower() == branchName))
+				string branchName = (_gitFlowSettings.FeaturePrefix + text);
+				if (_localBranches.AnyItem((LocalBranch x) => string.Equals(x.Name, branchName, StringComparison.OrdinalIgnoreCase)))
 				{
-					SetStatus(ForkPlusDialogStatus.Warning, "Branch '" + branchName + "' already exists");
+					SetStatus(ForkPlusDialogStatus.Warning, PreferencesLocalization.FormatCurrent("Branch '{0}' already exists", branchName));
 					return false;
 				}
 				return true;
@@ -57,42 +60,52 @@ namespace ForkPlus.UI.Dialogs
 		}
 
 		public GitFlowStartFeatureWindow(GitModule gitModule)
+			: this(MainWindow.ActiveRepositoryUserControl, gitModule) { }
+
+		internal GitFlowStartFeatureWindow(RepositoryUserControl repository, GitModule gitModule)
 		{
+			_repository = repository;
 			InitializeComponent();
 			base.DialogTitle = PreferencesLocalization.Current("Start Git Flow feature");
-			base.DialogDescription = PreferencesLocalization.Current("Create a new feature branch based on 'develop' and switch to it");
+			base.DialogDescription = PreferencesLocalization.Current("Choose a starting branch and switch to the new branch.");
 			base.SubmitButtonTitle = PreferencesLocalization.Current("Start Feature");
 			_gitModule = gitModule;
 			Refresh();
 		}
 
 		protected override string GetCommandPreview()
-	{
-		string featureName = FeatureNameTextBox.Text;
-		if (string.IsNullOrWhiteSpace(featureName))
 		{
-			return null;
+			string featureName = FeatureNameTextBox.Text;
+			if (ReferenceNameValidator.Validate(featureName) != null)
+			{
+				return null;
+			}
+			LocalBranch baseBranch = BranchesComboBox.SelectedItem as LocalBranch;
+			if (baseBranch == null)
+			{
+				return null;
+			}
+			return "git flow feature start " + featureName + " " + baseBranch.Name;
 		}
-		LocalBranch baseBranch = BranchesComboBox.SelectedItem as LocalBranch;
-		if (baseBranch == null)
-		{
-			return null;
-		}
-		return "git flow feature start " + featureName + " " + baseBranch.Name;
-	}
 
-	protected override void OnSubmit()
-	{
-		object selectedItem = BranchesComboBox.SelectedItem;
-		LocalBranch startPoint = selectedItem as LocalBranch;
-		if (startPoint == null)
+		protected override void OnSubmit()
 		{
-			return;
-		}
-		string featureName = FeatureNameTextBox.Text;
+			if (_repository?.GitModule != _gitModule || _gitModule == null)
+			{
+				SetStatus(ForkPlusDialogStatus.Warning, "Repository changed. Reopen the dialog.");
+				return;
+			}
+			if (!IsSubmitAllowed) return;
+			object selectedItem = BranchesComboBox.SelectedItem;
+			LocalBranch startPoint = selectedItem as LocalBranch;
+			if (startPoint == null)
+			{
+				return;
+			}
+			string featureName = FeatureNameTextBox.Text;
 			DisableEditableControls();
-			SetStatus(ForkPlusDialogStatus.InProgress, "Starting '" + _gitFlowSettings.FeaturePrefix + featureName + "'...");
-			MainWindow.ActiveRepositoryUserControl.JobQueue.Add(PreferencesLocalization.FormatCurrent("Start '{0}'", _gitFlowSettings.FeaturePrefix + featureName), delegate(JobMonitor monitor)
+			SetStatus(ForkPlusDialogStatus.InProgress, PreferencesLocalization.FormatCurrent("Starting '{0}'...", _gitFlowSettings.FeaturePrefix + featureName));
+			_repository.JobQueue.Add(PreferencesLocalization.FormatCurrent("Start '{0}'", _gitFlowSettings.FeaturePrefix + featureName), delegate(JobMonitor monitor)
 			{
 				GitCommandResult result = new StartGitFlowFeatureGitCommand().Execute(_gitModule, featureName, startPoint, monitor);
 				base.Dispatcher.Post(delegate
@@ -111,32 +124,37 @@ namespace ForkPlus.UI.Dialogs
 		}
 
 		private void FeatureName_TextChanged(object sender, TextChangedEventArgs e)
-	{
-		UpdateSubmitButton();
-		RefreshCommandPreview();
-	}
+		{
+			UpdateSubmitButton();
+			RefreshCommandPreview();
+		}
 
-	private void BranchesComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-	{
-		UpdateSubmitButton();
-		RefreshCommandPreview();
-	}
+		private void BranchesComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+		{
+			UpdateSubmitButton();
+			RefreshCommandPreview();
+		}
 
 		private void Refresh()
 		{
-			RepositoryData repositoryData = ((global::Avalonia.Application.Current?.ApplicationLifetime as global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow).TabManager.ActiveRepositoryUserControl.RepositoryData;
+			RepositoryData repositoryData = _repository?.RepositoryData;
+			if (repositoryData?.GitFlowSettings == null || _repository.GitModule != _gitModule)
+			{
+				SetStatus(ForkPlusDialogStatus.Warning, "Repository changed. Reopen the dialog.");
+				return;
+			}
 			_gitFlowSettings = repositoryData.GitFlowSettings;
 			_localBranches = repositoryData.References.LocalBranches;
 			BranchesComboBox.ItemsSource = _localBranches;
 			BranchesComboBox.SelectedItem = IReadOnlyListExtensions.FirstItem(_localBranches, (LocalBranch x) => x.Name == _gitFlowSettings.DevelopBranch) ?? IReadOnlyListExtensions.FirstItem(_localBranches, (LocalBranch x) => x.IsActive);
 			FeaturePrefixTextBlock.Text = _gitFlowSettings.FeaturePrefix;
 			if (UnfinishedBranchName != null)
-		{
-			FeatureNameTextBox.Text = UnfinishedBranchName;
-			FeatureNameTextBox.SelectAll();
+			{
+				FeatureNameTextBox.Text = UnfinishedBranchName;
+				FeatureNameTextBox.SelectAll();
+			}
+			RefreshCommandPreview();
 		}
-		RefreshCommandPreview();
-	}
 
 		private void SaveUnfinishedBranchName()
 		{

@@ -1,27 +1,18 @@
-<dialogs:ForkPlusDialogWindow Width="610" SizeToContent="Height" xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ForkPlus.UI.Dialogs.LeanBranchingFinishWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
-  <Grid>
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="80" />
-      <ColumnDefinition />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
-    <Grid Grid.Row="1" Grid.Column="1" Margin="0,10,0,0">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition />
-      </Grid.ColumnDefinitions>
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto" />
-        <RowDefinition Height="Auto" />
-      </Grid.RowDefinitions>
-      <TextBlock Grid.Row="0" Grid.Column="0" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Merge:" />
-      <controls:GitPointView Grid.Row="0" Grid.Column="1" Margin="8,4,0,4" x:Name="CurrentBranchGitPointView" />
-      <TextBlock Grid.Row="1" Grid.Column="0" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" Text="Into:" />
-      <controls:GitPointView Grid.Row="1" Grid.Column="1" Margin="8,4,0,4" x:Name="MainBranchGitPointView" />
-    </Grid>
+<dialogs:ForkPlusDialogWindow Classes="gitOperation" Width="570" MinWidth="460" SizeToContent="Height"
+    xmlns:dialogs="clr-namespace:ForkPlus.UI.Dialogs" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="ForkPlus.UI.Dialogs.LeanBranchingFinishWindow" xmlns:controls="clr-namespace:ForkPlus.UI.Controls" xmlns="https://github.com/avaloniaui">
+  <dialogs:ForkPlusDialogWindow.Styles>
+    <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
+  </dialogs:ForkPlusDialogWindow.Styles>
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,*">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" IsHitTestVisible="False"/>
+    <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" Classes="operationForm">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="Auto,Auto">
+        <TextBlock Classes="fieldLabel" Grid.Row="0" Grid.Column="0" Text="Merge:"/>
+        <controls:GitPointView Margin="0,4" Grid.Row="0" Grid.Column="1" x:Name="CurrentBranchGitPointView"/>
+        <TextBlock Classes="fieldLabel" Grid.Row="1" Grid.Column="0" Text="Into:"/>
+        <controls:GitPointView Margin="0,4" Grid.Row="1" Grid.Column="1" x:Name="MainBranchGitPointView"/>
+      </Grid>
+    </ScrollViewer>
   </Grid>
 </dialogs:ForkPlusDialogWindow>

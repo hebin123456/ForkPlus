@@ -27,7 +27,7 @@ namespace ForkPlus.UI.Commands
 
 		public void Execute(RepositoryUserControl repositoryUserControl, GitModule gitModule)
 		{
-			GitFlowInitWindow gitFlowInitWindow = new GitFlowInitWindow(gitModule);
+			GitFlowInitWindow gitFlowInitWindow = new GitFlowInitWindow(repositoryUserControl, gitModule);
 			if (gitFlowInitWindow.ShowDialog().GetValueOrDefault())
 			{
 				if (!gitFlowInitWindow.GitResult.Succeeded)
