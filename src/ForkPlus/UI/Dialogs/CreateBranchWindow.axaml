@@ -4,7 +4,8 @@
   <dialogs:ForkPlusDialogWindow.Styles>
     <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
   </dialogs:ForkPlusDialogWindow.Styles>
-  <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,*">
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,*">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" IsHitTestVisible="False"/>
     <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" Classes="operationForm">
       <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="Auto,Auto,Auto,Auto">
         <TextBlock Classes="fieldLabel" Text="Create branch at:"/>

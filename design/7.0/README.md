@@ -8,6 +8,20 @@
 
 从 [Actions 的 build 记录](https://github.com/hebin123456/ForkPlus/actions/workflows/build.yml?query=branch%3Afeature%2F7.0-ui) 选择 `feature/7.0-ui` 的手动构建，在 Artifacts 下载对应平台。预览版在「关于」标明版本，正式发布仍走标签流程。
 
+### Git 操作
+
+获取、拉取、推送、贮藏与 Git MM 共用紧凑表单。先确认本次操作的仓库和范围，再看命令预览。选择强制推送会显示风险提示，复制命令时会隐藏凭据信息。
+
+| 获取 | 拉取 | 强制推送 |
+| --- | --- | --- |
+| ![获取](screens/operations/fetch-light.png) | ![拉取](screens/operations/pull-dark.png) | ![强制推送](screens/operations/push-force-light.png) |
+
+| Git MM 开发 | 同步 | 上传 |
+| --- | --- | --- |
+| ![开发](screens/operations/mm-start-dark.png) | ![同步](screens/operations/mm-sync-light.png) | ![窄窗口上传](screens/operations/mm-upload-narrow-light.png) |
+
+[按文件贮藏](screens/operations/stash-part-narrow-dark.png) · [创建工作树](screens/operations/worktree-dark.png)
+
 ### 状态和输入
 
 Git MM 工作区在活动管理器旁提供命令历史。两个入口均为 28 × 28，分隔线留在按钮之间，进度和取消操作单独布置。选中历史命令后先预览，再确认执行。

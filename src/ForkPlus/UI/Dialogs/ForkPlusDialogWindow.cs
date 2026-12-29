@@ -485,7 +485,7 @@ namespace ForkPlus.UI.Dialogs
 			}
 			_dialogChromeInitialized = true;
 			RefreshWindowSize();
-			obj.Margin = new Thickness(20.0, 0.0, 20.0, 20.0);
+			obj.Margin = IsGitOperation ? new Thickness(16, 3, 16, 16) : new Thickness(20, 0, 20, 20);
 			obj.Background = global::ForkPlus.UI.Theme.ForkPlusDialogBackgroundBrush;
 			// Bug 修复（2026-09-10，"切换某些主题后弹窗外圈边距颜色与内部不一致"）：
 			// 内容 Grid 设了 20/0/20/20 外边距，边距区域露出窗口自身 Background。该 Background
@@ -550,14 +550,19 @@ namespace ForkPlus.UI.Dialogs
 			if (HasFullWidthBody)
 			{
 				textBlock.FontWeight = FontWeights.SemiBold;
-				textBlock.FontSize = 17;
+				textBlock.FontSize = IsGitOperation ? 18 : 17;
+				if (IsGitOperation)
+				{
+					textBlock2.FontSize = 12;
+					textBlock2.Margin = new Thickness(0, 3, 0, 0);
+				}
 				textBlock2.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryLabelBrush");
 				textBlock.TextWrapping = TextWrapping.Wrap;
 				stackPanel.VerticalAlignment = VerticalAlignment.Center;
 				var header = new Border
 				{
-					MinHeight = IsWorkspaceDialog ? 48 : 64,
-					Margin = new Thickness(0, 0, 0, IsWorkspaceDialog ? 0 : 12),
+					MinHeight = IsWorkspaceDialog || IsGitOperation ? 48 : 64,
+					Margin = new Thickness(0, 0, 0, IsWorkspaceDialog ? 0 : IsGitOperation ? 10 : 12),
 					Child = stackPanel
 				};
 				Grid.SetColumn(header, 1);
@@ -596,6 +601,7 @@ namespace ForkPlus.UI.Dialogs
 	protected virtual string OperationWarning => null;
 	private Grid _operationNotice;
 	private ContentControl _noticeText;
+	private TextBlock _copyLabel;
 	private Expander _advancedOptions;
 	private CheckBox[] _advancedFlags;
 
@@ -626,6 +632,8 @@ namespace ForkPlus.UI.Dialogs
 		RefreshOperationSummary();
 		string raw = GetCommandPreview();
 		string text = CommandPreviewRedaction.ForDisplay(raw);
+		if (_copyLabel != null && _commandPreviewTextBlock.Text != text)
+			_copyLabel.Text = PreferencesLocalization.Current("Copy");
 		_commandPreviewLabel.Text = PreferencesLocalization.Current(text == raw ? "Git Command Preview" : "Credentials hidden");
 		if (_commandPanel != null)
 			_commandPanel.IsVisible = !string.IsNullOrWhiteSpace(text);
@@ -738,7 +746,7 @@ namespace ForkPlus.UI.Dialogs
 		},PreferencesLocalization.Current("Copy to clipboard"));
 		_commandPreviewCopyButton.SetValue(Grid.ColumnProperty, 2);
 		// 用矢量 Path 绘制复制图标（两个重叠的圆角矩形），无需新增图片资源
-		_commandPreviewCopyButton.Content = new Image
+		var copyIcon = new Image
 		{
 			Source = new DrawingImage(new GeometryDrawing
 			{
@@ -748,12 +756,26 @@ namespace ForkPlus.UI.Dialogs
 			Width = 14.0,
 			Height = 14.0
 		};
+		if (IsGitOperation)
+		{
+			_copyLabel = new TextBlock { Text = PreferencesLocalization.Current("Copy"), VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
+			_commandPreviewCopyButton.Content = new StackPanel
+			{
+				Orientation = Orientation.Horizontal,
+				Spacing = 5,
+				Children = { copyIcon, _copyLabel }
+			};
+		}
+		else
+		{
+			_commandPreviewCopyButton.Content = copyIcon;
+		}
 		_commandPreviewCopyButton.Click += delegate
 		{
-			if (_commandPreviewTextBlock != null && !string.IsNullOrWhiteSpace(_commandPreviewTextBlock.Text))
-			{
-				ServiceLocator.Clipboard.SetText(_commandPreviewTextBlock.Text);
-			}
+			if (string.IsNullOrWhiteSpace(_commandPreviewTextBlock?.Text)) return;
+			// Copy precisely the redacted text shown in the preview.
+			ServiceLocator.Clipboard.SetText(_commandPreviewTextBlock.Text);
+			if (_copyLabel != null) _copyLabel.Text = PreferencesLocalization.Current("Copied");
 		};
 		previewGrid.Children.Add(_commandPreviewCopyButton);
 		if (!IsGitOperation)
@@ -775,7 +797,7 @@ namespace ForkPlus.UI.Dialogs
 		_commandPreviewLabel.Margin = new Thickness(0);
 		_commandPreviewLabel.FontSize = 12;
 		_commandPreviewLabel.FontWeight = FontWeights.SemiBold;
-		_commandPreviewLabel.SetResourceReference(TextBlock.ForegroundProperty, "ForkPlusDialogDescriptionForeground");
+		_commandPreviewLabel.SetResourceReference(TextBlock.ForegroundProperty, "WorkspaceTintText");
 		_commandPreviewTextBlock.Margin = new Thickness(0);
 		_commandPreviewTextBlock.FontFamily = new FontFamily("Consolas, Menlo, DejaVu Sans Mono, $Default");
 		_commandPreviewScrollViewer.Background = Brushes.Transparent;
@@ -785,7 +807,13 @@ namespace ForkPlus.UI.Dialogs
 		_commandPreviewScrollViewer.MaxHeight = 78;
 		_commandPreviewCopyButton.Margin = new Thickness(0);
 		_commandPreviewCopyButton.VerticalAlignment = VerticalAlignment.Center;
-		_commandPreviewCopyButton.Width = _commandPreviewCopyButton.Height = 30;
+		_commandPreviewCopyButton.Height = 30;
+		_commandPreviewCopyButton.Padding = new Thickness(8, 3);
+		_commandPreviewCopyButton.MinWidth = 68;
+		_commandPreviewCopyButton.CornerRadius = new CornerRadius(7);
+		_commandPreviewCopyButton.BorderThickness = new Thickness(1);
+		_commandPreviewCopyButton.SetResourceReference(Button.BackgroundProperty, "WorkspaceSurface");
+		_commandPreviewCopyButton.SetResourceReference(Button.BorderBrushProperty, "WorkspaceStroke");
 		global::Avalonia.Automation.AutomationProperties.SetName(_commandPreviewCopyButton, PreferencesLocalization.Current("Copy to clipboard"));
 		Grid.SetColumn(_commandPreviewCopyButton, 1);
 		Grid.SetRowSpan(_commandPreviewCopyButton, 2);
@@ -847,7 +875,7 @@ namespace ForkPlus.UI.Dialogs
 			Footer = forkDialogFooter;
 			if (IsGitOperation)
 			{
-				forkDialogFooter.Margin = new Thickness(0, 4, 0, 0);
+				forkDialogFooter.Margin = new Thickness(0, 2, 0, 0);
 				forkDialogFooter.SubmitButton.Classes.Add("operationSubmit");
 				forkDialogFooter.CancelButton.Classes.Add("operationCancel");
 			}
@@ -915,8 +943,9 @@ namespace ForkPlus.UI.Dialogs
 			_logoImage = new Image
 			{
 				Source = new global::Avalonia.Media.Imaging.Bitmap(global::Avalonia.Platform.AssetLoader.Open(ForkPlusLogo)),
-				Width = 64.0,
-				Height = 64.0,
+				Width = IsGitOperation ? 44 : 64,
+				Height = IsGitOperation ? 44 : 64,
+				Margin = IsGitOperation ? new Thickness(0, 2, 0, 0) : default,
 				HorizontalAlignment = HorizontalAlignment.Left,
 				VerticalAlignment = VerticalAlignment.Top,
 				// 作为“底图”放在最底层：警告/错误叠加标记需要压在其上面显示。
@@ -944,15 +973,15 @@ namespace ForkPlus.UI.Dialogs
 				_warningIcon = new Image
 				{
 					Source = new global::Avalonia.Media.Imaging.Bitmap(global::Avalonia.Platform.AssetLoader.Open(WarningIcon)),
-					Width = 24.0,
-					Height = 24.0,
+					Width = IsGitOperation ? 18 : 24,
+					Height = IsGitOperation ? 18 : 24,
 					HorizontalAlignment = HorizontalAlignment.Left,
 					VerticalAlignment = VerticalAlignment.Top,
-					Margin = new Thickness(38.0, 38.0, 0.0, 0.0),
+					Margin = IsGitOperation ? new Thickness(27, 28, 0, 0) : new Thickness(38, 38, 0, 0),
 					// 必须压在 ForkPlusLogo 之上（用户反馈：黄色感叹号被图标遮挡）。
 					ZIndex = 10
 				};
-				_warningIcon.SetValue(Grid.RowSpanProperty, 2);
+				_warningIcon.SetValue(Grid.RowSpanProperty, IsGitOperation ? 1 : 2);
 				obj.Children.Add(_warningIcon);
 			}
 		}

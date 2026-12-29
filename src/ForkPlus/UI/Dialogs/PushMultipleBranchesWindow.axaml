@@ -4,8 +4,9 @@
   <dialogs:ForkPlusDialogWindow.Styles>
     <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
   </dialogs:ForkPlusDialogWindow.Styles>
-  <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,*">
-    <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="*" RowSpacing="8">
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,*">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" IsHitTestVisible="False"/>
+    <Grid Grid.Row="1" Grid.ColumnSpan="2" Classes="operationForm" ColumnDefinitions="Auto,*" ColumnSpacing="14" RowDefinitions="*" RowSpacing="8">
       <TextBlock Classes="fieldLabel" Grid.Column="0" Grid.Row="0" VerticalAlignment="Top" Text="Branches:" />
       <Border Grid.Row="0" Grid.Column="1" MinHeight="100" BorderThickness="1" BorderBrush="{DynamicResource TextBox.Static.Border}">
         <ScrollViewer ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto">

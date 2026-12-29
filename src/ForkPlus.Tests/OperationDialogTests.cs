@@ -112,9 +112,12 @@ namespace ForkPlus.Tests
 				UiClick.Click(UiClick.Find<Button>(dialog, "CommandPreviewCopyButton"));
 				Dispatcher.UIThread.RunJobs();
 				Assert.Equal(preview.Text, global::ForkPlus.Services.ServiceLocator.Clipboard.GetText());
+				var copy = UiClick.Find<Button>(dialog, "CommandPreviewCopyButton");
+				Assert.Contains(copy.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == E2eMainWindowHarness.Tr("Copied"));
 				field.Text = "normal";
 				Dispatcher.UIThread.RunJobs();
 				Assert.DoesNotContain("***", preview.Text);
+				Assert.Contains(copy.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == E2eMainWindowHarness.Tr("Copy"));
 				Assert.Equal(preview.Text, ToolTip.GetTip(preview));
 			});
 		}
@@ -258,8 +261,13 @@ namespace ForkPlus.Tests
 					Dispatcher.UIThread.RunJobs();
 					var logo = ((Grid)dialog.Content).Children.OfType<Image>().Single();
 					Assert.NotNull(logo.Source);
-					Assert.Equal(64, logo.Bounds.Width);
-					Assert.Equal(64, logo.Bounds.Height);
+					Assert.Equal(44, logo.Bounds.Width);
+					Assert.Equal(44, logo.Bounds.Height);
+					var surface = ((Grid)dialog.Content).Children.OfType<Border>().Single(x => x.Classes.Contains("operationSurface"));
+					var form = ((Grid)dialog.Content).Children.Single(x => x.Classes.Contains("operationForm"));
+					Assert.True(logo.Bounds.Bottom < surface.Bounds.Top);
+					Assert.True(surface.Bounds.Contains(form.Bounds.TopLeft) && surface.Bounds.Contains(form.Bounds.BottomRight));
+					Assert.True(form.Bounds.Width >= dialog.Bounds.Width - 65);
 					verify(dialog);
 				}
 				finally

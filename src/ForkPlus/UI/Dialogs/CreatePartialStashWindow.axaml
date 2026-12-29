@@ -4,8 +4,9 @@
   <dialogs:ForkPlusDialogWindow.Styles>
     <StyleInclude Source="avares://ForkPlus/UI/Dialogs/GitOperationStyles.axaml"/>
   </dialogs:ForkPlusDialogWindow.Styles>
-  <Grid ColumnDefinitions="76,*" RowDefinitions="Auto,*">
-    <Grid Grid.Row="1" Grid.ColumnSpan="2" RowDefinitions="*,Auto" RowSpacing="8">
+  <Grid ColumnDefinitions="54,*" RowDefinitions="Auto,*">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Classes="operationSurface" IsHitTestVisible="False"/>
+    <Grid Grid.Row="1" Grid.ColumnSpan="2" Classes="operationForm" RowDefinitions="*,Auto" RowSpacing="8">
       <ListBox Grid.Row="0" Background="{DynamicResource TextBox.Static.Background}" x:Name="PartialStashListBox" Theme="{DynamicResource NoSelectionListBoxStyle}">
         <ListBox.ItemTemplate>
           <DataTemplate>
