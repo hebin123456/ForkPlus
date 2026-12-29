@@ -56,6 +56,10 @@ namespace ForkPlus.UI.UserControls
 			Preferences.PreferencesLocalization.PreserveText(WorkingStatusText, TitleTextBlock, SecondaryTitleTextBlock, DescriptionTextBlock);
 			TitleContainerTranslateTransform = (global::Avalonia.Media.TranslateTransform)TitleContainer.RenderTransform;
 			ApplyLocalization();
+			// Keep the text still when the filter appears on hover or Git MM adds a
+			// history button. In a very narrow slot give unused space back to the text.
+			SizeChanged += (_, e) => StatusLayout.ColumnDefinitions[2].SharedSizeGroup =
+				e.NewSize.Width >= 240 ? "StatusActions" : null;
 			_refreshTimer.Interval = TimeSpan.FromMilliseconds(200.0);
 			_refreshTimer.Tick += _refreshTimer_Tick;
 			AttachedToVisualTree += (_, _) => { Refresh(); _refreshTimer.Start(); };
@@ -344,7 +348,8 @@ namespace ForkPlus.UI.UserControls
 				DetailContent.Margin = idle ? new Thickness(6, 0, 6, 0) : default;
 			}
 			DetailContent.IsVisible = !idle || Bounds.Width >= 250;
-			WorkingStatusText.MaxWidth = Math.Clamp(Bounds.Width - 78, 50, 160);
+			// Reserve the change indicator and, when shown, a readable branch label.
+			WorkingStatusText.MaxWidth = Math.Clamp(DetailDock.Bounds.Width - (DetailContent.IsVisible ? 104 : 34), 50, 160);
 			if (_displayedChanges == count) return;
 			_displayedChanges = count;
 			if (!idle) return;

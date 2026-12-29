@@ -96,6 +96,8 @@ namespace ForkPlus.Tests
 			var name = $"{language} at {window.ClientSize.Width} × {window.RenderScaling}";
 			if (Math.Abs(activity.Center.X - window.ClientSize.Width / 2) > 1)
 				failures.Add($"{name}: activity center {activity.Center.X}");
+			if (activity.Width >= 240 && Math.Abs(Box(toolbar.StatusUserControl.DetailDock).Center.X - activity.Center.X) > 1)
+				failures.Add($"{name}: status details at {Box(toolbar.StatusUserControl.DetailDock).Center.X}, activity at {activity.Center.X}");
 			foreach (var action in toolbar.GetVisualDescendants().OfType<Control>()
 				.Where(x => x is ToolbarButton or ForkPlus.UI.Controls.DropDownButton))
 			{
@@ -125,6 +127,16 @@ namespace ForkPlus.Tests
 							Dispatcher.UIThread.RunJobs();
 							window.UpdateLayout();
 							CheckActivityLayout(window, toolbar, ForkPlusSettings.Default.UiLanguage, failures);
+							if (width == 1321)
+							{
+								var status = toolbar.StatusUserControl;
+								var start = status.DetailDock.TranslatePoint(default, window)!.Value;
+								status.FilterButton.IsVisible = true;
+								window.UpdateLayout();
+								CheckActivityLayout(window, toolbar, ForkPlusSettings.Default.UiLanguage, failures);
+								Assert.Equal(start, status.DetailDock.TranslatePoint(default, window)!.Value);
+								status.FilterButton.IsVisible = false;
+							}
 						}
 					}
 					Assert.True(failures.Count == 0, string.Join("; ", failures));
