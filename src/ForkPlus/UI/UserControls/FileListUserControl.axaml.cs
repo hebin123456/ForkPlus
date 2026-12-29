@@ -472,7 +472,8 @@ namespace ForkPlus.UI.UserControls
 
 		public void SelectFile(string filePath)
 		{
-			SelectFile(TreeView.RootItem as FileListItem, filePath);
+			if (TreeView.RootItem is FileListItem root)
+				SelectFile(root, filePath);
 		}
 
 		private bool SelectFile(FileListItem parent, string filePath)
@@ -488,8 +489,22 @@ namespace ForkPlus.UI.UserControls
 				}
 				else if (child.ChangedFile.Path == filePath)
 				{
-					TreeView.SelectAndFocus(child);
-					TreeView.ScrollIntoView(child);
+					// A path navigation replaces the selection. Adding the same node again
+					// leaves duplicate entries in SelectedItems and disables single-file actions.
+					if (TreeView.SelectedItems.Count > 1)
+					{
+						// The primary item may already be the requested one. Drop the
+						// previous range without sending a transient empty diff.
+						bool previous = _stopSelectionChangedEvents;
+						_stopSelectionChangedEvents = true;
+						try { TreeView.SelectedItems.Clear(); }
+						finally { _stopSelectionChangedEvents = previous; }
+					}
+					TreeView.SelectedItem = child;
+					if (TreeView.IsFocused)
+						TreeView.FocusNode(child);
+					else
+						TreeView.ScrollIntoView(child);
 					return true;
 				}
 			}

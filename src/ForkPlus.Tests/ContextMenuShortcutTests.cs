@@ -21,6 +21,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using ForkPlus.UI;
 using ForkPlus.UI.Commands;
+using ForkPlus.UI.UserControls;
 using ForkPlus.UI.WpfCompat;
 using Xunit;
 
@@ -72,6 +73,7 @@ namespace ForkPlus.Tests
 						var files = stage.UnstagedFilesFileListUserControl;
 						E2eMainWindowHarness.WaitForRepositoryJobs(control);
 						files.SelectFile("a.txt");
+						files.SelectFile("a.txt"); // Repeated navigation must not disable History or Blame.
 
 						// The initial refresh and virtualized tree can both replace a selected row.
 						// Send a single real right click only once hit testing resolves to a.txt.
@@ -81,26 +83,36 @@ namespace ForkPlus.Tests
 						{
 							window.UpdateLayout();
 							var row = files.TreeView.GetVisualDescendants().OfType<TreeViewControlItem>()
-								.FirstOrDefault(x => x.IsSelected && x.DataContext is UI.UserControls.FileListItem { ChangedFile.Path: "a.txt" });
+								.FirstOrDefault(x => x.IsSelected && x.DataContext is FileListItem { ChangedFile.Path: "a.txt" });
 							if (row == null || !row.IsEffectivelyVisible || row.Bounds.Width <= 0 || row.Bounds.Height <= 0)
 								return false;
 							position = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+							// A raw input frame can advance the initial layout. Wait for the
+							// intended row to receive hover before sending the button press.
+							window.MouseMove(position);
 							var hit = window.InputHitTest(position) as Visual;
 							target = hit?.GetType().Name;
-							return hit?.FindAncestorOfType<TreeViewControlItem>(includeSelf: true) == row;
-						}), $"File a.txt is not reachable at {position}, hit {target}");
-						window.MouseMove(position);
+							return row.IsPointerOver && hit?.FindAncestorOfType<TreeViewControlItem>(includeSelf: true) == row;
+						}), $"File a.txt is not reachable at {position}, {target}");
 						window.MouseDown(position, MouseButton.Right);
 						window.MouseUp(position, MouseButton.Right);
-						Assert.True(UiClick.WaitFor(() => files.ContextMenu.IsOpen), $"Right click at {position} hit {target}, menu has {files.ContextMenu.Items.Count} entries");
+						Assert.True(UiClick.WaitFor(() => files.ContextMenu.IsOpen),
+							$"Right click at {position} hit {target}, menu has {files.ContextMenu.Items.Count} entries");
 						RunJobs();
 						Assert.True(files.ContextMenu.IsKeyboardFocusWithin);
+						Assert.Single(stage.SelectedUnstagedFiles);
+						foreach (var command in new IUICommand[] { RepositoryUserControl.Commands.ShowBlameWindow, RepositoryUserControl.Commands.ShowFileHistoryWindow })
+						{
+							var header = UI.UserControls.Preferences.PreferencesLocalization.MenuHeader(command.Title);
+							var item = Assert.Single(files.ContextMenu.Items.OfType<MenuItem>(), i => Equals(i.Header, header));
+							Assert.True(item.IsEffectivelyEnabled, $"{header} should be enabled for one tracked file");
+						}
 						window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
 						window.KeyReleaseQwerty(PhysicalKey.Escape, RawInputModifiers.None);
 						RunJobs();
 						Assert.False(files.ContextMenu.IsOpen, $"Focus after Escape: {window.FocusManager?.GetFocusedElement()?.GetType().Name}");
 						Assert.Contains(stage.AllUnstagedFiles, file => file.Path == "a.txt");
-						Assert.Equal("a.txt", Assert.IsType<UI.UserControls.FileListItem>(files.TreeView.SelectedItem).ChangedFile.Path);
+						Assert.Equal("a.txt", Assert.IsType<FileListItem>(files.TreeView.SelectedItem).ChangedFile.Path);
 					}
 					finally
 					{

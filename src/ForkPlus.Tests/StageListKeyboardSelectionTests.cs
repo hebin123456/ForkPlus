@@ -55,6 +55,52 @@ namespace ForkPlus.Tests
 			return null;
 		}
 
+		[Theory]
+		[InlineData("first.txt", false)]
+		[InlineData("second.txt", false)]
+		[InlineData("first.txt", true)]
+		[InlineData("second.txt", true)]
+		public void SelectFile_NavigatesToExactlyOneFileEvenAfterReselecting(string path, bool multi)
+		{
+			HeadlessAppBootstrap.Run(() =>
+			{
+				var list = new FileListUserControl { EnableMultiSelection = multi };
+				var window = new Window { Width = 420, Height = 260, Content = list };
+				try
+				{
+					window.Show();
+					list.SetItemSource(new[]
+					{
+						new ChangedFile("first.txt", StatusType.Modified, StatusType.None),
+						new ChangedFile("second.txt", StatusType.Modified, StatusType.None)
+					}, forceRefresh: false, restoreSelection: false);
+					Pump();
+					list.SelectFile("first.txt");
+					list.SelectFile(path);
+					Pump();
+					Assert.Equal(path, Assert.Single(list.SelectedItems).Path);
+					Assert.Equal(path, Assert.Single(list.ExpandedSelectedItems).Path);
+					Assert.Equal(path, Assert.IsType<FileListItem>(list.TreeView.SelectedItem).ChangedFile.Path);
+					if (!multi) return;
+					var other = path == "first.txt" ? "second.txt" : "first.txt";
+					list.TreeView.SelectedItems.Add(FindItem(list, other));
+					Pump();
+					Assert.Equal(2, list.SelectedItems.Length);
+					int notifications = 0;
+					list.SelectionChanged += (_, args) =>
+					{
+						Assert.Equal(path, args.SelectedFile?.Path);
+						notifications++;
+					};
+					list.SelectFile(path);
+					Pump();
+					Assert.Equal(path, Assert.Single(list.SelectedItems).Path);
+					Assert.Equal(1, notifications);
+				}
+				finally { window.Close(); }
+			});
+		}
+
 		[Fact]
 		public void FileList_KeyboardNavigation_NotifiesNewFile_NotStaleLastClicked()
 		{
