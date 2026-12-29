@@ -84,20 +84,17 @@ namespace ForkPlus.UI.Dialogs
 
 		public PullWindow(RepositoryUserControl repositoryUserControl, RemoteBranch remoteBranch)
 		{
-			RepositoryData repositoryData = MainWindow.ActiveRepositoryUserControl.RepositoryData;
-			if (repositoryData != null)
-			{
 			_repositoryUserControl = repositoryUserControl;
 			_predefinedRemoteBranch = remoteBranch;
 			InitializeComponent();
 			PullPreviewSection.RepositoryUserControl = _repositoryUserControl;
-				base.DialogTitle = Translate("Pull");
-				base.DialogDescription = Translate("Pull remote branches and merge them into your local branch");
-				base.SubmitButtonTitle = Translate("Pull");
-				RebaseCheckBox.IsChecked = ForkPlusSettings.Default.Pull_Rebase;
-				StashAndReapplyCheckBox.IsChecked = ForkPlusSettings.Default.Pull_StashAndReapply;
-				LoadReferencesAndRefresh(repositoryData.Remotes.Items, repositoryData.References.RemoteBranches, repositoryData.References.ActiveBranch);
-			}
+			base.DialogTitle = Translate("Pull");
+			base.DialogDescription = Translate("Pull remote branches and merge them into your local branch");
+			base.SubmitButtonTitle = Translate("Pull");
+			RebaseCheckBox.IsChecked = ForkPlusSettings.Default.Pull_Rebase;
+			StashAndReapplyCheckBox.IsChecked = ForkPlusSettings.Default.Pull_StashAndReapply;
+			if (_repositoryUserControl.RepositoryData is { } data)
+				LoadReferencesAndRefresh(data.Remotes.Items, data.References.RemoteBranches, data.References.ActiveBranch);
 		}
 
 		protected override void OnSubmit()

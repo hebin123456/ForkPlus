@@ -69,9 +69,10 @@ namespace ForkPlus.UI.Dialogs
 			_predefinedRemote = remote;
 			InitializeComponent();
 			base.DialogTitle = Translate("Fetch");
-		base.DialogDescription = Translate("Fetch latest changes from remote repository");
-		base.SubmitButtonTitle = Translate("Fetch");
-			Remote[] array = MainWindow.ActiveRepositoryUserControl.RepositoryData.Remotes.Items.ToSortedArray(Remote.ComparerIgnoreCaseNumeric);
+			base.DialogDescription = Translate("Fetch latest changes from remote repository");
+			base.SubmitButtonTitle = Translate("Fetch");
+			Remote[] array = _repositoryUserControl.RepositoryData?.Remotes.Items.ToSortedArray(Remote.ComparerIgnoreCaseNumeric)
+				?? Array.Empty<Remote>();
 			RemoteComboBox.ItemsSource = array;
 			RemoteComboBox.SelectedItem = array.FirstOrDefault((Remote x) => x.Name == _predefinedRemote?.Name) ?? array.FirstOrDefault((Remote x) => x.Name == Consts.Git.DefaultRemoteName) ?? array.FirstOrDefault();
 			FetchAllRemotesCheckBox.IsChecked = ForkPlusSettings.Default.Fetch_FetchAllRemotes;

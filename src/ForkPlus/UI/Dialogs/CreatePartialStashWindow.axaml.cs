@@ -12,6 +12,7 @@ using ForkPlus.Git.Interaction;
 using ForkPlus.Jobs;
 using ForkPlus.Settings;
 using ForkPlus.UI.Controls;
+using ForkPlus.UI.UserControls;
 using ForkPlus.UI.UserControls.Preferences;
 using Avalonia.Layout;
 using Avalonia.Styling;
@@ -22,19 +23,28 @@ namespace ForkPlus.UI.Dialogs
 {
 	public partial class CreatePartialStashWindow : ForkPlusDialogWindow
 	{
-		private GitModule _gitModule;
+		private readonly GitModule _gitModule;
+		private readonly RepositoryUserControl _repositoryUserControl;
 
-		protected override bool IsSubmitAllowed => GetFirstSelectedFile() != null;
+		private bool HasRepository => _gitModule != null && ReferenceEquals(_repositoryUserControl?.GitModule, _gitModule);
+
+		protected override bool IsSubmitAllowed => HasRepository && base.IsSubmitAllowed && GetFirstSelectedFile() != null;
 
 		public CreatePartialStashWindow(GitModule gitModule, ChangedFile[] filesToStash, ChangedFile[] allChangedFiles)
+			: this(MainWindow.ActiveRepositoryUserControl, gitModule, filesToStash, allChangedFiles)
 		{
+		}
+
+		public CreatePartialStashWindow(RepositoryUserControl repositoryUserControl, GitModule gitModule, ChangedFile[] filesToStash, ChangedFile[] allChangedFiles)
+		{
+			_repositoryUserControl = repositoryUserControl;
+			_gitModule = gitModule;
 			InitializeComponent();
 			base.DialogTitle = Translate("Save stash");
 			base.DialogDescription = Translate("Save your local modifications to a new stash. BOTH staged and unstaged changes will be stashed");
 			base.SubmitButtonTitle = Translate("Save Stash");
 			ResizeMode = ResizeMode.CanResizeWithGrip;
 			StashMessageTextBox.Placeholder = Translate("Stash message (optional)");
-			_gitModule = gitModule;
 			HashSet<string> hashSet = new HashSet<string>();
 			List<PartialStashFileViewModel> list = new List<PartialStashFileViewModel>();
 			foreach (ChangedFile changedFile in allChangedFiles)
@@ -130,6 +140,7 @@ namespace ForkPlus.UI.Dialogs
 
 	protected override void OnSubmit()
 	{
+			if (!IsSubmitAllowed) return;
 		List<ChangedFile> filesToStash = new List<ChangedFile>();
 			foreach (PartialStashFileViewModel item in (IEnumerable)PartialStashListBox.Items)
 			{
@@ -141,7 +152,7 @@ namespace ForkPlus.UI.Dialogs
 			string stashMessage = (string.IsNullOrWhiteSpace(StashMessageTextBox.Text) ? null : StashMessageTextBox.Text);
 			DisableEditableControls();
 			SetStatus(ForkPlusDialogStatus.InProgress, "Stashing...");
-			MainWindow.ActiveRepositoryUserControl.JobQueue.Add(Translate("Partial stash"), delegate(JobMonitor monitor)
+			_repositoryUserControl.JobQueue.Add(Translate("Partial stash"), delegate(JobMonitor monitor)
 			{
 				GitCommandResult result = new SaveStashGitCommand().Execute(_gitModule, stashMessage, filesToStash.ToArray(), monitor);
 				base.Dispatcher.Post(delegate

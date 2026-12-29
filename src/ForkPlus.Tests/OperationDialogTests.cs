@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using ForkPlus.Git;
 using ForkPlus.Settings;
 using ForkPlus.UI;
 using ForkPlus.UI.Commands;
@@ -32,6 +33,64 @@ namespace ForkPlus.Tests
 		{
 			Assert.Equal(safe, CommandPreviewRedaction.ForDisplay(raw));
 			Assert.Equal(safe, CommandPreviewRedaction.ForDisplay(safe));
+		}
+
+		[Fact]
+		public void NetworkDialogsUseTheInvokingRepositoryEvenAfterAnotherTabBecomesActive()
+		{
+			string first = TestRepoFactory.CreateBasic();
+			string second = TestRepoFactory.CreateBasic();
+			try
+			{
+				TestRepoFactory.GitOutput(first, "remote add primary .");
+				TestRepoFactory.GitOutput(second, "remote add secondary .");
+				HeadlessAppBootstrap.Run(() =>
+				{
+					var source = E2eMainWindowHarness.OpenRepository(first, out var window);
+					try
+					{
+						Assert.True(window.TabManager.OpenRepository(second));
+						Assert.True(UiClick.WaitFor(() => MainWindow.ActiveRepositoryUserControl?.RepositoryData?.Remotes.Items
+							.Any(r => r.Name == "secondary") == true));
+						Assert.NotSame(source, MainWindow.ActiveRepositoryUserControl);
+						var fetch = new FetchWindow(source, source.GitModule, null);
+						var pull = new PullWindow(source, null);
+						var lfs = new GitLfsPullWindow(source, source.GitModule);
+						var stash = new SaveStashWindow(source, source.GitModule);
+						var mismatched = new SaveStashWindow(MainWindow.ActiveRepositoryUserControl, source.GitModule);
+						try
+						{
+							Assert.Equal("primary", Assert.IsType<Remote>(fetch.RemoteComboBox.SelectedItem).Name);
+							Assert.Equal("primary", Assert.IsType<Remote>(pull.RemotesComboBox.SelectedItem).Name);
+							Assert.Equal("primary", Assert.IsType<Remote>(lfs.RemotesComboBox.SelectedItem).Name);
+							stash.Show();
+							mismatched.Show();
+							Dispatcher.UIThread.RunJobs();
+							Assert.True(UiClick.Find<ForkPlusDialogFooter>(stash).SubmitButton.IsEnabled);
+							Assert.False(UiClick.Find<ForkPlusDialogFooter>(mismatched).SubmitButton.IsEnabled);
+							Assert.Equal("primary", Assert.IsType<Remote>(pull.RemotesComboBox.SelectedItem).Name);
+						}
+						finally
+						{
+							mismatched.Close();
+							stash.Close();
+							fetch.Close();
+							pull.Close();
+							lfs.Close();
+						}
+					}
+					finally
+					{
+						E2eMainWindowHarness.CloseRepositoryTab(window, second);
+						E2eMainWindowHarness.CloseRepositoryTab(window, first);
+					}
+				});
+			}
+			finally
+			{
+				TestRepoFactory.Cleanup(first);
+				TestRepoFactory.Cleanup(second);
+			}
 		}
 
 		[Fact]

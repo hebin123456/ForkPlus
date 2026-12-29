@@ -32,7 +32,7 @@ namespace ForkPlus.UI.Commands
 			{
 				return;
 			}
-			SaveStashWindow saveStashWindow = new SaveStashWindow(gitModule);
+			SaveStashWindow saveStashWindow = new SaveStashWindow(repositoryUserControl, gitModule);
 			if (saveStashWindow.ShowDialog().GetValueOrDefault())
 			{
 				repositoryUserControl.InvalidateAndRefresh(SubDomain.Status | SubDomain.Revisions | SubDomain.Stashes);

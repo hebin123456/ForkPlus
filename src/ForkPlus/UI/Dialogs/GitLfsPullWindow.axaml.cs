@@ -46,7 +46,7 @@ namespace ForkPlus.UI.Dialogs
 
 		private void Refresh()
 		{
-			RepositoryData repositoryData = MainWindow.ActiveRepositoryUserControl?.RepositoryData;
+			RepositoryData repositoryData = _repositoryUserControl.RepositoryData;
 			if (repositoryData == null)
 			{
 				return;

@@ -25,7 +25,7 @@ namespace ForkPlus.UI.Commands
 			{
 				return;
 			}
-			CreatePartialStashWindow createPartialStashWindow = new CreatePartialStashWindow(gitModule, filesToStash, array);
+			CreatePartialStashWindow createPartialStashWindow = new CreatePartialStashWindow(repositoryUserControl, gitModule, filesToStash, array);
 			if (createPartialStashWindow.ShowDialog().GetValueOrDefault())
 			{
 				repositoryUserControl.InvalidateAndRefresh(SubDomain.Status | SubDomain.Revisions | SubDomain.Stashes, null, RepositoryViewMode.CommitViewMode);

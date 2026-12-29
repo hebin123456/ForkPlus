@@ -10,6 +10,7 @@ using ForkPlus.Git.Interaction;
 using ForkPlus.Jobs;
 using ForkPlus.Settings;
 using ForkPlus.UI.Controls;
+using ForkPlus.UI.UserControls;
 using ForkPlus.UI.UserControls.Preferences;
 using Avalonia.Layout;
 using Avalonia.Styling;
@@ -20,7 +21,12 @@ namespace ForkPlus.UI.Dialogs
 {
 	public partial class SaveStashWindow : ForkPlusDialogWindow
 	{
-		private GitModule _gitModule;
+		private readonly GitModule _gitModule;
+		private readonly RepositoryUserControl _repositoryUserControl;
+
+		private bool HasRepository => _gitModule != null && ReferenceEquals(_repositoryUserControl?.GitModule, _gitModule);
+
+		protected override bool IsSubmitAllowed => HasRepository && base.IsSubmitAllowed;
 
 		protected override string GetCommandPreview()
 		{
@@ -40,12 +46,18 @@ namespace ForkPlus.UI.Dialogs
 		}
 
 		public SaveStashWindow(GitModule gitModule)
+			: this(MainWindow.ActiveRepositoryUserControl, gitModule)
 		{
+		}
+
+		public SaveStashWindow(RepositoryUserControl repositoryUserControl, GitModule gitModule)
+		{
+			_repositoryUserControl = repositoryUserControl;
+			_gitModule = gitModule;
 			InitializeComponent();
 			base.DialogTitle = Translate("Save stash");
 			base.DialogDescription = Translate("Save your local changes to a new stash");
 			base.SubmitButtonTitle = Translate("Save Stash");
-			_gitModule = gitModule;
 			StashMessageTextBox.Placeholder = Translate("Stash message (optional)");
 			StageNewFilesCheckBox.IsChecked = ForkPlusSettings.Default.SaveStash_StageNewFiles;
 			AiGenerateStashNameButton.RefreshVisibility();
@@ -59,13 +71,14 @@ namespace ForkPlus.UI.Dialogs
 
 		protected override void OnSubmit()
 		{
+			if (!IsSubmitAllowed) return;
 			bool stageNewFiles = StageNewFilesCheckBox.IsChecked.GetValueOrDefault();
 			string stashMessage = (string.IsNullOrWhiteSpace(StashMessageTextBox.Text) ? null : StashMessageTextBox.Text);
 			ForkPlusSettings.Default.SaveStash_StageNewFiles = stageNewFiles;
 			ForkPlusSettings.Default.Save();
 			DisableEditableControls();
 			SetStatus(ForkPlusDialogStatus.InProgress, "Stashing...");
-			MainWindow.ActiveRepositoryUserControl.AddUndoable(Translate("Stash local changes"), delegate(JobMonitor monitor)
+			_repositoryUserControl.AddUndoable(Translate("Stash local changes"), delegate(JobMonitor monitor)
 		{
 			GitCommandResult<bool> result = new SaveStashGitCommand().Execute(_gitModule, stashMessage, stageNewFiles, monitor);
 			GitCommandResult finalResult = result.Succeeded ? GitCommandResult.Success() : GitCommandResult.Failure(result.Error);
